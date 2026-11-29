@@ -151,7 +151,7 @@ const MONTH_DAY = new Intl.DateTimeFormat('en-US', {
 });
 const utcDay = (date: string) => new Date(`${date}T00:00:00Z`);
 
-/** Trip overview / Today — the station: departure board, timetable, money panel. Rules §2 · 10. */
+/** Trip overview — the station: departure board, timetable, money panel. Rules §2 · 10. */
 export function OverviewPage() {
   const { trip, viewerId, canEdit, isOwner } = useTrip();
   const me = trip.members.find((m) => m.user.id === viewerId)?.user.name.split(' ')[0] ?? '';
@@ -404,8 +404,8 @@ export function OverviewPage() {
           className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-card bg-surface-muted px-4 py-2 md:px-5"
         >
           <p className="py-2 text-sm text-ink-secondary">
-            <strong className="text-ink">Offline.</strong> Showing Today as saved on this device,{' '}
-            {savedAt(snapshot!.at, trip.timeZone, today)}.
+            <strong className="text-ink">Offline.</strong> Showing the overview as saved on this
+            device, {savedAt(snapshot!.at, trip.timeZone, today)}.
           </p>
           <Button variant="secondary" onClick={() => void refetch()}>
             Try again
