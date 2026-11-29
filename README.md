@@ -4,7 +4,7 @@
 
 **[Live demo →](https://tripwise-v289.onrender.com/)** · click _Explore with the demo account_. The free host sleeps when idle, so the first load can take ~30–60 s.
 
-![CI](https://github.com/IdoWeissman/tripkit/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/IdoWeissman/nislope/actions/workflows/ci.yml/badge.svg)
 
 <!-- TODO: add a GIF of live voting here, plus a link to the live demo -->
 
