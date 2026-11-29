@@ -13,7 +13,7 @@ export const authInputCls =
 
 /**
  * The signed-out split layout — rules §2 · 01: the form panel (first on phones) beside the sign
- * panel that says what Tripwise is. Sign in, sign up and the password-reset screens share it.
+ * panel that says what Tripkit is. Sign in, sign up and the password-reset screens share it.
  */
 export function AuthLayout({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -27,7 +27,7 @@ export function AuthLayout({ label, children }: { label: string; children: React
       </section>
 
       <section
-        aria-label="About Tripwise"
+        aria-label="About Tripkit"
         className="order-2 flex flex-[1_1_480px] flex-col justify-between gap-12 bg-sign px-8 py-12 text-white md:order-1 md:px-16"
       >
         <Logo onSign />

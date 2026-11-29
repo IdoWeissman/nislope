@@ -1,4 +1,4 @@
-// Tripwise data model — see docs/decisions.md for rationale.
+// Tripkit data model — see docs/decisions.md for rationale.
 
 generator client {
   provider     = "prisma-client"

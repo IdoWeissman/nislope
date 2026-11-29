@@ -31,7 +31,7 @@ httpServer.on('error', (err: NodeJS.ErrnoException) => {
 });
 
 httpServer.listen(env.PORT, () => {
-  console.log(`🚀 Tripwise API ready at http://localhost:${env.PORT}/graphql`);
+  console.log(`🚀 Tripkit API ready at http://localhost:${env.PORT}/graphql`);
 });
 
 const shutdown = async (signal: string) => {

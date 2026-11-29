@@ -34,7 +34,7 @@ describe('Today offline snapshot', () => {
   });
 
   it('ignores a corrupt entry', () => {
-    localStorage.setItem('tripwise:overview:t1', '{not json');
+    localStorage.setItem('tripkit:overview:t1', '{not json');
     expect(loadSnapshot('t1')).toBeNull();
   });
 });

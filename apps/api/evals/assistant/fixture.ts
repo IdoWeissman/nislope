@@ -7,7 +7,7 @@ const at = (local: string) => localToInstant(local, TZ);
 
 /** Builds an invented trip for the retrieval eval and returns its id. Remove with deleteFixture. */
 export async function createFixture(db: Db): Promise<string> {
-  const user = await db.user.findFirstOrThrow({ where: { email: 'demo@tripwise.app' } });
+  const user = await db.user.findFirstOrThrow({ where: { email: 'demo@tripkit.app' } });
   const trip = await db.trip.create({
     data: {
       name: 'Retrieval eval trip',

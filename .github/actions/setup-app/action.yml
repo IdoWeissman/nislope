@@ -1,4 +1,4 @@
-name: Set up Tripwise for an agent
+name: Set up Tripkit for an agent
 description: >
   Installs dependencies, migrates and seeds the job's Postgres service and installs the Playwright
   browser, so a coding agent can run tests, start the app and do browser QA. Expects DATABASE_URL
@@ -18,7 +18,7 @@ runs:
     - name: Migrate and seed the database
       shell: bash
       run: |
-        pnpm --filter @tripwise/api db:deploy
+        pnpm --filter @tripkit/api db:deploy
         pnpm db:seed
     - name: Install the Playwright browser (for pnpm qa:smoke)
       shell: bash

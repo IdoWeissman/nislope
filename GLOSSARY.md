@@ -1,11 +1,11 @@
-# Tripwise
+# Tripkit
 
 A group trip planner: friends share one itinerary, vote on ideas, keep their bookings in one place and split costs.
 
 ## Accounts
 
 **Account**:
-A person's way into Tripwise — an email address and a password. One account can belong to many trips.
+A person's way into Tripkit — an email address and a password. One account can belong to many trips.
 _Avoid_: User (in product copy), login, profile
 
 **Demo account**:

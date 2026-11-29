@@ -2,7 +2,7 @@
  * End-to-end check of the Neon services the app uses, with the same env
  * loading and client code as the server. Run from the repo root:
  *
- *   pnpm --filter @tripwise/api verify:neon
+ *   pnpm --filter @tripkit/api verify:neon
  *
  * Exits non-zero if Postgres or object storage fails.
  */
@@ -40,7 +40,7 @@ await step('Postgres', async () => {
 await step('Object storage', async () => {
   const storage = createStorage(env);
   const key = `verify/${randomUUID()}.txt`;
-  const body = Buffer.from(`tripwise verify ${new Date().toISOString()}`);
+  const body = Buffer.from(`tripkit verify ${new Date().toISOString()}`);
   await storage.ensureReady();
   await storage.put(key, body, 'text/plain');
   const url = await storage.signedUrl(key, 'verify.txt', 'text/plain', 60);

@@ -40,7 +40,7 @@ export function calendarRouter(env: Env, db: Db) {
     const cal = ical({
       name: trip.name,
       method: ICalCalendarMethod.PUBLISH,
-      prodId: '//Tripwise//Trip calendar//EN',
+      prodId: '//Tripkit//Trip calendar//EN',
       ttl: 60 * 60,
     });
     const tripLink = `${env.WEB_ORIGIN}/trips/${trip.id}`;
@@ -54,13 +54,15 @@ export function calendarRouter(env: Env, db: Db) {
             ...extra,
             ref,
             b.bookingUrl && `Manage: ${b.bookingUrl}`,
-            `Tripwise: ${tripLink}/bookings/${b.id}`,
+            `Tripkit: ${tripLink}/bookings/${b.id}`,
           ]
             .filter(Boolean)
             .join('\n');
         if (b.segments.length) {
           for (const s of b.segments) {
             cal.createEvent({
+              // Event UIDs keep the old app name: calendars match events by UID, so changing it would
+              // duplicate every event for people already subscribed.
               id: `${b.id}-${s.position}@tripwise`,
               start: s.departsAt,
               end: s.arrivesAt ?? new Date(s.departsAt.getTime() + 3_600_000),

@@ -3,6 +3,7 @@
 # Database + file storage: Neon (`neon deploy` writes the values below into .env.local).
 services:
   - type: web
+    # The Render service keeps its original name: renaming it here would create a new service.
     name: tripwise
     runtime: node
     # Keep in sync with the dashboard: a Blueprint sync sets the instance type to this value.
@@ -15,15 +16,15 @@ services:
       corepack enable &&
       pnpm install --frozen-lockfile --prod=false &&
       pnpm generate &&
-      pnpm --filter @tripwise/web build &&
-      pnpm --filter @tripwise/api build
+      pnpm --filter @tripkit/web build &&
+      pnpm --filter @tripkit/api build
     # Generated code (Prisma client, GraphQL types) is gitignored and made by `pnpm generate`:
     # with Render's cached node_modules, pnpm 12 skips install scripts, so it can't rely on postinstall.
     # Migrations run on start.
     startCommand: >-
-      pnpm --filter @tripwise/api db:deploy &&
-      if [ "$SEED_DEMO" = "true" ]; then pnpm --filter @tripwise/api db:seed; fi &&
-      pnpm --filter @tripwise/api start
+      pnpm --filter @tripkit/api db:deploy &&
+      if [ "$SEED_DEMO" = "true" ]; then pnpm --filter @tripkit/api db:seed; fi &&
+      pnpm --filter @tripkit/api start
     envVars:
       - key: NODE_VERSION
         value: '22'
@@ -51,7 +52,7 @@ services:
       # Without SMTP_URL, "Forgot password" answers that reset is unavailable.
       - key: SMTP_URL
         sync: false
-      - key: MAIL_FROM # e.g. Tripwise <you@gmail.com>
+      - key: MAIL_FROM # e.g. Tripkit <you@gmail.com>
         sync: false
       # Optional: Claude reads uploaded bookings (emails, PDFs, photos). Leave empty to use the built-in readers only.
       - key: ANTHROPIC_API_KEY

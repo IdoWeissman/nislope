@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ToolError, type TripwiseTool } from '../mcp/tools.js';
+import { ToolError, type TripkitTool } from '../mcp/tools.js';
 import type { SearchHit } from './search.js';
 
 /** Events streamed to the browser (Server-Sent Events). */
@@ -89,7 +89,7 @@ export interface AssistantOptions {
     viewerName: string;
     role: string;
   };
-  tools: TripwiseTool[];
+  tools: TripkitTool[];
   search: (query: string) => Promise<SearchHit[]>;
   history: ChatTurn[];
   question: string;
@@ -101,7 +101,7 @@ export interface AssistantOptions {
 
 const system = (
   t: AssistantOptions['trip'],
-) => `You are the trip assistant inside Tripwise, a group trip planner. You help ${t.viewerName} (${t.role.toLowerCase()} on this trip) with the trip "${t.name}".
+) => `You are the trip assistant inside Tripkit, a group trip planner. You help ${t.viewerName} (${t.role.toLowerCase()} on this trip) with the trip "${t.name}".
 Today is ${t.today} in the trip's time zone (${t.timeZone}).
 
 How to answer:
@@ -114,7 +114,7 @@ How to answer:
 - To add a booking, an activity idea or an expense, call suggest_booking, suggest_activity or suggest_expense. The user sees a card and confirms it themselves — never say it has been saved. You cannot delete or change existing things.`;
 
 /** JSON Schema for a tool, without the trip id (the server injects it). */
-function schemaFor(tool: TripwiseTool) {
+function schemaFor(tool: TripkitTool) {
   const { tripId: _omit, ...shape } = tool.inputSchema;
   const json = z.toJSONSchema(z.object(shape), { io: 'input' }) as Record<string, unknown>;
   delete json.$schema;
@@ -240,7 +240,7 @@ async function streamMessage(
 }
 
 /**
- * The assistant's agent loop: Claude answers with tools (search + Tripwise read tools) and can
+ * The assistant's agent loop: Claude answers with tools (search + Tripkit read tools) and can
  * propose writes as cards. Writes never happen here — the user confirms each one separately.
  */
 export async function runAssistant(

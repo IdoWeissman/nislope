@@ -11,7 +11,7 @@ The importer lives in `apps/api/src/bookings/parse/`: `index.ts` (pipeline: sche
 ## 1. See what it reads today
 
 ```
-pnpm --filter @tripwise/api import:inspect "<file>" --text
+pnpm --filter @tripkit/api import:inspect "<file>" --text
 ```
 
 Make a table — **field · what the file says · what we extract** — for type, title, provider, confirmation code, start/end (local time), place/address, travellers, price + currency, booking link, legs. Expected values: a compact title (route "Tel Aviv ⇄ Rome", hotel or venue name, product name — never the email subject), the total paid, local wall-clock times.
@@ -23,7 +23,7 @@ The file is the user's real booking. **Never** commit it or copy its real values
 ## 3. Invented fixture + failing test
 
 - Add a fixture to `test/fixtures/emails.ts` that reproduces the **structure** of the real file — language, label wording, line layout, forwarded headers, attachments (e.g. `.ics`), the tricky parts — with invented values.
-- Add a test in `test/import.test.ts` asserting every field from the table. Run `pnpm --filter @tripwise/api test` and confirm it fails for the right reasons.
+- Add a test in `test/import.test.ts` asserting every field from the table. Run `pnpm --filter @tripkit/api test` and confirm it fails for the right reasons.
 - Add the same invented example as an eval case in `apps/api/evals/importer/cases.ts` (`group: 'unseen'` until the parser supports it) with the correct answers.
 
 ## 4. Fix the parser — generally
@@ -34,10 +34,10 @@ The file is the user's real booking. **Never** commit it or copy its real values
 
 ## 5. Prove it and check for regressions
 
-- `pnpm --filter @tripwise/api test` — the new test and **all** existing import tests pass.
+- `pnpm --filter @tripkit/api test` — the new test and **all** existing import tests pass.
 - Re-run `import:inspect` on the real file: every field from the table is now right.
 - If the user has other sample files available, re-run them too.
-- `pnpm --filter @tripwise/api eval:import --check` — no case may score lower than the baseline. When scores improved, run with `--update` and commit `evals/importer/baseline.json`.
+- `pnpm --filter @tripkit/api eval:import --check` — no case may score lower than the baseline. When scores improved, run with `--update` and commit `evals/importer/baseline.json`.
 - `pnpm verify`.
 
 ## 6. Leak check, review, commit

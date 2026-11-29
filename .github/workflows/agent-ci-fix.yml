@@ -85,7 +85,7 @@ jobs:
           github_token: ${{ github.token }}
           prompt: |
             CI failed on this branch (${{ env.BRANCH }}), which belongs to an open pull request opened by the
-            Tripwise agent. The failed steps' log is in qa-output/ci-failure.log; the run is ${{ env.FAILED_RUN_URL }}.
+            Tripkit agent. The failed steps' log is in qa-output/ci-failure.log; the run is ${{ env.FAILED_RUN_URL }}.
 
             Use the fix-ci project skill (Skill tool): reproduce with the CI steps, fix the cause (never weaken a check
             or skip a test), and prove every step green. Postgres is running and seeded (DATABASE_URL is set).

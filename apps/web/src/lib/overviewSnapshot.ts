@@ -3,7 +3,7 @@
  * the airport still shows the next departure and its booking code. Browser storage can be missing
  * or full (private windows, blocked site data), so every access is best-effort.
  */
-const PREFIX = 'tripwise:overview:';
+const PREFIX = 'tripkit:overview:';
 
 export interface Snapshot<T> {
   /** When it was saved (ms). */

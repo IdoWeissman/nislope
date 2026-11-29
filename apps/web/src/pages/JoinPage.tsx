@@ -54,7 +54,7 @@ export function JoinPage() {
             body="It may have expired. Ask the trip owner for a new link."
             action={
               <Link to="/" className="font-semibold text-accent">
-                Go to Tripwise
+                Go to Tripkit
               </Link>
             }
           />
