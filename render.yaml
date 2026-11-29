@@ -3,8 +3,9 @@
 # Database + file storage: Neon (`neon deploy` writes the values below into .env.local).
 services:
   - type: web
-    # The Render service keeps its original name: renaming it here would create a new service.
-    name: tripwise
+    # Must match the service's name in the Render dashboard: the Blueprint finds the service by it.
+    # Rename both together (dashboard first), or a sync creates a second service.
+    name: tripkit
     runtime: node
     # Keep in sync with the dashboard: a Blueprint sync sets the instance type to this value.
     plan: starter
