@@ -23,7 +23,7 @@
 | Layer    | Tech                                                                              |
 | -------- | --------------------------------------------------------------------------------- |
 | Frontend | React 19, TypeScript, Vite, Apollo Client 4, React Router, Tailwind CSS 4         |
-| API      | Node.js 22, Express 5, Apollo Server 5, graphql-ws, DataLoader, Zod               |
+| API      | Node.js 26, Express 5, Apollo Server 5, graphql-ws, DataLoader, Zod               |
 | Database | PostgreSQL 17, Prisma 7                                                           |
 | Tooling  | pnpm workspaces, GraphQL Code Generator, Vitest, ESLint, Prettier, GitHub Actions |
 
@@ -44,7 +44,7 @@ docs/
 
 ## Getting started
 
-**Prerequisites:** Node.js 22+, pnpm 10 (`corepack enable`), Docker.
+**Prerequisites:** Node.js 26+, pnpm 12 (`corepack enable`), Docker.
 
 ```bash
 pnpm install                      # installs deps, generates Prisma client + GraphQL types
