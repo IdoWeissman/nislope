@@ -30,19 +30,19 @@ jobs:
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       MAX_ATTEMPTS: 2
       GH_TOKEN: ${{ github.token }}
-      DATABASE_URL: postgresql://tripkit:tripkit@localhost:5432/tripkit
+      DATABASE_URL: postgresql://nislope:nislope@localhost:5432/nislope
       JWT_SECRET: ci-only-secret-for-the-agent-run-0123456789abcdef
       STORAGE_DRIVER: memory
     services:
       postgres:
         image: pgvector/pgvector:pg17
         env:
-          POSTGRES_USER: tripkit
-          POSTGRES_PASSWORD: tripkit
-          POSTGRES_DB: tripkit
+          POSTGRES_USER: nislope
+          POSTGRES_PASSWORD: nislope
+          POSTGRES_DB: nislope
         ports: ['5432:5432']
         options: >-
-          --health-cmd "pg_isready -U tripkit" --health-interval 5s --health-timeout 5s --health-retries 10
+          --health-cmd "pg_isready -U nislope" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v5
         with:
@@ -85,7 +85,7 @@ jobs:
           github_token: ${{ github.token }}
           prompt: |
             CI failed on this branch (${{ env.BRANCH }}), which belongs to an open pull request opened by the
-            Tripkit agent. The failed steps' log is in qa-output/ci-failure.log; the run is ${{ env.FAILED_RUN_URL }}.
+            Nislope agent. The failed steps' log is in qa-output/ci-failure.log; the run is ${{ env.FAILED_RUN_URL }}.
 
             Use the fix-ci project skill (Skill tool): reproduce with the CI steps, fix the cause (never weaken a check
             or skip a test), and prove every step green. Postgres is running and seeded (DATABASE_URL is set).

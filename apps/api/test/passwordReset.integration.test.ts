@@ -82,7 +82,7 @@ describe.runIf(run)('Password reset', () => {
       requestPasswordReset: true,
     });
     const resetMail = outbox.filter((m) => m.to === email).at(-1)!;
-    expect(resetMail.subject).toBe('Reset your Tripkit password');
+    expect(resetMail.subject).toBe('Reset your Nislope password');
     const token = linkFor(email);
 
     const stranger = request.agent(server.app);
@@ -100,7 +100,7 @@ describe.runIf(run)('Password reset', () => {
 
     // The account hears about the change.
     expect(outbox.filter((m) => m.to === email).at(-1)!.subject).toBe(
-      'Your Tripkit password was changed',
+      'Your Nislope password was changed',
     );
 
     // The link is spent.
@@ -177,7 +177,7 @@ describe.runIf(run)('Password reset', () => {
 
   it('answers for the demo account like any other, but never sends or resets it', async () => {
     const before = outbox.length;
-    const res = await gql(request.agent(server.app), REQUEST, { e: 'demo@tripkit.app' });
+    const res = await gql(request.agent(server.app), REQUEST, { e: 'demo@nislope.app' });
     expect(res.data).toEqual({ requestPasswordReset: true });
     expect(outbox.length).toBe(before);
   });

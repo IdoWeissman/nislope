@@ -43,7 +43,7 @@ type Row = BookingRow<BookingSummary>;
 export function BookingsPage() {
   const { trip, canEdit } = useTrip();
   const [params, setParams] = useSearchParams();
-  const foldKey = `tripkit:bookings-earlier:${trip.id}`;
+  const foldKey = `nislope:bookings-earlier:${trip.id}`;
   const [showEarlier, setShowEarlierState] = useState(() => {
     try {
       return sessionStorage.getItem(foldKey) === 'open';

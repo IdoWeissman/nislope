@@ -278,7 +278,7 @@ export function AiAssistantsPage() {
       >
         <div className="flex flex-col gap-1">
           <h2 id="setup-heading" className="text-[17px] font-bold">
-            2. Add Tripkit to your assistant
+            2. Add Nislope to your assistant
           </h2>
           <p className="text-[13px] text-ink-muted">
             {newToken

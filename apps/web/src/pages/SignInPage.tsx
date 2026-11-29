@@ -33,7 +33,7 @@ const SignUpMutation = graphql(`
   }
 `);
 
-const DEMO = { email: 'demo@tripkit.app', password: 'tripkit-demo' };
+const DEMO = { email: 'demo@nislope.app', password: 'nislope-demo' };
 
 export function SignInPage({ mode = 'signIn' }: { mode?: 'signIn' | 'signUp' }) {
   const navigate = useNavigate();
@@ -166,7 +166,7 @@ export function SignInPage({ mode = 'signIn' }: { mode?: 'signIn' | 'signUp' }) 
           Explore with the demo account
         </Button>
         <p className="text-center text-sm text-ink-muted">
-          {isSignUp ? 'Already have an account? ' : 'New to Tripkit? '}
+          {isSignUp ? 'Already have an account? ' : 'New to Nislope? '}
           <Link to={switchHref} className="font-semibold text-accent">
             {isSignUp ? 'Sign in' : 'Create an account'}
           </Link>

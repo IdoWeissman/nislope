@@ -1,4 +1,4 @@
-# Tripkit
+# Nislope
 
 **Plan group trips together — a shared itinerary, voting on ideas and fair expense splitting, all updating live.**
 
@@ -56,7 +56,7 @@ pnpm dev                          # api → :4000, web → :5173
 ```
 
 Open http://localhost:5173 and choose **Explore with the demo account**
-(`demo@tripkit.app` / `tripkit-demo`). The GraphQL sandbox is at http://localhost:4000/graphql.
+(`demo@nislope.app` / `nislope-demo`). The GraphQL sandbox is at http://localhost:4000/graphql.
 
 ### Running against Neon
 
@@ -66,9 +66,9 @@ The app can use [Neon](https://neon.com) Postgres and Neon object storage instea
 ```bash
 npm i -g neon@latest
 neon deploy                       # provisions the services and writes .env.local in the repo root
-pnpm --filter @tripkit/api exec prisma migrate deploy   # uses DATABASE_URL_UNPOOLED
+pnpm --filter @nislope/api exec prisma migrate deploy   # uses DATABASE_URL_UNPOOLED
 pnpm db:seed
-pnpm --filter @tripkit/api verify:neon                  # proves Postgres + storage work
+pnpm --filter @nislope/api verify:neon                  # proves Postgres + storage work
 pnpm dev
 ```
 
@@ -110,9 +110,9 @@ calendar attachments, Hebrew, PDFs, pasted text) with their correct answers, spl
 price, place, link.
 
 ```bash
-pnpm --filter @tripkit/api eval:import            # rules only: per-case and per-field accuracy
-pnpm --filter @tripkit/api eval:import --ai       # rules + Claude: accuracy, latency and tokens per file
-pnpm --filter @tripkit/api eval:import --update   # accept improved scores as the new baseline
+pnpm --filter @nislope/api eval:import            # rules only: per-case and per-field accuracy
+pnpm --filter @nislope/api eval:import --ai       # rules + Claude: accuracy, latency and tokens per file
+pnpm --filter @nislope/api eval:import --update   # accept improved scores as the new baseline
 ```
 
 CI runs `eval:import --check` and fails if any case scores below `evals/importer/baseline.json`, so a parser or
@@ -175,7 +175,7 @@ question ─► index sync (only changed chunks are re-embedded)
 - **Safe by design**: the same tools and role checks as the app; writes only through a confirm by the
   user; daily caps per user and per site (`ASSISTANT_DAILY_QUESTIONS`, `ASSISTANT_SITE_DAILY_QUESTIONS`)
   for the public demo.
-- **Measured**: `pnpm --filter @tripkit/api eval:assistant` builds an invented trip and reports
+- **Measured**: `pnpm --filter @nislope/api eval:assistant` builds an invented trip and reports
   hit@1 / hit@5 / MRR per search mode and question type (exact, paraphrase, document, Hebrew).
   Keyword-only today: 67% hit@5, 100% on exact codes and names. Add `VOYAGE_API_KEY` to compare
   semantic and hybrid.
@@ -186,11 +186,11 @@ Local Postgres needs pgvector: `docker-compose.yml` uses the `pgvector/pgvector:
 
 ### Connect an AI assistant (MCP)
 
-Tripkit is an [MCP](https://modelcontextprotocol.io) server at `/mcp` (Streamable HTTP, stateless). Sign in, open
+Nislope is an [MCP](https://modelcontextprotocol.io) server at `/mcp` (Streamable HTTP, stateless). Sign in, open
 **AI assistants** in the header, create a token, and copy the setup for Claude Code, Claude Desktop or Cursor:
 
 ```bash
-claude mcp add --transport http tripkit https://<your-host>/mcp --header "Authorization: Bearer tw_pat_…"
+claude mcp add --transport http nislope https://<your-host>/mcp --header "Authorization: Bearer tw_pat_…"
 claude "What's next on my Lisbon trip, and who owes whom?"
 ```
 
@@ -218,7 +218,7 @@ The API serves the built web app, so the whole thing is **one Render web service
 1. **Neon:** run `neon deploy` (see above) to provision Postgres and the `documents` bucket; the values land in `.env.local`.
 2. **Render:** _New → Blueprint_, pick this repo, fill in `DATABASE_URL`, `DATABASE_URL_UNPOOLED` and the `AWS_*` storage variables from `.env.local`, then **Apply**.
 3. Wait for the first deploy, then open the `*.onrender.com` URL and use **Explore with the demo account**.
-4. **Email (optional, needed for password reset):** create a free [Brevo](https://www.brevo.com/) account, verify a sender address, then set `SMTP_URL` (`smtp://LOGIN:SMTP_KEY@smtp-relay.brevo.com:587`) and `MAIL_FROM` (`Tripkit <that-address>`) on Render. Moving to another provider (e.g. Resend with your own domain) only changes these two values. Locally, without `SMTP_URL`, the API writes reset links to its log.
+4. **Email (optional, needed for password reset):** create a free [Brevo](https://www.brevo.com/) account, verify a sender address, then set `SMTP_URL` (`smtp://LOGIN:SMTP_KEY@smtp-relay.brevo.com:587`) and `MAIL_FROM` (`Nislope <that-address>`) on Render. Moving to another provider (e.g. Resend with your own domain) only changes these two values. Locally, without `SMTP_URL`, the API writes reset links to its log.
 
 On every start the service runs migrations and (with `SEED_DEMO=true`) resets the demo account's sample trip. The free instance sleeps after ~15 minutes idle; the first request then takes ~30–60 s.
 
@@ -231,13 +231,13 @@ On every start the service runs migrations and (with `SEED_DEMO=true`) resets th
 | `pnpm lint`                                   | ESLint across the monorepo                |
 | `pnpm typecheck`                              | TypeScript in every package               |
 | `pnpm test`                                   | Vitest in every package                   |
-| `pnpm --filter @tripkit/api test:integration` | API flows against the seeded database     |
+| `pnpm --filter @nislope/api test:integration` | API flows against the seeded database     |
 | `pnpm build`                                  | Production builds                         |
 | `pnpm db:studio`                              | Browse the database in Prisma Studio      |
 
 ## AI coding agents
 
-Tripkit ships a [graphify](https://github.com/Graphify-Labs/graphify) setup for Claude Code so the agent asks a
+Nislope ships a [graphify](https://github.com/Graphify-Labs/graphify) setup for Claude Code so the agent asks a
 knowledge graph of the code ("what calls `reconcile`?") instead of grepping and reading whole files — far fewer
 tokens per question. The graph is built locally from the source (tree-sitter, no API key, nothing leaves your machine)
 and is gitignored, so each machine builds its own.
@@ -268,7 +268,7 @@ Development workflows are packaged for Claude Code, so an agent can take a task 
 
 Shared tooling the agents (and people) use: `pnpm verify` (format, lint, typecheck, tests), `pnpm qa:smoke` (browser
 check of every main screen; first run `pnpm exec playwright install chromium`), and
-`pnpm --filter @tripkit/api import:inspect <file> --text` (what the importer reads from an email, PDF or photo).
+`pnpm --filter @nislope/api import:inspect <file> --text` (what the importer reads from an email, PDF or photo).
 `.claude/settings.json` pre-approves these safe commands and blocks force-pushes and reading `.env` files; accept
 Claude Code's workspace-trust prompt once for it to apply.
 

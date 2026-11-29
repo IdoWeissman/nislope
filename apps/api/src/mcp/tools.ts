@@ -39,7 +39,7 @@ const BOOKING_TYPES = [
   'OTHER',
 ] as const;
 
-export interface TripkitTool {
+export interface NislopeTool {
   name: string;
   title: string;
   description: string;
@@ -73,11 +73,11 @@ interface TripBasics {
 }
 
 /**
- * Every Tripkit tool, bound to one user. Shared by the MCP server and the in-app assistant,
+ * Every Nislope tool, bound to one user. Shared by the MCP server and the in-app assistant,
  * so both answer from the same queries and obey the same role checks.
  */
-export function defineTools(gql: RunGraphQL, viewerId: string): TripkitTool[] {
-  const tools: TripkitTool[] = [];
+export function defineTools(gql: RunGraphQL, viewerId: string): NislopeTool[] {
+  const tools: NislopeTool[] = [];
   function add<S extends z.ZodRawShape>(
     name: string,
     config: {
@@ -92,7 +92,7 @@ export function defineTools(gql: RunGraphQL, viewerId: string): TripkitTool[] {
       name,
       ...config,
       inputSchema: config.inputSchema ?? {},
-      run: run as TripkitTool['run'],
+      run: run as NislopeTool['run'],
     });
   }
 
@@ -353,7 +353,7 @@ export function defineTools(gql: RunGraphQL, viewerId: string): TripkitTool[] {
     {
       title: 'Import a confirmation',
       description:
-        "Reads a pasted confirmation email or text with Tripkit's importer and returns the bookings it found. Nothing is saved unless `save` is true — show the user the result first.",
+        "Reads a pasted confirmation email or text with Nislope's importer and returns the bookings it found. Nothing is saved unless `save` is true — show the user the result first.",
       inputSchema: {
         tripId,
         text: z.string().min(20).max(50_000).describe('The confirmation text'),

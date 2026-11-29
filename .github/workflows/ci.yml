@@ -29,5 +29,5 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       # Booking-importer evals: fails if any case scores below evals/importer/baseline.json
-      - run: pnpm --filter @tripkit/api eval:import --check
+      - run: pnpm --filter @nislope/api eval:import --check
       - run: pnpm build
