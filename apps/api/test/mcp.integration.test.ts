@@ -1,7 +1,7 @@
 /**
  * The MCP endpoint end to end: a real MCP client (the official SDK) talks to /mcp over HTTP
  * with personal access tokens, against the seeded database.
- * Run with:  pnpm db:seed && pnpm --filter @tripkit/api test:integration
+ * Run with:  pnpm db:seed && pnpm --filter @nislope/api test:integration
  */
 import 'dotenv/config';
 import type { AddressInfo } from 'node:net';
@@ -44,7 +44,7 @@ describe.runIf(run)('MCP server', () => {
   async function tokenFor(email: string) {
     const agent = request.agent(server.app);
     await gql(agent, 'mutation($i: SignInInput!) { signIn(input: $i) { user { id } } }', {
-      i: { email, password: 'tripkit-demo' },
+      i: { email, password: 'nislope-demo' },
     });
     const res = await gql(
       agent,
@@ -81,10 +81,10 @@ describe.runIf(run)('MCP server', () => {
     await new Promise<void>((r) => server.httpServer.listen(0, r));
     url = new URL(`http://127.0.0.1:${(server.httpServer.address() as AddressInfo).port}/mcp`);
 
-    const owner = await tokenFor('demo@tripkit.app');
+    const owner = await tokenFor('demo@nislope.app');
     ownerToken = owner.token;
     ownerTokenId = owner.apiToken.id;
-    viewerToken = (await tokenFor('daniel@tripkit.app')).token;
+    viewerToken = (await tokenFor('daniel@nislope.app')).token;
     const trips = await gql(owner.agent, '{ trips { id name } }');
     tripId = trips.data.trips.find((t: { name: string }) => t.name === 'Lisbon with the crew').id;
   });
@@ -127,7 +127,7 @@ describe.runIf(run)('MCP server', () => {
 
   it('lists the read tools and safe writes, with no delete tools', async () => {
     const client = await connect(ownerToken);
-    expect(client.getServerVersion()?.name).toBe('tripkit');
+    expect(client.getServerVersion()?.name).toBe('nislope');
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
     expect(names).toEqual([
@@ -156,7 +156,7 @@ describe.runIf(run)('MCP server', () => {
     const lisbon = trips.find((t: { id: string }) => t.id === tripId);
     expect(lisbon.myRole).toBe('OWNER');
     // Member emails never leave the API through MCP.
-    expect(JSON.stringify(trips)).not.toContain('@tripkit.app');
+    expect(JSON.stringify(trips)).not.toContain('@nislope.app');
 
     const trip = (await call(client, 'get_trip', { tripId })).data;
     expect(trip.members).toHaveLength(4);
@@ -255,7 +255,7 @@ Confirmation number: TESTMCP42`;
       .send({ query: '{ myApiTokens { id } }' });
     expect(viaToken.body.errors?.[0]?.extensions?.code).toBe('UNAUTHENTICATED');
 
-    const { agent, token, apiToken } = await tokenFor('demo@tripkit.app');
+    const { agent, token, apiToken } = await tokenFor('demo@nislope.app');
     const client = await connect(token);
     expect((await call(client, 'list_trips')).isError).toBe(false);
 

@@ -1,6 +1,6 @@
 /**
  * End-to-end API flows against a real PostgreSQL database.
- * Run with:  pnpm db:seed && pnpm --filter @tripkit/api test:integration
+ * Run with:  pnpm db:seed && pnpm --filter @nislope/api test:integration
  */
 import 'dotenv/config';
 import type { AddressInfo } from 'node:net';
@@ -52,7 +52,7 @@ describe.runIf(run)('API integration', () => {
     db = createDb(env.DATABASE_URL);
     server = await createApp(env, db);
     await new Promise<void>((r) => server.httpServer.listen(0, r));
-    owner = await signIn('demo@tripkit.app', 'tripkit-demo');
+    owner = await signIn('demo@nislope.app', 'nislope-demo');
     const res = await gql(owner, '{ trips { id name } }');
     tripId = res.data.trips.find((t: { name: string }) => t.name === 'Lisbon with the crew').id;
   });
@@ -96,7 +96,7 @@ describe.runIf(run)('API integration', () => {
     const mine = (await gql(owner, vote, { a: sail.id })).data.toggleVote;
     expect(mine).toMatchObject({ voteCount: 2, viewerHasVoted: true, status: 'PROPOSED' });
 
-    const noa = await signIn('noa@tripkit.app', 'tripkit-demo');
+    const noa = await signIn('noa@nislope.app', 'nislope-demo');
     const third = (await gql(noa, vote, { a: sail.id })).data.toggleVote;
     expect(third).toMatchObject({ voteCount: 3, status: 'SCHEDULED' });
   });
@@ -363,7 +363,7 @@ describe.runIf(run)('API integration', () => {
     // Sign in with a plain request to grab the raw Set-Cookie header for the WS handshake.
     const login = await request(server.app).post('/graphql').send({
       query:
-        'mutation { signIn(input: { email: "demo@tripkit.app", password: "tripkit-demo" }) { user { id } } }',
+        'mutation { signIn(input: { email: "demo@nislope.app", password: "nislope-demo" }) { user { id } } }',
     });
     const sessionCookie = String(login.headers['set-cookie']?.[0] ?? '').split(';')[0];
 

@@ -1,4 +1,4 @@
-// Tripkit data model — see docs/decisions.md for rationale.
+// Nislope data model — see docs/decisions.md for rationale.
 
 generator client {
   provider     = "prisma-client"

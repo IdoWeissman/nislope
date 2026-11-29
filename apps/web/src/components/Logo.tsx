@@ -5,7 +5,7 @@ export function Logo({ onSign = false, compact = false }: { onSign?: boolean; co
   return (
     <Link
       to="/"
-      aria-label={compact ? 'Tripkit — my trips' : undefined}
+      aria-label={compact ? 'Nislope — my trips' : undefined}
       className={`flex min-h-11 shrink-0 items-center gap-2.5 text-xl font-extrabold tracking-[-0.01em] no-underline ${
         onSign ? 'text-white hover:text-white' : 'text-sign hover:text-sign'
       }`}
@@ -26,7 +26,7 @@ export function Logo({ onSign = false, compact = false }: { onSign?: boolean; co
           <circle cx="12" cy="9.5" r="2.5" />
         </svg>
       </span>
-      {!compact && 'Tripkit'}
+      {!compact && 'Nislope'}
     </Link>
   );
 }

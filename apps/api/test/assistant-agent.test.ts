@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { runAssistant, type AssistantEvent } from '../src/assistant/agent.js';
-import type { TripkitTool } from '../src/mcp/tools.js';
+import type { NislopeTool } from '../src/mcp/tools.js';
 
 /** A Messages API stream: an (optionally empty) text block, then a tool call or an answer. */
 function stream(
@@ -44,7 +44,7 @@ function stream(
   return new Response(frames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join(''));
 }
 
-const tool = (name: string): TripkitTool => ({
+const tool = (name: string): NislopeTool => ({
   name,
   title: name,
   description: name,

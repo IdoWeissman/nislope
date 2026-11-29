@@ -5,7 +5,7 @@ primary_target: "src/App.tsx"
 related_targets: ["src/components/TripLayout.tsx","src/styles.css"]
 ---
 
-# Tripkit web app — whole-app visual world
+# Nislope web app — whole-app visual world
 
 Scope: every screen under apps/web (trip shell, Today/overview, itinerary, bookings, proposals, expenses, members, trips list, sign-in, join, dialogs). Mode: Operate. Groups of friends use it on phones mid-trip, in daylight, Hebrew content today, RTL later.
 

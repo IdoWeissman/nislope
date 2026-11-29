@@ -113,15 +113,15 @@ export function TripLayout() {
   });
 
   // The browser tab names the screen and the trip, so screen readers (and a row of tabs) can tell
-  // them apart: "Overview · Lisbon with the crew — Tripkit".
+  // them apart: "Overview · Lisbon with the crew — Nislope".
   const { pathname } = useLocation();
   const tripName = data?.trip?.name;
   useEffect(() => {
     if (!tripName) return;
     const section = SECTIONS.find((x) => pathname.split('/').includes(x.to));
-    document.title = `${section ? `${section.label} · ` : ''}${tripName} — Tripkit`;
+    document.title = `${section ? `${section.label} · ` : ''}${tripName} — Nislope`;
     return () => {
-      document.title = 'Tripkit';
+      document.title = 'Nislope';
     };
   }, [pathname, tripName]);
 

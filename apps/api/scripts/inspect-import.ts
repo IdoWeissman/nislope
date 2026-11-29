@@ -2,7 +2,7 @@
  * Shows what the booking importer reads from a file — for debugging the parser and for the
  * add-import-format skill. Nothing is saved or uploaded.
  *
- *   pnpm --filter @tripkit/api import:inspect <file.eml|file.pdf|photo.jpg> [--text] [--ai]
+ *   pnpm --filter @nislope/api import:inspect <file.eml|file.pdf|photo.jpg> [--text] [--ai]
  *
  * --text  also print the plain text the rules see (first 3000 characters)
  * --ai    also run the Claude extraction (needs ANTHROPIC_API_KEY; sends the file to the API)

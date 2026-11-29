@@ -1,6 +1,6 @@
 ---
 name: fix-bug
-description: Fix a Tripkit bug end to end — reproduce it, write a failing test, fix the root cause, verify with the full checks and a browser run, get a review, and commit. Use when the user reports a bug, an error message, wrong behaviour or a GitHub issue.
+description: Fix a Nislope bug end to end — reproduce it, write a failing test, fix the root cause, verify with the full checks and a browser run, get a review, and commit. Use when the user reports a bug, an error message, wrong behaviour or a GitHub issue.
 argument-hint: <bug description, error message or issue URL>
 ---
 
@@ -19,7 +19,7 @@ Work through these steps in order. Don't skip the failing test — it's what pro
 Pick the cheapest reproduction that shows the bug:
 
 - **Pure logic** (parsers, money, time, formatting): a unit test in `apps/api/test/*.test.ts` or `apps/web/src/**/*.test.ts`.
-- **API behaviour** (permissions, resolvers, uploads): an integration test in `apps/api/test/*.integration.test.ts` (needs the seeded DB: `pnpm db:seed`, then `pnpm --filter @tripkit/api test:integration`). Leave seeded data as you found it.
+- **API behaviour** (permissions, resolvers, uploads): an integration test in `apps/api/test/*.integration.test.ts` (needs the seeded DB: `pnpm db:seed`, then `pnpm --filter @nislope/api test:integration`). Leave seeded data as you found it.
 - **UI**: a Playwright script in `qa-output/` using `scripts/qa-lib.mjs` (`launch()` shows scrollbars, `signIn`, `scrollGlitches`), or `pnpm qa:smoke --path <route>`. Assert on measured values (element sizes, `scrollHeight` vs `clientHeight`, `scrollGlitches(page)`), not on how a screenshot looks — headless browsers hide scrollbars unless launched with `launch()`.
 
 Run it and confirm it **fails for the reported reason**. Reproduce in the exact state the report describes (open the dialog, use the stated viewport, add the data). If you still can't reproduce it, stop and write down what you tried, what you measured and what you need (steps, screenshot, data) — never end without either a fix or that explanation.
@@ -33,7 +33,7 @@ Run it and confirm it **fails for the reported reason**. Reproduce in the exact 
 ## 4. Verify
 
 - The reproduction test now passes.
-- `pnpm verify` (format, lint, typecheck, unit tests) passes. Run `pnpm --filter @tripkit/api test:integration` too when API code changed and a database is available.
+- `pnpm verify` (format, lint, typecheck, unit tests) passes. Run `pnpm --filter @nislope/api test:integration` too when API code changed and a database is available.
 - For UI changes, use the **qa** subagent on the affected screens (phone and desktop).
 - Run `graphify update .` so the code graph reflects the change.
 

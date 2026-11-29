@@ -415,7 +415,7 @@ export function AddBookingDialog({
           )}
 
           <p className="text-[13px] text-ink-muted">
-            Files are private to this trip. Tripkit reads the booking details airlines and hotels
+            Files are private to this trip. Nislope reads the booking details airlines and hotels
             include in their emails and PDFs; you check everything before it's saved.
           </p>
 

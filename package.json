@@ -1,5 +1,5 @@
 {
-  "name": "tripkit",
+  "name": "nislope",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,7 +9,7 @@
     "node": ">=26"
   },
   "scripts": {
-    "dev": "pnpm codegen && concurrently -n api,web -c cyan,magenta --kill-others-on-fail \"pnpm --filter @tripkit/api dev\" \"pnpm --filter @tripkit/web dev\"",
+    "dev": "pnpm codegen && concurrently -n api,web -c cyan,magenta --kill-others-on-fail \"pnpm --filter @nislope/api dev\" \"pnpm --filter @nislope/web dev\"",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
@@ -19,12 +19,12 @@
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
     "qa:smoke": "node scripts/qa-smoke.mjs",
     "codegen": "pnpm -r codegen",
-    "generate": "pnpm --filter @tripkit/api exec prisma generate && pnpm -r codegen",
+    "generate": "pnpm --filter @nislope/api exec prisma generate && pnpm -r codegen",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
-    "db:migrate": "pnpm --filter @tripkit/api db:migrate",
-    "db:seed": "pnpm --filter @tripkit/api db:seed",
-    "db:studio": "pnpm --filter @tripkit/api db:studio"
+    "db:migrate": "pnpm --filter @nislope/api db:migrate",
+    "db:seed": "pnpm --filter @nislope/api db:seed",
+    "db:studio": "pnpm --filter @nislope/api db:studio"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

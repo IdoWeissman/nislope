@@ -1,5 +1,5 @@
 ---
-name: Tripkit
+name: Nislope
 description: A shared trip run like a well-run station: signs you trust at a glance, every plan a timetable line.
 colors:
   sign: "#0b2a6f"
@@ -189,7 +189,7 @@ components:
     backgroundColor: "{colors.negative-ink}"
 ---
 
-# Design System: Tripkit
+# Design System: Nislope
 
 ## Overview
 

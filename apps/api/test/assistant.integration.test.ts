@@ -2,7 +2,7 @@
  * The trip assistant end to end against the seeded database: indexing into pgvector, hybrid
  * search, the agent loop over Claude's streaming API, suggestion cards, confirm, and daily caps.
  * Claude and Voyage are replaced by scripted fakes that speak their real wire formats.
- * Run with:  pnpm db:seed && pnpm --filter @tripkit/api test:integration
+ * Run with:  pnpm db:seed && pnpm --filter @nislope/api test:integration
  */
 import 'dotenv/config';
 import { createHash } from 'node:crypto';
@@ -141,7 +141,7 @@ describe.runIf(run)('Trip assistant', () => {
     const agent = request.agent(server.app);
     await agent.post('/graphql').send({
       query: 'mutation($i: SignInInput!) { signIn(input: $i) { user { id } } }',
-      variables: { i: { email, password: 'tripkit-demo' } },
+      variables: { i: { email, password: 'nislope-demo' } },
     });
     return agent;
   };
@@ -186,7 +186,7 @@ describe.runIf(run)('Trip assistant', () => {
   });
 
   it('reports status and protects the endpoints', async () => {
-    const owner = await signIn('demo@tripkit.app');
+    const owner = await signIn('demo@nislope.app');
     const status = await owner.get(`/api/trips/${tripId}/assistant`);
     expect(status.body).toEqual({ enabled: true, semantic: true, remaining: 5, limit: 5 });
     expect((await request(server.app).get(`/api/trips/${tripId}/assistant`)).status).toBe(401);
@@ -196,7 +196,7 @@ describe.runIf(run)('Trip assistant', () => {
   });
 
   it('indexes the trip into pgvector and answers with a cited source', async () => {
-    const owner = await signIn('demo@tripkit.app');
+    const owner = await signIn('demo@nislope.app');
     const res = await ask(owner, 'Which flight do we take, TP 1394?');
     expect(res.status).toBe(200);
     const types = res.events.map((e) => e.type);
@@ -232,7 +232,7 @@ describe.runIf(run)('Trip assistant', () => {
   });
 
   it('re-embeds only what changed', async () => {
-    const owner = await signIn('demo@tripkit.app');
+    const owner = await signIn('demo@nislope.app');
     const before = voyageCalls;
     await ask(owner, 'surf lesson');
     // One call for the query; nothing re-embedded.
@@ -240,7 +240,7 @@ describe.runIf(run)('Trip assistant', () => {
   });
 
   it('answers from live tool data', async () => {
-    const owner = await signIn('demo@tripkit.app');
+    const owner = await signIn('demo@nislope.app');
     const res = await ask(owner, 'Who owes whom?');
     expect(res.events.find((e) => e.type === 'status' && /expenses/i.test(e.text))).toBeTruthy();
     expect(
@@ -252,7 +252,7 @@ describe.runIf(run)('Trip assistant', () => {
   });
 
   it('suggests an expense as a card; only a confirm saves it, with role checks', async () => {
-    const owner = await signIn('demo@tripkit.app');
+    const owner = await signIn('demo@nislope.app');
     const count = await db.expense.count({ where: { tripId } });
     const res = await ask(owner, 'Add 9 euros for coffee');
     const card = res.events.find((e) => e.type === 'suggestion');
@@ -262,7 +262,7 @@ describe.runIf(run)('Trip assistant', () => {
     });
     expect(await db.expense.count({ where: { tripId } })).toBe(count);
 
-    const viewer = await signIn('daniel@tripkit.app');
+    const viewer = await signIn('daniel@nislope.app');
     const denied = await viewer.post(`/api/trips/${tripId}/assistant/confirm`).send(card);
     expect(denied.status).toBe(400);
     expect(denied.body.error).toMatch(/role/i);
@@ -279,7 +279,7 @@ describe.runIf(run)('Trip assistant', () => {
   });
 
   it('makes uploaded confirmations searchable', async () => {
-    const owner = await signIn('demo@tripkit.app');
+    const owner = await signIn('demo@nislope.app');
     const eml = [
       'From: Invented Tours <hello@tours.example>',
       'Subject: Your tile workshop booking',
@@ -300,7 +300,7 @@ describe.runIf(run)('Trip assistant', () => {
   });
 
   it('stops at the daily limit', async () => {
-    const owner = await signIn('demo@tripkit.app');
+    const owner = await signIn('demo@nislope.app');
     const used =
       (await owner.get(`/api/trips/${tripId}/assistant`)).body.limit -
       (await owner.get(`/api/trips/${tripId}/assistant`)).body.remaining;

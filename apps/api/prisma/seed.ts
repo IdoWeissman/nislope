@@ -1,6 +1,6 @@
 /**
  * Seeds a demo account so portfolio visitors can explore without signing up.
- *   email: demo@tripkit.app   password: tripkit-demo
+ *   email: demo@nislope.app   password: nislope-demo
  */
 import { config } from 'dotenv';
 import { hashPassword } from '../src/auth/passwords.js';
@@ -13,20 +13,26 @@ const db = createDb(process.env.DATABASE_URL!);
 const DAY = 24 * 60 * 60 * 1000;
 
 async function main() {
-  const passwordHash = await hashPassword('tripkit-demo');
+  const passwordHash = await hashPassword('nislope-demo');
   const people = [
-    { email: 'demo@tripkit.app', name: 'Ido' },
-    { email: 'maya@tripkit.app', name: 'Maya' },
-    { email: 'noa@tripkit.app', name: 'Noa' },
-    { email: 'daniel@tripkit.app', name: 'Daniel' },
+    { email: 'demo@nislope.app', name: 'Ido' },
+    { email: 'maya@nislope.app', name: 'Maya' },
+    { email: 'noa@nislope.app', name: 'Noa' },
+    { email: 'daniel@nislope.app', name: 'Daniel' },
   ];
-  // The app was called Tripwise: move the old demo accounts to the new addresses (once), so their
-  // trips are reset below instead of being left behind.
+  // The app was called Tripwise, then Tripkit: move the old demo accounts to the new addresses
+  // (once), so their trips are reset below instead of being left behind.
   for (const p of people) {
-    const legacy = p.email.replace('@tripkit.app', '@tripwise.app');
-    const old = await db.user.findUnique({ where: { email: legacy } });
-    if (old && !(await db.user.findUnique({ where: { email: p.email } })))
-      await db.user.update({ where: { id: old.id }, data: { email: p.email } });
+    if (await db.user.findUnique({ where: { email: p.email } })) continue;
+    for (const domain of ['@tripkit.app', '@tripwise.app']) {
+      const old = await db.user.findUnique({
+        where: { email: p.email.replace('@nislope.app', domain) },
+      });
+      if (old) {
+        await db.user.update({ where: { id: old.id }, data: { email: p.email } });
+        break;
+      }
+    }
   }
   const [ido, maya, noa, daniel] = await Promise.all(
     people.map((p) =>
@@ -375,7 +381,7 @@ async function main() {
     ido,
   );
 
-  console.log('Seeded demo data. Sign in with demo@tripkit.app / tripkit-demo');
+  console.log('Seeded demo data. Sign in with demo@nislope.app / nislope-demo');
 }
 
 main()

@@ -5,7 +5,7 @@ services:
   - type: web
     # Must match the service's name in the Render dashboard: the Blueprint finds the service by it.
     # Rename both together (dashboard first), or a sync creates a second service.
-    name: tripkit
+    name: nislope
     runtime: node
     # Keep in sync with the dashboard: a Blueprint sync sets the instance type to this value.
     plan: starter
@@ -18,15 +18,15 @@ services:
     buildCommand: >-
       pnpm install --frozen-lockfile --prod=false &&
       pnpm generate &&
-      pnpm --filter @tripkit/web build &&
-      pnpm --filter @tripkit/api build
+      pnpm --filter @nislope/web build &&
+      pnpm --filter @nislope/api build
     # Generated code (Prisma client, GraphQL types) is gitignored and made by `pnpm generate`:
     # with Render's cached node_modules, pnpm 12 skips install scripts, so it can't rely on postinstall.
     # Migrations run on start.
     startCommand: >-
-      pnpm --filter @tripkit/api db:deploy &&
-      if [ "$SEED_DEMO" = "true" ]; then pnpm --filter @tripkit/api db:seed; fi &&
-      pnpm --filter @tripkit/api start
+      pnpm --filter @nislope/api db:deploy &&
+      if [ "$SEED_DEMO" = "true" ]; then pnpm --filter @nislope/api db:seed; fi &&
+      pnpm --filter @nislope/api start
     envVars:
       - key: NODE_VERSION
         value: '26'
@@ -54,7 +54,7 @@ services:
       # Without SMTP_URL, "Forgot password" answers that reset is unavailable.
       - key: SMTP_URL
         sync: false
-      - key: MAIL_FROM # e.g. Tripkit <you@gmail.com>
+      - key: MAIL_FROM # e.g. Nislope <you@gmail.com>
         sync: false
       # Optional: Claude reads uploaded bookings (emails, PDFs, photos). Leave empty to use the built-in readers only.
       - key: ANTHROPIC_API_KEY

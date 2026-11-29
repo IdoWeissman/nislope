@@ -33,8 +33,8 @@ apps/api/evals/importer/private/
 Run it rules-only and AI-first, and compare:
 
 ```bash
-pnpm --filter @tripkit/api eval:import --private          # rules only
-pnpm --filter @tripkit/api eval:import --private --ai     # AI first (needs ANTHROPIC_API_KEY)
+pnpm --filter @nislope/api eval:import --private          # rules only
+pnpm --filter @nislope/api eval:import --private --ai     # AI first (needs ANTHROPIC_API_KEY)
 ```
 
 The AI report also lists which fields were flagged **Check this** — a good importer flags the fields

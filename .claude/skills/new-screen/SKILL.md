@@ -1,6 +1,6 @@
 ---
 name: new-screen
-description: Build a new Tripkit screen or dialog end to end — API (if needed), route, data, every state, design-rules section, browser QA and review. Use when the user asks for a new page, screen, dialog or view in the web app.
+description: Build a new Nislope screen or dialog end to end — API (if needed), route, data, every state, design-rules section, browser QA and review. Use when the user asks for a new page, screen, dialog or view in the web app.
 argument-hint: <what the screen is for>
 ---
 
@@ -9,7 +9,7 @@ argument-hint: <what the screen is for>
 ## 1. Pin down the screen
 
 - Who uses it (owner / editor / viewer), what they need to see and do, and where it lives (route, nav entry, or a dialog opened from an existing screen). Ask the user only what you can't infer.
-- Read `docs/design-rules.md` §1 (global rules) and the section of the most similar existing screen. If a design exists (the Tripkit design canvas), match it; otherwise copy the patterns of the closest screen.
+- Read `docs/design-rules.md` §1 (global rules) and the section of the most similar existing screen. If a design exists (the Nislope design canvas), match it; otherwise copy the patterns of the closest screen.
 
 ## 2. API first (if the screen needs new data)
 

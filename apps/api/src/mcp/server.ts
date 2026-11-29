@@ -11,7 +11,7 @@ import { graphqlAs } from '../graphql/run.js';
 import type { Storage } from '../storage.js';
 import { registerTools } from './tools.js';
 
-const INSTRUCTIONS = `Tripkit is a group trip planner. Start with list_trips to find the trip, then read with get_trip, get_itinerary, list_bookings, get_booking, list_proposals and get_expenses.
+const INSTRUCTIONS = `Nislope is a group trip planner. Start with list_trips to find the trip, then read with get_trip, get_itinerary, list_bookings, get_booking, list_proposals and get_expenses.
 Times are local wall-clock times at the destination. Money is a decimal string in the trip's currency.
 Writes act as the signed-in user and respect their trip role (viewers can only read). Nothing can be deleted through this server.
 Before saving an imported confirmation (import_booking_text with save: true), show the user what was found.`;
@@ -46,16 +46,16 @@ export function mcpRouter(opts: {
     if (!viewerId) {
       res.setHeader(
         'WWW-Authenticate',
-        'Bearer realm="tripkit", error="invalid_token", error_description="Create a token in Tripkit under AI assistants"',
+        'Bearer realm="nislope", error="invalid_token", error_description="Create a token in Nislope under AI assistants"',
       );
-      rpcError(res, 401, 'Missing, invalid or revoked Tripkit access token.');
+      rpcError(res, 401, 'Missing, invalid or revoked Nislope access token.');
       return;
     }
 
     const gql = graphqlAs({ apollo, db, env, storage, viewerId, auth: 'token' });
 
     const server = new McpServer(
-      { name: 'tripkit', title: 'Tripkit', version: opts.version },
+      { name: 'nislope', title: 'Nislope', version: opts.version },
       { instructions: INSTRUCTIONS },
     );
     registerTools(server, gql, viewerId);
