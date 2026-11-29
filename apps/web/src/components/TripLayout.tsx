@@ -29,8 +29,8 @@ import { useToast } from './Toast';
 const SECTIONS = [
   {
     to: 'overview',
-    label: 'Today',
-    short: 'Today',
+    label: 'Overview',
+    short: 'Overview',
     icon: HomeIcon,
     mark: 'bg-signal',
     mobile: true,
@@ -113,7 +113,7 @@ export function TripLayout() {
   });
 
   // The browser tab names the screen and the trip, so screen readers (and a row of tabs) can tell
-  // them apart: "Today · Lisbon with the crew — Tripwise".
+  // them apart: "Overview · Lisbon with the crew — Tripwise".
   const { pathname } = useLocation();
   const tripName = data?.trip?.name;
   useEffect(() => {

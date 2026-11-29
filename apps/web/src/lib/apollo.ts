@@ -32,6 +32,17 @@ export const apolloClient = new ApolloClient({
     // Apollo Client 4 defaults this to true, which flips `loading` back on for every
     // background refetch (live events, refetchQueries) and makes screens flash their
     // skeletons. Refetches should update the UI silently — design rules §1.8.
-    watchQuery: { notifyOnNetworkStatusChange: false },
+    //
+    // cache-and-network: a screen shows what's cached at once and refreshes itself when it opens.
+    // Mutations only refetch the screen you're on ("active" queries), and live events skip your own
+    // changes, so a cache-first screen you come back to (the itinerary after adding a booking on
+    // Bookings) kept showing old data until a reload. After that first load it reads the cache, so
+    // cache updates don't trigger extra requests.
+    watchQuery: {
+      notifyOnNetworkStatusChange: false,
+      fetchPolicy: 'cache-and-network',
+      nextFetchPolicy: (_current, { reason, initialFetchPolicy }) =>
+        reason === 'variables-changed' ? initialFetchPolicy : 'cache-first',
+    },
   },
 });
