@@ -28,7 +28,7 @@ services:
       pnpm --filter @tripkit/api start
     envVars:
       - key: NODE_VERSION
-        value: '22'
+        value: '26'
       - key: NODE_ENV
         value: production
       # Paste these from .env.local when creating the Blueprint.
