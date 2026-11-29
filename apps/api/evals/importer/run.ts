@@ -1,12 +1,12 @@
 /**
  * Booking-importer evals: runs every case in cases.ts and scores the result field by field.
  *
- *   pnpm --filter @tripwise/api eval:import            # rules only (free, offline, deterministic)
- *   pnpm --filter @tripwise/api eval:import --check    # CI gate: fail if any case scores below baseline
- *   pnpm --filter @tripwise/api eval:import --update   # accept the current rules scores as the baseline
- *   pnpm --filter @tripwise/api eval:import --ai       # rules + Claude (needs ANTHROPIC_API_KEY)
- *   pnpm --filter @tripwise/api eval:import --case train-pdf --verbose
- *   pnpm --filter @tripwise/api eval:import --private --ai   # your real files (see private/README)
+ *   pnpm --filter @tripkit/api eval:import            # rules only (free, offline, deterministic)
+ *   pnpm --filter @tripkit/api eval:import --check    # CI gate: fail if any case scores below baseline
+ *   pnpm --filter @tripkit/api eval:import --update   # accept the current rules scores as the baseline
+ *   pnpm --filter @tripkit/api eval:import --ai       # rules + Claude (needs ANTHROPIC_API_KEY)
+ *   pnpm --filter @tripkit/api eval:import --case train-pdf --verbose
+ *   pnpm --filter @tripkit/api eval:import --private --ai   # your real files (see private/README)
  *
  * AI cost is shown when EVAL_PRICE_IN / EVAL_PRICE_OUT (USD per million tokens) are set — prices
  * change, so they aren't hard-coded. Writes evals/importer/report.md and, in GitHub Actions, the

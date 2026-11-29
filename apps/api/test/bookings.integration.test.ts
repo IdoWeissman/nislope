@@ -1,7 +1,7 @@
 /**
  * Bookings end to end: uploads → drafts → bookings → agenda / Up next / reminders / calendar.
  * Needs a migrated + seeded database and S3 (MinIO from docker-compose). Run with:
- *   pnpm db:seed && pnpm --filter @tripwise/api test:integration
+ *   pnpm db:seed && pnpm --filter @tripkit/api test:integration
  */
 import 'dotenv/config';
 import request from 'supertest';
@@ -37,7 +37,7 @@ describe.runIf(run)('Bookings API', () => {
   const signIn = async (email: string) => {
     const agent = request.agent(server.app);
     await gql(agent, 'mutation($i: SignInInput!) { signIn(input: $i) { user { id } } }', {
-      i: { email, password: 'tripwise-demo' },
+      i: { email, password: 'tripkit-demo' },
     });
     return agent;
   };
@@ -48,7 +48,7 @@ describe.runIf(run)('Bookings API', () => {
     const storage = createStorage(env);
     await storage.ensureReady();
     server = await createApp(env, db, storage);
-    owner = await signIn('demo@tripwise.app');
+    owner = await signIn('demo@tripkit.app');
     tripId = (await gql(owner, '{ trips { id name } }')).data.trips.find(
       (t: { name: string }) => t.name === 'Lisbon with the crew',
     ).id;
@@ -202,7 +202,7 @@ describe.runIf(run)('Bookings API', () => {
       .attach('file', Buffer.from('MZ\u0090\u0000binary'), 'evil.pdf');
     expect(exe.status).toBe(415);
 
-    const daniel = await signIn('daniel@tripwise.app'); // viewer
+    const daniel = await signIn('daniel@tripkit.app'); // viewer
     const denied = await daniel
       .post(`/api/trips/${tripId}/attachments`)
       .attach('file', makePdf(['x']), 'x.pdf');

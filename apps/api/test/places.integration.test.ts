@@ -1,6 +1,6 @@
 /**
  * Real places end to end against the seeded database, with Google Places replaced by a fake that
- * speaks its wire format. Run with:  pnpm db:seed && pnpm --filter @tripwise/api test:integration
+ * speaks its wire format. Run with:  pnpm db:seed && pnpm --filter @tripkit/api test:integration
  */
 import 'dotenv/config';
 import request from 'supertest';
@@ -76,7 +76,7 @@ describe.runIf(run)('Places', () => {
   const signIn = async (app: App, email: string) => {
     const agent = request.agent(app.app);
     await gql(agent, 'mutation($i: SignInInput!) { signIn(input: $i) { user { id } } }', {
-      i: { email, password: 'tripwise-demo' },
+      i: { email, password: 'tripkit-demo' },
     });
     return agent;
   };
@@ -112,7 +112,7 @@ describe.runIf(run)('Places', () => {
   });
 
   it('searches near the destination and reports what is configured', async () => {
-    const owner = await signIn(server, 'demo@tripwise.app');
+    const owner = await signIn(server, 'demo@tripkit.app');
     const res = await gql(
       owner,
       `query($t: ID!) { maps { placesEnabled mapEnabled browserKey mapId }
@@ -134,7 +134,7 @@ describe.runIf(run)('Places', () => {
   });
 
   it('attaches a place with coordinates from Google, and shows live details', async () => {
-    const owner = await signIn(server, 'demo@tripwise.app');
+    const owner = await signIn(server, 'demo@tripkit.app');
     const res = await gql(
       owner,
       `mutation($i: ProposeActivityInput!) { proposeActivity(input: $i) {
@@ -160,13 +160,13 @@ describe.runIf(run)('Places', () => {
   });
 
   it('opens only places the trip uses', async () => {
-    const owner = await signIn(server, 'demo@tripwise.app');
+    const owner = await signIn(server, 'demo@tripkit.app');
     const placeId = (await db.place.findUniqueOrThrow({ where: { googlePlaceId: MARKET } })).id;
     const q = 'query($t: ID!, $p: ID!) { place(tripId: $t, id: $p) { id details { name } } }';
     const ok = await gql(owner, q, { t: tripId, p: placeId });
     expect(ok.data.place.details.name).toBe('Test Market');
     const other = await db.trip.findFirst({
-      where: { id: { not: tripId }, members: { some: { user: { email: 'demo@tripwise.app' } } } },
+      where: { id: { not: tripId }, members: { some: { user: { email: 'demo@tripkit.app' } } } },
     });
     if (other) {
       const no = await gql(owner, q, { t: other.id, p: placeId });
@@ -175,7 +175,7 @@ describe.runIf(run)('Places', () => {
   });
 
   it('matches a stay to a place once', async () => {
-    const owner = await signIn(server, 'demo@tripwise.app');
+    const owner = await signIn(server, 'demo@tripkit.app');
     const q = `query($t: ID!) { trip(id: $t) { bookings { type place { googlePlaceId } } } }`;
     const first = await gql(owner, q, { t: tripId });
     const stay = first.data.trip.bookings.find((b: { type: string }) => b.type === 'STAY');
@@ -186,7 +186,7 @@ describe.runIf(run)('Places', () => {
   });
 
   it('places booked events with an address too, but never flights or trains', async () => {
-    const owner = await signIn(server, 'demo@tripwise.app');
+    const owner = await signIn(server, 'demo@tripkit.app');
     const q = `query($t: ID!) { trip(id: $t) { bookings { type title address location place { googlePlaceId } } } }`;
     const res = await gql(owner, q, { t: tripId });
     expect(res.errors).toBeUndefined();
@@ -207,14 +207,14 @@ describe.runIf(run)('Places', () => {
   });
 
   it('lets editors change places, not viewers', async () => {
-    const viewer = await signIn(server, 'daniel@tripwise.app');
+    const viewer = await signIn(server, 'daniel@tripkit.app');
     const denied = await gql(
       viewer,
       'mutation($a: ID!, $g: String) { setActivityPlace(activityId: $a, googlePlaceId: $g) { id } }',
       { a: created[0], g: null },
     );
     expect(denied.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
-    const owner = await signIn(server, 'demo@tripwise.app');
+    const owner = await signIn(server, 'demo@tripkit.app');
     const removed = await gql(
       owner,
       'mutation($a: ID!, $g: String) { setActivityPlace(activityId: $a, googlePlaceId: $g) { place { id } } }',
@@ -224,7 +224,7 @@ describe.runIf(run)('Places', () => {
   });
 
   it('keeps working without Google keys', async () => {
-    const owner = await signIn(bare, 'demo@tripwise.app');
+    const owner = await signIn(bare, 'demo@tripkit.app');
     const res = await gql(
       owner,
       `query($t: ID!) { maps { placesEnabled mapEnabled browserKey } placeSuggestions(tripId: $t, query: "market") { name } }`,

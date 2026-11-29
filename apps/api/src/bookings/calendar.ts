@@ -40,7 +40,7 @@ export function calendarRouter(env: Env, db: Db) {
     const cal = ical({
       name: trip.name,
       method: ICalCalendarMethod.PUBLISH,
-      prodId: '//Tripwise//Trip calendar//EN',
+      prodId: '//Tripkit//Trip calendar//EN',
       ttl: 60 * 60,
     });
     const tripLink = `${env.WEB_ORIGIN}/trips/${trip.id}`;
@@ -54,14 +54,14 @@ export function calendarRouter(env: Env, db: Db) {
             ...extra,
             ref,
             b.bookingUrl && `Manage: ${b.bookingUrl}`,
-            `Tripwise: ${tripLink}/bookings/${b.id}`,
+            `Tripkit: ${tripLink}/bookings/${b.id}`,
           ]
             .filter(Boolean)
             .join('\n');
         if (b.segments.length) {
           for (const s of b.segments) {
             cal.createEvent({
-              id: `${b.id}-${s.position}@tripwise`,
+              id: `${b.id}-${s.position}@tripkit`,
               start: s.departsAt,
               end: s.arrivesAt ?? new Date(s.departsAt.getTime() + 3_600_000),
               summary:
@@ -74,7 +74,7 @@ export function calendarRouter(env: Env, db: Db) {
           }
         } else if (b.startsAt) {
           cal.createEvent({
-            id: `${b.id}@tripwise`,
+            id: `${b.id}@tripkit`,
             start: b.startsAt,
             end: b.endsAt ?? new Date(b.startsAt.getTime() + 2 * 3_600_000),
             summary: b.type === 'STAY' ? `Stay · ${b.title}` : b.title,
@@ -94,7 +94,7 @@ export function calendarRouter(env: Env, db: Db) {
       if (a.startTime) {
         const start = localToInstant(`${date}T${a.startTime}`, trip.timeZone);
         cal.createEvent({
-          id: `${a.id}@tripwise`,
+          id: `${a.id}@tripkit`,
           start,
           end: new Date(start.getTime() + 3_600_000),
           summary,
@@ -103,7 +103,7 @@ export function calendarRouter(env: Env, db: Db) {
         });
       } else {
         cal.createEvent({
-          id: `${a.id}@tripwise`,
+          id: `${a.id}@tripkit`,
           start: new Date(`${date}T00:00:00Z`),
           allDay: true,
           summary,

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-11-12T00:00:00Z",
-  "title": "Design System: Tripwise",
+  "title": "Design System: Tripkit",
   "extensions": {
     "colorMeta": {
       "sign": { "role": "primary", "displayName": "Enamel Sign Blue", "canonical": "#0b2a6f", "tonalRamp": ["#06173d", "#0b2a6f", "#163c8c", "#2c56b0", "#5b7fcf", "#8fa7e0", "#b9c6e4", "#e3ecff"] },

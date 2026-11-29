@@ -1,6 +1,6 @@
 /**
  * The day planner end to end, with Google Places and Routes replaced by fakes that speak their
- * wire formats. Run with:  pnpm db:seed && pnpm --filter @tripwise/api test:integration
+ * wire formats. Run with:  pnpm db:seed && pnpm --filter @tripkit/api test:integration
  */
 import 'dotenv/config';
 import request from 'supertest';
@@ -101,7 +101,7 @@ describe.runIf(run)('Day planner', () => {
   const signIn = async (app: App, email: string) => {
     const agent = request.agent(app.app);
     await gql(agent, 'mutation($i: SignInInput!) { signIn(input: $i) { user { id } } }', {
-      i: { email, password: 'tripwise-demo' },
+      i: { email, password: 'tripkit-demo' },
     });
     return agent;
   };
@@ -133,7 +133,7 @@ describe.runIf(run)('Day planner', () => {
     clearPlanInfoCache();
     clearTravelCache();
 
-    const owner = await signIn(server, 'demo@tripwise.app');
+    const owner = await signIn(server, 'demo@tripkit.app');
     const trip = await gql(
       owner,
       'mutation($i: CreateTripInput!) { createTrip(input: $i) { id days { id date } } }',
@@ -179,7 +179,7 @@ describe.runIf(run)('Day planner', () => {
   });
 
   it('lays out the day with travel times and flags a museum closed on Mondays', async () => {
-    const owner = await signIn(server, 'demo@tripwise.app');
+    const owner = await signIn(server, 'demo@tripkit.app');
     const res = await gql(owner, PLAN, { t: tripId });
     expect(res.errors).toBeUndefined();
     expect(res.data.trip).toMatchObject({ pace: 'BALANCED', getAround: 'WALK_TRANSIT' });
@@ -216,7 +216,7 @@ describe.runIf(run)('Day planner', () => {
   });
 
   it('arranges the day by route, and only when it is better', async () => {
-    const owner = await signIn(server, 'demo@tripwise.app');
+    const owner = await signIn(server, 'demo@tripkit.app');
     const preview = await gql(
       owner,
       'query($t: ID!) { trip(id: $t) { days { id arrangement { better savedMinutes reason plan { stops { activity { title } start } } } } } }',
@@ -254,7 +254,7 @@ describe.runIf(run)('Day planner', () => {
   });
 
   it('sets timing and the trip pace, for editors only, with validation', async () => {
-    const owner = await signIn(server, 'demo@tripwise.app');
+    const owner = await signIn(server, 'demo@tripkit.app');
     const bad = await gql(
       owner,
       'mutation($a: ID!) { setActivityTiming(activityId: $a, startTime: "25:00", durationMinutes: 30) { id } }',
@@ -275,7 +275,7 @@ describe.runIf(run)('Day planner', () => {
     );
     expect(pace.data.updateTripPlanning).toEqual({ pace: 'RELAXED', getAround: 'DRIVE' });
 
-    const outsider = await signIn(server, 'daniel@tripwise.app');
+    const outsider = await signIn(server, 'daniel@tripkit.app');
     for (const q of [
       'mutation($t: ID!) { updateTripPlanning(tripId: $t, pace: PACKED, getAround: DRIVE) { pace } }',
     ]) {
@@ -289,7 +289,7 @@ describe.runIf(run)('Day planner', () => {
   });
 
   it('works without Google keys: estimated travel, no opening-hours checks', async () => {
-    const owner = await signIn(bare, 'demo@tripwise.app');
+    const owner = await signIn(bare, 'demo@tripkit.app');
     const res = await gql(owner, PLAN, { t: tripId });
     expect(res.errors).toBeUndefined();
     const plan = res.data.trip.days.find((d: { id: string }) => d.id === dayId).plan;

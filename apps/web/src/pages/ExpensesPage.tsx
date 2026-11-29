@@ -135,7 +135,7 @@ export function ExpensesPage() {
             <div className="px-5 pb-4">
               <EmptyState
                 title="No expenses yet"
-                body="Log the first one and Tripwise will keep track of who owes whom."
+                body="Log the first one and Tripkit will keep track of who owes whom."
               />
             </div>
           ) : (

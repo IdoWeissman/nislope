@@ -1,18 +1,18 @@
 services:
   db:
     image: pgvector/pgvector:pg17
-    container_name: tripwise-db
+    container_name: tripkit-db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: tripwise
-      POSTGRES_PASSWORD: tripwise
-      POSTGRES_DB: tripwise
+      POSTGRES_USER: tripkit
+      POSTGRES_PASSWORD: tripkit
+      POSTGRES_DB: tripkit
     ports:
       - '5432:5432'
     volumes:
-      - tripwise-db:/var/lib/postgresql/data
+      - tripkit-db:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U tripwise -d tripwise']
+      test: ['CMD-SHELL', 'pg_isready -U tripkit -d tripkit']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -22,27 +22,27 @@ services:
   # Any S3-compatible server works — only the S3_* settings in apps/api/.env matter.
   storage:
     image: cgr.dev/chainguard/minio:latest
-    container_name: tripwise-storage
+    container_name: tripkit-storage
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: tripwise
-      MINIO_ROOT_PASSWORD: tripwise-secret
+      MINIO_ROOT_USER: tripkit
+      MINIO_ROOT_PASSWORD: tripkit-secret
     ports:
       - '9000:9000'
       - '9001:9001'
     volumes:
-      - tripwise-storage:/data
+      - tripkit-storage:/data
 
   # Catches reminder emails locally. Inbox: http://localhost:8025
   mail:
     image: axllent/mailpit:latest
-    container_name: tripwise-mail
+    container_name: tripkit-mail
     restart: unless-stopped
     ports:
       - '1025:1025'
       - '8025:8025'
 
 volumes:
-  tripwise-db:
-  tripwise-storage:
+  tripkit-db:
+  tripkit-storage:

@@ -1,6 +1,6 @@
 /**
  * Seeds a demo account so portfolio visitors can explore without signing up.
- *   email: demo@tripwise.app   password: tripwise-demo
+ *   email: demo@tripkit.app   password: tripkit-demo
  */
 import { config } from 'dotenv';
 import { hashPassword } from '../src/auth/passwords.js';
@@ -13,16 +13,28 @@ const db = createDb(process.env.DATABASE_URL!);
 const DAY = 24 * 60 * 60 * 1000;
 
 async function main() {
-  const passwordHash = await hashPassword('tripwise-demo');
+  const passwordHash = await hashPassword('tripkit-demo');
   const people = [
-    { email: 'demo@tripwise.app', name: 'Ido' },
-    { email: 'maya@tripwise.app', name: 'Maya' },
-    { email: 'noa@tripwise.app', name: 'Noa' },
-    { email: 'daniel@tripwise.app', name: 'Daniel' },
+    { email: 'demo@tripkit.app', name: 'Ido' },
+    { email: 'maya@tripkit.app', name: 'Maya' },
+    { email: 'noa@tripkit.app', name: 'Noa' },
+    { email: 'daniel@tripkit.app', name: 'Daniel' },
   ];
+  // The app was called Tripwise: move the old demo accounts to the new addresses (once), so their
+  // trips are reset below instead of being left behind.
+  for (const p of people) {
+    const legacy = p.email.replace('@tripkit.app', '@tripwise.app');
+    const old = await db.user.findUnique({ where: { email: legacy } });
+    if (old && !(await db.user.findUnique({ where: { email: p.email } })))
+      await db.user.update({ where: { id: old.id }, data: { email: p.email } });
+  }
   const [ido, maya, noa, daniel] = await Promise.all(
     people.map((p) =>
-      db.user.upsert({ where: { email: p.email }, update: {}, create: { ...p, passwordHash } }),
+      db.user.upsert({
+        where: { email: p.email },
+        update: { passwordHash }, // the demo password changed with the name
+        create: { ...p, passwordHash },
+      }),
     ),
   );
   if (!ido || !maya || !noa || !daniel) throw new Error('Seed users missing');
@@ -363,7 +375,7 @@ async function main() {
     ido,
   );
 
-  console.log('Seeded demo data. Sign in with demo@tripwise.app / tripwise-demo');
+  console.log('Seeded demo data. Sign in with demo@tripkit.app / tripkit-demo');
 }
 
 main()

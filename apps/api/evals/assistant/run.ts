@@ -2,10 +2,10 @@
  * Retrieval evals for the trip assistant: builds an invented trip, indexes it, and checks that
  * each question finds the right booking, plan, expense or document.
  *
- *   pnpm --filter @tripwise/api eval:assistant           # keyword search (+ semantic and hybrid with VOYAGE_API_KEY)
- *   pnpm --filter @tripwise/api eval:assistant --check   # fail if keyword hit@5 drops below the baseline
- *   pnpm --filter @tripwise/api eval:assistant --update  # save the current scores as the baseline
- *   pnpm --filter @tripwise/api eval:assistant --verbose # show every question's top results
+ *   pnpm --filter @tripkit/api eval:assistant           # keyword search (+ semantic and hybrid with VOYAGE_API_KEY)
+ *   pnpm --filter @tripkit/api eval:assistant --check   # fail if keyword hit@5 drops below the baseline
+ *   pnpm --filter @tripkit/api eval:assistant --update  # save the current scores as the baseline
+ *   pnpm --filter @tripkit/api eval:assistant --verbose # show every question's top results
  *
  * Needs a migrated database (it creates and deletes its own trip). Writes evals/assistant/report.md.
  */

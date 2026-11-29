@@ -1,4 +1,4 @@
-# Tripwise GraphQL schema — the single source of truth.
+# Tripkit GraphQL schema — the single source of truth.
 # Server resolver types and client hooks are generated from this file (`pnpm codegen`).
 
 scalar DateTime

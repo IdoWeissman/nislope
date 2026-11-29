@@ -1,6 +1,6 @@
 /**
  * Bookings outside the trip's dates, and changing the dates. Run with:
- *   pnpm db:seed && pnpm --filter @tripwise/api test:integration
+ *   pnpm db:seed && pnpm --filter @tripkit/api test:integration
  */
 import 'dotenv/config';
 import request from 'supertest';
@@ -25,7 +25,7 @@ describe.runIf(run)('Trip dates', () => {
   const signIn = async (email: string) => {
     const agent = request.agent(server.app);
     await gql(agent, 'mutation($i: SignInInput!) { signIn(input: $i) { user { id } } }', {
-      i: { email, password: 'tripwise-demo' },
+      i: { email, password: 'tripkit-demo' },
     });
     return agent;
   };
@@ -39,7 +39,7 @@ describe.runIf(run)('Trip dates', () => {
     const env = loadEnv(base);
     db = createDb(env.DATABASE_URL);
     server = await createApp(env, db, new MemoryStorage(), { mailer: null });
-    const owner = await signIn('demo@tripwise.app');
+    const owner = await signIn('demo@tripkit.app');
     const trip = await gql(
       owner,
       'mutation($i: CreateTripInput!) { createTrip(input: $i) { id days { id date } } }',
@@ -100,7 +100,7 @@ describe.runIf(run)('Trip dates', () => {
   });
 
   it('reports a booking that falls outside the trip, and the dates that fit it', async () => {
-    const owner = await signIn('demo@tripwise.app');
+    const owner = await signIn('demo@tripkit.app');
     const res = await gql(owner, DAYS, { t: tripId });
     expect(res.errors).toBeUndefined();
     const t = res.data.trip;
@@ -111,7 +111,7 @@ describe.runIf(run)('Trip dates', () => {
   });
 
   it('extends the trip so the booking gets its day, keeping existing plans', async () => {
-    const owner = await signIn('demo@tripwise.app');
+    const owner = await signIn('demo@tripkit.app');
     const res = await gql(
       owner,
       'mutation($t: ID!) { updateTripDates(tripId: $t, startDate: "2027-11-20", endDate: "2027-11-24") { unplannedCount trip { id } } }',
@@ -135,7 +135,7 @@ describe.runIf(run)('Trip dates', () => {
   });
 
   it('shortening moves plans on removed days to Unplanned, never deletes them', async () => {
-    const owner = await signIn('demo@tripwise.app');
+    const owner = await signIn('demo@tripkit.app');
     const res = await gql(
       owner,
       'mutation($t: ID!) { updateTripDates(tripId: $t, startDate: "2027-11-20", endDate: "2027-11-22") { unplannedCount } }',
@@ -149,14 +149,14 @@ describe.runIf(run)('Trip dates', () => {
   });
 
   it('validates dates and needs an editor', async () => {
-    const owner = await signIn('demo@tripwise.app');
+    const owner = await signIn('demo@tripkit.app');
     const backwards = await gql(
       owner,
       'mutation($t: ID!) { updateTripDates(tripId: $t, startDate: "2027-11-24", endDate: "2027-11-20") { unplannedCount } }',
       { t: tripId },
     );
     expect(backwards.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT');
-    const outsider = await signIn('daniel@tripwise.app');
+    const outsider = await signIn('daniel@tripkit.app');
     const res = await gql(
       outsider,
       'mutation($t: ID!) { updateTripDates(tripId: $t, startDate: "2027-11-20", endDate: "2027-11-24") { unplannedCount } }',

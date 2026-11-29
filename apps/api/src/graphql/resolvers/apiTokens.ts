@@ -13,7 +13,7 @@ const Name = z
 /** Token management needs a real browser sign-in: an assistant can't mint or revoke tokens. */
 function requireSession(ctx: Context): string {
   const userId = requireViewer(ctx);
-  if (ctx.auth !== 'session') throw forbidden('Manage AI assistant tokens from the Tripwise app.');
+  if (ctx.auth !== 'session') throw forbidden('Manage AI assistant tokens from the Tripkit app.');
   return userId;
 }
 
