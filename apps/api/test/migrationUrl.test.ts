@@ -20,8 +20,8 @@ describe('migrationUrl', () => {
   });
 
   it('leaves non-Neon URLs alone', () => {
-    expect(migrationUrl({ DATABASE_URL: 'postgresql://t:t@localhost:5432/tripwise' })).toBe(
-      'postgresql://t:t@localhost:5432/tripwise',
+    expect(migrationUrl({ DATABASE_URL: 'postgresql://t:t@localhost:5432/tripkit' })).toBe(
+      'postgresql://t:t@localhost:5432/tripkit',
     );
   });
 });

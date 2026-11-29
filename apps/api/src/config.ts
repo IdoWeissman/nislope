@@ -17,8 +17,8 @@ const EnvSchema = z.object({
   S3_PUBLIC_ENDPOINT: z.string().url().optional(),
   S3_REGION: z.string().default('us-east-1'),
   S3_BUCKET: z.string().default('documents'),
-  S3_ACCESS_KEY_ID: z.string().default('tripwise'),
-  S3_SECRET_ACCESS_KEY: z.string().default('tripwise-secret'),
+  S3_ACCESS_KEY_ID: z.string().default('tripkit'),
+  S3_SECRET_ACCESS_KEY: z.string().default('tripkit-secret'),
   /** Use an in-memory store instead of S3 (tests only). */
   STORAGE_DRIVER: z.enum(['s3', 'memory']).default('s3'),
 

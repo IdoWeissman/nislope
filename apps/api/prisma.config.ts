@@ -16,7 +16,7 @@ export function migrationUrl(env: NodeJS.ProcessEnv): string {
   if (direct) return direct;
   const url = env.DATABASE_URL?.trim();
   // The fallback lets `prisma generate` run in CI without a database.
-  if (!url) return 'postgresql://tripwise:tripwise@localhost:5432/tripwise';
+  if (!url) return 'postgresql://tripkit:tripkit@localhost:5432/tripkit';
   try {
     const parsed = new URL(url);
     parsed.hostname = parsed.hostname.replace(/-pooler(?=\.)/, '');
