@@ -13,8 +13,9 @@ services:
     branch: main
     autoDeploy: true
     healthCheckPath: /health
+    # No `corepack enable`: Node 25+ doesn't bundle Corepack, and on Render it fails trying to
+    # replace the read-only /usr/bin/pnpm. Render's pnpm switches to the version in package.json.
     buildCommand: >-
-      corepack enable &&
       pnpm install --frozen-lockfile --prod=false &&
       pnpm generate &&
       pnpm --filter @tripkit/web build &&

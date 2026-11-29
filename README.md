@@ -44,7 +44,7 @@ docs/
 
 ## Getting started
 
-**Prerequisites:** Node.js 26+, pnpm 12 (`corepack enable`), Docker.
+**Prerequisites:** Node.js 26+, pnpm 12 (`npm install -g pnpm@12`; Node 25+ no longer ships Corepack), Docker.
 
 ```bash
 pnpm install                      # installs deps, generates Prisma client + GraphQL types
