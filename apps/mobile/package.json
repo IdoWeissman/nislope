@@ -4,9 +4,9 @@
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
-    "start": "expo start",
-    "android": "expo start --android",
-    "web": "expo start --web",
+    "start": "pnpm codegen && expo start",
+    "android": "pnpm codegen && expo start --android",
+    "web": "pnpm codegen && expo start --web",
     "codegen": "graphql-codegen --config codegen.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
