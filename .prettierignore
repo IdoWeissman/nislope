@@ -18,3 +18,4 @@ apps/api/prisma/migrations
 **/.impeccable
 apps/mobile/src/gql
 apps/mobile/.expo
+apps/mobile/expo-env.d.ts

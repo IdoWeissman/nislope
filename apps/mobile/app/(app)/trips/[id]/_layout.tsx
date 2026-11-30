@@ -18,7 +18,8 @@ import {
 } from '../../../../src/lib/trip';
 import { colors, font, space, TOUCH } from '../../../../src/theme/tokens';
 
-export const unstable_settings = { initialRouteName: 'overview' };
+// Back from any tab goes to the Overview first, then out of the trip.
+export const unstable_settings = { anchor: 'overview' };
 
 /**
  * The trip shell on phones (rules §1.4): a one-row sign header (back to trips, trip name and
@@ -152,7 +153,6 @@ export default function TripLayout() {
       <View style={styles.fill}>
         {header}
         <Tabs
-          backBehavior="history"
           screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}
           tabBar={(props) => <TabBar {...props} attention={attention} />}
         >

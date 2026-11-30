@@ -25,8 +25,7 @@ export function Skeleton({
   }, [pulse]);
   return (
     <Animated.View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
+      aria-hidden
       style={[{ backgroundColor: tone, borderRadius: radius.control, opacity: pulse }, style]}
     />
   );

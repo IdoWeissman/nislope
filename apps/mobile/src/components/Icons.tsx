@@ -3,7 +3,8 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 /**
  * The web app's stroke icons (apps/web/src/components/Icons.tsx), same 24px grid and paths, so a
- * section looks the same on both. Decorative: the control around an icon carries its label.
+ * section looks the same on both. Decorative: the control around an icon carries its label (an Svg is never focusable on its own;
+ * react-native-svg turns aria-hidden into props the browser rejects, so none is set).
  */
 type IconProps = { size?: number; color: string; strokeWidth?: number };
 
@@ -23,8 +24,6 @@ function Icon({
       strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
     >
       {children}
     </Svg>

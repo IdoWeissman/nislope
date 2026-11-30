@@ -55,7 +55,7 @@ function DayStrip({ start, end }: { start: string; end: string }) {
   const lived = Math.min(total, Math.max(0, -daysUntil(start) + 1));
   return (
     <View style={styles.strip}>
-      <View style={styles.ticks} accessibilityElementsHidden importantForAccessibility="no">
+      <View style={styles.ticks} aria-hidden>
         {Array.from({ length: Math.min(total, 21) }, (_, d) => (
           <View
             key={d}

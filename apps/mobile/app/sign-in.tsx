@@ -138,7 +138,7 @@ export default function SignInScreen() {
             disabled={loading}
             onPress={() => void submit({ email: email.trim(), password })}
           />
-          <View style={styles.divider} accessibilityElementsHidden>
+          <View style={styles.divider} aria-hidden>
             <View style={styles.rule} />
             <Text variant="meta" color={colors.inkMuted}>
               or
