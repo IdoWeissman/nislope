@@ -3,6 +3,7 @@ import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { AgendaRow, AgendaSkeleton } from '../../../../src/components/AgendaRow';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../src/components/States';
 import { Text } from '../../../../src/components/Text';
 import { graphql } from '../../../../src/gql';
@@ -517,14 +518,6 @@ function SignLink({ label, hint, onPress }: { label: string; hint: string; onPre
   );
 }
 
-const STATE_SR: Record<AgendaState, string> = {
-  done: 'Done, ',
-  now: 'Happening now, ',
-  next: 'Next, ',
-  ahead: '',
-  untimed: '',
-};
-
 function Timetable({
   heading,
   agenda,
@@ -566,12 +559,7 @@ function Timetable({
         {heading}
       </Text>
       {loading ? (
-        [0, 1, 2].map((i) => (
-          <View key={i} style={styles.row}>
-            <Skeleton style={{ width: 56, height: 22 }} />
-            <Skeleton style={{ flex: 1, height: 36 }} />
-          </View>
-        ))
+        <AgendaSkeleton />
       ) : error ? (
         <View style={{ padding: space.m }}>
           <ErrorBlock message="We couldn't load this day's plan." onRetry={onRetry} />
@@ -582,73 +570,14 @@ function Timetable({
         </View>
       ) : (
         <>
-          {agenda.map((a, i) => {
-            const state = states[i] ?? 'untimed';
-            const done = state === 'done';
-            const type = a.booking ? BOOKING_TYPES[a.booking.type] : null;
-            return (
-              <View
-                key={`${a.kind}-${a.booking?.id ?? a.activity?.id ?? i}`}
-                accessible
-                accessibilityLabel={`${STATE_SR[state]}${a.time ?? 'Any time'}, ${type ? type.label : 'Plan'}: ${a.title}`}
-                style={[styles.row, i > 0 && styles.hairline, state === 'now' && styles.nowRow]}
-              >
-                <Text
-                  variant="timetable"
-                  color={
-                    done ? colors.inkMuted : state === 'next' ? colors.accentStrong : colors.ink
-                  }
-                  style={[styles.time, done && styles.struck]}
-                >
-                  {a.time ?? '—'}
-                </Text>
-                <View style={{ flex: 1, gap: 4 }}>
-                  <View style={styles.chips}>
-                    <View
-                      style={[
-                        styles.chip,
-                        type ? styles.chipBooked : styles.chipPlan,
-                        done && { opacity: 0.6 },
-                      ]}
-                    >
-                      <Text
-                        variant="label"
-                        color={colors.accentStrong}
-                        style={{ letterSpacing: 0.4 }}
-                      >
-                        {type ? type.code : 'PLAN'}
-                      </Text>
-                    </View>
-                    {(state === 'now' || state === 'next') && (
-                      <View
-                        style={[styles.pill, state === 'now' ? styles.pillNow : styles.pillNext]}
-                      >
-                        <Text
-                          variant="label"
-                          color={state === 'now' ? colors.sign : colors.accentStrong}
-                          style={{ letterSpacing: 0 }}
-                        >
-                          {state === 'now' ? 'Now' : 'Next'}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                  <Text
-                    variant="strong"
-                    color={done ? colors.inkMuted : colors.ink}
-                    style={done && styles.struck}
-                  >
-                    {a.title}
-                  </Text>
-                  {a.subtitle ? (
-                    <Text variant="meta" color={colors.inkMuted}>
-                      {a.subtitle}
-                    </Text>
-                  ) : null}
-                </View>
-              </View>
-            );
-          })}
+          {agenda.map((a, i) => (
+            <AgendaRow
+              key={`${a.kind}-${a.booking?.id ?? a.activity?.id ?? i}`}
+              item={a}
+              state={states[i]}
+              first={i === 0}
+            />
+          ))}
           {dayDone && (
             <View
               style={[

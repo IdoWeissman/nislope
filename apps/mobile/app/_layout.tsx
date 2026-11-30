@@ -11,6 +11,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ToastProvider } from '../src/components/Toast';
 import { AuthProvider, useAuth } from '../src/lib/auth';
 import { colors } from '../src/theme/tokens';
 
@@ -48,8 +49,10 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <StatusBar style="light" />
-        <Routes />
+        <ToastProvider>
+          <StatusBar style="light" />
+          <Routes />
+        </ToastProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );

@@ -6,6 +6,7 @@ export {
   daysUntil,
   formatDateRange,
   formatDay,
+  formatDayShort,
   formatMoney,
   formatRelative,
   isPast,
