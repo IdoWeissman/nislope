@@ -18,7 +18,7 @@ import { TextField } from '../src/components/TextField';
 import { graphql } from '../src/gql';
 import { useAuth } from '../src/lib/auth';
 import { API_URL } from '../src/lib/config';
-import { debugDetail, messageFromError } from '../src/lib/errors';
+import { messageFromError } from '../src/lib/errors';
 import { colors, space, TOUCH } from '../src/theme/tokens';
 
 const CreateMobileSessionDocument = graphql(`
@@ -41,12 +41,7 @@ export default function SignInScreen() {
   const { signIn } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [errors, setErrors] = useState<{
-    email?: string;
-    password?: string;
-    form?: string;
-    debug?: string | null;
-  }>({});
+  const [errors, setErrors] = useState<{ email?: string; password?: string; form?: string }>({});
   const [create, { loading }] = useMutation(CreateMobileSessionDocument);
   const [demoBusy, setDemoBusy] = useState(false);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -70,7 +65,7 @@ export default function SignInScreen() {
       const token = res.data?.createMobileSession.token;
       if (token) await signIn(token);
     } catch (err) {
-      setErrors({ form: messageFromError(err), debug: debugDetail(err) });
+      setErrors({ form: messageFromError(err) });
     } finally {
       setDemoBusy(false);
     }
@@ -135,11 +130,6 @@ export default function SignInScreen() {
               <Text color={colors.attentionInk} variant="strong">
                 {errors.form}
               </Text>
-              {errors.debug ? (
-                <Text variant="meta" color={colors.inkSecondary} selectable>
-                  {errors.debug}
-                </Text>
-              ) : null}
             </View>
           )}
           <Button
