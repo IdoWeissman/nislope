@@ -8,6 +8,16 @@ import { createDb } from './db.js';
 const env = loadEnv();
 const db = createDb(env.DATABASE_URL);
 const storage = createStorage(env);
+// Prisma connects lazily, so a stopped database would otherwise only show up as a failed
+// sign-in. Say it at startup (the server still starts and recovers once Postgres is up).
+try {
+  await db.$queryRaw`SELECT 1`;
+} catch (err) {
+  console.warn(
+    'Database is not reachable — every request will fail until it is. Is Postgres running? (pnpm db:up)',
+    err instanceof Error ? (err.message.trim().split('\n').at(-1) ?? err.message) : err,
+  );
+}
 try {
   await storage.ensureReady();
 } catch (err) {
