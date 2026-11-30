@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import order from '../../../../api/test/fixtures/itinerary-order.fixture.json';
 import {
   bookingTimeOn,
   dayTimeline,
@@ -89,4 +90,26 @@ describe('a day in progress', () => {
     );
     expect(doneActivityIds(entries, entryStates(entries, false, '14:10')).size).toBe(0);
   });
+});
+
+// The same cases the API's itinerary module runs (docs/adr/0002): the two sort copies can't drift.
+
+describe('dayTimeline: shared itinerary order fixture', () => {
+  const DATE = '2027-05-14';
+  for (const c of order.cases) {
+    it(c.name, () => {
+      const bookings = c.items
+        .filter((i) => i.kind === 'booking')
+        .map((i) => ({ id: i.id, segments: [], startLocal: i.time ? `${DATE}T${i.time}` : null }));
+      const plans = c.items.filter((i) => i.kind === 'plan');
+      const timeOf = (id: string) => plans.find((p) => p.id === id)?.time ?? null;
+      const got = dayTimeline(
+        plans.map((p) => p.id),
+        timeOf,
+        bookings,
+        DATE,
+      ).map((e) => (e.kind === 'booking' ? e.booking.id : e.id));
+      expect(got).toEqual(c.expected);
+    });
+  }
 });

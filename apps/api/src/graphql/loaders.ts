@@ -8,6 +8,7 @@ import type {
   Trip,
   User,
 } from '../generated/prisma/client.js';
+import { composeItinerary, type Itinerary } from '../itinerary/index.js';
 import { computeBalances, decimalToCents, settleUp, type Transfer } from '../lib/money.js';
 import type { BookingModel, ExpenseModel } from './models.js';
 
@@ -23,7 +24,7 @@ export interface Ledger {
 
 /** Per-request DataLoaders — batch N+1 lookups into single queries. */
 export function createLoaders(db: Db, viewerId: string | null) {
-  return {
+  const loaders = {
     placeById: new DataLoader<string, Place | null>(async (ids) => {
       const rows = await db.place.findMany({ where: { id: { in: [...ids] } } });
       const byId = new Map(rows.map((p) => [p.id, p]));
@@ -135,6 +136,27 @@ export function createLoaders(db: Db, viewerId: string | null) {
             totalCents,
             paidCentsByUser,
           };
+        }),
+      ),
+    ),
+  };
+
+  return {
+    ...loaders,
+    /** Where every booking and plan sits on the trip's days, composed once per request. */
+    itineraryByTrip: new DataLoader<string, Itinerary | null>(async (tripIds) =>
+      Promise.all(
+        tripIds.map(async (tripId) => {
+          const [trip, days, bookings, plans] = await Promise.all([
+            loaders.tripById.load(tripId),
+            db.day.findMany({ where: { tripId } }),
+            loaders.bookingsByTrip.load(tripId),
+            db.activity.findMany({
+              where: { tripId, status: 'SCHEDULED', dayId: { not: null } },
+              orderBy: { position: 'asc' },
+            }),
+          ]);
+          return trip ? composeItinerary({ trip, days, bookings, plans }) : null;
         }),
       ),
     ),

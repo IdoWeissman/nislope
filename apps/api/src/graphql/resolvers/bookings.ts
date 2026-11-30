@@ -1,16 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import { GraphQLError } from 'graphql';
-import { matchBooking } from '../../bookings/match.js';
 import { aiConfig, parseText } from '../../bookings/parse/index.js';
 import { computeReminders, DEFAULT_PREFS, upcoming } from '../../bookings/reminders.js';
 import {
   BookingInputError,
   missingFields,
-  stayNight,
   timedParts,
   toBookingData,
 } from '../../bookings/service.js';
-import { dateKey, instantToLocal, localDate, localTime } from '../../lib/time.js';
+import type { Entry } from '../../itinerary/index.js';
+import { instantToLocal, localTime } from '../../lib/time.js';
 import type { Resolvers } from '../__generated__/resolvers-types.js';
 import type { Context } from '../context.js';
 import { badInput, forbidden, requireTripRole } from '../errors.js';
@@ -25,6 +24,47 @@ async function tripZone(ctx: Context, tripId: string) {
 }
 const zoneOf = async (ctx: Context, b: BookingModel) =>
   b.timeZone ?? (await tripZone(ctx, b.tripId));
+
+/** An itinerary entry as the agenda shows it: a plan paired with a booking rides on its row. */
+function agendaItem(e: Entry): AgendaItemModel {
+  if (e.kind === 'PLAN')
+    return {
+      kind: 'ACTIVITY',
+      time: e.time,
+      title: e.plan.title,
+      subtitle: e.plan.location,
+      booking: null,
+      activity: e.plan,
+    };
+  const b = e.booking;
+  const base = { kind: e.kind, time: e.time, booking: b, activity: e.plan };
+  if (e.kind !== 'BOOKING')
+    return {
+      ...base,
+      title: `${e.kind === 'CHECK_IN' ? 'Check in' : 'Check out'} · ${b.title}`,
+      subtitle: b.address ?? b.location,
+    };
+  const s = e.segment;
+  if (s) {
+    const route = [s.fromCode ?? s.fromName, s.toCode ?? s.toName].filter(Boolean).join(' → ');
+    const arrive = s.arrivesAt
+      ? ` · arrives ${localTime(s.arrivesAt, s.arriveTz ?? e.zone)} local`
+      : '';
+    return {
+      ...base,
+      title: `${b.type === 'FLIGHT' ? 'Flight' : 'Train'} ${route}`.trim(),
+      subtitle: `${s.number ?? b.provider ?? ''}${arrive}`.trim() || null,
+    };
+  }
+  return {
+    ...base,
+    title: b.title,
+    subtitle:
+      [b.location, b.confirmationCode && `ref. ${b.confirmationCode}`]
+        .filter(Boolean)
+        .join(' · ') || null,
+  };
+}
 
 async function loadBooking(ctx: Context, id: string) {
   const b = await ctx.db.booking.findUnique({
@@ -82,94 +122,9 @@ export const bookingResolvers: Resolvers = {
       return best;
     },
     agenda: async (t, { dayId }, ctx) => {
-      const day = await ctx.db.day.findUnique({ where: { id: dayId } });
-      if (!day || day.tripId !== t.id) throw notFound('Day');
-      const date = dateKey(day.date);
-      const items: AgendaItemModel[] = [];
-      for (const b of await ctx.loaders.bookingsByTrip.load(t.id)) {
-        if (b.status === 'CANCELLED') continue;
-        const tz = b.timeZone ?? t.timeZone;
-        if (b.type === 'STAY') {
-          if (b.startsAt && localDate(b.startsAt, tz) === date)
-            items.push({
-              kind: 'CHECK_IN',
-              time: localTime(b.startsAt, tz),
-              title: `Check in · ${b.title}`,
-              subtitle: b.address ?? b.location,
-              booking: b,
-              activity: null,
-            });
-          if (b.endsAt && localDate(b.endsAt, tz) === date)
-            items.push({
-              kind: 'CHECK_OUT',
-              time: localTime(b.endsAt, tz),
-              title: `Check out · ${b.title}`,
-              subtitle: b.address ?? b.location,
-              booking: b,
-              activity: null,
-            });
-          continue;
-        }
-        if (b.segments?.length) {
-          for (const s of b.segments) {
-            const dz = s.departTz ?? tz;
-            if (localDate(s.departsAt, dz) !== date) continue;
-            const route = [s.fromCode ?? s.fromName, s.toCode ?? s.toName]
-              .filter(Boolean)
-              .join(' → ');
-            const arrive = s.arrivesAt
-              ? ` · arrives ${localTime(s.arrivesAt, s.arriveTz ?? dz)} local`
-              : '';
-            items.push({
-              kind: 'BOOKING',
-              time: localTime(s.departsAt, dz),
-              title: `${b.type === 'FLIGHT' ? 'Flight' : 'Train'} ${route}`.trim(),
-              subtitle: `${s.number ?? b.provider ?? ''}${arrive}`.trim() || null,
-              booking: b,
-              activity: null,
-            });
-          }
-        } else if (b.startsAt && localDate(b.startsAt, tz) === date) {
-          items.push({
-            kind: 'BOOKING',
-            time: localTime(b.startsAt, tz),
-            title: b.title,
-            subtitle:
-              [b.location, b.confirmationCode && `ref. ${b.confirmationCode}`]
-                .filter(Boolean)
-                .join(' · ') || null,
-            booking: b,
-            activity: null,
-          });
-        }
-      }
-      const activities = await ctx.db.activity.findMany({
-        where: { dayId, status: 'SCHEDULED' },
-        orderBy: { position: 'asc' },
-      });
-      const bookings = await ctx.loaders.bookingsByTrip.load(t.id);
-      for (const a of activities) {
-        // A plan that stands for a booking is shown once: on the booking's row.
-        const booked = matchBooking(a, date, bookings, t.timeZone);
-        const row = booked && items.find((i) => i.booking?.id === booked.id && !i.activity);
-        if (row) {
-          row.activity = a;
-          continue;
-        }
-        items.push({
-          kind: 'ACTIVITY',
-          time: a.startTime,
-          title: a.title,
-          subtitle: a.location,
-          booking: null,
-          activity: a,
-        });
-      }
-      // By time; at the same time, fixed bookings come before flexible plans. Untimed plans last.
-      const rank = (i: AgendaItemModel) => (i.kind === 'ACTIVITY' ? 1 : 0);
-      return items.sort(
-        (x, y) => (x.time ?? '99:99').localeCompare(y.time ?? '99:99') || rank(x) - rank(y),
-      );
+      const day = (await ctx.loaders.itineraryByTrip.load(t.id))?.day(dayId);
+      if (!day) throw notFound('Day');
+      return day.entries.map(agendaItem);
     },
     reminders: async (t, { limit }, ctx) => {
       await requireTripRole(ctx, t.id);
@@ -202,22 +157,16 @@ export const bookingResolvers: Resolvers = {
   },
 
   Day: {
+    /** Non-stay bookings with an entry that day (stays show as the stay strip). */
     bookings: async (day, _a, ctx) => {
-      const tz = await tripZone(ctx, day.tripId);
-      const date = dateKey(day.date);
-      return (await ctx.loaders.bookingsByTrip.load(day.tripId)).filter((b) => {
-        if (b.type === 'STAY' || b.status === 'CANCELLED') return false;
-        return timedParts(b).some(
-          (p) => localDate(p.at, p.segment?.departTz ?? b.timeZone ?? tz) === date,
-        );
-      });
+      const entries = (await ctx.loaders.itineraryByTrip.load(day.tripId))?.day(day.id)?.entries;
+      const booked = (entries ?? []).flatMap((e) =>
+        e.kind === 'BOOKING' && e.booking.type !== 'STAY' ? [e.booking] : [],
+      );
+      return [...new Set(booked)];
     },
     stay: async (day, _a, ctx) =>
-      stayNight(
-        await ctx.loaders.bookingsByTrip.load(day.tripId),
-        dateKey(day.date),
-        await tripZone(ctx, day.tripId),
-      ),
+      (await ctx.loaders.itineraryByTrip.load(day.tripId))?.day(day.id)?.stay ?? null,
   },
 
   Booking: {
@@ -295,6 +244,7 @@ export const bookingResolvers: Resolvers = {
         return created;
       });
       ctx.loaders.bookingsByTrip.clear(tripId);
+      ctx.loaders.itineraryByTrip.clear(tripId);
       await publishTripEvent(tripId, 'BOOKING_CHANGED', { actorId: ctx.viewerId });
       return booking;
     },
@@ -313,6 +263,7 @@ export const bookingResolvers: Resolvers = {
         });
       });
       ctx.loaders.bookingsByTrip.clear(existing.tripId);
+      ctx.loaders.itineraryByTrip.clear(existing.tripId);
       await publishTripEvent(existing.tripId, 'BOOKING_CHANGED', { actorId: ctx.viewerId });
       return booking;
     },

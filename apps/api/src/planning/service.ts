@@ -1,5 +1,3 @@
-import { matchBooking } from '../bookings/match.js';
-import { stayNight } from '../bookings/service.js';
 import type { Env } from '../config.js';
 import type { Activity, Day, Place } from '../generated/prisma/client.js';
 import type { Context } from '../graphql/context.js';
@@ -68,17 +66,20 @@ export async function gatherDay(ctx: Context, day: Day): Promise<GatheredDay> {
   const trip = (await ctx.loaders.tripById.load(day.tripId))!;
   const tz = trip.timeZone;
   const date = day.date.toISOString().slice(0, 10);
-  const [rows, bookings] = await Promise.all([
+  const [rows, bookings, itinerary] = await Promise.all([
     ctx.db.activity.findMany({
       where: { dayId: day.id, status: 'SCHEDULED' },
       include: { place: true },
     }),
     ctx.loaders.bookingsByTrip.load(day.tripId),
+    ctx.loaders.itineraryByTrip.load(day.tripId),
   ]);
   const activities = boardOrder(rows);
+  const today = itinerary?.day(day.id);
+  const entries = today?.entries ?? [];
 
   // Where the group sleeps anchors the day.
-  const stay = stayNight(bookings, date, tz);
+  const stay = today?.stay ?? null;
   let stayPlace: Place | null = null;
   if (stay?.booking.placeId) stayPlace = await ctx.loaders.placeById.load(stay.booking.placeId);
   else if (stay && ctx.places)
@@ -108,42 +109,41 @@ export async function gatherDay(ctx: Context, day: Day): Promise<GatheredDay> {
 
   // Bookings: a plan that stands for a booking keeps its time; other timed bookings block time;
   // flights set when the day can start and must end.
-  const booked = new Set<string>();
-  const fixed = activities.map((a) => {
-    const b = matchBooking(a, date, bookings, tz);
-    if (b) booked.add(b.id);
-    return Boolean(b);
-  });
+  // Which day a booking is on comes from the itinerary; the arrival and "is this in the trip's
+  // zone" checks are the planner's own.
+  const booked = new Set(entries.flatMap((e) => (e.booking && e.plan ? [e.booking.id] : [])));
+  const fixed = activities.map((a) => Boolean(itinerary?.bookingOf(a.id)));
   const inTrip = (at: Date, zone: string | null) =>
     zone !== null && zoneOffsetMinutes(at, zone) === zoneOffsetMinutes(at, tz);
   let from: DayInput['from'] = null;
   let until: DayInput['until'] = null;
   const blocks: NonNullable<DayInput['blocks']> = [];
   for (const b of bookings) {
-    if (b.status === 'CANCELLED' || b.type === 'STAY' || booked.has(b.id)) continue;
-    if (b.type === 'FLIGHT') {
-      for (const s of b.segments ?? []) {
-        if (s.arrivesAt && localDate(s.arrivesAt, tz) === date && inTrip(s.arrivesAt, s.arriveTz)) {
-          const lands = toMinutes(localTime(s.arrivesAt, tz));
-          if (!from || lands + AFTER_LANDING > from.at)
-            from = { at: lands + AFTER_LANDING, reason: `the flight lands at ${hhmm(lands)}` };
-        }
-        if (localDate(s.departsAt, tz) === date && inTrip(s.departsAt, s.departTz)) {
-          const leaves = toMinutes(localTime(s.departsAt, tz));
-          if (!until || leaves - BEFORE_DEPARTURE < until.at)
-            until = {
-              at: leaves - BEFORE_DEPARTURE,
-              reason: `leave for the airport by ${hhmm(leaves - BEFORE_DEPARTURE)} (flight at ${hhmm(leaves)})`,
-            };
-        }
+    if (b.status === 'CANCELLED' || b.type !== 'FLIGHT' || booked.has(b.id)) continue;
+    for (const s of b.segments ?? []) {
+      if (s.arrivesAt && localDate(s.arrivesAt, tz) === date && inTrip(s.arrivesAt, s.arriveTz)) {
+        const lands = toMinutes(localTime(s.arrivesAt, tz));
+        if (!from || lands + AFTER_LANDING > from.at)
+          from = { at: lands + AFTER_LANDING, reason: `the flight lands at ${hhmm(lands)}` };
       }
+    }
+  }
+  for (const e of entries) {
+    if (e.kind !== 'BOOKING' || e.plan || !e.time || booked.has(e.booking.id)) continue;
+    const { booking: b, segment: s } = e;
+    const start = toMinutes(e.time);
+    if (b.type === 'FLIGHT') {
+      if (s && inTrip(s.departsAt, s.departTz) && (!until || start - BEFORE_DEPARTURE < until.at))
+        until = {
+          at: start - BEFORE_DEPARTURE,
+          reason: `leave for the airport by ${hhmm(start - BEFORE_DEPARTURE)} (flight at ${hhmm(start)})`,
+        };
       continue;
     }
-    if (!b.startsAt || localDate(b.startsAt, tz) !== date) continue;
-    const start = toMinutes(localTime(b.startsAt, tz));
+    const endsAt = s ? s.arrivesAt : b.endsAt;
     const end =
-      b.endsAt && localDate(b.endsAt, tz) === date
-        ? toMinutes(localTime(b.endsAt, tz))
+      endsAt && localDate(endsAt, e.zone) === today!.date
+        ? toMinutes(localTime(endsAt, e.zone))
         : start + BLOCK_MINUTES;
     blocks.push({ title: b.title, from: start, until: Math.max(end, start + 15) });
   }
