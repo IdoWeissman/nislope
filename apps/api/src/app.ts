@@ -12,7 +12,7 @@ import helmet from 'helmet';
 import { useServer } from 'graphql-ws/use/ws';
 import { WebSocketServer } from 'ws';
 import { createResetLimiter } from './auth/resetLimiter.js';
-import { resolveSession, sessionFromRequest } from './auth/session.js';
+import { resolveSession, sessionBearer, sessionFromRequest } from './auth/session.js';
 import { createSmtpMailer, type Mailer } from './mail/mailer.js';
 import { placesFromEnv } from './places/service.js';
 import { routesFromEnv } from './planning/service.js';
@@ -63,7 +63,11 @@ export async function createApp(
     {
       schema,
       context: async (ctx) => {
-        const token = readCookie(ctx.extra.request.headers.cookie, AUTH_COOKIE);
+        // The web sends its cookie; the mobile app sends its session token in connectionParams.
+        const fromApp = ctx.connectionParams?.authorization;
+        const token =
+          readCookie(ctx.extra.request.headers.cookie, AUTH_COOKIE) ??
+          sessionBearer(typeof fromApp === 'string' ? fromApp : undefined);
         return buildContext({
           ...services,
           viewerId: await resolveSession(token, env.JWT_SECRET, db),

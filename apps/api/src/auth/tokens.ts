@@ -2,6 +2,8 @@ import jwt from 'jsonwebtoken';
 
 export const AUTH_COOKIE = 'tw_session';
 const TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
+/** Phones stay signed in longer than a browser; a password change still ends them (resolveSession). */
+const MOBILE_TTL_SECONDS = 60 * 60 * 24 * 60; // 60 days
 
 interface TokenPayload {
   sub: string;
@@ -13,6 +15,16 @@ interface TokenPayload {
 export function signSession(userId: string, secret: string, now = Date.now()): string {
   return jwt.sign({ sub: userId, typ: 'session', iatMs: now } satisfies TokenPayload, secret, {
     expiresIn: TTL_SECONDS,
+  });
+}
+
+/**
+ * A session for the mobile app, sent as `Authorization: Bearer <token>` instead of a cookie. The same
+ * signed session as the web's (same checks in resolveSession), with a longer lifetime.
+ */
+export function signMobileSession(userId: string, secret: string, now = Date.now()): string {
+  return jwt.sign({ sub: userId, typ: 'session', iatMs: now } satisfies TokenPayload, secret, {
+    expiresIn: MOBILE_TTL_SECONDS,
   });
 }
 
