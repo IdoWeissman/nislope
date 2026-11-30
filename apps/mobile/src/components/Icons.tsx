@@ -76,3 +76,21 @@ export const EyeOffIcon = (p: IconProps) => (
     <Path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18" />
   </Icon>
 );
+
+export const CheckIcon = (p: IconProps) => (
+  <Icon strokeWidth={2.2} {...p}>
+    <Path d="M5 12l5 5 9-10" />
+  </Icon>
+);
+
+export const ChevronUpIcon = (p: IconProps) => (
+  <Icon strokeWidth={2.4} {...p}>
+    <Path d="M6 15l6-6 6 6" />
+  </Icon>
+);
+
+export const PlusIcon = (p: IconProps) => (
+  <Icon strokeWidth={2.2} {...p}>
+    <Path d="M12 5v14M5 12h14" />
+  </Icon>
+);

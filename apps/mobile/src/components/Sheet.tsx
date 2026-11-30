@@ -1,0 +1,180 @@
+import type { ReactNode } from 'react';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
+import { colors, radius, space, TOUCH } from '../theme/tokens';
+import { Text } from './Text';
+
+/**
+ * The phone dialog (rules §1.5 Dialog): a sheet from the bottom edge, as tall as its content
+ * (up to 90%), with its title and a 44px close button. Tapping outside or Back closes it.
+ */
+export function Sheet({
+  title,
+  onClose,
+  children,
+  footer,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  /** Sticks to the bottom, under the scrolling content (e.g. the Save button). */
+  footer?: ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <KeyboardAvoidingView
+        style={styles.backdrop}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          onPress={onClose}
+        />
+        <View
+          style={[
+            styles.sheet,
+            { paddingBottom: Math.max(insets.bottom, space.m), maxHeight: height * 0.9 },
+          ]}
+          accessibilityViewIsModal
+        >
+          <View style={styles.head}>
+            <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>
+              {title}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              onPress={onClose}
+              style={styles.close}
+            >
+              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M6 6l12 12M18 6 6 18"
+                  stroke={colors.ink}
+                  strokeWidth={2.2}
+                  strokeLinecap="round"
+                />
+              </Svg>
+            </Pressable>
+          </View>
+          <ScrollView
+            style={{ flexGrow: 0, flexShrink: 1 }}
+            contentContainerStyle={styles.body}
+            keyboardShouldPersistTaps="handled"
+          >
+            {children}
+          </ScrollView>
+          {footer ? <View style={styles.footer}>{footer}</View> : null}
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+/** A choice from a list (the phone's Select, rules §1.5): 48px rows, the chosen one bold with a check. */
+export function OptionSheet<T extends string>({
+  title,
+  value,
+  options,
+  onPick,
+  onClose,
+}: {
+  title: string;
+  value: T | null;
+  options: { value: T; label: string; detail?: string }[];
+  onPick: (value: T) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Sheet title={title} onClose={onClose}>
+      <View accessibilityRole="radiogroup" style={{ gap: 2 }}>
+        {options.map((o) => {
+          const on = o.value === value;
+          return (
+            <Pressable
+              key={o.value}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              onPress={() => {
+                onPick(o.value);
+                onClose();
+              }}
+              style={({ pressed }) => [
+                styles.option,
+                pressed && { backgroundColor: colors.surfaceMuted },
+              ]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text
+                  variant={on ? 'strong' : 'body'}
+                  color={on ? colors.accentStrong : colors.ink}
+                >
+                  {o.label}
+                </Text>
+                {o.detail ? (
+                  <Text variant="meta" color={colors.inkMuted}>
+                    {o.detail}
+                  </Text>
+                ) : null}
+              </View>
+              {on && (
+                <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                  <Path
+                    d="M5 12l5 5 9-10"
+                    stroke={colors.accentStrong}
+                    strokeWidth={2.4}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </Svg>
+              )}
+            </Pressable>
+          );
+        })}
+      </View>
+    </Sheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(17, 20, 24, 0.4)' },
+  sheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.card,
+    borderTopRightRadius: radius.card,
+  },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: space.m,
+    paddingRight: space.xs,
+    paddingTop: space.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  close: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
+  body: { padding: space.m, gap: space.m },
+  footer: { paddingHorizontal: space.m, paddingTop: space.s },
+  option: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s,
+    paddingHorizontal: space.s + 4,
+    borderRadius: radius.control,
+  },
+});
