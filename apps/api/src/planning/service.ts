@@ -142,7 +142,7 @@ export async function gatherDay(ctx: Context, day: Day): Promise<GatheredDay> {
     }
     const endsAt = s ? s.arrivesAt : b.endsAt;
     const end =
-      endsAt && localDate(endsAt, e.zone) === today!.date
+      endsAt && localDate(endsAt, e.zone) === date
         ? toMinutes(localTime(endsAt, e.zone))
         : start + BLOCK_MINUTES;
     blocks.push({ title: b.title, from: start, until: Math.max(end, start + 15) });

@@ -85,6 +85,7 @@ export const planningResolvers: Resolvers = {
         where: { id: activityId },
         data: parsed.data,
       });
+      ctx.loaders.itineraryByTrip.clear(updated.tripId);
       await publishTripEvent(updated.tripId, 'ACTIVITY_UPDATED', {
         activityId,
         actorId: ctx.viewerId,
@@ -110,6 +111,7 @@ export const planningResolvers: Resolvers = {
           }),
         ),
       );
+      ctx.loaders.itineraryByTrip.clear(day.tripId);
       await publishTripEvent(day.tripId, 'ACTIVITY_MOVED', { actorId: ctx.viewerId });
       return day;
     },

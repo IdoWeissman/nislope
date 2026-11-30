@@ -65,7 +65,7 @@ describe.runIf(run)('Itinerary', () => {
           name: 'Itinerary agreement trip',
           destination: 'Lisbon',
           startDate: '2027-06-01',
-          endDate: '2027-06-03',
+          endDate: '2027-06-04',
           timeZone: 'Europe/Lisbon',
         },
       },
@@ -103,6 +103,43 @@ describe.runIf(run)('Itinerary', () => {
     });
     await plan('dinnerPlan', 0, 'Dinner at Taberna da Rua', '19:30');
     await plan('nightWalk', 1, 'Night walk', '01:00');
+
+    // A train with three legs on the 4th: each leg blocks its own time, the last runs past midnight.
+    const trainLeg = (n: string, depart: string, arrive: string) => ({
+      number: n,
+      fromName: 'A',
+      toName: 'B',
+      departLocal: depart,
+      arriveLocal: arrive,
+      departTz: 'Europe/Lisbon',
+      arriveTz: 'Europe/Lisbon',
+    });
+    await book('train', {
+      type: 'TRANSPORT',
+      title: 'CP trains',
+      segments: [
+        trainLeg('IC 1', '2027-06-04T10:00', '2027-06-04T11:00'),
+        trainLeg('IC 2', '2027-06-04T15:00', '2027-06-04T16:30'),
+        trainLeg('IC 3', '2027-06-04T22:00', '2027-06-05T00:30'),
+      ],
+    });
+    await plan('coffee', 3, 'Coffee', '12:00');
+    await plan('museum', 3, 'Museum', '15:30');
+    await plan('nightCap', 3, 'Night cap', '22:30');
+  });
+
+  it('blocks each leg of a multi-leg train on its own, past midnight too', async () => {
+    const day = (
+      await gql(
+        'query($t: ID!) { trip(id: $t) { days { bookings { id } plan { issues { kind activityId } } } } }',
+        { t: tripId },
+      )
+    ).trip.days[3];
+    expect(day.bookings).toEqual([{ id: ids.train }]);
+    const clashes = day.plan.issues
+      .filter((i: { kind: string }) => i.kind === 'BOOKING_CLASH')
+      .map((i: { activityId: string }) => i.activityId);
+    expect(clashes.sort()).toEqual([ids.museum, ids.nightCap].sort());
   });
 
   afterAll(async () => {
@@ -121,7 +158,7 @@ describe.runIf(run)('Itinerary', () => {
       )
     ).trip;
     const agendas = await Promise.all(
-      days.map(
+      days.slice(0, 3).map(
         async (d) =>
           (
             await gql(
@@ -148,7 +185,7 @@ describe.runIf(run)('Itinerary', () => {
     ]);
 
     // A day's bookings are the agenda's booking rows.
-    trip.days.forEach((d: { bookings: { id: string }[] }, i: number) => {
+    trip.days.slice(0, 3).forEach((d: { bookings: { id: string }[] }, i: number) => {
       const fromAgenda = agendas[i]!.flatMap((r) =>
         r.kind === 'BOOKING' && r.booking ? [r.booking.id] : [],
       );

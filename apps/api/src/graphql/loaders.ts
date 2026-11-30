@@ -144,22 +144,30 @@ export function createLoaders(db: Db, viewerId: string | null) {
   return {
     ...loaders,
     /** Where every booking and plan sits on the trip's days, composed once per request. */
-    itineraryByTrip: new DataLoader<string, Itinerary | null>(async (tripIds) =>
-      Promise.all(
-        tripIds.map(async (tripId) => {
-          const [trip, days, bookings, plans] = await Promise.all([
-            loaders.tripById.load(tripId),
-            db.day.findMany({ where: { tripId } }),
-            loaders.bookingsByTrip.load(tripId),
-            db.activity.findMany({
-              where: { tripId, status: 'SCHEDULED', dayId: { not: null } },
-              orderBy: { position: 'asc' },
-            }),
-          ]);
-          return trip ? composeItinerary({ trip, days, bookings, plans }) : null;
+    itineraryByTrip: new DataLoader<string, Itinerary | null>(async (tripIds) => {
+      const ids = [...tripIds];
+      const [trips, days, bookings, plans] = await Promise.all([
+        loaders.tripById.loadMany(ids),
+        db.day.findMany({ where: { tripId: { in: ids } } }),
+        loaders.bookingsByTrip.loadMany(ids),
+        db.activity.findMany({
+          where: { tripId: { in: ids }, status: 'SCHEDULED', dayId: { not: null } },
+          orderBy: { position: 'asc' },
         }),
-      ),
-    ),
+      ]);
+      return ids.map((tripId, i) => {
+        const trip = trips[i];
+        const tripBookings = bookings[i];
+        if (!trip || trip instanceof Error) return null;
+        if (tripBookings instanceof Error) throw tripBookings;
+        return composeItinerary({
+          trip,
+          days: days.filter((d) => d.tripId === tripId),
+          bookings: tripBookings ?? [],
+          plans: plans.filter((p) => p.tripId === tripId),
+        });
+      });
+    }),
   };
 }
 

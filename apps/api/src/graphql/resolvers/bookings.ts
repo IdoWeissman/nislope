@@ -289,6 +289,8 @@ export const bookingResolvers: Resolvers = {
             .catch((err) => console.warn('Could not delete stored file', f.storageKey, err)),
         ),
       );
+      ctx.loaders.bookingsByTrip.clear(existing.tripId);
+      ctx.loaders.itineraryByTrip.clear(existing.tripId);
       await publishTripEvent(existing.tripId, 'BOOKING_CHANGED', { actorId: ctx.viewerId });
       return true;
     },
