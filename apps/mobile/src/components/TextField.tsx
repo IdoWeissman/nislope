@@ -1,9 +1,13 @@
 import { forwardRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { colors, font, radius, text, TOUCH } from '../theme/tokens';
+import { EyeIcon, EyeOffIcon } from './Icons';
 import { Text } from './Text';
 
-/** A labelled field (rules §1.6: every input has a visible label); `password` adds Show/Hide. */
+/**
+ * A labelled field (rules §1.6: every input has a visible label). `password` adds the eye button
+ * inside the right edge (§1.5 Password field): 44px, labelled, pressed state, never submits.
+ */
 export const TextField = forwardRef<
   ComponentRef<typeof TextInput>,
   TextInputProps & { label: string; error?: string | null; password?: boolean }
@@ -39,9 +43,11 @@ export const TextField = forwardRef<
             onPress={() => setShown((s) => !s)}
             style={styles.toggle}
           >
-            <Text variant="ui" color={colors.accentStrong} style={{ fontFamily: font.bold }}>
-              {shown ? 'Hide' : 'Show'}
-            </Text>
+            {shown ? (
+              <EyeOffIcon size={18} color={colors.inkMuted} />
+            ) : (
+              <EyeIcon size={18} color={colors.inkMuted} />
+            )}
           </Pressable>
         )}
       </View>
@@ -67,13 +73,13 @@ const styles = StyleSheet.create({
     fontSize: text.body,
     color: colors.ink,
   },
-  withButton: { paddingRight: 72 },
+  withButton: { paddingRight: 48 },
   toggle: {
     position: 'absolute',
     right: 0,
-    top: 2,
-    height: TOUCH,
-    minWidth: 64,
+    top: 0,
+    bottom: 0,
+    width: TOUCH,
     alignItems: 'center',
     justifyContent: 'center',
   },
