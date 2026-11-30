@@ -2,6 +2,34 @@
 
 A group trip planner: friends share one itinerary, vote on ideas, keep their bookings in one place and split costs.
 
+## Itinerary
+
+**Itinerary**:
+The trip's days, each with its entries in time order. One module composes it; the board, Overview, the day planner and the assistant all read the same itinerary.
+_Avoid_: Agenda, timeline, day arrangement (the GraphQL field `agenda` keeps its name for now)
+
+**Itinerary day**:
+One date of the trip and the entries on it.
+_Avoid_: Day plan (that is the planner's suggested route for a day)
+
+**Entry**:
+One thing on an itinerary day: a booking leg, a check-in, a check-out or a planned activity. A booking that a planned activity stands for is one entry, not two.
+_Avoid_: Item, row, stop
+
+**Stay night**:
+A night covered by a stay booking ("night 2 of 4"), or its check-out morning.
+
+**Booking day**:
+The local date a booking shows on, in the time zone where it happens: a leg's departure zone, else the booking's own zone, else the trip's. A flight or train shows once per leg, on the day that leg departs; arriving the next day does not make it an entry there.
+
+**Near miss**:
+A booking whose booking day falls at most 2 days before the trip starts or after it ends. Probably the trip's dates are wrong, so Nislope suggests changing them to fit.
+_Avoid_: Out of range
+
+**Outside the trip**:
+A booking whose booking day is more than 2 days from the trip's dates. It is listed apart from the itinerary, and the date-change suggestion ignores it.
+_Avoid_: Orphan booking
+
 ## Accounts
 
 **Account**:
