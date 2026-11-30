@@ -44,3 +44,9 @@ apps/api/evals/*/report*.md
 # Impeccable: binary downloaded per machine on first run
 **/skills/impeccable/scripts/bin/
 apps/api/evals/importer/private/
+
+# Expo (apps/mobile)
+.expo/
+apps/mobile/src/gql/
+apps/mobile/android/
+apps/mobile/ios/

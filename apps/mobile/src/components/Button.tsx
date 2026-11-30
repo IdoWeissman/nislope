@@ -1,0 +1,73 @@
+import { ActivityIndicator, Pressable, StyleSheet, type PressableProps } from 'react-native';
+import { colors, radius, space } from '../theme/tokens';
+import { Text } from './Text';
+
+type Variant = 'primary' | 'secondary' | 'onSign';
+
+/**
+ * Buttons (rules §1.5): primary = sign blue, white, 48px on phones; secondary = white with a
+ * 1.5px border; `onSign` = the white button that sits on a sign-blue panel.
+ */
+export function Button({
+  label,
+  variant = 'primary',
+  busy = false,
+  disabled,
+  style,
+  ...props
+}: Omit<PressableProps, 'children'> & { label: string; variant?: Variant; busy?: boolean }) {
+  const off = disabled || busy;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!off, busy }}
+      disabled={off}
+      {...props}
+      style={(state) => [
+        styles.base,
+        styles[variant],
+        state.pressed && pressed[variant],
+        off && variant === 'primary' && styles.primaryOff,
+        typeof style === 'function' ? style(state) : style,
+      ]}
+    >
+      {busy && (
+        <ActivityIndicator color={variant === 'primary' ? colors.surface : colors.accentDeep} />
+      )}
+      <Text
+        variant="strong"
+        color={
+          off && variant === 'primary'
+            ? colors.accentDeep
+            : variant === 'primary'
+              ? colors.surface
+              : colors.ink
+        }
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  base: {
+    minHeight: 48,
+    borderRadius: radius.control,
+    paddingHorizontal: space.l - 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.s,
+  },
+  primary: { backgroundColor: colors.sign },
+  primaryOff: { backgroundColor: colors.accentTintBorder },
+  secondary: { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.border },
+  onSign: { backgroundColor: colors.surface },
+});
+
+const pressed = StyleSheet.create({
+  primary: { backgroundColor: colors.signRaised },
+  secondary: { borderColor: colors.borderInput },
+  onSign: { backgroundColor: colors.surfaceMuted },
+});

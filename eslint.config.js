@@ -12,6 +12,9 @@ export default tseslint.config(
       'apps/api/src/generated/**',
       'apps/api/src/graphql/__generated__/**',
       'apps/web/src/gql/**',
+      'apps/mobile/src/gql/**',
+      'apps/mobile/.expo/**',
+      'apps/mobile/expo-env.d.ts',
       '**/qa-output/**',
       // vendored agent skills (bundled third-party scripts)
       '.agents/skills/**',
@@ -38,6 +41,16 @@ export default tseslint.config(
       ...reactHooks.configs.recommended.rules,
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
     },
+  },
+  {
+    // The phone app (Expo / React Native): hooks rules as on the web; no Fast Refresh plugin.
+    files: ['apps/mobile/**/*.{ts,tsx}'],
+    plugins: { 'react-hooks': reactHooks },
+    rules: reactHooks.configs.recommended.rules,
+  },
+  {
+    files: ['apps/mobile/*.{js,ts}'],
+    languageOptions: { globals: globals.node },
   },
   {
     files: ['**/*.test.{ts,tsx}'],

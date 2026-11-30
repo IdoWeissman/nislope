@@ -31,8 +31,8 @@ describe.runIf(run)('Mobile sessions', () => {
     'mutation($i: SignInInput!) { createMobileSession(input: $i) { token user { email } } }';
   const ME = '{ me { email } }';
   const signIn = async () =>
-    (await post(SIGN_IN, { i: { email: EMAIL, password: PASSWORD } })).body.data
-      .createMobileSession.token as string;
+    (await post(SIGN_IN, { i: { email: EMAIL, password: PASSWORD } })).body.data.createMobileSession
+      .token as string;
 
   beforeAll(async () => {
     const env = loadEnv({ ...process.env, NODE_ENV: 'test' });

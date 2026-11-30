@@ -23,6 +23,7 @@
 | Layer    | Tech                                                                              |
 | -------- | --------------------------------------------------------------------------------- |
 | Frontend | React 19, TypeScript, Vite, Apollo Client 4, React Router, Tailwind CSS 4         |
+| Mobile   | Expo SDK 58, React Native 0.88, Expo Router, Apollo Client 4, EAS Build           |
 | API      | Node.js 26, Express 5, Apollo Server 5, graphql-ws, DataLoader, Zod               |
 | Database | PostgreSQL 17, Prisma 7                                                           |
 | Tooling  | pnpm workspaces, GraphQL Code Generator, Vitest, ESLint, Prettier, GitHub Actions |
@@ -37,6 +38,8 @@ apps/
     src/graphql/     resolvers, DataLoaders, PubSub, auth guards
   web/            React SPA
     src/styles.css   ← design tokens
+  mobile/         Expo (React Native) app for Android, iOS later
+    src/theme/tokens.ts ← the same tokens, checked against styles.css
 docs/
   design-rules.md  UI rules every screen must follow
   decisions.md     architecture decision records
@@ -211,6 +214,17 @@ How it's built:
 - **Tested with a real MCP client**: `test/mcp.integration.test.ts` drives `/mcp` with the official SDK client
   (auth, tool list, reads, writes, viewer role, revocation).
 
+## Mobile app
+
+`apps/mobile` is the phone app (Expo + React Native), built against the same GraphQL API. It signs in with `createMobileSession`, keeps the session token in the phone's secure storage (Android Keystore) and sends it as `Authorization: Bearer` (in `connectionParams` for live updates). Screens follow the same design rules; its tokens are tested against `apps/web/src/styles.css`.
+
+```bash
+pnpm --filter @nislope/mobile start          # Expo dev server: scan the QR code with Expo Go
+EXPO_PUBLIC_API_URL=http://10.0.2.2:4000 pnpm --filter @nislope/mobile android   # emulator → local API
+```
+
+Without `EXPO_PUBLIC_API_URL` the app uses the production API. Store builds go through EAS (`apps/mobile/eas.json`): `preview` makes an installable APK, `production` an Android App Bundle for Google Play. See [`apps/mobile/README.md`](apps/mobile/README.md) for building and publishing.
+
 ## Deploy (Render + Neon, free tiers)
 
 The API serves the built web app, so the whole thing is **one Render web service** (same origin: cookies and WebSockets just work). Config lives in [`render.yaml`](render.yaml).
@@ -227,6 +241,7 @@ On every start the service runs migrations and (with `SEED_DEMO=true`) resets th
 | Command                                       | What it does                              |
 | --------------------------------------------- | ----------------------------------------- |
 | `pnpm dev`                                    | Run API and web in watch mode             |
+| `pnpm mobile`                                 | Expo dev server for the phone app         |
 | `pnpm codegen`                                | Regenerate types after editing the schema |
 | `pnpm lint`                                   | ESLint across the monorepo                |
 | `pnpm typecheck`                              | TypeScript in every package               |

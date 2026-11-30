@@ -1,0 +1,35 @@
+import type { ExpoConfig } from 'expo/config';
+
+/**
+ * The Nislope phone app. `EXPO_PUBLIC_API_URL` picks the server (defaults to production);
+ * during development point it at your machine, e.g. http://10.0.2.2:4000 from the Android emulator.
+ */
+const config: ExpoConfig = {
+  name: 'Nislope',
+  slug: 'nislope',
+  scheme: 'nislope',
+  version: '0.1.0',
+  orientation: 'portrait',
+  userInterfaceStyle: 'light',
+  backgroundColor: '#f2f4f8',
+  android: {
+    package: 'app.nislope',
+    versionCode: 1,
+    adaptiveIcon: { backgroundColor: '#0b2a6f' },
+  },
+  ios: { bundleIdentifier: 'app.nislope', supportsTablet: false },
+  web: { bundler: 'metro', output: 'single' },
+  plugins: [
+    'expo-router',
+    'expo-secure-store',
+    'expo-font',
+    ['expo-splash-screen', { backgroundColor: '#0b2a6f' }],
+  ],
+  experiments: { typedRoutes: true },
+  extra: {
+    // Filled in by `eas init` (links the project to your Expo account).
+    eas: { projectId: process.env.EAS_PROJECT_ID },
+  },
+};
+
+export default config;

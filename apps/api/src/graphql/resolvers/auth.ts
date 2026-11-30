@@ -2,7 +2,12 @@ import { z } from 'zod';
 import { isDemoAccount } from '../../auth/demo.js';
 import { resetLinkAccountId, signResetLink, verifyResetLink } from '../../auth/passwordReset.js';
 import { hashPassword, verifyPassword } from '../../auth/passwords.js';
-import { AUTH_COOKIE, sessionCookieOptions, signMobileSession, signSession } from '../../auth/tokens.js';
+import {
+  AUTH_COOKIE,
+  sessionCookieOptions,
+  signMobileSession,
+  signSession,
+} from '../../auth/tokens.js';
 import type { Context } from '../context.js';
 import { badInput, errorWithCode } from '../errors.js';
 import { safeNext } from '../../auth/redirect.js';
