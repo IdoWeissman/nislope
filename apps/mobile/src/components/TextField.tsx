@@ -1,4 +1,4 @@
-import { forwardRef, useState, type ComponentRef } from 'react';
+import { forwardRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { colors, font, radius, text, TOUCH } from '../theme/tokens';
 import { EyeIcon, EyeOffIcon } from './Icons';
@@ -7,17 +7,26 @@ import { Text } from './Text';
 /**
  * A labelled field (rules §1.6: every input has a visible label). `password` adds the eye button
  * inside the right edge (§1.5 Password field): 44px, labelled, pressed state, never submits.
+ * `aside` sits at the end of the label row (e.g. "Read from file" on an imported booking).
  */
 export const TextField = forwardRef<
   ComponentRef<typeof TextInput>,
-  TextInputProps & { label: string; error?: string | null; password?: boolean }
->(function TextField({ label, error, password, style, ...props }, ref) {
+  TextInputProps & {
+    label: string;
+    error?: string | null;
+    password?: boolean;
+    aside?: ReactNode;
+  }
+>(function TextField({ label, error, password, aside, style, ...props }, ref) {
   const [shown, setShown] = useState(false);
   return (
     <View style={styles.wrap}>
-      <Text variant="strong" nativeID={`${label}-label`}>
-        {label}
-      </Text>
+      <View style={styles.labelRow}>
+        <Text variant="strong" nativeID={`${label}-label`}>
+          {label}
+        </Text>
+        {aside}
+      </View>
       <View>
         <TextInput
           ref={ref}
@@ -62,6 +71,12 @@ export const TextField = forwardRef<
 
 const styles = StyleSheet.create({
   wrap: { gap: 6 },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   input: {
     height: 48,
     borderWidth: 1,

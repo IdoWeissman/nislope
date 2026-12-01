@@ -3,6 +3,7 @@
  * (rules §1.7). These helpers are plain TypeScript with no browser APIs.
  */
 export {
+  currencySymbol,
   daysUntil,
   formatDateRange,
   formatDay,

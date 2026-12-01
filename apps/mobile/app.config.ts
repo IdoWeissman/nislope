@@ -20,10 +20,16 @@ const config: ExpoConfig = {
   orientation: 'portrait',
   userInterfaceStyle: 'light',
   backgroundColor: '#f2f4f8',
+  // The logo's pin on its yellow plate over sign blue (assets drawn from Logo.tsx). versionCode
+  // is left to EAS: the production profile counts it up remotely.
+  icon: './assets/icon.png',
   android: {
     package: APP_ID,
-    versionCode: 1,
-    adaptiveIcon: { backgroundColor: '#0b2a6f' },
+    adaptiveIcon: {
+      foregroundImage: './assets/adaptive-icon.png',
+      monochromeImage: './assets/monochrome-icon.png',
+      backgroundColor: '#0b2a6f',
+    },
   },
   ios: { bundleIdentifier: APP_ID, supportsTablet: false },
   web: { bundler: 'metro', output: 'single' },
@@ -31,7 +37,29 @@ const config: ExpoConfig = {
     'expo-router',
     'expo-secure-store',
     'expo-font',
-    ['expo-splash-screen', { backgroundColor: '#0b2a6f' }],
+    [
+      'expo-splash-screen',
+      { backgroundColor: '#0b2a6f', image: './assets/splash-icon.png', imageWidth: 160 },
+    ],
+    // Booking import: photos of tickets and confirmations. No video, so no microphone.
+    [
+      'expo-image-picker',
+      {
+        cameraPermission: 'Nislope uses the camera to photograph tickets and confirmations.',
+        photosPermission: 'Nislope reads booking details from the photos and screenshots you pick.',
+        microphonePermission: false,
+      },
+    ],
+    // "Share to Nislope" from other apps (Gmail, Files, Photos): confirmations go to Add booking.
+    // Android only for now; iOS needs a share extension (milestone 6).
+    [
+      'expo-share-intent',
+      {
+        androidIntentFilters: ['text/*', 'image/*', 'application/pdf', 'message/rfc822'],
+        androidMultiIntentFilters: ['image/*', 'application/pdf'],
+        disableIOS: true,
+      },
+    ],
     // The Maps SDK for Android key, restricted to this app ID. Never committed: set it in
     // apps/mobile/.env.local for local builds and as an EAS environment variable for EAS builds
     // (the development key in development/preview only, the production key in production only).

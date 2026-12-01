@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, Ref } from 'react';
 
-type Variant = 'primary' | 'vote' | 'secondary' | 'ghost' | 'destructive';
+type Variant = 'primary' | 'vote' | 'secondary' | 'ghost' | 'destructive' | 'danger';
 
 /** Primary keeps readable text when disabled (accent-deep on accent-tint-border, ~9:1) instead of fading. */
 const VARIANTS: Record<Variant, string> = {
@@ -12,6 +12,9 @@ const VARIANTS: Record<Variant, string> = {
     'border-[1.5px] border-border bg-surface text-ink hover:border-border-input hover:bg-bg disabled:text-ink-muted disabled:hover:bg-surface',
   ghost: 'bg-transparent text-ink-secondary hover:bg-surface-muted disabled:text-ink-muted',
   destructive: 'bg-transparent text-negative-ink hover:bg-attention disabled:opacity-60',
+  /** The solid button that confirms a deletion (rules §1.5). */
+  danger:
+    'bg-negative-ink text-white hover:bg-negative disabled:bg-attention disabled:text-attention-ink',
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

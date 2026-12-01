@@ -4,6 +4,7 @@ import { apiTokenResolvers } from './apiTokens.js';
 import { placeResolvers } from './places.js';
 import { planningResolvers } from './planning.js';
 import { activityResolvers } from './activities.js';
+import { accountResolvers } from './account.js';
 import { authResolvers } from './auth.js';
 import { bookingResolvers } from './bookings.js';
 import { expenseResolvers } from './expenses.js';
@@ -12,6 +13,7 @@ import { tripResolvers } from './trips.js';
 
 const parts: Resolvers[] = [
   authResolvers,
+  accountResolvers,
   tripResolvers,
   activityResolvers,
   expenseResolvers,

@@ -19,11 +19,7 @@ export function ConfirmDialog({ title, body, confirmLabel, busy, onConfirm, onCl
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button
-          className="bg-negative-ink text-white hover:bg-negative"
-          onClick={onConfirm}
-          disabled={busy}
-        >
+        <Button variant="danger" onClick={onConfirm} disabled={busy}>
           {confirmLabel}
         </Button>
       </div>

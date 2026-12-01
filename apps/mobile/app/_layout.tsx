@@ -6,7 +6,8 @@ import {
   Archivo_800ExtraBold,
   useFonts,
 } from '@expo-google-fonts/archivo';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
+import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -31,6 +32,11 @@ function Routes() {
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);
+  // Something shared to Nislope from another app: choose a trip for it (after signing in).
+  const { hasShareIntent } = useShareIntentContext();
+  useEffect(() => {
+    if (ready && status === 'signedIn' && hasShareIntent) router.push('/share');
+  }, [ready, status, hasShareIntent]);
   if (!ready) return null;
 
   return (
@@ -47,13 +53,15 @@ function Routes() {
 
 export default function RootLayout() {
   return (
-    <SafeAreaProvider>
-      <AuthProvider>
-        <ToastProvider>
-          <StatusBar style="light" />
-          <Routes />
-        </ToastProvider>
-      </AuthProvider>
-    </SafeAreaProvider>
+    <ShareIntentProvider>
+      <SafeAreaProvider>
+        <AuthProvider>
+          <ToastProvider>
+            <StatusBar style="light" />
+            <Routes />
+          </ToastProvider>
+        </AuthProvider>
+      </SafeAreaProvider>
+    </ShareIntentProvider>
   );
 }

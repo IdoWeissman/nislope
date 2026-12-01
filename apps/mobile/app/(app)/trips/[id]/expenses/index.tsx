@@ -1,0 +1,433 @@
+import { useMutation, useQuery } from '@apollo/client/react';
+import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Avatar } from '../../../../../src/components/Avatar';
+import { Button } from '../../../../../src/components/Button';
+import { ChevronRightIcon, TrashIcon } from '../../../../../src/components/Icons';
+import { ConfirmSheet } from '../../../../../src/components/Sheet';
+import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../../src/components/States';
+import { Text } from '../../../../../src/components/Text';
+import { useToast } from '../../../../../src/components/Toast';
+import { graphql } from '../../../../../src/gql';
+import type { TripExpensesQuery } from '../../../../../src/gql/graphql';
+import { messageFromError } from '../../../../../src/lib/errors';
+import { settlementLine } from '../../../../../src/lib/expenses';
+import { formatMoney, toNumber } from '../../../../../src/lib/format';
+import { useTrip } from '../../../../../src/lib/trip';
+import { colors, font, radius, space, TOUCH } from '../../../../../src/theme/tokens';
+
+const TripExpensesDocument = graphql(`
+  query TripExpenses($id: ID!) {
+    trip(id: $id) {
+      id
+      currency
+      expenseSummary {
+        total
+        viewerPaid
+        viewerBalance
+        expenseCount
+      }
+      expenses {
+        id
+        description
+        category
+        amount
+        spentAt
+        viewerShare
+        isSettlement
+        paidBy {
+          id
+          name
+        }
+      }
+      balances {
+        amount
+        user {
+          id
+          name
+        }
+      }
+      settlements {
+        amount
+        from {
+          id
+          name
+        }
+        to {
+          id
+          name
+        }
+      }
+    }
+  }
+`);
+
+const RecordExpenseDocument = graphql(`
+  mutation RecordExpense($input: AddExpenseInput!) {
+    addExpense(input: $input) {
+      id
+    }
+  }
+`);
+
+const RemoveExpenseDocument = graphql(`
+  mutation RemoveExpense($id: ID!) {
+    deleteExpense(id: $id)
+  }
+`);
+
+type Trip = NonNullable<TripExpensesQuery['trip']>;
+type Expense = Trip['expenses'][number];
+type Settlement = Trip['settlements'][number];
+
+const DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+/**
+ * Expenses on the phone (rules §2 · 05 and M1–M4 · Expenses): your balance first, then Settle up
+ * (the fewest payments), Balances, and the expenses, newest first. Amounts are decimal strings
+ * from the API, formatted, never added up here.
+ */
+export default function ExpensesScreen() {
+  const { trip, viewerId, canEdit, isOwner } = useTrip();
+  const toast = useToast();
+  const { data, loading, error, refetch } = useQuery(TripExpensesDocument, {
+    variables: { id: trip.id },
+  });
+  const [record, { loading: recording }] = useMutation(RecordExpenseDocument);
+  const [remove, { loading: removing }] = useMutation(RemoveExpenseDocument);
+  const [deleting, setDeleting] = useState<Expense | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const indexOf = useMemo(
+    () => new Map(trip.members.map((m, i) => [m.user.id, i])),
+    [trip.members],
+  );
+  const avatar = (u: { id: string; name: string }, size = 32) => (
+    <Avatar name={u.name} index={indexOf.get(u.id) ?? 0} size={size} />
+  );
+  const money = (decimal: string, signed = false) =>
+    formatMoney(toNumber(decimal), trip.currency, signed);
+  const nameOf = (u: { id: string; name: string }) => (u.id === viewerId ? 'You' : u.name);
+  const add = () => router.push({ pathname: '/trips/[id]/expenses/add', params: { id: trip.id } });
+
+  const refresh = async () => {
+    setRefreshing(true);
+    await refetch().catch(() => undefined);
+    setRefreshing(false);
+  };
+
+  const markPaid = async (s: Settlement) => {
+    try {
+      await record({
+        variables: {
+          input: {
+            tripId: trip.id,
+            description: `${s.from.name} paid ${s.to.name}`,
+            category: 'Settlement',
+            amount: s.amount,
+            paidById: s.from.id,
+            splitMethod: 'EXACT',
+            splits: [{ userId: s.to.id, value: s.amount }],
+          },
+        },
+      });
+      await refetch();
+      toast(`Recorded: ${s.from.name} paid ${s.to.name} ${money(s.amount)}.`);
+    } catch (err) {
+      toast(messageFromError(err, "Couldn't record the payment. Please try again."), 'error');
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleting) return;
+    try {
+      await remove({ variables: { id: deleting.id } });
+      setDeleting(null);
+      await refetch();
+      toast('Expense deleted.');
+    } catch (err) {
+      toast(messageFromError(err, "Couldn't delete the expense. Please try again."), 'error');
+    }
+  };
+
+  const header = (
+    <View style={styles.headRow}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text variant="headline" accessibilityRole="header">
+          Expenses
+        </Text>
+        <Text variant="meta" color={colors.inkMuted}>
+          All amounts in {trip.currency} · split equally unless noted
+        </Text>
+      </View>
+      {canEdit && <Button label="+ Expense" accessibilityLabel="Add expense" onPress={add} />}
+    </View>
+  );
+
+  let body;
+  if (loading && !data) {
+    body = (
+      <>
+        <Skeleton style={{ height: 132, borderRadius: radius.card }} />
+        <Skeleton style={{ height: 160, borderRadius: radius.card }} />
+        <Skeleton style={{ height: 240, borderRadius: radius.card }} />
+      </>
+    );
+  } else if (error || !data?.trip) {
+    body = <ErrorBlock message="We couldn't load expenses." onRetry={() => void refetch()} />;
+  } else {
+    const t = data.trip;
+    const balance = toNumber(t.expenseSummary.viewerBalance);
+    const owe = balance < 0;
+    const maxAbs = Math.max(1, ...t.balances.map((b) => Math.abs(toNumber(b.amount))));
+    const canDelete = (e: Expense) => canEdit && (isOwner || e.paidBy.id === viewerId);
+
+    body = (
+      <>
+        <View
+          accessible
+          accessibilityLabel={`Your balance, ${money(t.expenseSummary.viewerBalance, true)}`}
+          style={[styles.balance, { backgroundColor: owe ? colors.negativeInk : colors.money }]}
+        >
+          <Text variant="ui" color={colors.surface} style={styles.bold}>
+            Your balance
+          </Text>
+          <Text variant="count" color={colors.surface}>
+            {money(t.expenseSummary.viewerBalance, true)}
+          </Text>
+          <Text variant="ui" color={colors.surface}>
+            {owe ? 'You owe the group' : balance > 0 ? 'The group owes you' : "You're all square"}
+          </Text>
+          <View style={styles.statRow}>
+            <Stat label="Trip total" value={money(t.expenseSummary.total)} />
+            <Stat label="You paid" value={money(t.expenseSummary.viewerPaid)} />
+          </View>
+        </View>
+
+        <View style={styles.card}>
+          <View style={{ gap: 2 }}>
+            <Text variant="title" accessibilityRole="header">
+              Settle up
+            </Text>
+            <Text variant="meta" color={colors.inkMuted}>
+              {t.settlements.length === 0
+                ? 'Everyone is square.'
+                : `${t.settlements.length} ${t.settlements.length === 1 ? 'payment clears' : 'payments clear'} every balance.`}
+            </Text>
+          </View>
+          {t.settlements.map((s) => {
+            const mine = s.from.id === viewerId || s.to.id === viewerId;
+            return (
+              <View
+                key={`${s.from.id}-${s.to.id}`}
+                style={[styles.settle, { backgroundColor: mine ? colors.moneyTint : colors.bg }]}
+              >
+                <View style={styles.settleRow}>
+                  <View style={styles.pair} accessibilityElementsHidden>
+                    {avatar(s.from, 28)}
+                    <ChevronRightIcon size={14} color={colors.inkMuted} />
+                    {avatar(s.to, 28)}
+                  </View>
+                  <Text variant="ui" style={{ flex: 1 }}>
+                    {settlementLine(s, viewerId)}
+                  </Text>
+                  <Text variant="strong">{money(s.amount)}</Text>
+                </View>
+                {canEdit && (mine || isOwner) && (
+                  <Button
+                    variant="secondary"
+                    label={`Mark ${money(s.amount)} paid`}
+                    disabled={recording}
+                    onPress={() => void markPaid(s)}
+                    style={{ alignSelf: 'flex-end', minHeight: TOUCH }}
+                  />
+                )}
+              </View>
+            );
+          })}
+        </View>
+
+        {t.balances.length > 0 && (
+          <View style={styles.card}>
+            <Text variant="title" accessibilityRole="header">
+              Balances
+            </Text>
+            {t.balances.map((b) => {
+              const v = toNumber(b.amount);
+              const w = `${Math.round((Math.abs(v) / maxAbs) * 100)}%` as const;
+              return (
+                <View
+                  key={b.user.id}
+                  style={styles.balanceRow}
+                  accessible
+                  accessibilityLabel={`${b.user.name}${b.user.id === viewerId ? ' (you)' : ''}, ${money(b.amount, true)}`}
+                >
+                  <Text variant="ui" numberOfLines={1} style={[styles.semibold, { width: 88 }]}>
+                    {b.user.id === viewerId ? `${b.user.name} (you)` : b.user.name}
+                  </Text>
+                  <View style={styles.bars}>
+                    <View style={[styles.half, styles.left]}>
+                      <View style={[styles.barNeg, { width: v < 0 ? w : '0%' }]} />
+                    </View>
+                    <View style={styles.half}>
+                      <View style={[styles.barPos, { width: v > 0 ? w : '0%' }]} />
+                    </View>
+                  </View>
+                  <Text
+                    variant="ui"
+                    color={v >= 0 ? colors.money : colors.negativeInk}
+                    style={[styles.bold, { width: 84, textAlign: 'right' }]}
+                  >
+                    {money(b.amount, true)}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        )}
+
+        <View style={[styles.card, { paddingHorizontal: 0, gap: 0 }]}>
+          <View style={styles.listHead}>
+            <Text variant="title" accessibilityRole="header">
+              Recent
+            </Text>
+            <Text variant="meta" color={colors.inkMuted}>
+              {t.expenseSummary.expenseCount} total
+            </Text>
+          </View>
+          {t.expenses.length === 0 ? (
+            <View style={{ padding: space.m }}>
+              <EmptyBlock
+                message="No expenses yet. Log the first one and Nislope keeps track of who owes whom."
+                action={canEdit ? { label: 'Add the first expense', onPress: add } : undefined}
+              />
+            </View>
+          ) : (
+            t.expenses.map((e) => (
+              <View key={e.id} style={styles.row}>
+                {avatar(e.paidBy)}
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <Text
+                    variant="ui"
+                    color={e.isSettlement ? colors.inkSecondary : colors.ink}
+                    style={styles.semibold}
+                  >
+                    {e.description}
+                  </Text>
+                  <Text variant="meta" color={colors.inkMuted}>
+                    {nameOf(e.paidBy)} paid · {DATE.format(new Date(e.spentAt))}
+                    {e.isSettlement ? '' : ` · ${e.category}`}
+                    {!e.isSettlement && toNumber(e.viewerShare)
+                      ? ` · your share ${money(e.viewerShare)}`
+                      : ''}
+                  </Text>
+                </View>
+                <Text variant="strong">{money(e.amount)}</Text>
+                {canDelete(e) && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete ${e.description}`}
+                    onPress={() => setDeleting(e)}
+                    style={styles.iconBtn}
+                  >
+                    <TrashIcon size={16} color={colors.inkMuted} />
+                  </Pressable>
+                )}
+              </View>
+            ))
+          )}
+        </View>
+      </>
+    );
+  }
+
+  return (
+    <View style={{ flex: 1 }}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
+      >
+        {header}
+        {body}
+      </ScrollView>
+      {deleting && (
+        <ConfirmSheet
+          title="Delete expense?"
+          body={`“${deleting.description}” (${money(deleting.amount)}) will be removed and balances recalculated.`}
+          confirmLabel="Delete"
+          busy={removing}
+          onConfirm={() => void confirmDelete()}
+          onClose={() => setDeleting(null)}
+        />
+      )}
+    </View>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ flex: 1 }}>
+      <Text variant="meta" color={colors.surface}>
+        {label}
+      </Text>
+      <Text variant="strong" color={colors.surface}>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: space.m, paddingTop: space.l, paddingBottom: space.xl, gap: space.m },
+  bold: { fontFamily: font.bold },
+  semibold: { fontFamily: font.semibold },
+  headRow: { flexDirection: 'row', alignItems: 'center', gap: space.m },
+  balance: { borderRadius: radius.card, padding: space.m + 4, gap: space.xs },
+  statRow: { flexDirection: 'row', gap: space.m, marginTop: space.s + 4 },
+  card: {
+    gap: space.m - 4,
+    padding: space.m,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  settle: { gap: space.s + 2, padding: space.m - 4, borderRadius: radius.card },
+  settleRow: { flexDirection: 'row', alignItems: 'center', gap: space.s + 2 },
+  pair: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  balanceRow: { flexDirection: 'row', alignItems: 'center', gap: space.s + 2, minHeight: 28 },
+  bars: { flex: 1, height: 10, flexDirection: 'row' },
+  half: { flex: 1, flexDirection: 'row' },
+  left: { justifyContent: 'flex-end', borderRightWidth: 1, borderRightColor: colors.borderInput },
+  barNeg: {
+    height: 10,
+    borderTopLeftRadius: 999,
+    borderBottomLeftRadius: 999,
+    backgroundColor: colors.negative,
+  },
+  barPos: {
+    height: 10,
+    borderTopRightRadius: 999,
+    borderBottomRightRadius: 999,
+    backgroundColor: colors.money,
+  },
+  listHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.m,
+    paddingBottom: space.s,
+  },
+  row: {
+    minHeight: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m - 4,
+    paddingLeft: space.m,
+    paddingRight: space.xs,
+    paddingVertical: space.s,
+    borderTopWidth: 1,
+    borderTopColor: colors.surfaceMuted,
+  },
+  iconBtn: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
+});
