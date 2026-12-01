@@ -1,3 +1,4 @@
+import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { API_URL } from './config';
 import { logRequestError } from './errors';
@@ -23,9 +24,11 @@ export interface PickedFile {
 export async function uploadBookingFile(tripId: string, f: PickedFile): Promise<UploadResult> {
   if (f.size && f.size > MAX_UPLOAD_BYTES) throw new Error('Files can be up to 15 MB.');
   const body = new FormData();
-  // The web preview hands over a File; on a phone React Native's FormData sends the file at uri.
+  // The web preview hands over a File. On a phone the file is read from its uri: Expo's fetch only
+  // sends Blob-like parts, so the old React Native `{ uri, name, type }` part fails there with
+  // "Unsupported FormDataPart implementation". expo-file-system's File is one (it has bytes()).
   if (Platform.OS === 'web' && f.file) body.append('file', f.file, f.name);
-  else body.append('file', { uri: f.uri, name: f.name, type: f.mimeType } as unknown as Blob);
+  else body.append('file', new File(f.uri) as unknown as Blob, f.name);
   const token = await loadToken();
   const what = `Upload ${f.name} (${f.mimeType}${f.size ? `, ${f.size} bytes` : ''}, ${f.uri.split(':')[0]}:)`;
   let res: Response;
