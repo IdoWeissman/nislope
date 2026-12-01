@@ -418,13 +418,35 @@ type InvitePreview {
   alreadyMember: Boolean!
 }
 
+enum BookingEntryKind {
+  BOOKING
+  CHECK_IN
+  CHECK_OUT
+}
+
+"A booking's place on one day of the itinerary."
+type BookingEntry {
+  kind: BookingEntryKind!
+  booking: Booking!
+  "The flight or train leg this entry is, if any."
+  segment: BookingSegment
+  "Local HH:mm in the zone it happens in (the leg's departure zone, else the booking's, else the trip's)."
+  time: String
+  "The scheduled plan that stands for this booking on the day, if one was paired with it."
+  plan: Activity
+}
+
 type Day {
   id: ID!
   date: Date!
   position: Int!
   activities: [Activity!]!
-  "Bookings that start this day (stays are reported via `stay`)."
-  bookings: [Booking!]!
+  """
+  Where bookings sit on this day, in itinerary order (docs/adr/0002): one entry per flight or
+  train leg on its departure day, one for any other booking's start, and a stay's check-in and
+  check-out.
+  """
+  bookingEntries: [BookingEntry!]!
   stay: StayNight
   "The day laid out in time with travel between stops, and anything that doesn't work."
   plan: DayPlan!

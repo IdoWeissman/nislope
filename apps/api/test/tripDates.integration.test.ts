@@ -32,7 +32,7 @@ describe.runIf(run)('Trip dates', () => {
   const DAYS = `query($t: ID!) { trip(id: $t) { startDate endDate
     outsideBookings { title } datesToFit { startDate endDate }
     unplannedActivities { title }
-    days { date position bookings { title } activities { title } } } }`;
+    days { date position bookingEntries { booking { title } } activities { title } } } }`;
 
   beforeAll(async () => {
     const base = { ...process.env, NODE_ENV: 'test', GOOGLE_PLACES_API_KEY: '' };
@@ -130,7 +130,7 @@ describe.runIf(run)('Trip dates', () => {
       ['2027-11-23', 3],
       ['2027-11-24', 4],
     ]);
-    expect(t.days[0].bookings).toEqual([{ title: 'Tel Aviv ⇄ Rome' }]);
+    expect(t.days[0].bookingEntries).toEqual([{ booking: { title: 'Tel Aviv ⇄ Rome' } }]);
     expect(t.days[4].activities).toEqual([{ title: 'Last dinner' }]);
   });
 

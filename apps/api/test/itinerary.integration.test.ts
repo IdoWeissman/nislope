@@ -131,11 +131,26 @@ describe.runIf(run)('Itinerary', () => {
   it('blocks each leg of a multi-leg train on its own, past midnight too', async () => {
     const day = (
       await gql(
-        'query($t: ID!) { trip(id: $t) { days { bookings { id } plan { issues { kind activityId } } } } }',
+        `query($t: ID!) { trip(id: $t) { days {
+          bookingEntries { kind time booking { id } segment { number } plan { id } }
+          plan { issues { kind activityId } } } } }`,
         { t: tripId },
       )
     ).trip.days[3];
-    expect(day.bookings).toEqual([{ id: ids.train }]);
+    // One entry per leg, at the leg's own time; the plans around them stand for nothing booked.
+    expect(day.bookingEntries).toEqual(
+      [
+        ['10:00', 'IC 1'],
+        ['15:00', 'IC 2'],
+        ['22:00', 'IC 3'],
+      ].map(([time, number]) => ({
+        kind: 'BOOKING',
+        time,
+        booking: { id: ids.train },
+        segment: { number },
+        plan: null,
+      })),
+    );
     const clashes = day.plan.issues
       .filter((i: { kind: string }) => i.kind === 'BOOKING_CLASH')
       .map((i: { activityId: string }) => i.activityId);
@@ -151,7 +166,7 @@ describe.runIf(run)('Itinerary', () => {
   it('places every booking on the same day for the agenda, the day and the planner', async () => {
     const trip = (
       await gql(
-        `query($t: ID!) { trip(id: $t) { days { id bookings { id }
+        `query($t: ID!) { trip(id: $t) { days { id bookingEntries { kind booking { id } plan { id } }
           activities { id booking { id } }
           plan { freeUntil issues { kind activityId } } } } }`,
         { t: tripId },
@@ -184,12 +199,15 @@ describe.runIf(run)('Itinerary', () => {
       ['09:00 BOOKING'],
     ]);
 
-    // A day's bookings are the agenda's booking rows.
-    trip.days.slice(0, 3).forEach((d: { bookings: { id: string }[] }, i: number) => {
+    // A day's booking entries are the agenda's booking rows, with the same plan on them.
+    type DayEntry = { kind: string; booking: { id: string }; plan: { id: string } | null };
+    trip.days.slice(0, 3).forEach((d: { bookingEntries: DayEntry[] }, i: number) => {
       const fromAgenda = agendas[i]!.flatMap((r) =>
-        r.kind === 'BOOKING' && r.booking ? [r.booking.id] : [],
+        r.kind === 'BOOKING' && r.booking ? [`${r.booking.id} ${r.activity?.id ?? '-'}`] : [],
       );
-      expect(d.bookings.map((b) => b.id)).toEqual(fromAgenda);
+      expect(d.bookingEntries.map((e) => `${e.booking.id} ${e.plan?.id ?? '-'}`)).toEqual(
+        fromAgenda,
+      );
     });
 
     // The dinner plan rides on the dinner booking, and says so itself.
