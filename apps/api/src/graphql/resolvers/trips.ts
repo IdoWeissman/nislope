@@ -103,6 +103,7 @@ export const tripResolvers: Resolvers = {
         await tx.trip.update({ where: { id: tripId }, data: { startDate, endDate } });
         return moved.count;
       });
+      ctx.loaders.itineraryByTrip.clear(tripId);
       await publishTripEvent(tripId, 'ACTIVITY_MOVED', { actorId: ctx.viewerId });
       return {
         trip: await ctx.db.trip.findUniqueOrThrow({ where: { id: tripId } }),
