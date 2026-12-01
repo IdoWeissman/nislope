@@ -20,10 +20,16 @@ const config: ExpoConfig = {
   orientation: 'portrait',
   userInterfaceStyle: 'light',
   backgroundColor: '#f2f4f8',
+  // The logo's pin on its yellow plate over sign blue (assets drawn from Logo.tsx). versionCode
+  // is left to EAS: the production profile counts it up remotely.
+  icon: './assets/icon.png',
   android: {
     package: APP_ID,
-    versionCode: 1,
-    adaptiveIcon: { backgroundColor: '#0b2a6f' },
+    adaptiveIcon: {
+      foregroundImage: './assets/adaptive-icon.png',
+      monochromeImage: './assets/monochrome-icon.png',
+      backgroundColor: '#0b2a6f',
+    },
   },
   ios: { bundleIdentifier: APP_ID, supportsTablet: false },
   web: { bundler: 'metro', output: 'single' },
@@ -31,7 +37,10 @@ const config: ExpoConfig = {
     'expo-router',
     'expo-secure-store',
     'expo-font',
-    ['expo-splash-screen', { backgroundColor: '#0b2a6f' }],
+    [
+      'expo-splash-screen',
+      { backgroundColor: '#0b2a6f', image: './assets/splash-icon.png', imageWidth: 160 },
+    ],
     // Booking import: photos of tickets and confirmations. No video, so no microphone.
     [
       'expo-image-picker',
