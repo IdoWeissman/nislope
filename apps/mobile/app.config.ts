@@ -7,6 +7,7 @@ import type { ExpoConfig } from 'expo/config';
 const config: ExpoConfig = {
   name: 'Nislope',
   slug: 'nislope',
+  owner: 'ido2809',
   scheme: 'nislope',
   version: '0.1.0',
   orientation: 'portrait',
@@ -31,8 +32,8 @@ const config: ExpoConfig = {
   ],
   experiments: { typedRoutes: true },
   extra: {
-    // Filled in by `eas init` (links the project to your Expo account).
-    eas: { projectId: process.env.EAS_PROJECT_ID },
+    // The EAS project @ido2809/nislope (from `eas init`); public, not a secret.
+    eas: { projectId: '293ab315-ad67-40bc-98dd-e8333378beb6' },
   },
 };
 
