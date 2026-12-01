@@ -4,7 +4,18 @@
  */
 export {
   BOOKING_TYPES,
+  FILTER_GROUPS,
+  SOURCE_LABEL,
   agendaStates,
+  bookingPrice,
+  bookingRows,
+  bookingWhen,
+  dayHeading,
+  fileExt,
+  fileSize,
+  groupRowsByDay,
+  localDayLong,
+  localDayTime,
   countdown,
   dayShift,
   daysFrom,
@@ -18,6 +29,7 @@ export {
   splitReminders,
   untilTime,
   type AgendaState,
+  type BookingRow,
 } from '../../../web/src/lib/bookings';
 
 /** Pins at the same spot fan out on a small circle, as on the web map. */
