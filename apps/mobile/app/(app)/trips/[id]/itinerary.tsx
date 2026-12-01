@@ -3,16 +3,19 @@ import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { AgendaRow, AgendaSkeleton } from '../../../../src/components/AgendaRow';
 import { Button } from '../../../../src/components/Button';
+import { Segmented } from '../../../../src/components/Segmented';
 import { OptionSheet, Sheet } from '../../../../src/components/Sheet';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../src/components/States';
 import { Text } from '../../../../src/components/Text';
 import { TextField } from '../../../../src/components/TextField';
 import { useToast } from '../../../../src/components/Toast';
+import { TripMap } from '../../../../src/components/TripMap';
 import { TripRibbon, type RibbonDay } from '../../../../src/components/TripRibbon';
 import { graphql } from '../../../../src/gql';
 import type { ItineraryDaysQuery } from '../../../../src/gql/graphql';
 import { messageFromError } from '../../../../src/lib/errors';
 import { formatDay, nowHHMM, todayIn } from '../../../../src/lib/format';
+import { mapStops } from '../../../../src/lib/mapStops';
 import { agendaStates, localTime } from '../../../../src/lib/shared';
 import { useTrip } from '../../../../src/lib/trip';
 import { useNow } from '../../../../src/lib/useNow';
@@ -28,6 +31,15 @@ const ItineraryDaysDocument = graphql(`
         position
         activities {
           ...MobilePlan
+        }
+        stay {
+          booking {
+            id
+            title
+            place {
+              ...MobilePlace
+            }
+          }
         }
         bookings {
           id
@@ -50,9 +62,22 @@ const ItineraryDaysDocument = graphql(`
     title
     location
     startTime
+    place {
+      ...MobilePlace
+    }
     booking {
       id
+      place {
+        ...MobilePlace
+      }
     }
+  }
+
+  fragment MobilePlace on Place {
+    id
+    googlePlaceId
+    lat
+    lng
   }
 `);
 
@@ -69,9 +94,21 @@ const ItineraryAgendaDocument = graphql(`
         booking {
           id
           type
+          place {
+            ...MobilePlace
+          }
         }
         activity {
           id
+          place {
+            ...MobilePlace
+          }
+          booking {
+            id
+            place {
+              ...MobilePlace
+            }
+          }
         }
       }
     }
@@ -135,6 +172,7 @@ export default function ItineraryScreen() {
   const [moving, setMoving] = useState<Plan | null>(null);
   const [adding, setAdding] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [view, setView] = useState<'day' | 'map'>('day');
 
   const ribbon: RibbonDay[] = useMemo(
     () =>
@@ -184,7 +222,7 @@ export default function ItineraryScreen() {
     setRefreshing(false);
   };
 
-  const agenda = agendaQuery.data?.trip?.agenda ?? [];
+  const agenda = useMemo(() => agendaQuery.data?.trip?.agenda ?? [], [agendaQuery.data]);
   const dayDate = day?.date.slice(0, 10);
   const states = agendaStates(
     agenda.map((a) => a.time),
@@ -195,6 +233,22 @@ export default function ItineraryScreen() {
         : '',
   );
   const planCount = days.reduce((n, d) => n + d.activities.length, 0);
+  const dayLabel = day ? `Day ${day.position + 1} · ${formatDay(day.date)}` : 'No days yet';
+
+  const onMap = useMemo(
+    () =>
+      mapStops({
+        dayLabel,
+        agenda,
+        // The day's stay, or the trip's first stay with a place: home base anchors the map.
+        stay:
+          (day?.stay?.booking.place ? day.stay.booking : null) ??
+          days.map((d) => d.stay?.booking).find((b) => b?.place) ??
+          null,
+        ideas: unplanned,
+      }),
+    [dayLabel, agenda, day, days, unplanned],
+  );
 
   const moveButton = (plan: Plan) =>
     canEdit ? (
@@ -240,65 +294,91 @@ export default function ItineraryScreen() {
           <ErrorBlock message="We couldn't load the itinerary." onRetry={() => void refetch()} />
         ) : (
           <>
+            <Segmented
+              label="Show the day as"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: 'day', label: 'Day' },
+                { value: 'map', label: 'Map' },
+              ]}
+            />
             <TripRibbon days={ribbon} selected={dayId} today={today} onPick={setPicked} />
-            <View style={styles.panel}>
-              <Text variant="title" accessibilityRole="header" style={styles.panelHead}>
-                {day ? `Day ${day.position + 1} · ${formatDay(day.date)}` : 'No days yet'}
-              </Text>
-              {agendaQuery.loading && !agendaQuery.data ? (
-                <AgendaSkeleton />
+            {view === 'map' ? (
+              agendaQuery.loading && !agendaQuery.data ? (
+                <Skeleton style={{ height: 320, borderRadius: radius.card }} />
               ) : agendaQuery.error && !agendaQuery.data ? (
-                <View style={{ padding: space.m }}>
-                  <ErrorBlock
-                    message="We couldn't load this day's plan."
-                    onRetry={() => void agendaQuery.refetch()}
-                  />
-                </View>
-              ) : agenda.length === 0 ? (
-                <View style={{ padding: space.m }}>
-                  <EmptyBlock
-                    message="Nothing planned for this day yet."
-                    action={
-                      canEdit ? { label: 'Add a plan', onPress: () => setAdding(true) } : undefined
-                    }
-                  />
-                </View>
+                <ErrorBlock
+                  message="We couldn't load this day's places."
+                  onRetry={() => void agendaQuery.refetch()}
+                />
               ) : (
-                agenda.map((a, i) => {
-                  // A booked plan reads as its booking's row, and still moves like any plan.
-                  const plan = a.activity ? plansById.get(a.activity.id) : undefined;
-                  return (
-                    <AgendaRow
-                      key={`${a.kind}-${a.booking?.id ?? a.activity?.id ?? i}`}
-                      item={a}
-                      state={states[i]}
-                      first={i === 0}
-                      action={plan ? moveButton(plan) : undefined}
-                    />
-                  );
-                })
-              )}
-            </View>
-
-            {unplanned.length > 0 && (
-              <View style={styles.panel}>
-                <View style={styles.panelHead}>
-                  <Text variant="title" accessibilityRole="header">
-                    Unplanned · {unplanned.length}
+                <TripMap key={dayId} {...onMap} />
+              )
+            ) : (
+              <>
+                <View style={styles.panel}>
+                  <Text variant="title" accessibilityRole="header" style={styles.panelHead}>
+                    {dayLabel}
                   </Text>
-                  <Text variant="meta" color={colors.inkMuted}>
-                    Plans without a day. Nothing here is lost.
-                  </Text>
+                  {agendaQuery.loading && !agendaQuery.data ? (
+                    <AgendaSkeleton />
+                  ) : agendaQuery.error && !agendaQuery.data ? (
+                    <View style={{ padding: space.m }}>
+                      <ErrorBlock
+                        message="We couldn't load this day's plan."
+                        onRetry={() => void agendaQuery.refetch()}
+                      />
+                    </View>
+                  ) : agenda.length === 0 ? (
+                    <View style={{ padding: space.m }}>
+                      <EmptyBlock
+                        message="Nothing planned for this day yet."
+                        action={
+                          canEdit
+                            ? { label: 'Add a plan', onPress: () => setAdding(true) }
+                            : undefined
+                        }
+                      />
+                    </View>
+                  ) : (
+                    agenda.map((a, i) => {
+                      // A booked plan reads as its booking's row, and still moves like any plan.
+                      const plan = a.activity ? plansById.get(a.activity.id) : undefined;
+                      return (
+                        <AgendaRow
+                          key={`${a.kind}-${a.booking?.id ?? a.activity?.id ?? i}`}
+                          item={a}
+                          state={states[i]}
+                          first={i === 0}
+                          action={plan ? moveButton(plan) : undefined}
+                        />
+                      );
+                    })
+                  )}
                 </View>
-                {unplanned.map((p, i) => (
-                  <AgendaRow
-                    key={p.id}
-                    item={{ time: p.startTime, title: p.title, subtitle: p.location }}
-                    first={i === 0}
-                    action={moveButton(p)}
-                  />
-                ))}
-              </View>
+
+                {unplanned.length > 0 && (
+                  <View style={styles.panel}>
+                    <View style={styles.panelHead}>
+                      <Text variant="title" accessibilityRole="header">
+                        Unplanned · {unplanned.length}
+                      </Text>
+                      <Text variant="meta" color={colors.inkMuted}>
+                        Plans without a day. Nothing here is lost.
+                      </Text>
+                    </View>
+                    {unplanned.map((p, i) => (
+                      <AgendaRow
+                        key={p.id}
+                        item={{ time: p.startTime, title: p.title, subtitle: p.location }}
+                        first={i === 0}
+                        action={moveButton(p)}
+                      />
+                    ))}
+                  </View>
+                )}
+              </>
             )}
           </>
         )}
