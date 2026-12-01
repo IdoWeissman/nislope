@@ -31,11 +31,13 @@ Then list the issues, most important first. For each one:
 **Issue:** What is wrong and why it matters, in 1–3 sentences. Be concrete about the impact (a bug risk, slower path, harder to change).
 
 **Current code:**
+
 ```<lang>
 <the exact current snippet, only the relevant lines>
 ```
 
 **Improved code:**
+
 ```<lang>
 <the suggested replacement, complete enough to drop in>
 ```
