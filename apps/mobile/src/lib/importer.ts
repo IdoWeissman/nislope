@@ -1,4 +1,6 @@
+import { Platform } from 'react-native';
 import { API_URL } from './config';
+import { logRequestError } from './errors';
 import { loadToken } from './session';
 import { MAX_UPLOAD_BYTES, type UploadResult } from './shared';
 
@@ -15,15 +17,17 @@ export interface PickedFile {
 /**
  * POST /api/trips/:tripId/attachments with the phone's session token. The server stores the file
  * privately and returns any bookings it read from it (the web's uploadBookingFile, with a bearer
- * token instead of the cookie).
+ * token instead of the cookie). In development every failure is logged to the Expo terminal as
+ * `[nislope] Upload … failed · API <url>`, like a failed GraphQL request.
  */
 export async function uploadBookingFile(tripId: string, f: PickedFile): Promise<UploadResult> {
   if (f.size && f.size > MAX_UPLOAD_BYTES) throw new Error('Files can be up to 15 MB.');
   const body = new FormData();
-  if (f.file) body.append('file', f.file, f.name);
-  // React Native's FormData sends a file from its uri.
+  // The web preview hands over a File; on a phone React Native's FormData sends the file at uri.
+  if (Platform.OS === 'web' && f.file) body.append('file', f.file, f.name);
   else body.append('file', { uri: f.uri, name: f.name, type: f.mimeType } as unknown as Blob);
   const token = await loadToken();
+  const what = `Upload ${f.name} (${f.mimeType}${f.size ? `, ${f.size} bytes` : ''}, ${f.uri.split(':')[0]}:)`;
   let res: Response;
   try {
     res = await fetch(`${API_URL}/api/trips/${tripId}/attachments`, {
@@ -31,10 +35,16 @@ export async function uploadBookingFile(tripId: string, f: PickedFile): Promise<
       body,
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     });
-  } catch {
-    throw new Error("Couldn't reach Nislope. Check your connection and try again.");
+  } catch (err) {
+    logRequestError(what, err);
+    throw new Error("Couldn't reach Nislope. Check your connection and try again.", {
+      cause: err,
+    });
   }
   const json = (await res.json().catch(() => ({}))) as Partial<UploadResult> & { error?: string };
-  if (!res.ok) throw new Error(json.error ?? 'Upload failed. Please try again.');
+  if (!res.ok) {
+    logRequestError(what, new Error(`HTTP ${res.status}: ${json.error ?? 'no message'}`));
+    throw new Error(json.error ?? 'Upload failed. Please try again.');
+  }
   return json as UploadResult;
 }
