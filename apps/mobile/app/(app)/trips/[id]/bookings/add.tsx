@@ -1,5 +1,5 @@
 import { useApolloClient, useMutation } from '@apollo/client/react';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
@@ -25,6 +25,7 @@ import { foundLabel } from '../../../../../src/lib/drafts';
 import { messageFromError } from '../../../../../src/lib/errors';
 import { uploadBookingFile, type PickedFile } from '../../../../../src/lib/importer';
 import { pickDocuments, pickPhotos, takePhoto } from '../../../../../src/lib/pick';
+import { takeSharedImport } from '../../../../../src/lib/sharedImport';
 import {
   BOOKING_TYPES,
   SOURCE_LABEL,
@@ -72,7 +73,7 @@ export default function AddBookingScreen() {
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [current, setCurrent] = useState(0);
   const [pasteOpen, setPasteOpen] = useState(false);
-  const [pasteText, setPasteText] = useState('');
+  const [pasteTextState, setPasteText] = useState('');
   const [saving, setSaving] = useState(false);
   const [read, { loading: reading }] = useMutation(ReadBookingTextDocument);
   const [create] = useMutation(AddBookingDocument);
@@ -167,7 +168,7 @@ export default function AddBookingScreen() {
     );
   }
 
-  async function readPasted() {
+  async function readPasted(pasteText = pasteTextState) {
     try {
       const { data } = await read({ variables: { tripId: trip.id, text: pasteText } });
       const drafts = (data?.parseBookingText ?? []).map(
@@ -261,6 +262,24 @@ export default function AddBookingScreen() {
 
   const toList = () =>
     router.dismissTo({ pathname: '/trips/[id]/bookings', params: { id: trip.id } });
+  // Shared to Nislope from another app: read it straight away (once, when the screen opens).
+  const { shared } = useLocalSearchParams<{ shared?: string }>();
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || !shared) return;
+    started.current = true;
+    const item = takeSharedImport();
+    if (!item) return;
+    if (item.files.length) void addFiles(() => Promise.resolve(item.files));
+    if (item.text) {
+      setPasteOpen(true);
+      setPasteText(item.text);
+      if (item.text.trim().length >= 20) void readPasted(item.text);
+    }
+    // addFiles and readPasted are this render's; the shared item is read exactly once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shared]);
+
   const busy = files.some((f) => f.status === 'reading');
   const problems = items.map((it) => formProblems(it.form));
   const blocked = problems.filter((p) => p.includes('title')).length;
@@ -340,7 +359,7 @@ export default function AddBookingScreen() {
               <View style={{ gap: space.s }}>
                 <TextField
                   label="Confirmation email"
-                  value={pasteText}
+                  value={pasteTextState}
                   onChangeText={setPasteText}
                   placeholder="Paste the whole email, including the booking reference"
                   multiline
@@ -350,7 +369,7 @@ export default function AddBookingScreen() {
                   variant="secondary"
                   label={reading ? 'Reading…' : 'Read text'}
                   busy={reading}
-                  disabled={pasteText.trim().length < 20}
+                  disabled={pasteTextState.trim().length < 20}
                   onPress={() => void readPasted()}
                   style={{ alignSelf: 'flex-start' }}
                 />

@@ -41,6 +41,16 @@ const config: ExpoConfig = {
         microphonePermission: false,
       },
     ],
+    // "Share to Nislope" from other apps (Gmail, Files, Photos): confirmations go to Add booking.
+    // Android only for now; iOS needs a share extension (milestone 6).
+    [
+      'expo-share-intent',
+      {
+        androidIntentFilters: ['text/*', 'image/*', 'application/pdf', 'message/rfc822'],
+        androidMultiIntentFilters: ['image/*', 'application/pdf'],
+        disableIOS: true,
+      },
+    ],
     // The Maps SDK for Android key, restricted to this app ID. Never committed: set it in
     // apps/mobile/.env.local for local builds and as an EAS environment variable for EAS builds
     // (the development key in development/preview only, the production key in production only).

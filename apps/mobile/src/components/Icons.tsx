@@ -160,3 +160,9 @@ export const ImageIcon = (p: IconProps) => (
     <Path d="M21 15l-5-5L5 21" />
   </Icon>
 );
+
+export const ChevronRightIcon = (p: IconProps) => (
+  <Icon strokeWidth={2.2} {...p}>
+    <Path d="M9 6l6 6-6 6" />
+  </Icon>
+);
