@@ -24,6 +24,10 @@ const config: ExpoConfig = {
     'expo-secure-store',
     'expo-font',
     ['expo-splash-screen', { backgroundColor: '#0b2a6f' }],
+    // The Maps SDK for Android key, restricted to this package. Never committed: set it in
+    // apps/mobile/.env.local for local builds and as an EAS environment variable for EAS builds.
+    // Expo Go ignores it (it ships its own key), so the map works there without one.
+    ['react-native-maps', { androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_ANDROID_API_KEY }],
   ],
   experiments: { typedRoutes: true },
   extra: {
