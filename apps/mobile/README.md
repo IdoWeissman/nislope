@@ -42,12 +42,13 @@ Formatting and booking rules (`formatMoney`, `agendaStates`, `leaveBy`, …) are
 One-time setup:
 
 1. Create a free account at [expo.dev](https://expo.dev), then `npm i -g eas-cli` and `eas login`.
-2. In `apps/mobile`: `eas init` (links the project; set the printed id as `EAS_PROJECT_ID`, or let it write `extra.eas.projectId`).
+2. Done: the app is linked to the EAS project `@ido2809/nislope` (`extra.eas.projectId` in `app.config.ts`). Always run `eas` from `apps/mobile`; run in the repo root it writes a stray `eas.json` and `app.json` there.
 3. Create a [Google Play Console](https://play.google.com/console) developer account (one-time US$25).
 
-Builds run on Expo's servers:
+Builds run on Expo's servers. EAS runs `eas-build-post-install` (codegen) first, because `src/gql` is generated and gitignored.
 
 ```bash
+eas build -p android --profile development  # "Nislope Dev" dev client (app.nislope.dev), loads JS from your PC
 eas build -p android --profile preview      # an APK you can install directly on a phone
 eas build -p android --profile production   # an .aab for Google Play
 eas submit -p android --profile production  # uploads it to Play's internal testing track
@@ -55,4 +56,14 @@ eas submit -p android --profile production  # uploads it to Play's internal test
 
 New personal Play accounts must run a **closed test with at least 12 testers for 14 days** before they can publish to everyone. Start that as soon as the first production build is in.
 
-The package name is `app.nislope` (in `app.config.ts`). It can't be changed after the first upload to Play.
+The package name is `app.nislope` (in `app.config.ts`). It can't be changed after the first upload to Play. Development and preview builds set `APP_VARIANT=development` and are `app.nislope.dev` ("Nislope Dev"), so they install next to the Play app.
+
+## Dev build
+
+The `development` profile is a dev client: an installable "Nislope Dev" that loads the JavaScript from `pnpm mobile` on your computer, like Expo Go, but with this app's own native setup (your Maps key, and native modules Expo Go lacks). Rebuild it only after native changes (a new native library, `app.config.ts` plugins); code changes reload live.
+
+1. `eas build -p android --profile development`, then install the APK from the link or QR code.
+2. Start the API, set `EXPO_PUBLIC_API_URL` (the table above) and run `pnpm mobile -- --clear`.
+3. Open Nislope Dev and pick the server from the list, or scan the QR code. With `expo-dev-client` installed, `expo start` targets the dev build; press `s` to switch to Expo Go.
+
+The Maps key comes from `GOOGLE_MAPS_ANDROID_API_KEY`: the development key (restricted to `app.nislope.dev` and the dev keystore's SHA-1) in the EAS `development` and `preview` environments, the production key in `production` only. Never commit either.
