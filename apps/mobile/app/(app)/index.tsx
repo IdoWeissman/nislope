@@ -11,7 +11,7 @@ import { EmptyBlock, ErrorBlock, Skeleton } from '../../src/components/States';
 import { Text } from '../../src/components/Text';
 import { graphql } from '../../src/gql';
 import { useAuth } from '../../src/lib/auth';
-import { API_URL } from '../../src/lib/config';
+import { API_URL, WEB_URL } from '../../src/lib/config';
 import { daysUntil, formatDateRange } from '../../src/lib/format';
 import { useMe } from '../../src/lib/useMe';
 import { colors, font, radius, space, TOUCH } from '../../src/theme/tokens';
@@ -234,6 +234,26 @@ export default function TripsScreen() {
             }}
           />
         )}
+        <View style={styles.legal}>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => void Linking.openURL(`${WEB_URL}/privacy`)}
+            style={styles.legalLink}
+          >
+            <Text variant="ui" color={colors.inkMuted} style={{ fontFamily: font.semibold }}>
+              Privacy policy
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/delete-account')}
+            style={styles.legalLink}
+          >
+            <Text variant="ui" color={colors.inkMuted} style={{ fontFamily: font.semibold }}>
+              Delete account
+            </Text>
+          </Pressable>
+        </View>
       </ScrollView>
     </View>
   );
@@ -249,6 +269,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  legal: { flexDirection: 'row', justifyContent: 'center', gap: space.m },
+  legalLink: { minHeight: TOUCH, justifyContent: 'center', paddingHorizontal: space.s },
   signOut: {
     minHeight: TOUCH,
     flexDirection: 'row',
