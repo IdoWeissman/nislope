@@ -203,6 +203,7 @@ export function ConfirmSheet({
   body,
   confirmLabel,
   busy = false,
+  busyLabel = 'Deleting…',
   onConfirm,
   onClose,
 }: {
@@ -210,6 +211,7 @@ export function ConfirmSheet({
   body: string;
   confirmLabel: string;
   busy?: boolean;
+  busyLabel?: string;
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -222,7 +224,7 @@ export function ConfirmSheet({
           <Button variant="secondary" label="Cancel" onPress={onClose} style={{ flex: 1 }} />
           <Button
             variant="confirmDelete"
-            label={busy ? 'Deleting…' : confirmLabel}
+            label={busy ? busyLabel : confirmLabel}
             busy={busy}
             onPress={onConfirm}
             style={{ flex: 1 }}
