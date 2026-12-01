@@ -10,6 +10,7 @@
   },
   "scripts": {
     "dev": "pnpm codegen && concurrently -n api,web -c cyan,magenta --kill-others-on-fail \"pnpm --filter @nislope/api dev\" \"pnpm --filter @nislope/web dev\"",
+    "mobile": "pnpm --filter @nislope/mobile start",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",

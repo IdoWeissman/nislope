@@ -16,3 +16,6 @@ apps/api/prisma/migrations
 .github/hooks
 .claude/agents/impeccable-*
 **/.impeccable
+apps/mobile/src/gql
+apps/mobile/.expo
+apps/mobile/expo-env.d.ts

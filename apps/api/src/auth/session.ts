@@ -24,9 +24,23 @@ export async function resolveSession(
   return session.userId;
 }
 
-/** resolveSession for an HTTP request's session cookie. */
+/**
+ * A session token sent as `Authorization: Bearer …` (the mobile app). Assistant tokens (`tw_pat_…`)
+ * are not sessions: they only work on /mcp.
+ */
+export function sessionBearer(header: string | undefined): string | undefined {
+  const token = /^Bearer\s+(\S+)\s*$/i.exec(header ?? '')?.[1];
+  return token && !token.startsWith('tw_pat_') ? token : undefined;
+}
+
+/** resolveSession for an HTTP request: the web's session cookie, else the mobile app's bearer token. */
 export const sessionFromRequest = (
-  req: { cookies?: Record<string, unknown> },
+  req: { cookies?: Record<string, unknown>; headers?: { authorization?: string } },
   secret: string,
   db: Db,
-) => resolveSession(req.cookies?.[AUTH_COOKIE] as string | undefined, secret, db);
+) =>
+  resolveSession(
+    (req.cookies?.[AUTH_COOKIE] as string | undefined) ?? sessionBearer(req.headers?.authorization),
+    secret,
+    db,
+  );

@@ -558,6 +558,12 @@ type AuthPayload {
   user: User!
 }
 
+"The mobile app's sign-in: a session token it sends as `Authorization: Bearer <token>` (no cookie)."
+type MobileSession {
+  token: String!
+  user: User!
+}
+
 input SignUpInput {
   email: String!
   name: String!
@@ -711,6 +717,11 @@ type Mutation {
   "Error codes: ACCOUNT_EXISTS (that email already has an account), BAD_USER_INPUT."
   signUp(input: SignUpInput!): AuthPayload!
   signIn(input: SignInInput!): AuthPayload!
+  """
+  The mobile app's sign-in (no cookie). The token lasts 60 days; changing the password ends it.
+  Error codes: BAD_USER_INPUT (wrong email or password).
+  """
+  createMobileSession(input: SignInInput!): MobileSession!
   signOut: Boolean!
   """
   Emails a reset link (30 minutes). `next` (an in-app path) is carried through the link.

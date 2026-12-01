@@ -12,7 +12,8 @@ Read this before making any change.
 
 ## Architecture
 
-- pnpm monorepo: `apps/api` (Express 5 + Apollo Server 5 + graphql-ws + Prisma 7/PostgreSQL) and `apps/web` (React 19 + Vite + Apollo Client 4 + Tailwind CSS 4).
+- pnpm monorepo: `apps/api` (Express 5 + Apollo Server 5 + graphql-ws + Prisma 7/PostgreSQL), `apps/web` (React 19 + Vite + Apollo Client 4 + Tailwind CSS 4) and `apps/mobile` (Expo SDK 58 + React Native + Expo Router + Apollo Client 4).
+- The phone app uses the same tokens through `apps/mobile/src/theme/tokens.ts` (a test fails when it drifts from `styles.css`) and the same design rules; never hard-code colours or sizes there either.
 - `apps/api/schema.graphql` is the single source of truth for the API. After editing it run `pnpm codegen`; server resolver types and client types are generated (never edit generated files).
 - Money is stored as `NUMERIC(12,2)` (Prisma `Decimal`) and sent over GraphQL as decimal strings — never floats.
 - Authorization goes through `requireTripRole()` in `apps/api/src/graphql/errors.ts`.
