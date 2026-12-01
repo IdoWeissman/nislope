@@ -32,6 +32,15 @@ const config: ExpoConfig = {
     'expo-secure-store',
     'expo-font',
     ['expo-splash-screen', { backgroundColor: '#0b2a6f' }],
+    // Booking import: photos of tickets and confirmations. No video, so no microphone.
+    [
+      'expo-image-picker',
+      {
+        cameraPermission: 'Nislope uses the camera to photograph tickets and confirmations.',
+        photosPermission: 'Nislope reads booking details from the photos and screenshots you pick.',
+        microphonePermission: false,
+      },
+    ],
     // The Maps SDK for Android key, restricted to this app ID. Never committed: set it in
     // apps/mobile/.env.local for local builds and as an EAS environment variable for EAS builds
     // (the development key in development/preview only, the production key in production only).

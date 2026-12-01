@@ -2,11 +2,12 @@ import { ActivityIndicator, Pressable, StyleSheet, type PressableProps } from 'r
 import { colors, radius, space } from '../theme/tokens';
 import { Text } from './Text';
 
-type Variant = 'primary' | 'secondary' | 'onSign';
+type Variant = 'primary' | 'secondary' | 'onSign' | 'destructive' | 'confirmDelete';
 
 /**
  * Buttons (rules §1.5): primary = sign blue, white, 48px on phones; secondary = white with a
- * 1.5px border; `onSign` = the white button that sits on a sign-blue panel.
+ * 1.5px border; `onSign` = the white button that sits on a sign-blue panel; `destructive` =
+ * `negative-ink` text on no fill (Delete booking); `confirmDelete` = the solid one that confirms it.
  */
 export function Button({
   label,
@@ -32,16 +33,24 @@ export function Button({
       ]}
     >
       {busy && (
-        <ActivityIndicator color={variant === 'primary' ? colors.surface : colors.accentDeep} />
+        <ActivityIndicator
+          color={
+            variant === 'primary' || variant === 'confirmDelete'
+              ? colors.surface
+              : colors.accentDeep
+          }
+        />
       )}
       <Text
         variant="strong"
         color={
           off && variant === 'primary'
             ? colors.accentDeep
-            : variant === 'primary'
+            : variant === 'primary' || variant === 'confirmDelete'
               ? colors.surface
-              : colors.ink
+              : variant === 'destructive'
+                ? colors.negativeInk
+                : colors.ink
         }
       >
         {label}
@@ -64,10 +73,14 @@ const styles = StyleSheet.create({
   primaryOff: { backgroundColor: colors.accentTintBorder },
   secondary: { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.border },
   onSign: { backgroundColor: colors.surface },
+  destructive: { backgroundColor: 'transparent' },
+  confirmDelete: { backgroundColor: colors.negativeInk },
 });
 
 const pressed = StyleSheet.create({
   primary: { backgroundColor: colors.signRaised },
   secondary: { borderColor: colors.borderInput },
   onSign: { backgroundColor: colors.surfaceMuted },
+  destructive: { backgroundColor: colors.attention },
+  confirmDelete: { backgroundColor: colors.negative },
 });
