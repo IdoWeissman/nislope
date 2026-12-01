@@ -16,7 +16,7 @@ import type { ItineraryDaysQuery } from '../../../../src/gql/graphql';
 import { messageFromError } from '../../../../src/lib/errors';
 import { formatDay, nowHHMM, todayIn } from '../../../../src/lib/format';
 import { mapStops } from '../../../../src/lib/mapStops';
-import { agendaStates, localTime } from '../../../../src/lib/shared';
+import { agendaStates } from '../../../../src/lib/shared';
 import { useTrip } from '../../../../src/lib/trip';
 import { useNow } from '../../../../src/lib/useNow';
 import { colors, font, radius, space, TOUCH } from '../../../../src/theme/tokens';
@@ -41,13 +41,11 @@ const ItineraryDaysDocument = graphql(`
             }
           }
         }
-        bookings {
-          id
-          type
-          startLocal
-          segments {
+        bookingEntries {
+          kind
+          time
+          plan {
             id
-            departLocal
           }
         }
       }
@@ -177,16 +175,12 @@ export default function ItineraryScreen() {
   const ribbon: RibbonDay[] = useMemo(
     () =>
       days.map((d) => {
-        // Same marks as the web ribbon: every plan, plus bookings no plan already stands for
-        // (stays show as nights, not marks).
-        const booked = new Set(d.activities.flatMap((a) => (a.booking ? [a.booking.id] : [])));
+        // Same marks as the web ribbon: every plan, plus booking entries no plan already stands
+        // for (stays show as nights, not marks).
         const entries = [
-          ...d.bookings
-            .filter((b) => b.type !== 'STAY' && !booked.has(b.id))
-            .map((b) => ({
-              kind: 'booking' as const,
-              time: localTime(b.segments[0]?.departLocal ?? b.startLocal) ?? '99:99',
-            })),
+          ...d.bookingEntries
+            .filter((e) => e.kind === 'BOOKING' && !e.plan)
+            .map((e) => ({ kind: 'booking' as const, time: e.time ?? '99:99' })),
           ...d.activities.map((a) => ({ kind: 'plan' as const, time: a.startTime ?? '99:99' })),
         ].sort((a, b) => a.time.localeCompare(b.time));
         return { id: d.id, date: d.date, position: d.position, marks: entries.map((e) => e.kind) };

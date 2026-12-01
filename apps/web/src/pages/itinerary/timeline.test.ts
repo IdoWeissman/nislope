@@ -1,53 +1,55 @@
 import { describe, expect, it } from 'vitest';
 import order from '../../../../api/test/fixtures/itinerary-order.fixture.json';
 import {
-  bookingTimeOn,
   dayTimeline,
   doneActivityIds,
+  entryKey,
   entryStates,
-  legOn,
   orderedActivities,
+  shownBookings,
 } from './timeline';
 
-const leg = (id: string, departLocal: string, arriveLocal: string) => ({
-  id,
-  number: id,
-  fromCode: null,
-  toCode: null,
-  departLocal,
-  arriveLocal,
-});
-
-const roundTrip = {
-  segments: [
-    leg('TP1394', '2027-05-14T06:10', '2027-05-14T10:05'),
-    leg('TP1395', '2027-05-19T17:40', '2027-05-19T22:30'),
-  ],
-  startLocal: '2027-05-14T06:10',
-};
-
-describe('legOn', () => {
-  it('picks the leg that departs on the day, not the first one', () => {
-    expect(legOn(roundTrip, '2027-05-14')?.id).toBe('TP1394');
-    expect(legOn(roundTrip, '2027-05-19')?.id).toBe('TP1395');
-    expect(bookingTimeOn(roundTrip, '2027-05-19')).toBe('17:40');
+describe('shownBookings', () => {
+  const entry = (id: string, kind: 'BOOKING' | 'CHECK_IN' | 'CHECK_OUT', plan?: string) => ({
+    kind,
+    time: null,
+    booking: { id },
+    segment: null,
+    plan: plan ? { id: plan } : null,
   });
 
-  it('falls back to a leg arriving that day, then the first leg', () => {
-    const overnight = { segments: [leg('LH1', '2027-05-14T23:30', '2027-05-15T05:10')] };
-    expect(legOn(overnight, '2027-05-15')?.id).toBe('LH1');
-    expect(legOn({ segments: [] }, '2027-05-15')).toBeUndefined();
+  it('leaves out stay ends and bookings a plan already stands for', () => {
+    const day = {
+      bookingEntries: [
+        entry('hotel', 'CHECK_OUT'),
+        entry('show', 'BOOKING'),
+        entry('dinner', 'BOOKING', 'dinnerPlan'),
+        entry('hotel2', 'CHECK_IN'),
+      ],
+    };
+    // @ts-expect-error: only the fields shownBookings reads
+    expect(shownBookings(day).map((e) => e.booking.id)).toEqual(['show']);
+  });
+
+  it('keys the legs of a round trip and the ends of a stay apart', () => {
+    const b = { id: 'b' };
+    expect(entryKey({ kind: 'BOOKING', booking: b, segment: { id: 's1' } } as never)).not.toBe(
+      entryKey({ kind: 'BOOKING', booking: b, segment: { id: 's2' } } as never),
+    );
+    expect(entryKey({ kind: 'CHECK_IN', booking: b, segment: null } as never)).not.toBe(
+      entryKey({ kind: 'CHECK_OUT', booking: b, segment: null } as never),
+    );
   });
 });
 
 describe('dayTimeline', () => {
   const times: Record<string, string | null> = { tram: '10:00', dinner: '19:30', walk: null };
   const timeOf = (id: string) => times[id];
-  const sail = { segments: [], startLocal: '2027-05-15T18:30' };
-  const noTime = { segments: [], startLocal: null };
+  const sail = { time: '18:30' };
+  const noTime = { time: null };
 
   it('interleaves bookings and plans by time, untimed plans then untimed bookings last', () => {
-    const order = dayTimeline(['walk', 'dinner', 'tram'], timeOf, [noTime, sail], '2027-05-15');
+    const order = dayTimeline(['walk', 'dinner', 'tram'], timeOf, [noTime, sail]);
     expect(order.map((e) => (e.kind === 'booking' ? (e.time ?? 'booking?') : e.id))).toEqual([
       'tram',
       '18:30',
@@ -59,7 +61,7 @@ describe('dayTimeline', () => {
 
   it('puts the booking first at the same minute and keeps saved order for untimed plans', () => {
     const t = { a: '18:30', b: null, c: null } as Record<string, string | null>;
-    const order = dayTimeline(['c', 'a', 'b'], (id) => t[id], [sail], '2027-05-15');
+    const order = dayTimeline(['c', 'a', 'b'], (id) => t[id], [sail]);
     expect(order.map((e) => (e.kind === 'booking' ? 'sail' : e.id))).toEqual([
       'sail',
       'a',
@@ -95,20 +97,18 @@ describe('a day in progress', () => {
 // The same cases the API's itinerary module runs (docs/adr/0002): the two sort copies can't drift.
 
 describe('dayTimeline: shared itinerary order fixture', () => {
-  const DATE = '2027-05-14';
   for (const c of order.cases) {
     it(c.name, () => {
       const bookings = c.items
         .filter((i) => i.kind === 'booking')
-        .map((i) => ({ id: i.id, segments: [], startLocal: i.time ? `${DATE}T${i.time}` : null }));
+        .map((i) => ({ id: i.id, time: i.time }));
       const plans = c.items.filter((i) => i.kind === 'plan');
       const timeOf = (id: string) => plans.find((p) => p.id === id)?.time ?? null;
       const got = dayTimeline(
         plans.map((p) => p.id),
         timeOf,
         bookings,
-        DATE,
-      ).map((e) => (e.kind === 'booking' ? e.booking.id : e.id));
+      ).map((e) => (e.kind === 'booking' ? e.entry.id : e.id));
       expect(got).toEqual(c.expected);
     });
   }

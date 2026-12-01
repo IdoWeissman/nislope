@@ -1,9 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { formatDayShort } from '../../lib/format';
-import { standaloneBookings } from './bookedPlans';
 import type { Column } from './Board';
 import type { ItineraryActivity } from './queries';
-import { dayTimeline } from './timeline';
+import { dayTimeline, shownBookings } from './timeline';
 
 /**
  * Ribbon marks tell bookings from plans by form, not by two near-identical blues: a booking is a
@@ -73,10 +72,9 @@ export function TripRibbon({ columns, items, byId, active, onPick, mode }: Props
     >
       <div className="flex min-w-full gap-0.5 rounded-card bg-surface-muted p-1 md:gap-1">
         {columns.map((c, index) => {
-          const date = c.day?.date.slice(0, 10) ?? '';
-          const bookings = c.day ? standaloneBookings(c.day) : [];
+          const bookings = c.day ? shownBookings(c.day) : [];
           const ids = items[c.id] ?? [];
-          const entries = dayTimeline(ids, (id) => byId.get(id)?.startTime, bookings, date);
+          const entries = dayTimeline(ids, (id) => byId.get(id)?.startTime, bookings);
           const on = active.has(c.id);
           const summary = [
             bookings.length && `${bookings.length} booking${bookings.length === 1 ? '' : 's'}`,

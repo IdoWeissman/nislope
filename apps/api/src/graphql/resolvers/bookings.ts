@@ -13,7 +13,7 @@ import { instantToLocal, localTime } from '../../lib/time.js';
 import type { Resolvers } from '../__generated__/resolvers-types.js';
 import type { Context } from '../context.js';
 import { badInput, forbidden, requireTripRole } from '../errors.js';
-import type { AgendaItemModel, BookingModel } from '../models.js';
+import type { AgendaItemModel, BookingEntryModel, BookingModel } from '../models.js';
 import { publishTripEvent } from '../pubsub.js';
 
 const notFound = (what: string) =>
@@ -157,13 +157,10 @@ export const bookingResolvers: Resolvers = {
   },
 
   Day: {
-    /** Non-stay bookings with an entry that day (stays show as the stay strip). */
-    bookings: async (day, _a, ctx) => {
+    /** The day's booking entries, as the itinerary places them (plans on their own are left out). */
+    bookingEntries: async (day, _a, ctx) => {
       const entries = (await ctx.loaders.itineraryByTrip.load(day.tripId))?.day(day.id)?.entries;
-      const booked = (entries ?? []).flatMap((e) =>
-        e.kind === 'BOOKING' && e.booking.type !== 'STAY' ? [e.booking] : [],
-      );
-      return [...new Set(booked)];
+      return (entries ?? []).filter((e): e is BookingEntryModel => e.kind !== 'PLAN');
     },
     stay: async (day, _a, ctx) =>
       (await ctx.loaders.itineraryByTrip.load(day.tripId))?.day(day.id)?.stay ?? null,

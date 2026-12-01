@@ -1,18 +1,21 @@
 import { Link } from 'react-router';
 import { BOOKING_TYPES, dayShift, localTime } from '../../lib/bookings';
-import { bookedByPlans } from './bookedPlans';
 import type { Day } from './queries';
 import { isPast } from '../../lib/format';
 import { useTrip } from '../../lib/trip';
 import { StatePill } from './StatePill';
-import { legOn, type DayBooking } from './timeline';
+import type { DayBookingEntry } from './timeline';
 
 /** Plan-blue stay strip pinned at the top of a day — rules §2 · 03. Links to the stay. */
 export function StayStrip({ day }: { day: Day }) {
   const { stay } = day;
   if (!stay) return null;
   // When a plan already covers the check-in, the strip just says which night it is.
-  const checkInPlanned = stay.isCheckIn && bookedByPlans(day).has(stay.booking.id);
+  const checkInPlanned =
+    stay.isCheckIn &&
+    day.bookingEntries.some(
+      (e) => e.kind === 'CHECK_IN' && e.booking.id === stay.booking.id && e.plan,
+    );
   return (
     <Link
       to={`../bookings/${stay.booking.id}`}
@@ -35,20 +38,19 @@ export function StayStrip({ day }: { day: Day }) {
   );
 }
 
-/** Compact, read-only booking card for one day (edit on the booking). Shows the leg that belongs to `date`. */
+/** Compact, read-only booking card for one day (edit on the booking). Shows the entry's own leg. */
 export function BookingCard({
-  booking: b,
+  entry,
   date,
   state,
 }: {
-  booking: DayBooking;
+  entry: DayBookingEntry;
   date: string;
   /** Today: the booking in progress, or the next thing ahead. */
   state?: 'now' | 'next';
 }) {
+  const { booking: b, segment: leg, time: start } = entry;
   const t = BOOKING_TYPES[b.type];
-  const leg = legOn(b, date);
-  const start = localTime(leg?.departLocal ?? b.startLocal);
   const endLocal = leg?.arriveLocal ?? b.endLocal;
   // "00:25 +1" when it ends after midnight, as on the booking page.
   const end =

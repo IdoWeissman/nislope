@@ -85,7 +85,7 @@ describe.runIf(run)('Bookings API', () => {
     const days = (
       await gql(
         owner,
-        'query($id: ID!) { trip(id: $id) { days { id position bookings { title } stay { night nights isCheckIn isCheckOut booking { title } } } } }',
+        'query($id: ID!) { trip(id: $id) { days { id position bookingEntries { kind booking { title } } stay { night nights isCheckIn isCheckOut booking { title } } } } }',
         { id: tripId },
       )
     ).data.trip.days;
@@ -97,10 +97,13 @@ describe.runIf(run)('Bookings API', () => {
       booking: { title: 'Casa do Largo, Alfama' },
     });
     expect(days[5].stay).toMatchObject({ night: 0, isCheckOut: true });
-    expect(days[2].bookings.map((b: { title: string }) => b.title)).toEqual([
-      'Pena Palace',
-      'Fado night',
+    type DayEntry = { kind: string; booking: { title: string } };
+    expect(days[2].bookingEntries.map((e: DayEntry) => `${e.kind} ${e.booking.title}`)).toEqual([
+      'BOOKING Pena Palace',
+      'BOOKING Fado night',
     ]);
+    // A stay sits on its first day as its check-in.
+    expect(days[0].bookingEntries.map((e: DayEntry) => e.kind)).toContain('CHECK_IN');
 
     const agenda = (
       await gql(

@@ -27,6 +27,7 @@ export interface ProposalCountsModel {
 import type { Activity, Booking, BookingSegment } from '../generated/prisma/client.js';
 import type { Draft, SegmentDraft } from '../bookings/parse/index.js';
 import type { IssueKind as PlanIssueKind, Leg as PlanLeg } from '../planning/plan.js';
+import type { Entry } from '../itinerary/index.js';
 
 export type BookingModel = Booking & { segments?: BookingSegment[] };
 export interface UpNextModel {
@@ -42,6 +43,8 @@ export interface AgendaItemModel {
   booking: BookingModel | null;
   activity: Activity | null;
 }
+/** A booking's entry on an itinerary day (the module's entries, without plans on their own). */
+export type BookingEntryModel = Exclude<Entry, { kind: 'PLAN' }>;
 export interface StayNightModel {
   booking: BookingModel;
   night: number;

@@ -16,7 +16,7 @@ import {
   legText,
   paceLabel,
 } from './planText';
-import { bookingTimeOn, legOn, type DayBooking } from './timeline';
+import { entryKey, type DayBookingEntry } from './timeline';
 import {
   ArrangeDayDocument,
   DayArrangementDocument,
@@ -34,9 +34,7 @@ interface Props {
   dayName: string;
   plan: DayPlan;
   /** The day's bookings that no plan stands for (a show, a sight): fixed points of the day. */
-  bookings: DayBooking[];
-  /** "YYYY-MM-DD" of the day. */
-  date: string;
+  bookings: DayBookingEntry[];
   pace: Pace;
   getAround: GetAround;
   canEdit: boolean;
@@ -55,7 +53,6 @@ export function DayPlanDialog({
   dayName,
   plan,
   bookings,
-  date,
   pace,
   getAround,
   canEdit,
@@ -85,11 +82,12 @@ export function DayPlanDialog({
 
   // The day's bookings sit among the stops by time, fixed, so a clash names something listed.
   const fixed = bookings
-    .map((b) => {
-      const leg = legOn(b, date);
+    .map((entry) => {
+      const { booking: b, segment: leg, time } = entry;
       return {
+        key: entryKey(entry),
         booking: b,
-        start: bookingTimeOn(b, date),
+        start: time,
         end: localTime(leg?.arriveLocal ?? b.endLocal),
         title: leg?.fromCode && leg.toCode ? `${leg.fromCode} → ${leg.toCode}` : b.title,
       };
@@ -100,8 +98,8 @@ export function DayPlanDialog({
   const shown = new Set<string>();
   const bookingRows = (list: typeof fixed) =>
     list
-      .filter((x) => !shown.has(x.booking.id) && shown.add(x.booking.id))
-      .map((x) => <BookingRow key={x.booking.id} {...x} />);
+      .filter((x) => !shown.has(x.key) && shown.add(x.key))
+      .map(({ key, ...x }) => <BookingRow key={key} {...x} />);
   const hasTravel = plan.stops.some((s) => s.travel) || Boolean(plan.backToStay);
   const hasTypical = plan.stops.some((s) => s.durationEstimated);
 
@@ -427,7 +425,7 @@ function BookingRow({
   end,
   title,
 }: {
-  booking: DayBooking;
+  booking: DayBookingEntry['booking'];
   start: string | null;
   end: string | null;
   title: string;
