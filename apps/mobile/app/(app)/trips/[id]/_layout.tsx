@@ -5,6 +5,7 @@ import { useMemo, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import { UsersIcon } from '../../../../src/components/Icons';
 import { Logo } from '../../../../src/components/Logo';
 import { ErrorBlock, Skeleton } from '../../../../src/components/States';
 import { TabBar } from '../../../../src/components/TabBar';
@@ -90,6 +91,16 @@ export default function TripLayout() {
         )}
       </View>
       {trip && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Members, ${trip.members.length}`}
+          onPress={() => router.navigate({ pathname: '/trips/[id]/members', params: { id } })}
+          style={({ pressed }) => [styles.members, pressed && { opacity: 0.7 }]}
+        >
+          <UsersIcon size={22} color={colors.surface} />
+        </Pressable>
+      )}
+      {trip && (
         <View
           style={styles.live}
           accessible
@@ -161,6 +172,7 @@ export default function TripLayout() {
           <Tabs.Screen name="bookings" options={{ title: 'Bookings' }} />
           <Tabs.Screen name="proposals" options={{ title: 'Proposals' }} />
           <Tabs.Screen name="expenses" options={{ title: 'Expenses' }} />
+          <Tabs.Screen name="members" options={{ title: 'Members' }} />
         </Tabs>
       </View>
     </TripContext.Provider>
@@ -185,6 +197,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   title: { flex: 1, minWidth: 0 },
+  members: { minHeight: TOUCH, minWidth: TOUCH, alignItems: 'center', justifyContent: 'center' },
   live: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.s },
   liveDot: { width: 8, height: 8, borderRadius: 4 },
   pad: { padding: space.m, gap: space.m },
