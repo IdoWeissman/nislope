@@ -1,4 +1,3 @@
-import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { API_URL } from './config';
 import { logRequestError } from './errors';
@@ -15,6 +14,28 @@ export interface PickedFile {
   file?: Blob;
 }
 
+/** Reading a long PDF (and asking the AI) can take a while; past this the upload gives up. */
+const TIMEOUT_MS = 120_000;
+
+/**
+ * Sends the form with React Native's own XMLHttpRequest. Expo replaces `fetch`, and Expo's fetch
+ * only sends Blob-like parts ("Unsupported FormDataPart implementation" for a `{ uri }` part);
+ * reading the file through expo-file-system instead is refused in Expo Go ("Missing 'READ'
+ * permission"). React Native's networking reads the picked file from its uri natively.
+ */
+function post(url: string, body: FormData, token: string | null) {
+  return new Promise<{ status: number; text: string }>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.timeout = TIMEOUT_MS;
+    xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText });
+    xhr.onerror = () => reject(new Error('Network request failed'));
+    xhr.ontimeout = () => reject(new Error(`Timed out after ${TIMEOUT_MS / 1000}s`));
+    xhr.send(body);
+  });
+}
+
 /**
  * POST /api/trips/:tripId/attachments with the phone's session token. The server stores the file
  * privately and returns any bookings it read from it (the web's uploadBookingFile, with a bearer
@@ -24,28 +45,28 @@ export interface PickedFile {
 export async function uploadBookingFile(tripId: string, f: PickedFile): Promise<UploadResult> {
   if (f.size && f.size > MAX_UPLOAD_BYTES) throw new Error('Files can be up to 15 MB.');
   const body = new FormData();
-  // The web preview hands over a File. On a phone the file is read from its uri: Expo's fetch only
-  // sends Blob-like parts, so the old React Native `{ uri, name, type }` part fails there with
-  // "Unsupported FormDataPart implementation". expo-file-system's File is one (it has bytes()).
+  // The web preview hands over a File; on a phone React Native sends the file at its uri.
   if (Platform.OS === 'web' && f.file) body.append('file', f.file, f.name);
-  else body.append('file', new File(f.uri) as unknown as Blob, f.name);
+  else body.append('file', { uri: f.uri, name: f.name, type: f.mimeType } as unknown as Blob);
   const token = await loadToken();
+  const url = `${API_URL}/api/trips/${tripId}/attachments`;
   const what = `Upload ${f.name} (${f.mimeType}${f.size ? `, ${f.size} bytes` : ''}, ${f.uri.split(':')[0]}:)`;
-  let res: Response;
+  let res: { status: number; text: string };
   try {
-    res = await fetch(`${API_URL}/api/trips/${tripId}/attachments`, {
-      method: 'POST',
-      body,
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    });
+    res = await post(url, body, token);
   } catch (err) {
     logRequestError(what, err);
     throw new Error("Couldn't reach Nislope. Check your connection and try again.", {
       cause: err,
     });
   }
-  const json = (await res.json().catch(() => ({}))) as Partial<UploadResult> & { error?: string };
-  if (!res.ok) {
+  let json: Partial<UploadResult> & { error?: string } = {};
+  try {
+    json = JSON.parse(res.text) as typeof json;
+  } catch {
+    /* an empty or non-JSON reply: the status says what happened */
+  }
+  if (res.status < 200 || res.status >= 300) {
     logRequestError(what, new Error(`HTTP ${res.status}: ${json.error ?? 'no message'}`));
     throw new Error(json.error ?? 'Upload failed. Please try again.');
   }
