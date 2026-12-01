@@ -29,6 +29,7 @@ export function Button({
         styles[variant],
         state.pressed && pressed[variant],
         off && variant === 'primary' && styles.primaryOff,
+        disabled && !busy && variant === 'confirmDelete' && styles.confirmDeleteOff,
         typeof style === 'function' ? style(state) : style,
       ]}
     >
@@ -44,13 +45,15 @@ export function Button({
       <Text
         variant="strong"
         color={
-          off && variant === 'primary'
-            ? colors.accentDeep
-            : variant === 'primary' || variant === 'confirmDelete'
-              ? colors.surface
-              : variant === 'destructive'
-                ? colors.negativeInk
-                : colors.ink
+          disabled && !busy && variant === 'confirmDelete'
+            ? colors.attentionInk
+            : off && variant === 'primary'
+              ? colors.accentDeep
+              : variant === 'primary' || variant === 'confirmDelete'
+                ? colors.surface
+                : variant === 'destructive'
+                  ? colors.negativeInk
+                  : colors.ink
         }
       >
         {label}
@@ -75,6 +78,7 @@ const styles = StyleSheet.create({
   onSign: { backgroundColor: colors.surface },
   destructive: { backgroundColor: 'transparent' },
   confirmDelete: { backgroundColor: colors.negativeInk },
+  confirmDeleteOff: { backgroundColor: colors.attention },
 });
 
 const pressed = StyleSheet.create({
