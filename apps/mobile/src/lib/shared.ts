@@ -47,3 +47,6 @@ export {
 
 /** Pins at the same spot fan out on a small circle, as on the web map. */
 export { spread } from '../../../web/src/pages/itinerary/mapPins';
+
+/** Cents math for live expense previews, the same as the web's (the server re-validates). */
+export { centsToDecimal, equalShares, parseCents } from '../../../web/src/lib/money';
