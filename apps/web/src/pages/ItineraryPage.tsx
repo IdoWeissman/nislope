@@ -22,7 +22,7 @@ import { BookingCard, StayStrip } from './itinerary/DayBookings';
 import { DayCheck } from './itinerary/DayCheck';
 import { DayPlanDialog } from './itinerary/DayPlanDialog';
 import { PlanningSettings } from './itinerary/PlanningSettings';
-import { OutsideDatesNotice, TripDatesButton } from '../components/TripDates';
+import { OutsideDatesNotice, OutsideTripBookings, TripDatesButton } from '../components/TripDates';
 import {
   DayPlansDocument,
   ItineraryDocument,
@@ -337,6 +337,8 @@ export function ItineraryPage() {
           nowTime={nowTime}
         />
       )}
+
+      <OutsideTripBookings />
 
       {planFor && planSettings && planByDay.get(planFor.id) && (
         <DayPlanDialog

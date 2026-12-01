@@ -16,7 +16,7 @@ export type PlanLike = Pick<
 >;
 
 export interface ItineraryInput<P extends PlanLike = Activity> {
-  trip: { timeZone: string };
+  trip: { timeZone: string; startDate: Date; endDate: Date };
   /** The trip's days (any order). */
   days: { id: string; date: Date }[];
   bookings: BookingModel[];
@@ -49,8 +49,17 @@ export interface ItineraryDay<P extends PlanLike = Activity> {
   entries: Entry<P>[];
 }
 
+/** How far past the trip's dates a booking may fall and still be a near miss (GLOSSARY). */
+export const NEAR_MISS_DAYS = 2;
+
 export interface Itinerary<P extends PlanLike = Activity> {
   days: ItineraryDay<P>[];
+  /** Bookings with a day at most NEAR_MISS_DAYS outside the trip: the dates are probably wrong. */
+  nearMiss: BookingModel[];
+  /** Bookings with a day further outside: listed apart, and they don't stretch `datesToFit`. */
+  outside: BookingModel[];
+  /** The smallest dates that keep the trip and every near miss; null when they already fit. */
+  datesToFit: { startDate: string; endDate: string } | null;
   day(id: string): ItineraryDay<P> | null;
   /** The booking a scheduled plan stands for, if it was paired with one. */
   bookingOf(planId: string): BookingModel | null;
@@ -158,9 +167,38 @@ export function composeItinerary<P extends PlanLike>(input: ItineraryInput<P>): 
       return { id: d.id, date, stay: stayOn(bookings, date, tz), entries: inOrder(entries) };
     });
 
+  // Booking days that miss the trip's dates, judged by the farthest one.
+  const start = input.trip.startDate.toISOString().slice(0, 10);
+  const end = input.trip.endDate.toISOString().slice(0, 10);
+  const nearMiss: BookingModel[] = [];
+  const outside: BookingModel[] = [];
+  const fit = [start, end];
+  for (const b of bookings) {
+    const dates = placedEntries(b, tz).map((p) => p.date);
+    const miss = Math.max(
+      0,
+      ...dates.map((d) => Math.max(daysBetween(d, start), daysBetween(end, d))),
+    );
+    if (miss === 0) continue;
+    if (miss > NEAR_MISS_DAYS) {
+      outside.push(b);
+      continue;
+    }
+    nearMiss.push(b);
+    fit.push(...dates);
+  }
+  fit.sort();
+  const datesToFit =
+    fit[0] === start && fit[fit.length - 1] === end
+      ? null
+      : { startDate: fit[0]!, endDate: fit[fit.length - 1]! };
+
   const byId = new Map(days.map((d) => [d.id, d]));
   return {
     days,
+    nearMiss,
+    outside,
+    datesToFit,
     day: (id) => byId.get(id) ?? null,
     bookingOf: (planId) => pairs.get(planId) ?? null,
   };

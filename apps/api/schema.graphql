@@ -148,11 +148,16 @@ type Trip {
   "Scheduled activities that are not assigned to a day yet."
   unplannedActivities: [Activity!]!
   """
-  Bookings with a day outside the trip's dates (a flight the day before the trip starts). They
-  have no day on the itinerary until the dates change.
+  Near misses: bookings with a day at most 2 days outside the trip's dates (a flight the evening
+  before the trip starts). The dates are probably wrong; `datesToFit` covers them.
+  """
+  nearMissBookings: [Booking!]!
+  """
+  Bookings with a day more than 2 days outside the trip's dates. They are listed apart from the
+  itinerary, and `datesToFit` ignores them.
   """
   outsideBookings: [Booking!]!
-  "The smallest dates that keep the trip and every booking; null when everything fits."
+  "The smallest dates that keep the trip and every near miss; null when they already fit."
   datesToFit: DateRange
   expenses: [Expense!]!
   expenseSummary: ExpenseSummary!

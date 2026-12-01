@@ -12,6 +12,7 @@ import {
 } from '../components/Icons';
 import { ErrorState, Skeleton } from '../components/States';
 import { useToast } from '../components/Toast';
+import { OutsideTripBookings } from '../components/TripDates';
 import { graphql } from '../gql';
 import type { DayAgendaQuery, TripOverviewQuery } from '../gql/graphql';
 import {
@@ -509,6 +510,8 @@ export function OverviewPage() {
                 )
               )}
             </section>
+
+            <OutsideTripBookings />
 
             <section
               aria-labelledby="ov-rem"

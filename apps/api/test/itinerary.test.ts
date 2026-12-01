@@ -9,6 +9,11 @@ const TZ = 'Europe/Lisbon';
 const D1 = '2027-05-14';
 const D2 = '2027-05-15';
 const D3 = '2027-05-16';
+const TRIP = {
+  timeZone: TZ,
+  startDate: new Date(`${D1}T00:00:00Z`),
+  endDate: new Date(`${D3}T00:00:00Z`),
+};
 const days = [D1, D2, D3].map((d) => ({ id: d, date: new Date(`${d}T00:00:00Z`) }));
 
 function booking(over: Partial<BookingModel> & { start?: string; end?: string; zone?: string }) {
@@ -69,7 +74,7 @@ function plan(title: string, day: string, startTime: string | null, over: Partia
 }
 
 const compose = (bookings: BookingModel[], plans: PlanLike[] = []) =>
-  composeItinerary({ trip: { timeZone: TZ }, days, bookings, plans });
+  composeItinerary({ trip: TRIP, days, bookings, plans });
 const rows = (it: ReturnType<typeof compose>, day: string) =>
   it
     .day(day)!
@@ -232,4 +237,68 @@ describe('composeItinerary: order (shared fixture with the web)', () => {
       expect(got).toEqual(c.expected.filter((id) => items.some((i) => i.id === id)));
     });
   }
+});
+
+describe('composeItinerary: bookings outside the trip dates', () => {
+  const titles = (list: BookingModel[]) => list.map((b) => b.title);
+
+  it('calls a booking up to 2 days outside a near miss, and fits the dates to it', () => {
+    // The evening flight before the trip, and a tour 2 days after it ends.
+    const it = compose([
+      booking({ title: 'Flight in', start: '2027-05-13T20:00' }),
+      booking({ title: 'Tour', start: '2027-05-18T10:00' }),
+      booking({ title: 'Dinner', start: `${D2}T20:00` }),
+    ]);
+    expect(titles(it.nearMiss)).toEqual(['Flight in', 'Tour']);
+    expect(it.outside).toEqual([]);
+    expect(it.datesToFit).toEqual({ startDate: '2027-05-13', endDate: '2027-05-18' });
+  });
+
+  it('lists a booking more than 2 days outside apart, and does not stretch the dates for it', () => {
+    const it = compose([
+      booking({ title: 'Next summer', start: '2027-08-01T10:00' }),
+      booking({ title: 'Flight in', start: '2027-05-13T20:00' }),
+    ]);
+    expect(titles(it.outside)).toEqual(['Next summer']);
+    expect(titles(it.nearMiss)).toEqual(['Flight in']);
+    expect(it.datesToFit).toEqual({ startDate: '2027-05-13', endDate: D3 });
+  });
+
+  it('judges a booking by its farthest day: a leg, or a stay check-out', () => {
+    const roundTrip = booking({
+      title: 'Round trip',
+      type: 'FLIGHT',
+      segments: [
+        leg(`${D1}T06:00`, TZ, `${D1}T09:00`, TZ),
+        leg('2027-05-25T18:00', TZ, '2027-05-25T22:00', TZ, 'TP2'),
+      ],
+    });
+    const stay = booking({
+      title: 'Hotel',
+      type: 'STAY',
+      start: `${D2}T15:00`,
+      end: '2027-05-17T11:00',
+    });
+    const it = compose([roundTrip, stay]);
+    expect(titles(it.outside)).toEqual(['Round trip']);
+    expect(titles(it.nearMiss)).toEqual(['Hotel']);
+    expect(it.datesToFit).toEqual({ startDate: D1, endDate: '2027-05-17' });
+  });
+
+  it('reads the day in the zone the booking happens in, and skips cancelled and untimed bookings', () => {
+    // 01:00 on the 17th in Lisbon is still the 16th in New York: inside the trip.
+    const it = compose([
+      booking({
+        title: 'Late call',
+        start: '2027-05-16T20:00',
+        zone: 'America/New_York',
+        timeZone: 'America/New_York',
+      }),
+      booking({ title: 'Gone', start: '2027-07-01T10:00', status: 'CANCELLED' }),
+      booking({ title: 'No time' }),
+    ]);
+    expect(it.nearMiss).toEqual([]);
+    expect(it.outside).toEqual([]);
+    expect(it.datesToFit).toBeNull();
+  });
 });
