@@ -6,11 +6,11 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 import { CodePlate } from '../../../../../src/components/CodePlate';
 import { AlertIcon, ChevronDownIcon, ExternalIcon } from '../../../../../src/components/Icons';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../../src/components/States';
+import { Button } from '../../../../../src/components/Button';
 import { Text } from '../../../../../src/components/Text';
 import { graphql } from '../../../../../src/gql';
 import type { BookingListItemFragment } from '../../../../../src/gql/graphql';
 import { bookingTimetable, stayingLine } from '../../../../../src/lib/bookingTimetable';
-import { API_URL } from '../../../../../src/lib/config';
 import { nowHHMM, todayIn } from '../../../../../src/lib/format';
 import {
   BOOKING_TYPES,
@@ -90,7 +90,7 @@ export default function BookingsScreen() {
     await refetch().catch(() => undefined);
     setRefreshing(false);
   };
-  const addOnWeb = () => void Linking.openURL(`${API_URL}/trips/${trip.id}/bookings?add`);
+  const add = () => router.push({ pathname: '/trips/[id]/bookings/add', params: { id: trip.id } });
   // A leg's row opens the booking on that leg.
   const open = (b: Booking, leg = 0) =>
     router.push({
@@ -99,9 +99,12 @@ export default function BookingsScreen() {
     });
 
   const header = (
-    <Text variant="headline" accessibilityRole="header">
-      Bookings
-    </Text>
+    <View style={styles.headRow}>
+      <Text variant="headline" accessibilityRole="header" style={{ flex: 1 }}>
+        Bookings
+      </Text>
+      {canEdit && <Button label="Add booking" onPress={add} />}
+    </View>
   );
 
   let body;
@@ -118,7 +121,7 @@ export default function BookingsScreen() {
     body = (
       <EmptyBlock
         message="No bookings yet. Add a confirmation email, PDF or ticket photo and we'll fill in the details: flights, stays, shows and more."
-        action={canEdit ? { label: 'Add a booking on the web', onPress: addOnWeb } : undefined}
+        action={canEdit ? { label: 'Add your first booking', onPress: add } : undefined}
       />
     );
   } else {
@@ -433,6 +436,7 @@ function BookingLine({
 const styles = StyleSheet.create({
   content: { padding: space.m, paddingTop: space.l, paddingBottom: space.xl, gap: space.l - 4 },
   bold: { fontFamily: font.bold },
+  headRow: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   pillTrack: { marginHorizontal: -space.m, flexGrow: 0 },
   pills: { gap: space.s, paddingHorizontal: space.m },
   pill: {

@@ -126,3 +126,37 @@ export const PinIcon = (p: IconProps) => (
     <Circle cx="12" cy="9.5" r="2.5" />
   </Icon>
 );
+
+export const CloseIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M6 6l12 12M18 6L6 18" />
+  </Icon>
+);
+
+export const TrashIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+  </Icon>
+);
+
+export const UploadIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+  </Icon>
+);
+
+// Phone-only (booking import): the camera and the gallery, in the same 24px stroke style.
+export const CameraIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+    <Circle cx="12" cy="13" r="3.5" />
+  </Icon>
+);
+
+export const ImageIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Rect x="3" y="3" width="18" height="18" rx="2" />
+    <Circle cx="9" cy="9" r="2" />
+    <Path d="M21 15l-5-5L5 21" />
+  </Icon>
+);

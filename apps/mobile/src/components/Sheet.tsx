@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { colors, radius, space, TOUCH } from '../theme/tokens';
+import { Button } from './Button';
 import { Text } from './Text';
 
 /**
@@ -23,12 +24,15 @@ export function Sheet({
   onClose,
   children,
   footer,
+  scrollRef,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   /** Sticks to the bottom, under the scrolling content (e.g. the Save button). */
   footer?: ReactNode;
+  /** The sheet's scroll view, e.g. to bring the current choice into view. */
+  scrollRef?: RefObject<ComponentRef<typeof ScrollView> | null>;
 }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -72,6 +76,7 @@ export function Sheet({
             </Pressable>
           </View>
           <ScrollView
+            ref={scrollRef}
             style={{ flexGrow: 0, flexShrink: 1 }}
             contentContainerStyle={styles.body}
             keyboardShouldPersistTaps="handled"
@@ -85,7 +90,10 @@ export function Sheet({
   );
 }
 
-/** A choice from a list (the phone's Select, rules §1.5): 48px rows, the chosen one bold with a check. */
+/**
+ * A choice from a list (the phone's Select, rules §1.5): 48px rows, the chosen one bold with a
+ * check, and scrolled into view when the sheet opens (a time list is 97 rows long).
+ */
 export function OptionSheet<T extends string>({
   title,
   value,
@@ -99,8 +107,9 @@ export function OptionSheet<T extends string>({
   onPick: (value: T) => void;
   onClose: () => void;
 }) {
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   return (
-    <Sheet title={title} onClose={onClose}>
+    <Sheet title={title} onClose={onClose} scrollRef={scroll}>
       <View accessibilityRole="radiogroup" style={{ gap: 2 }}>
         {options.map((o) => {
           const on = o.value === value;
@@ -113,6 +122,15 @@ export function OptionSheet<T extends string>({
                 onPick(o.value);
                 onClose();
               }}
+              onLayout={
+                on
+                  ? (e) =>
+                      scroll.current?.scrollTo({
+                        y: Math.max(0, e.nativeEvent.layout.y - 96),
+                        animated: false,
+                      })
+                  : undefined
+              }
               style={({ pressed }) => [
                 styles.option,
                 pressed && { backgroundColor: colors.surfaceMuted },
@@ -178,3 +196,41 @@ const styles = StyleSheet.create({
     borderRadius: radius.control,
   },
 });
+
+/** Destructive actions always ask first (rules §1.5): what goes, for whom, and the red confirm. */
+export function ConfirmSheet({
+  title,
+  body,
+  confirmLabel,
+  busy = false,
+  onConfirm,
+  onClose,
+}: {
+  title: string;
+  body: string;
+  confirmLabel: string;
+  busy?: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <Sheet
+      title={title}
+      onClose={onClose}
+      footer={
+        <View style={{ flexDirection: 'row', gap: space.s }}>
+          <Button variant="secondary" label="Cancel" onPress={onClose} style={{ flex: 1 }} />
+          <Button
+            variant="confirmDelete"
+            label={busy ? 'Deleting…' : confirmLabel}
+            busy={busy}
+            onPress={onConfirm}
+            style={{ flex: 1 }}
+          />
+        </View>
+      }
+    >
+      <Text color={colors.inkSecondary}>{body}</Text>
+    </Sheet>
+  );
+}

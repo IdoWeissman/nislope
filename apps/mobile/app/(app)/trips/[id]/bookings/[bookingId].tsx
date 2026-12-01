@@ -1,4 +1,4 @@
-import { useQuery } from '@apollo/client/react';
+import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
@@ -9,14 +9,28 @@ import {
   AlertIcon,
   ChevronLeftIcon,
   ExternalIcon,
+  CameraIcon,
+  ImageIcon,
   PinIcon,
+  PlusIcon,
+  TrashIcon,
+  UploadIcon,
 } from '../../../../../src/components/Icons';
 import { Segmented } from '../../../../../src/components/Segmented';
+import { ConfirmSheet, Sheet } from '../../../../../src/components/Sheet';
+import { useToast } from '../../../../../src/components/Toast';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../../src/components/States';
 import { Text } from '../../../../../src/components/Text';
 import { graphql } from '../../../../../src/gql';
 import type { BookingDetailViewQuery } from '../../../../../src/gql/graphql';
-import { API_URL } from '../../../../../src/lib/config';
+import {
+  AttachDocument,
+  RemoveAttachmentDocument,
+  RemoveBookingDocument,
+} from '../../../../../src/lib/bookingMutations';
+import { messageFromError } from '../../../../../src/lib/errors';
+import { uploadBookingFile, type PickedFile } from '../../../../../src/lib/importer';
+import { pickDocuments, pickPhotos, takePhoto } from '../../../../../src/lib/pick';
 import { formatRelative } from '../../../../../src/lib/format';
 import {
   BOOKING_TYPES,
@@ -118,9 +132,7 @@ export default function BookingDetailScreen() {
     <Pressable
       accessibilityRole="link"
       onPress={() =>
-        router.canGoBack()
-          ? router.back()
-          : router.replace({ pathname: '/trips/[id]/bookings', params: { id: trip.id } })
+        router.dismissTo({ pathname: '/trips/[id]/bookings', params: { id: trip.id } })
       }
       style={styles.back}
     >
@@ -210,7 +222,70 @@ function Detail({
     : b.status === 'CANCELLED'
       ? 'Cancelled'
       : 'Confirmed';
-  const onWeb = () => void Linking.openURL(`${API_URL}/trips/${trip.id}/bookings/${b.id}`);
+  const client = useApolloClient();
+  const toast = useToast();
+  const [attaching, setAttaching] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [removingDoc, setRemovingDoc] = useState<Full['attachments'][number] | null>(null);
+  const [attach] = useMutation(AttachDocument);
+  const [removeBooking, { loading: deleting }] = useMutation(RemoveBookingDocument);
+  const [removeAttachment, { loading: deletingDoc }] = useMutation(RemoveAttachmentDocument);
+  const edit = () =>
+    router.push({
+      pathname: '/trips/[id]/bookings/edit/[bookingId]',
+      params: { id: trip.id, bookingId: b.id },
+    });
+
+  async function addDocuments(get: () => Promise<PickedFile[]>) {
+    setAttaching(false);
+    let picked: PickedFile[];
+    try {
+      picked = await get();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Couldn't open that.", 'error');
+      return;
+    }
+    if (!picked.length) return;
+    setUploading(true);
+    try {
+      for (const file of picked) {
+        const res = await uploadBookingFile(trip.id, file);
+        await attach({ variables: { attachmentId: res.attachment.id, bookingId: b.id } });
+      }
+      await client.refetchQueries({ include: 'active' });
+      toast(picked.length === 1 ? 'Document attached' : `${picked.length} documents attached`);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : messageFromError(err), 'error');
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function deleteBooking() {
+    try {
+      await removeBooking({ variables: { id: b.id } });
+      client.cache.evict({ id: client.cache.identify({ __typename: 'Booking', id: b.id }) });
+      client.cache.gc();
+      await client.refetchQueries({ include: 'active' });
+      toast('Booking deleted');
+      setConfirmDelete(false);
+      router.dismissTo({ pathname: '/trips/[id]/bookings', params: { id: trip.id } });
+    } catch (err) {
+      toast(messageFromError(err, "Couldn't delete the booking. Please try again."), 'error');
+    }
+  }
+
+  async function deleteDocument(id: string) {
+    try {
+      await removeAttachment({ variables: { id } });
+      await client.refetchQueries({ include: 'active' });
+      setRemovingDoc(null);
+      toast('File deleted');
+    } catch (err) {
+      toast(messageFromError(err, "Couldn't delete the file. Please try again."), 'error');
+    }
+  }
 
   return (
     <>
@@ -240,7 +315,7 @@ function Detail({
         </View>
       )}
 
-      {(route || b.bookingUrl) && (
+      {(route || b.bookingUrl || canEdit) && (
         <View style={{ gap: space.s }}>
           {b.bookingUrl && (
             <ActionButton
@@ -257,6 +332,7 @@ function Detail({
               onPress={() => void Linking.openURL(route.url)}
             />
           )}
+          {canEdit && <Button variant="secondary" label="Edit booking" onPress={edit} />}
         </View>
       )}
 
@@ -270,8 +346,8 @@ function Detail({
             {canEdit && (
               <Button
                 variant="secondary"
-                label="Add details on the web"
-                onPress={onWeb}
+                label="Add details"
+                onPress={edit}
                 style={{ alignSelf: 'flex-start' }}
               />
             )}
@@ -412,28 +488,57 @@ function Detail({
           </Text>
         ) : (
           b.attachments.map((a) => (
-            <Pressable
-              key={a.id}
-              accessibilityRole="link"
-              accessibilityLabel={`Open ${a.fileName}, ${fileSize(a.sizeBytes)}`}
-              onPress={() => void Linking.openURL(a.url)}
-              style={styles.doc}
-            >
-              <View style={styles.docChip}>
-                <Text variant="label" color={colors.attentionInk}>
-                  {fileExt(a.fileName, a.mimeType)}
-                </Text>
-              </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text variant="ui" numberOfLines={1} style={styles.semibold}>
-                  {a.fileName}
-                </Text>
-                <Text variant="meta" color={colors.inkMuted}>
-                  {fileSize(a.sizeBytes)} · open
-                </Text>
-              </View>
-            </Pressable>
+            <View key={a.id} style={styles.docRow}>
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={`Open ${a.fileName}, ${fileSize(a.sizeBytes)}`}
+                onPress={() => void Linking.openURL(a.url)}
+                style={styles.doc}
+              >
+                <View style={styles.docChip}>
+                  <Text variant="label" color={colors.attentionInk}>
+                    {fileExt(a.fileName, a.mimeType)}
+                  </Text>
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text variant="ui" numberOfLines={1} style={styles.semibold}>
+                    {a.fileName}
+                  </Text>
+                  <Text variant="meta" color={colors.inkMuted}>
+                    {fileSize(a.sizeBytes)} · open
+                  </Text>
+                </View>
+              </Pressable>
+              {canEdit && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete ${a.fileName}`}
+                  onPress={() => setRemovingDoc(a)}
+                  style={styles.iconBtn}
+                >
+                  <TrashIcon size={16} color={colors.inkMuted} />
+                </Pressable>
+              )}
+            </View>
           ))
+        )}
+        {canEdit && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ busy: uploading }}
+            disabled={uploading}
+            onPress={() => setAttaching(true)}
+            style={[styles.attach, uploading && { opacity: 0.6 }]}
+          >
+            <PlusIcon size={16} color={colors.inkSecondary} />
+            <Text variant="ui" color={colors.inkSecondary} style={styles.semibold}>
+              {uploading
+                ? 'Uploading…'
+                : b.type === 'FLIGHT'
+                  ? 'Attach boarding passes'
+                  : 'Attach a document'}
+            </Text>
+          </Pressable>
         )}
       </View>
 
@@ -460,20 +565,78 @@ function Detail({
       </View>
 
       {canEdit && (
-        <Text variant="meta" color={colors.inkMuted}>
-          Editing, attaching documents and deleting come to the app soon.{' '}
-          <Text
-            variant="meta"
-            color={colors.accentStrong}
-            accessibilityRole="link"
-            onPress={onWeb}
-            style={styles.bold}
-          >
-            Open this booking on the web
-          </Text>
-        </Text>
+        <Button
+          variant="destructive"
+          label="Delete booking"
+          onPress={() => setConfirmDelete(true)}
+          style={{ alignSelf: 'flex-start' }}
+        />
+      )}
+
+      {attaching && (
+        <Sheet title="Attach a document" onClose={() => setAttaching(false)}>
+          <AttachOption
+            icon={<UploadIcon size={20} color={colors.accent} />}
+            label="Choose a file"
+            onPress={() => void addDocuments(pickDocuments)}
+          />
+          <AttachOption
+            icon={<CameraIcon size={20} color={colors.accent} />}
+            label="Take a photo"
+            onPress={() => void addDocuments(takePhoto)}
+          />
+          <AttachOption
+            icon={<ImageIcon size={20} color={colors.accent} />}
+            label="Choose photos"
+            onPress={() => void addDocuments(pickPhotos)}
+          />
+        </Sheet>
+      )}
+      {confirmDelete && (
+        <ConfirmSheet
+          title={`Delete ${b.title}?`}
+          body="The booking and its documents are removed for everyone on the trip."
+          confirmLabel="Delete booking"
+          busy={deleting}
+          onConfirm={() => void deleteBooking()}
+          onClose={() => setConfirmDelete(false)}
+        />
+      )}
+      {removingDoc && (
+        <ConfirmSheet
+          title={`Delete ${removingDoc.fileName}?`}
+          body="The file is removed from this booking for everyone on the trip."
+          confirmLabel="Delete file"
+          busy={deletingDoc}
+          onConfirm={() => void deleteDocument(removingDoc.id)}
+          onClose={() => setRemovingDoc(null)}
+        />
       )}
     </>
+  );
+}
+
+function AttachOption({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: ReactNode;
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.attachRow,
+        pressed && { backgroundColor: colors.surfaceMuted },
+      ]}
+    >
+      <View style={styles.attachIcon}>{icon}</View>
+      <Text variant="strong">{label}</Text>
+    </Pressable>
   );
 }
 
@@ -601,7 +764,37 @@ const styles = StyleSheet.create({
     gap: space.m,
     paddingVertical: space.xs + 2,
   },
-  doc: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.m - 4 },
+  docRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  doc: { flex: 1, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.m - 4 },
+  iconBtn: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
+  attach: {
+    minHeight: 48,
+    marginTop: space.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.s,
+    borderRadius: radius.card,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.borderInput,
+  },
+  attachRow: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m - 4,
+    paddingHorizontal: space.xs,
+    borderRadius: radius.control,
+  },
+  attachIcon: {
+    width: TOUCH,
+    height: TOUCH,
+    borderRadius: radius.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accentTint,
+  },
   docChip: {
     width: 36,
     height: TOUCH,
