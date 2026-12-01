@@ -182,7 +182,7 @@ export function defineTools(gql: RunGraphQL, viewerId: string): NislopeTool[] {
     {
       title: 'Itinerary',
       description:
-        'The day-by-day plan: bookings, check-ins/outs and scheduled activities in time order. Pass a date for one day, or omit it for the whole trip.',
+        'The day-by-day plan: bookings, check-ins/outs and scheduled activities in time order. Pass a date for one day, or omit it for the whole trip. The whole trip also lists bookings that have no day on it: `nearMiss` (at most 2 days outside the trip dates, so the dates are probably wrong; `datesToFit` covers them) and `outsideTheTrip` (further away).',
       inputSchema: {
         tripId,
         date: z
@@ -206,7 +206,24 @@ export function defineTools(gql: RunGraphQL, viewerId: string): NislopeTool[] {
         );
         out.push({ date: day.date.slice(0, 10), items: t.agenda });
       }
-      return { timeZone: trip.timeZone, days: out };
+      if (date) return { timeZone: trip.timeZone, days: out };
+      const { trip: dates } = await gql<{
+        trip: { nearMissBookings: unknown[]; outsideBookings: unknown[]; datesToFit: unknown };
+      }>(
+        `query($id: ID!) { trip(id: $id) {
+          nearMissBookings { id type title startLocal }
+          outsideBookings { id type title startLocal }
+          datesToFit { startDate endDate }
+        } }`,
+        { id: tripId },
+      );
+      return {
+        timeZone: trip.timeZone,
+        days: out,
+        nearMiss: dates.nearMissBookings,
+        outsideTheTrip: dates.outsideBookings,
+        datesToFit: dates.datesToFit,
+      };
     },
   );
 

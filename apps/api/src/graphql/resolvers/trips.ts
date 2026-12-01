@@ -3,7 +3,6 @@ import { badInput, forbidden, requireTripRole, requireViewer } from '../errors.j
 import { isValidZone } from '../../lib/time.js';
 import { publishTripEvent } from '../pubsub.js';
 import { searchPlaces } from '../../places/search.js';
-import { datesToFit, outsideTrip } from '../../bookings/service.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -103,6 +102,8 @@ export const tripResolvers: Resolvers = {
         await tx.trip.update({ where: { id: tripId }, data: { startDate, endDate } });
         return moved.count;
       });
+      // The itinerary reads the trip's dates through tripById: both are stale now.
+      ctx.loaders.tripById.clear(tripId);
       ctx.loaders.itineraryByTrip.clear(tripId);
       await publishTripEvent(tripId, 'ACTIVITY_MOVED', { actorId: ctx.viewerId });
       return {
@@ -161,11 +162,13 @@ export const tripResolvers: Resolvers = {
         orderBy: { position: 'asc' },
       }),
     myRole: (trip, _a, ctx) => requireTripRole(ctx, trip.id),
+    nearMissBookings: async (trip, _a, ctx) =>
+      (await ctx.loaders.itineraryByTrip.load(trip.id))?.nearMiss ?? [],
     outsideBookings: async (trip, _a, ctx) =>
-      outsideTrip(await ctx.loaders.bookingsByTrip.load(trip.id), trip),
+      (await ctx.loaders.itineraryByTrip.load(trip.id))?.outside ?? [],
     datesToFit: async (trip, _a, ctx) => {
-      const fit = datesToFit(await ctx.loaders.bookingsByTrip.load(trip.id), trip);
-      return fit && { startDate: new Date(fit.startDate), endDate: new Date(fit.endDate) };
+      const fit = (await ctx.loaders.itineraryByTrip.load(trip.id))?.datesToFit;
+      return fit ? { startDate: new Date(fit.startDate), endDate: new Date(fit.endDate) } : null;
     },
     // One member query covers auth, the viewer's flags and the head count; bookings and the
     // ledger come from the per-request loaders Today already uses, so nothing is fetched twice.

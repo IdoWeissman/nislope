@@ -1,7 +1,9 @@
 import { useMutation, useQuery } from '@apollo/client/react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { graphql } from '../gql';
-import { formatDateRange } from '../lib/format';
+import { BOOKING_TYPES } from '../lib/bookings';
+import { formatDateRange, formatDay } from '../lib/format';
 import { messageFromError } from '../lib/errors';
 import { useTrip } from '../lib/trip';
 import { Button } from './Button';
@@ -16,9 +18,15 @@ const TripDatesCheckDocument = graphql(`
       id
       startDate
       endDate
-      outsideBookings {
+      nearMissBookings {
         id
         title
+      }
+      outsideBookings {
+        id
+        type
+        title
+        startLocal
       }
       datesToFit {
         startDate
@@ -73,8 +81,8 @@ function useChangeDates() {
 }
 
 /**
- * Bookings outside the trip's dates have no day on the itinerary (rules §2 · 03 Outside the
- * dates). This says which, and offers the dates that fit everything in one click.
+ * Near misses (GLOSSARY): bookings just outside the trip's dates have no day on the itinerary
+ * (rules §2 · 03 Outside the dates). This says which, and offers the dates that fit them in one click.
  */
 export function OutsideDatesNotice() {
   const { trip, canEdit } = useTrip();
@@ -82,14 +90,14 @@ export function OutsideDatesNotice() {
   const { change, loading } = useChangeDates();
   const [picking, setPicking] = useState(false);
   const t = data?.trip;
-  if (!t || t.outsideBookings.length === 0) return null;
-  const names = t.outsideBookings.map((b) => b.title);
+  if (!t || t.nearMissBookings.length === 0) return null;
+  const names = t.nearMissBookings.map((b) => b.title);
   const fit = t.datesToFit;
   const range = formatDateRange(t.startDate, t.endDate);
 
   return (
     <section
-      aria-label="Bookings outside the trip dates"
+      aria-label="Bookings just outside the trip dates"
       className="flex flex-col gap-3 rounded-card border border-attention bg-tint-orange px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
     >
       <p className="flex items-start gap-2.5 text-sm text-attention-ink">
@@ -125,6 +133,63 @@ export function OutsideDatesNotice() {
         </div>
       )}
       {picking && <TripDatesDialog onClose={() => setPicking(false)} />}
+    </section>
+  );
+}
+
+/**
+ * Bookings more than 2 days from the trip's dates (GLOSSARY "Outside the trip"), listed apart
+ * from the itinerary with no action: they don't look like a date mistake (rules §2 · 03).
+ * Says nothing while loading, on an error, or when there are none.
+ */
+export function OutsideTripBookings() {
+  const { trip } = useTrip();
+  const { data } = useQuery(TripDatesCheckDocument, { variables: { id: trip.id } });
+  const t = data?.trip;
+  if (!t || t.outsideBookings.length === 0) return null;
+  return (
+    <section
+      aria-labelledby="outside-trip"
+      className="flex min-w-0 flex-col rounded-card bg-surface px-5 pt-3 pb-2"
+    >
+      <h2 id="outside-trip" className="text-base font-extrabold">
+        Outside the trip
+      </h2>
+      <p className="pb-2 text-meta text-ink-muted">
+        More than 2 days from the trip dates ({formatDateRange(t.startDate, t.endDate)}): what falls
+        outside them isn’t on the itinerary.
+      </p>
+      <ul>
+        {t.outsideBookings.map((b) => {
+          const type = BOOKING_TYPES[b.type];
+          return (
+            <li key={b.id} className="border-t border-border">
+              <Link
+                to={`../bookings/${b.id}`}
+                relative="path"
+                className="flex min-h-11 items-center gap-3 py-2.5 text-ink no-underline hover:text-accent-strong"
+              >
+                <span
+                  className={`shrink-0 rounded-chip px-1.5 py-0.5 text-xs font-bold tracking-[0.04em] ${type.chip}`}
+                >
+                  <span className="sr-only">{type.label} booking: </span>
+                  {type.code}
+                </span>
+                <span className="flex min-w-0 flex-col">
+                  <bdi dir="auto" className="block truncate text-sm font-bold">
+                    {b.title}
+                  </bdi>
+                  {b.startLocal && (
+                    <span className="text-meta text-ink-muted figures">
+                      {formatDay(b.startLocal.slice(0, 10))}
+                    </span>
+                  )}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
@@ -189,7 +254,7 @@ export function TripDatesDialog({ onClose }: { onClose: () => void }) {
         </div>
         {fit && (
           <p className="text-[13px] text-ink-secondary">
-            Your bookings run {formatDateRange(fit.startDate, fit.endDate)}.{' '}
+            Your bookings around the trip run {formatDateRange(fit.startDate, fit.endDate)}.{' '}
             <button
               type="button"
               className="min-h-11 font-semibold text-accent-strong underline"
