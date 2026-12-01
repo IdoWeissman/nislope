@@ -171,6 +171,12 @@ export function SignInPage({ mode = 'signIn' }: { mode?: 'signIn' | 'signUp' }) 
             {isSignUp ? 'Sign in' : 'Create an account'}
           </Link>
         </p>
+        <Link
+          to="/privacy"
+          className="flex min-h-11 items-center justify-center text-sm font-semibold text-ink-muted"
+        >
+          Privacy policy
+        </Link>
       </form>
     </AuthLayout>
   );

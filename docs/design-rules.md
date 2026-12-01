@@ -3,7 +3,7 @@
 > Rules that must hold on **every** screen. Treat a violation as a bug.
 > Location in repo: `docs/design-rules.md`. Read this before building or changing any UI (humans and AI coding agents alike).
 
-Status: **draft v0.1** — screens covered: Sign in, Trips dashboard, Itinerary, Proposals, Expenses, Members, Mobile (Itinerary, Proposals, Expenses, Add expense).
+Status: **draft v0.1** — screens covered: Sign in, Trips dashboard, Itinerary, Proposals, Expenses, Members, Privacy, Delete account, Mobile (Itinerary, Proposals, Expenses, Add expense).
 
 ---
 
@@ -302,6 +302,18 @@ The visual world is **Platform**: the trip runs like a well-run station. Enamel 
 - **Expired or used link**: "This link has expired or was already used" — "Reset links work once, for 30 minutes. Send yourself a new one." — **Send a new link** (primary) opens Forgot password with the email filled in. A failed check of the link shows an error with **Try again**.
 - **Emails** (plain text + simple HTML, one button): "Reset your Nislope password" (link, 30 minutes, "If you didn't ask for this, ignore this email — your password stays the same.") and, after a reset, "Your Nislope password was changed" (with a link to reset again).
 
+### 17 · Privacy policy (`/privacy`)
+
+- Public, no sign-in. The shared `PlainLayout`: the sign-blue header with the logo, then one white card (max 720px, `card` radius) on `bg`, 24px padding on phones, 40px from `sm`.
+- H1 "Privacy policy" with "Last updated …" (`ink-muted`), a short intro (what Nislope is, who to contact: the developer email on the Google Play listing), then sections with 19px bold headings and 15px body in `ink-secondary`: What we collect, How it is used (each outside service named), Who can see it, How long we keep it, Deleting your account (links to §2 · 18), Security, Children, Changes.
+- Linked from sign in ("Privacy policy" under Create an account, 44px), the phone's Your trips, and the Play listing. The text describes what the code does: change it in the same change as the code.
+
+### 18 · Delete account (`/delete-account`)
+
+- Public (it's the account-deletion URL on the Play listing), on `PlainLayout`. H1 "Delete your account" and the list of what happens (erased, signed out everywhere; solo trips deleted with their files; shared trips keep what you added as "Deleted user", ownership passes on; settle first).
+- Signed out: how to delete in the app too, the primary **Sign in to delete your account** (`?next=/delete-account`) and a Privacy policy link. Loading: a skeleton block.
+- Signed in: "You're signed in as {email}. This can't be undone.", the Password field (max 400px), the solid `negative-ink` **Delete my account** (until a password is typed: `attention` fill, `attention-ink` text; the shared `danger` button, which every confirm dialog uses) and **Keep my account**; it confirms in a dialog ("Delete your account?"). Server errors (wrong password, "Settle up in Lisbon before deleting your account.", the Demo account) show under the field in `negative-ink`. Done: "Your account was deleted" (`role="status"`) with **Go to sign in**.
+
 ### M1–M4 · Mobile
 
 - **Tab bar**: five tabs — Overview, Itinerary, Bookings, Proposals, Expenses: the same names as the rail, so a section has one name everywhere. Members moves to a 44px Members button beside the trip name. Bookings and Proposals show a dot when something needs attention (labelled for screen readers).
@@ -313,7 +325,8 @@ The visual world is **Platform**: the trip runs like a well-run station. Enamel 
 - No fake OS status bars in mockups; respect safe areas (≥22px bottom padding under the tab bar).
 - **The phone app** (`apps/mobile`, Expo / React Native) follows these same rules. Its tokens live in `apps/mobile/src/theme/tokens.ts` and a test fails the build when they differ from `styles.css`. Native text can't use Archivo's width axis, so the app uses Archivo's static weights (400–800) at normal width. Shadows are the three allowed ones only.
 - **App sign-in** (§2 · 01 on a phone): the form first (logo, "Sign in", Email, Password with the eye button (§1.5), Forgot password?, Sign in, divider, **Explore with the demo account**, Create an account), the sign panel under it. Forgot password and Create an account open the web pages until the app has its own (M5).
-- **App trips** (§2 · 02 on a phone): a one-row sign header (logo, Sign out with your avatar), "Your trips", the Upcoming / Past control, one column of trip cards with pull to refresh; the dashed last block plans a new trip on the web until trip creation comes to the app.
+- **App trips** (§2 · 02 on a phone): a one-row sign header (logo, Sign out with your avatar), "Your trips", the Upcoming / Past control, one column of trip cards with pull to refresh; the dashed last block plans a new trip on the web until trip creation comes to the app. Last, two quiet 44px links side by side: **Privacy policy** (opens §2 · 17 on the web) and **Delete account**.
+- **App delete account** (§2 · 18 in the app; Google Play asks for it): the sign-blue head with **Your trips** back (44px), "Delete your account", "Signed in as {email}. This can't be undone.", the what-happens card, the Password field (server errors under it), the solid `negative-ink` **Delete my account** (until a password is typed: `attention` fill, `attention-ink` text) and **Keep my account**; a confirm sheet, then signed out with "Your account was deleted."
 - **App trip shell**: the sign header is back to trips (chevron + logo plate, 44px), trip name and dates (truncating), the 44px **Members** button (the people icon, labelled with the count for screen readers) and the Live indicator; the white tab bar below (§1.4: the web's icon over the label for each section), with the attention dot on Bookings (missing details) and Proposals (open votes). A section not yet in the app says so in a dashed block and opens the same section on the web.
 - **App Overview** (§2 · 10 on a phone): headline and status line, the soonest reminder strip, the departure board (plan or booking; a later day's booking is compact and comes after the timetable), the Today timetable, the balance panel and **Waiting on the group**. Pull to refresh. The code plate is selectable text; Directions and Manage open Maps and the booking site.
 - **App Itinerary** (§2 · 03 on a phone): "Itinerary" with **Add plan** (editors) and the line "N days · N plans. Use Move to… to change a plan's day."; the trip ribbon as the day picker (tabs, same cells and marks as the web: every plan outlined, bookings no plan stands for solid, stays never a mark; the track scrolls and keeps the chosen day in view); the chosen day as one timetable panel ("Day 3 · Mon, Nov 30"), the same rows as Overview's Today, with a 44px **Move to…** button on every plan (a booked plan included) for editors; then **Unplanned · N** ("Plans without a day. Nothing here is lost."). Move to… and the time picker are option sheets (48px rows, the current choice bold with a check); Add plan is a sheet (What, Where, Time, then the sticky **Add plan**). Moves and adds confirm with a toast.
