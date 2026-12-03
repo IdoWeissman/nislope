@@ -338,7 +338,7 @@ export function OverviewPage() {
   const stripReminder = split.others[0];
   const panelReminders = split.others.slice(0, 3);
   // Today's plans all behind us: the timetable says what's free next instead of ending on a
-  // struck-through row.
+  // muted row.
   const dayDone = isToday && agenda.length > 0 && states.every((s) => s === 'done');
   const ended = phase === 'ended';
 
@@ -1068,7 +1068,7 @@ function Timetable({
                   <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 md:flex-nowrap">
                     <span
                       title={a.title}
-                      className={`min-w-0 text-base font-bold md:truncate ${done ? 'text-ink-muted line-through decoration-1' : ''}`}
+                      className={`min-w-0 text-base font-bold md:truncate ${done ? 'text-ink-muted' : ''}`}
                     >
                       <span className="sr-only">{sr}: </span>
                       {/* its own run, so a Hebrew title isn't set in the English label's direction */}
@@ -1149,7 +1149,7 @@ function TimetableSkeleton() {
 }
 
 /**
- * After the trip, the last day's struck-through rows give way to the trip in a few lines: a
+ * After the trip, the last day's muted rows give way to the trip in a few lines: a
  * timetable-style panel of what the group did and what it cost.
  */
 function Recap({

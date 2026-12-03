@@ -83,7 +83,7 @@ export function BookingCard({
         </span>
       </span>
       <span
-        className={`text-sm leading-snug font-semibold text-balance ${done ? 'text-ink-muted line-through decoration-1' : ''}`}
+        className={`text-sm leading-snug font-semibold text-balance ${done ? 'text-ink-muted' : ''}`}
       >
         {done && <span className="sr-only">Done: </span>}
         {state === 'now' && <span className="sr-only">Happening now: </span>}

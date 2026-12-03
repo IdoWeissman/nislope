@@ -24,7 +24,7 @@ export interface AgendaRowItem {
 /**
  * One timetable row (rules §1.5 Timetable rows), shared by Overview and Itinerary: the big time,
  * the type chip (booked = solid tint, a plan nobody booked = dashed PLAN), title and subtitle.
- * Now and Next lift; done rows are muted and struck. `action` sits on the right (Move to…).
+ * Now and Next lift; done rows are muted. `action` sits on the right (Move to…).
  */
 export function AgendaRow({
   item,
@@ -49,7 +49,7 @@ export function AgendaRow({
         <Text
           variant="timetable"
           color={done ? colors.inkMuted : state === 'next' ? colors.accentStrong : colors.ink}
-          style={[styles.time, done && styles.struck]}
+          style={styles.time}
         >
           {item.time ?? '—'}
         </Text>
@@ -78,11 +78,7 @@ export function AgendaRow({
               </View>
             )}
           </View>
-          <Text
-            variant="strong"
-            color={done ? colors.inkMuted : colors.ink}
-            style={done && styles.struck}
-          >
+          <Text variant="strong" color={done ? colors.inkMuted : colors.ink}>
             {item.title}
           </Text>
           {item.subtitle ? (
@@ -123,7 +119,6 @@ const styles = StyleSheet.create({
   hairline: { borderTopWidth: 1, borderTopColor: colors.border },
   nowRow: { backgroundColor: colors.signalTint },
   time: { width: 64 },
-  struck: { textDecorationLine: 'line-through' },
   chips: { flexDirection: 'row', gap: space.s, alignItems: 'center' },
   chip: { borderRadius: radius.chip, paddingHorizontal: 6, paddingVertical: 2 },
   chipBooked: { backgroundColor: colors.accentTint },
