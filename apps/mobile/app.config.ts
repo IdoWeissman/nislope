@@ -65,6 +65,20 @@ const config: ExpoConfig = {
     // (the development key in development/preview only, the production key in production only).
     // Expo Go ignores it (it ships its own key), so the map works there without one.
     ['react-native-maps', { androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_ANDROID_API_KEY }],
+    // react-native-maps pulls in WorkManager, which opens its Room database at app start by
+    // loading the generated WorkDatabase_Impl through reflection. The stricter R8 in AGP 9 strips
+    // it from release builds, and the app crashes before the splash. Keep Room's databases.
+    [
+      'expo-build-properties',
+      {
+        android: {
+          extraProguardRules: [
+            '-keep class * extends androidx.room.RoomDatabase { <init>(); }',
+            '-keep class androidx.work.impl.WorkDatabase_Impl { *; }',
+          ].join('\n'),
+        },
+      },
+    ],
   ],
   experiments: { typedRoutes: true },
   extra: {
