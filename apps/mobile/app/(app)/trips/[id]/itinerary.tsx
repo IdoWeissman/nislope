@@ -9,6 +9,11 @@ import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../src/components/Sta
 import { Text } from '../../../../src/components/Text';
 import { TextField } from '../../../../src/components/TextField';
 import { useToast } from '../../../../src/components/Toast';
+import {
+  NearMissNotice,
+  OutsideTripBookings,
+  useRefetchTripDates,
+} from '../../../../src/components/TripDates';
 import { TripMap } from '../../../../src/components/TripMap';
 import { TripRibbon, type RibbonDay } from '../../../../src/components/TripRibbon';
 import { graphql } from '../../../../src/gql';
@@ -210,9 +215,12 @@ export default function ItineraryScreen() {
     }
   };
 
+  const refetchTripDates = useRefetchTripDates();
   const refresh = async () => {
     setRefreshing(true);
-    await Promise.all([refetch(), dayId ? agendaQuery.refetch() : null]).catch(() => undefined);
+    await Promise.all([refetch(), dayId ? agendaQuery.refetch() : null, refetchTripDates()]).catch(
+      () => undefined,
+    );
     setRefreshing(false);
   };
 
@@ -288,6 +296,7 @@ export default function ItineraryScreen() {
           <ErrorBlock message="We couldn't load the itinerary." onRetry={() => void refetch()} />
         ) : (
           <>
+            <NearMissNotice />
             <Segmented
               label="Show the day as"
               value={view}
@@ -374,6 +383,7 @@ export default function ItineraryScreen() {
                 )}
               </>
             )}
+            <OutsideTripBookings />
           </>
         )}
       </ScrollView>
