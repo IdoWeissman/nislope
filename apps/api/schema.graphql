@@ -761,6 +761,14 @@ type Mutation {
   Error codes: INVALID_RESET_LINK (expired, already used, or not a link), BAD_USER_INPUT (too short).
   """
   resetPassword(token: String!, password: String!): AuthPayload!
+  """
+  Deletes the signed-in account after checking its password, and signs out every session.
+  Trips where nobody else is a member are deleted with their files. In shared trips the
+  account leaves (ownership passes to the member who joined next) and what it added stays for
+  the group, shown as "Deleted user"; name, email and password are erased.
+  Error codes: BAD_USER_INPUT (wrong password, an unsettled balance, or the Demo account).
+  """
+  deleteAccount(password: String!): Boolean!
   createTrip(input: CreateTripInput!): Trip!
   """
   Editors and owners. Changes the trip's dates (at most 60 days). Days still in range keep their

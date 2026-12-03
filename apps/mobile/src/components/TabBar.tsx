@@ -33,6 +33,8 @@ export function TabBar({
       style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 22) }]}
     >
       {state.routes.map((route, index) => {
+        // Only the five sections are tabs; Members opens from the header.
+        if (!ICONS[route.name]) return null;
         const options = descriptors[route.key]!.options;
         const label = typeof options.title === 'string' ? options.title : route.name;
         const on = state.index === index;

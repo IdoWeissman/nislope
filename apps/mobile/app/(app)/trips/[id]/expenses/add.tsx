@@ -1,0 +1,389 @@
+import { useApolloClient, useMutation } from '@apollo/client/react';
+import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
+import { Avatar } from '../../../../../src/components/Avatar';
+import { Button } from '../../../../../src/components/Button';
+import { CheckIcon } from '../../../../../src/components/Icons';
+import { PickerField } from '../../../../../src/components/PickerField';
+import { Segmented } from '../../../../../src/components/Segmented';
+import { Text } from '../../../../../src/components/Text';
+import { TextField } from '../../../../../src/components/TextField';
+import { useToast } from '../../../../../src/components/Toast';
+import { graphql } from '../../../../../src/gql';
+import { messageFromError } from '../../../../../src/lib/errors';
+import { splitPreview, splitsFor, type SplitMethod } from '../../../../../src/lib/expenses';
+import { currencySymbol, todayIn } from '../../../../../src/lib/format';
+import { dateOptions } from '../../../../../src/lib/pickers';
+import { centsToDecimal, parseCents } from '../../../../../src/lib/shared';
+import { useTrip } from '../../../../../src/lib/trip';
+import { colors, font, radius, space, text, TOUCH } from '../../../../../src/theme/tokens';
+
+const NewExpenseDocument = graphql(`
+  mutation NewExpense($input: AddExpenseInput!) {
+    addExpense(input: $input) {
+      id
+    }
+  }
+`);
+
+const CATEGORIES = ['Food', 'Stay', 'Transport', 'Activities', 'Other'].map((c) => ({
+  value: c,
+  label: c,
+}));
+const METHODS: { value: SplitMethod; label: string }[] = [
+  { value: 'EQUAL', label: 'Equally' },
+  { value: 'PERCENT', label: 'Percent' },
+  { value: 'EXACT', label: 'Exact' },
+];
+
+/**
+ * Add expense on the phone (rules M1–M4 · Add expense): a full-screen form with the big amount,
+ * description, paid by, category and date, then the split, a one-line summary ("Split equally,
+ * everyone") until **Change** opens Equally / Percent / Exact with live shares and a hint that
+ * says when they add up. Save stays at the bottom.
+ */
+export default function AddExpenseScreen() {
+  const { trip, viewerId } = useTrip();
+  const client = useApolloClient();
+  const toast = useToast();
+  const members = trip.members.map((m, index) => ({ ...m.user, index }));
+  const memberIds = members.map((m) => m.id);
+  const [amount, setAmount] = useState('');
+  const [description, setDescription] = useState('');
+  const [paidById, setPaidById] = useState(viewerId);
+  const [category, setCategory] = useState('Food');
+  const [date, setDate] = useState(() => todayIn(trip.timeZone));
+  const [method, setMethod] = useState<SplitMethod>('EQUAL');
+  const [included, setIncluded] = useState<Set<string>>(() => new Set(memberIds));
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [tried, setTried] = useState(false);
+  const [add, { loading }] = useMutation(NewExpenseDocument);
+
+  const totalCents = parseCents(amount) ?? 0;
+  const amountInvalid = amount !== '' && parseCents(amount) === null;
+  const preview = useMemo(
+    () =>
+      splitPreview({
+        method,
+        memberIds,
+        included,
+        values,
+        totalCents,
+        currency: trip.currency,
+      }),
+    // memberIds follows trip.members
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [method, included, values, totalCents, trip.currency, trip.members],
+  );
+  const nameOf = (m: { id: string; name: string }) => (m.id === viewerId ? 'You' : m.name);
+  const back = () =>
+    router.dismissTo({ pathname: '/trips/[id]/expenses', params: { id: trip.id } });
+
+  async function save() {
+    setTried(true);
+    if (!preview.valid || !description.trim()) return;
+    try {
+      await add({
+        variables: {
+          input: {
+            tripId: trip.id,
+            description: description.trim(),
+            category,
+            amount: centsToDecimal(totalCents),
+            paidById,
+            splitMethod: method,
+            splits: splitsFor(method, memberIds, included, values),
+            // Noon UTC keeps the calendar day the same in every viewer's time zone (as the web).
+            spentAt: `${date}T12:00:00.000Z`,
+          },
+        },
+      });
+      await client.refetchQueries({ include: 'active' });
+      toast('Expense added.');
+      back();
+    } catch (err) {
+      toast(messageFromError(err, "Couldn't save the expense. Please try again."), 'error');
+    }
+  }
+
+  const summary = !splitOpen && method === 'EQUAL' && included.size === members.length;
+
+  return (
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <View style={styles.head}>
+        <Pressable accessibilityRole="button" onPress={back} style={styles.headBtn}>
+          <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
+            Cancel
+          </Text>
+        </Pressable>
+        <Text variant="title" accessibilityRole="header" style={{ flex: 1, textAlign: 'center' }}>
+          New expense
+        </Text>
+        <View style={styles.headBtn} />
+      </View>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.amountWrap}>
+          <Text variant="meta" color={colors.inkMuted} style={styles.semibold} nativeID="amount">
+            Amount ({trip.currency})
+          </Text>
+          <View style={styles.amountRow}>
+            <Text color={colors.inkMuted} style={styles.symbol}>
+              {currencySymbol(trip.currency)}
+            </Text>
+            <TextInput
+              accessibilityLabel={`Amount in ${trip.currency}`}
+              aria-labelledby="amount"
+              aria-invalid={amountInvalid}
+              value={amount}
+              onChangeText={(v) => setAmount(v.replace(',', '.'))}
+              keyboardType="decimal-pad"
+              placeholder="0.00"
+              placeholderTextColor={colors.inkMuted}
+              selectionColor={colors.accent}
+              autoFocus
+              style={[
+                styles.amount,
+                // Grows with the figure, so the currency symbol stays beside it (44px digits).
+                { width: Math.min(280, Math.max(120, (amount.length || 4) * 28)) },
+                amountInvalid && { color: colors.negativeInk },
+              ]}
+            />
+          </View>
+          {(amountInvalid || (tried && totalCents === 0)) && (
+            <Text variant="meta" color={colors.negativeInk} accessibilityLiveRegion="polite">
+              {amountInvalid ? 'Use a number like 24.50.' : 'Enter how much it cost.'}
+            </Text>
+          )}
+        </View>
+
+        <TextField
+          label="Description"
+          value={description}
+          onChangeText={setDescription}
+          placeholder="Dinner at Taberna da Rua"
+          error={tried && !description.trim() ? 'Say what it was for.' : null}
+        />
+        <View style={styles.pair}>
+          <View style={styles.half}>
+            <PickerField
+              label="Paid by"
+              value={paidById}
+              options={members.map((m) => ({ value: m.id, label: nameOf(m) }))}
+              onChange={setPaidById}
+            />
+          </View>
+          <View style={styles.half}>
+            <PickerField
+              label="Category"
+              value={category}
+              options={CATEGORIES}
+              onChange={setCategory}
+            />
+          </View>
+        </View>
+        <PickerField
+          label="Date"
+          value={date}
+          options={dateOptions(trip.startDate, trip.endDate, date)}
+          onChange={setDate}
+        />
+
+        {summary ? (
+          <View style={styles.summary}>
+            <View style={styles.stack} accessibilityElementsHidden>
+              {members.map((m) => (
+                <Avatar
+                  key={m.id}
+                  name={m.name}
+                  index={m.index}
+                  size={28}
+                  ring={colors.surfaceMuted}
+                />
+              ))}
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text variant="ui" style={styles.semibold}>
+                Split equally, everyone
+              </Text>
+              <Text variant="meta" color={colors.inkSecondary}>
+                {preview.hint}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Change the split"
+              onPress={() => setSplitOpen(true)}
+              style={styles.change}
+            >
+              <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
+                Change
+              </Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={{ gap: space.s + 2 }}>
+            <Text variant="strong" accessibilityRole="header">
+              Split
+            </Text>
+            <Segmented label="Split method" value={method} onChange={setMethod} options={METHODS} />
+            <View>
+              {members.map((m) => {
+                const on = included.has(m.id);
+                return method === 'EQUAL' ? (
+                  <Pressable
+                    key={m.id}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: on }}
+                    accessibilityLabel={nameOf(m)}
+                    onPress={() => {
+                      const next = new Set(included);
+                      if (on) next.delete(m.id);
+                      else next.add(m.id);
+                      setIncluded(next);
+                    }}
+                    style={styles.member}
+                  >
+                    <View style={[styles.box, on && styles.boxOn]}>
+                      {on && <CheckIcon size={14} color={colors.surface} strokeWidth={3} />}
+                    </View>
+                    <Avatar name={m.name} index={m.index} />
+                    <Text style={{ flex: 1 }}>{nameOf(m)}</Text>
+                    <Text style={styles.share}>{preview.share(m.id)}</Text>
+                  </Pressable>
+                ) : (
+                  <View key={m.id} style={styles.member}>
+                    <Avatar name={m.name} index={m.index} />
+                    <Text style={{ flex: 1 }}>{nameOf(m)}</Text>
+                    <TextInput
+                      accessibilityLabel={`${method === 'PERCENT' ? 'Percent' : 'Amount'} for ${m.name}`}
+                      value={values[m.id] ?? ''}
+                      onChangeText={(v) => setValues({ ...values, [m.id]: v.replace(',', '.') })}
+                      keyboardType="decimal-pad"
+                      placeholder={method === 'PERCENT' ? '0' : '0.00'}
+                      placeholderTextColor={colors.inkMuted}
+                      selectionColor={colors.accent}
+                      style={styles.value}
+                    />
+                    <Text color={colors.inkMuted} style={{ width: 14 }}>
+                      {method === 'PERCENT' ? '%' : ''}
+                    </Text>
+                    {method === 'PERCENT' && (
+                      <Text style={styles.share}>{preview.share(m.id)}</Text>
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+            <Text
+              variant="meta"
+              accessibilityLiveRegion="polite"
+              color={preview.valid || totalCents === 0 ? colors.accentStrong : colors.negativeInk}
+              style={styles.semibold}
+            >
+              {preview.hint}
+            </Text>
+          </View>
+        )}
+      </ScrollView>
+      <View style={styles.footer}>
+        <Button
+          label={loading ? 'Saving…' : 'Save expense'}
+          busy={loading}
+          disabled={tried && (!preview.valid || !description.trim())}
+          onPress={() => void save()}
+        />
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  bold: { fontFamily: font.bold },
+  semibold: { fontFamily: font.semibold },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: space.s,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  headBtn: { minWidth: 72, minHeight: TOUCH, justifyContent: 'center', paddingHorizontal: space.s },
+  content: { padding: space.m, paddingBottom: space.xl, gap: space.m + 4 },
+  amountWrap: { alignItems: 'center', gap: space.xs, paddingVertical: space.s },
+  amountRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 4 },
+  symbol: { fontFamily: font.bold, fontSize: text.numeral },
+  amount: {
+    textAlign: 'center',
+    fontFamily: font.bold,
+    fontSize: text.boardSm,
+    letterSpacing: -0.9,
+    color: colors.ink,
+    padding: 0,
+  },
+  pair: { flexDirection: 'row', gap: space.s + 4 },
+  half: { flex: 1, minWidth: 0 },
+  summary: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m - 4,
+    paddingLeft: space.m - 2,
+    paddingRight: space.xs,
+    paddingVertical: space.s,
+    borderRadius: radius.card,
+    backgroundColor: colors.surfaceMuted,
+  },
+  stack: { flexDirection: 'row', paddingRight: 8 },
+  change: { minHeight: TOUCH, justifyContent: 'center', paddingHorizontal: space.m - 4 },
+  member: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m - 4,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.surfaceMuted,
+  },
+  box: {
+    width: 22,
+    height: 22,
+    borderRadius: radius.chip,
+    borderWidth: 1.5,
+    borderColor: colors.borderInput,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  boxOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  share: { width: 84, textAlign: 'right', fontFamily: font.semibold, color: colors.inkSecondary },
+  value: {
+    width: 96,
+    height: TOUCH,
+    paddingHorizontal: space.s,
+    textAlign: 'right',
+    borderWidth: 1,
+    borderColor: colors.borderInput,
+    borderRadius: radius.control,
+    fontFamily: font.regular,
+    fontSize: text.body,
+    color: colors.ink,
+  },
+  footer: {
+    padding: space.m,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+});

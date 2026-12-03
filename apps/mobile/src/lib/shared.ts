@@ -4,7 +4,20 @@
  */
 export {
   BOOKING_TYPES,
+  BOOKING_TYPE_ORDER,
+  FILTER_GROUPS,
+  MAX_UPLOAD_BYTES,
+  SOURCE_LABEL,
   agendaStates,
+  bookingPrice,
+  bookingRows,
+  bookingWhen,
+  dayHeading,
+  fileExt,
+  fileSize,
+  groupRowsByDay,
+  localDayLong,
+  localDayTime,
   countdown,
   dayShift,
   daysFrom,
@@ -18,7 +31,22 @@ export {
   splitReminders,
   untilTime,
   type AgendaState,
+  type BookingDraft,
+  type BookingRow,
+  type UploadResult,
 } from '../../../web/src/lib/bookings';
+
+/** The booking form's state and its mapping to the API, the same as the web's form. */
+export {
+  formProblems,
+  formStateFrom,
+  toBookingInput,
+  type BookingFormState,
+  type LegState,
+} from '../../../web/src/pages/bookings/formState';
 
 /** Pins at the same spot fan out on a small circle, as on the web map. */
 export { spread } from '../../../web/src/pages/itinerary/mapPins';
+
+/** Cents math for live expense previews, the same as the web's (the server re-validates). */
+export { centsToDecimal, equalShares, parseCents } from '../../../web/src/lib/money';

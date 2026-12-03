@@ -10,7 +10,9 @@ import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { JoinPage } from './pages/JoinPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { MembersPage } from './pages/MembersPage';
+import { DeleteAccountPage } from './pages/DeleteAccountPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { PrivacyPage } from './pages/PrivacyPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { ProposalsPage } from './pages/ProposalsPage';
 import { SignInPage } from './pages/SignInPage';
@@ -23,6 +25,8 @@ const router = createBrowserRouter([
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
   { path: '/reset-password/:token', element: <ResetPasswordPage /> },
   { path: '/join/:token', element: <JoinPage /> },
+  { path: '/privacy', element: <PrivacyPage /> },
+  { path: '/delete-account', element: <DeleteAccountPage /> },
   {
     element: <RequireAuth />,
     children: [
