@@ -8,6 +8,7 @@ import { AlertIcon, ChevronDownIcon, ExternalIcon } from '../../../../../src/com
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../../src/components/States';
 import { Button } from '../../../../../src/components/Button';
 import { Text } from '../../../../../src/components/Text';
+import { NearMissNotice, useRefetchTripDates } from '../../../../../src/components/TripDates';
 import { graphql } from '../../../../../src/gql';
 import type { BookingListItemFragment } from '../../../../../src/gql/graphql';
 import { bookingTimetable, stayingLine } from '../../../../../src/lib/bookingTimetable';
@@ -85,9 +86,10 @@ export default function BookingsScreen() {
   const [showEarlier, setShowEarlier] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
+  const refetchTripDates = useRefetchTripDates();
   const refresh = async () => {
     setRefreshing(true);
-    await refetch().catch(() => undefined);
+    await Promise.all([refetch(), refetchTripDates()]).catch(() => undefined);
     setRefreshing(false);
   };
   const add = () => router.push({ pathname: '/trips/[id]/bookings/add', params: { id: trip.id } });
@@ -283,6 +285,7 @@ export default function BookingsScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
     >
       {header}
+      <NearMissNotice />
       {body}
     </ScrollView>
   );
