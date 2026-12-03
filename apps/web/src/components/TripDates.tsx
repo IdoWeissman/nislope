@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@apollo/client/react';
+import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { graphql } from '../gql';
@@ -9,6 +9,7 @@ import { useTrip } from '../lib/trip';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 import { DateInputField } from './Fields';
+import { MoveBookingDialog } from './MoveBookingDialog';
 import { AlertIcon, CalendarIcon } from './Icons';
 import { useToast } from './Toast';
 
@@ -139,11 +140,14 @@ export function OutsideDatesNotice() {
 
 /**
  * Bookings more than 2 days from the trip's dates (GLOSSARY "Outside the trip"), listed apart
- * from the itinerary with no action: they don't look like a date mistake (rules §2 · 03).
+ * from the itinerary. They don't look like a date mistake, so editors get Move (to another trip)
+ * instead of a dates suggestion (rules §2 · 03).
  * Says nothing while loading, on an error, or when there are none.
  */
 export function OutsideTripBookings() {
-  const { trip } = useTrip();
+  const { trip, canEdit } = useTrip();
+  const client = useApolloClient();
+  const [moving, setMoving] = useState<{ id: string; title: string } | null>(null);
   const { data } = useQuery(TripDatesCheckDocument, { variables: { id: trip.id } });
   const t = data?.trip;
   if (!t || t.outsideBookings.length === 0) return null;
@@ -163,11 +167,11 @@ export function OutsideTripBookings() {
         {t.outsideBookings.map((b) => {
           const type = BOOKING_TYPES[b.type];
           return (
-            <li key={b.id} className="border-t border-border">
+            <li key={b.id} className="flex items-center gap-2 border-t border-border">
               <Link
                 to={`../bookings/${b.id}`}
                 relative="path"
-                className="flex min-h-11 items-center gap-3 py-2.5 text-ink no-underline hover:text-accent-strong"
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2.5 text-ink no-underline hover:text-accent-strong"
               >
                 <span
                   className={`shrink-0 rounded-chip px-1.5 py-0.5 text-xs font-bold tracking-[0.04em] ${type.chip}`}
@@ -186,10 +190,28 @@ export function OutsideTripBookings() {
                   )}
                 </span>
               </Link>
+              {canEdit && (
+                <Button
+                  variant="ghost"
+                  className="shrink-0 px-3 text-sm"
+                  onClick={() => setMoving({ id: b.id, title: b.title })}
+                >
+                  Move<span className="sr-only"> {b.title} to another trip</span>
+                </Button>
+              )}
             </li>
           );
         })}
       </ul>
+      {moving && (
+        <MoveBookingDialog
+          tripId={trip.id}
+          bookingId={moving.id}
+          title={moving.title}
+          onClose={() => setMoving(null)}
+          onMoved={() => client.refetchQueries({ include: 'active' }).then(() => undefined)}
+        />
+      )}
     </section>
   );
 }

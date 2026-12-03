@@ -182,6 +182,32 @@ export const bookingResolvers: Resolvers = {
       if (!u) throw notFound('User');
       return u;
     },
+    moveTargets: async (b, _a, ctx) => {
+      const viewerId = ctx.viewerId;
+      if (!viewerId) return [];
+      const here = await ctx.db.tripMember.findUnique({
+        where: { tripId_userId: { tripId: b.tripId, userId: viewerId } },
+      });
+      if (!here || here.role === 'VIEWER') return [];
+      const rows = await ctx.db.tripMember.findMany({
+        where: { userId: viewerId, role: { in: ['EDITOR', 'OWNER'] }, tripId: { not: b.tripId } },
+        include: { trip: true },
+      });
+      const day = b.startsAt ? instantToLocal(b.startsAt, await zoneOf(ctx, b)).slice(0, 10) : null;
+      return rows
+        .map((r) => ({
+          trip: r.trip,
+          containsBooking:
+            !!day &&
+            r.trip.startDate.toISOString().slice(0, 10) <= day &&
+            day <= r.trip.endDate.toISOString().slice(0, 10),
+        }))
+        .sort(
+          (x, y) =>
+            Number(y.containsBooking) - Number(x.containsBooking) ||
+            x.trip.startDate.getTime() - y.trip.startDate.getTime(),
+        );
+    },
   },
 
   BookingSegment: {
@@ -290,6 +316,34 @@ export const bookingResolvers: Resolvers = {
       ctx.loaders.itineraryByTrip.clear(existing.tripId);
       await publishTripEvent(existing.tripId, 'BOOKING_CHANGED', { actorId: ctx.viewerId });
       return true;
+    },
+
+    moveBooking: async (_p, { id, toTripId }, ctx) => {
+      const existing = await loadBooking(ctx, id);
+      const fromTripId = existing.tripId;
+      await requireTripRole(ctx, fromTripId, 'EDITOR');
+      await requireTripRole(ctx, toTripId, 'EDITOR');
+      if (toTripId === fromTripId) throw badInput('The booking is already on that trip.');
+      // Expenses have no link to a booking, so there is nothing of them to move.
+      // Times without their own zone were read in the old trip's zone: keep them there.
+      const timeZone = existing.timeZone ?? (await tripZone(ctx, fromTripId));
+      const booking = await ctx.db.$transaction(async (tx) => {
+        await tx.attachment.updateMany({
+          where: { bookingId: id },
+          data: { tripId: toTripId },
+        });
+        return tx.booking.update({
+          where: { id },
+          data: { tripId: toTripId, timeZone },
+          include: { segments: { orderBy: { position: 'asc' } } },
+        });
+      });
+      for (const t of [fromTripId, toTripId]) {
+        ctx.loaders.bookingsByTrip.clear(t);
+        ctx.loaders.itineraryByTrip.clear(t);
+        await publishTripEvent(t, 'BOOKING_CHANGED', { actorId: ctx.viewerId });
+      }
+      return booking;
     },
 
     attachToBooking: async (_p, { attachmentId, bookingId }, ctx) => {

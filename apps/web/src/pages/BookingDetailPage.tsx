@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Dialog } from '../components/Dialog';
+import { MoveBookingDialog } from '../components/MoveBookingDialog';
 import {
   AlertIcon,
   ChevronLeftIcon,
@@ -124,6 +125,7 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
   const [copied, setCopied] = useState(false);
   const [editing, setEditing] = useState<BookingFormState | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [removingDoc, setRemovingDoc] = useState<BookingFull['attachments'][number] | null>(null);
   const [uploading, setUploading] = useState(false);
   const [update, { loading: saving }] = useMutation(UpdateBookingDocument);
@@ -527,6 +529,12 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
           </section>
 
           {canEdit && (
+            <Button variant="secondary" className="self-start" onClick={() => setMoving(true)}>
+              Move to another trip
+            </Button>
+          )}
+
+          {canEdit && (
             <Button
               variant="destructive"
               className="self-start"
@@ -557,6 +565,21 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
           </div>
         )}
       </Dialog>
+
+      {moving && (
+        <MoveBookingDialog
+          tripId={trip.id}
+          bookingId={b.id}
+          title={b.title}
+          onClose={() => setMoving(false)}
+          onMoved={async () => {
+            void navigate(`/trips/${trip.id}/bookings`, { replace: true });
+            client.cache.evict({ id: client.cache.identify({ __typename: 'Booking', id: b.id }) });
+            client.cache.gc();
+            await client.refetchQueries({ include: 'active' }).catch(() => undefined);
+          }}
+        />
+      )}
 
       {confirmDelete && (
         <ConfirmDialog
