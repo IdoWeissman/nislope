@@ -766,7 +766,6 @@ const styles = StyleSheet.create({
   hairline: { borderTopWidth: 1, borderTopColor: colors.border },
   nowRow: { backgroundColor: colors.signalTint },
   time: { width: 64 },
-  struck: { textDecorationLine: 'line-through' },
   chips: { flexDirection: 'row', gap: space.s, alignItems: 'center' },
   chip: { borderRadius: radius.chip, paddingHorizontal: 6, paddingVertical: 2 },
   chipBooked: { backgroundColor: colors.accentTint },

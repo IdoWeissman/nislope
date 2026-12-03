@@ -199,7 +199,7 @@ The trip runs like a well-run European rail station. Navigation and the most imp
 
 The system is dense and typographic rather than decorative. Times and amounts are set big in narrow tabular figures so they line up like a printed timetable; labels are small. Hierarchy comes from a size ramp and from colour fields, not from shadows or ornament. Signal yellow is the station's "you are here": it is rationed to now, next and the current location, and its scarcity is what makes it legible.
 
-Every section owns one hue at full strength on its own sign: Plan blue for itinerary and bookings, Vote violet for proposals, Money green for expenses. State is carried by form as well as colour: a confirmed booking is a solid chip, an unbooked plan is dashed, a departed row is struck through and muted, the next row lifts.
+Every section owns one hue at full strength on its own sign: Plan blue for itinerary and bookings, Vote violet for proposals, Money green for expenses. State is carried by form as well as colour: a confirmed booking is a solid chip, an unbooked plan is dashed, a departed row is muted, the next row lifts.
 
 **Key Characteristics:**
 
@@ -301,7 +301,7 @@ Flat. Depth is conveyed by colour fields (blue sign on grey ground, white panels
 
 ## Shapes
 
-Three corners and a pill: 4px for chips and code plates, 8px for controls (buttons, inputs, nav items, the logo plate), 12px for panels, boards and dialogs, full round for avatars, pills, dots and badges. Small marks (section squares, you-are-here bars) are 3px-cornered. State is drawn with the stroke: solid chips for booked, 1.5px dashed outlines for plans nobody has booked and for missing details, strikethrough for done. Panels are borderless on the grey ground; rows inside them are separated by 1px hairlines.
+Three corners and a pill: 4px for chips and code plates, 8px for controls (buttons, inputs, nav items, the logo plate), 12px for panels, boards and dialogs, full round for avatars, pills, dots and badges. Small marks (section squares, you-are-here bars) are 3px-cornered. State is drawn with the stroke: solid chips for booked, 1.5px dashed outlines for plans nobody has booked and for missing details, muted ink plus "Done:" for screen readers for done. Panels are borderless on the grey ground; rows inside them are separated by 1px hairlines.
 
 ## Components
 
@@ -350,7 +350,7 @@ The signature. A sign-blue panel in three strips separated by white/15 hairlines
 
 ### Timetable
 
-One white panel, never a stack of cards. Each row is a three-column grid (time 64/88px, chip 56/64px, title) at 64px minimum height, separated by hairlines. The next timed row lifts (time in Plan ink, yellow Next pill); departed rows are muted and struck through. Booked rows link to their booking and wash Platform Grey on hover.
+One white panel, never a stack of cards. Each row is a three-column grid (time 64/88px, chip 56/64px, title) at 64px minimum height, separated by hairlines. The next timed row lifts (time in Plan ink, yellow Next pill); departed rows are muted. Booked rows link to their booking and wash Platform Grey on hover.
 
 ### Balance Panel
 
@@ -362,7 +362,7 @@ A Money-green panel (Owed Red ink when you owe) with a 15px bold label, the sign
 
 - **Do** set every time, amount, count and code in the figures treatment, and make the figure bigger than its label.
 - **Do** keep signal yellow to now, next, you-are-here, the logo plate and text selection.
-- **Do** show state with form as well as colour: solid booked, dashed unbooked, struck done, lifted next.
+- **Do** show state with form as well as colour: solid booked, dashed unbooked, muted done, lifted next.
 - **Do** keep one primary (sign blue, or Vote violet on Proposals) per region, 44px minimum touch targets, and Meta Ink as the lightest text.
 - **Do** put the screen's main fact on the sign or its section hue rather than raising it with a shadow.
 - **Do** keep motion short and mechanical (200–320ms, no overshoot) and behind `motion-safe`.

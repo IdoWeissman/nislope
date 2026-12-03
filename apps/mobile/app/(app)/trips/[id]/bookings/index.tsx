@@ -381,11 +381,7 @@ function BookingLine({
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <View style={styles.titleLine}>
-            <Text
-              variant="strong"
-              color={quiet ? colors.inkMuted : colors.ink}
-              style={quiet && styles.struck}
-            >
+            <Text variant="strong" color={quiet ? colors.inkMuted : colors.ink}>
               {title}
             </Text>
             {next && (
@@ -505,7 +501,6 @@ const styles = StyleSheet.create({
   chipDone: { backgroundColor: colors.surfaceMuted },
   chipNeeds: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.attentionInk },
   titleLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.s },
-  struck: { textDecorationLine: 'line-through' },
   // Lines up with the title column: past the 64px time column and its gap.
   codeRow: {
     flexDirection: 'row',

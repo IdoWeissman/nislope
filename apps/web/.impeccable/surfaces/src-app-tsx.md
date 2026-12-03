@@ -19,6 +19,6 @@ STORY: Open the app and know what departs next, what today holds and where the m
 
 FIRST VIEWPORT: Deep-blue sign rail left (bottom tab bar on phones) with the yellow you-are-here bar. Main: greeting and day line, then the departure board for Up next (56px yellow tabular time, white route, platform-style code, Leave by). Below, Today as a timetable. Right column: money panel in Money green, open ideas, reminders. Primary action "+ Add booking" top right.
 
-FORM: Platform (European rail wayfinding), position 1 on the ordered list, the roll. seed:b3fcb6fe817d9ae3. Raises: state never colour alone (dashed unconfirmed, solid confirmed, struck past); strict 8px grid; one hue per section; destructive actions isolated; next lifts, done recedes; size ramp for times and amounts. Signature interaction: the active board row flips in with a short split-flap style vertical slide; motion is short, mechanical, no bounce.
+FORM: Platform (European rail wayfinding), position 1 on the ordered list, the roll. seed:b3fcb6fe817d9ae3. Raises: state never colour alone (dashed unconfirmed, solid confirmed, muted past); strict 8px grid; one hue per section; destructive actions isolated; next lifts, done recedes; size ramp for times and amounts. Signature interaction: the active board row flips in with a short split-flap style vertical slide; motion is short, mechanical, no bounce.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
