@@ -159,6 +159,7 @@ export function countdown(iso: string, now = Date.now()) {
 export function fileExt(fileName: string, mime: string) {
   const ext = /\.([a-z0-9]{2,4})$/i.exec(fileName)?.[1];
   if (ext) return ext.toUpperCase();
+  if (mime === 'application/vnd.ms-outlook') return 'MSG';
   return mime === 'message/rfc822'
     ? 'EML'
     : (mime.split('/')[1]?.toUpperCase().slice(0, 4) ?? 'FILE');
@@ -217,7 +218,7 @@ export interface UploadResult {
 
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 export const ACCEPT =
-  '.pdf,.eml,.png,.jpg,.jpeg,application/pdf,message/rfc822,image/png,image/jpeg';
+  '.pdf,.eml,.msg,.png,.jpg,.jpeg,application/pdf,message/rfc822,application/vnd.ms-outlook,image/png,image/jpeg';
 
 export async function uploadBookingFile(tripId: string, file: File): Promise<UploadResult> {
   if (file.size > MAX_UPLOAD_BYTES) throw new Error('Files can be up to 15 MB.');

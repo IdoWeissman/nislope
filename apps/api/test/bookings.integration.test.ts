@@ -11,6 +11,7 @@ import { loadEnv, type Env } from '../src/config.js';
 import { createDb, type Db } from '../src/db.js';
 import { createStorage } from '../src/storage.js';
 import { hotelEmail } from './fixtures/emails.js';
+import { msgFromEml } from './fixtures/makeMsg.js';
 import { makePdf } from './fixtures/makePdf.js';
 
 const run = process.env.INTEGRATION === '1';
@@ -173,6 +174,26 @@ describe.runIf(run)('Bookings API', () => {
     expect(await file.text()).toContain('Casa do Largo');
 
     await gql(owner, 'mutation($id: ID!) { deleteBooking(id: $id) }', { id: b.id });
+  });
+
+  it('reads an Outlook .msg email like an .eml', async () => {
+    const res = await owner
+      .post(`/api/trips/${tripId}/attachments`)
+      .attach('file', await msgFromEml(hotelEmail()), {
+        filename: 'stay.msg',
+        contentType: 'application/octet-stream', // what browsers often send for .msg
+      });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      kind: 'EMAIL',
+      attachment: { fileName: 'stay.msg', mimeType: 'application/vnd.ms-outlook' },
+    });
+    expect(res.body.drafts[0]).toMatchObject({ type: 'STAY', confirmationCode: 'HMX4-22A9' });
+    const { id } = res.body.attachment;
+    expect(
+      (await gql(owner, 'mutation($id: ID!) { deleteAttachment(id: $id) }', { id })).data
+        .deleteAttachment,
+    ).toBe(true);
   });
 
   it('reads a PDF, keeps photos without parsing, and rejects other files', async () => {

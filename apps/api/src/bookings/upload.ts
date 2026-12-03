@@ -51,7 +51,9 @@ export function uploadRouter(env: Env, db: Db, storage: Storage) {
     }
     const detected = sniff(file.buffer);
     if (!detected) {
-      res.status(415).json({ error: 'Only PDF, email (.eml), PNG and JPG files are supported.' });
+      res.status(415).json({
+        error: 'Only PDF, email (.eml or Outlook .msg), PNG and JPG files are supported.',
+      });
       return;
     }
 

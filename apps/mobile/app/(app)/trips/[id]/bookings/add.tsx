@@ -322,7 +322,7 @@ export default function AddBookingScreen() {
               <Option
                 icon={<UploadIcon size={20} color={colors.accent} />}
                 title="Choose a file"
-                detail="PDF, email (.eml) or screenshot · up to 15 MB"
+                detail="PDF, email (.eml, .msg) or screenshot · up to 15 MB"
                 onPress={() => void addFiles(pickDocuments)}
               />
               <Option
