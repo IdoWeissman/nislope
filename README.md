@@ -294,7 +294,10 @@ Two workflows run the same skills in GitHub Actions, so work happens without a l
 - **Issue → PR** (`agent-issue.yml`): add the label **`agent`** to an issue. Claude Code works on branch
   `agent/issue-<n>-<run>` with the project skills (`/fix-bug`, `/new-screen`, …) against a seeded Postgres, runs the
   checks and browser QA, and commits. The workflow then opens a PR that says `Fixes #<n>`, starts CI on it and comments
-  on the issue. If the agent can't do it, it explains why on the issue instead.
+  on the issue. If the agent can't do it, it explains why on the issue instead. The agent reads only the issue's
+  title and description, not its comments, so put decisions in the description. To collect several issues on an
+  integration branch, create the branch on GitHub and add a line `Base branch: <branch>` to each issue: the agent
+  starts from that branch and opens its PR against it (issues then close only when the branch reaches `main`).
 - **Self-fixing CI** (`agent-ci-fix.yml`): when CI fails on an `agent/*` branch, Claude Code runs `/fix-ci` with the
   failed log and pushes a fix — at most 2 attempts, then the PR gets the `needs-human` label.
 

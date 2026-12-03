@@ -56,7 +56,9 @@ jobs:
           echo "pr=$pr" >> "$GITHUB_OUTPUT"
           if [ -z "$pr" ]; then echo "No open PR for $BRANCH — nothing to do."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           if [ "$(git rev-parse HEAD)" != "$FAILED_SHA" ]; then echo "Branch moved since the failed run — skipping."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
-          attempts=$(git log origin/main..HEAD --format=%B | grep -c '^Agent-CI-Fix:' || true)
+          base=$(gh pr view "$pr" --json baseRefName --jq .baseRefName)
+          git fetch -q origin "refs/heads/$base:refs/remotes/origin/$base"
+          attempts=$(git log "origin/$base..HEAD" --format=%B | grep -c '^Agent-CI-Fix:' || true)
           echo "attempt=$((attempts + 1))" >> "$GITHUB_OUTPUT"
           if [ "$attempts" -ge "$MAX_ATTEMPTS" ]; then
             gh label create needs-human --color D93F0B --description "The agent needs a person" --force
