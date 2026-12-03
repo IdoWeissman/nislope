@@ -237,6 +237,15 @@ type Booking {
   createdAt: DateTime!
   "Where a stay is on the map (matched from its address once)."
   place: Place
+  "Other trips the viewer can edit (editor or owner), those whose dates contain this booking's day first. Empty unless the viewer can edit this booking's trip."
+  moveTargets: [MoveTarget!]!
+}
+
+"A trip a booking can be moved to."
+type MoveTarget {
+  trip: Trip!
+  "The trip's dates contain the booking's day."
+  containsBooking: Boolean!
 }
 
 type BookingSegment {
@@ -805,6 +814,8 @@ type Mutation {
   updateBooking(id: ID!, input: BookingInput!): Booking!
   "Creator or owner. Attached files are kept as trip documents."
   deleteBooking(id: ID!): Boolean!
+  "Moves a booking with its legs and attachments to another trip. Editors or owners of both trips. A plan that stood for it stays on the old trip. Both trips get a live update."
+  moveBooking(id: ID!, toTripId: ID!): Booking!
   attachToBooking(attachmentId: ID!, bookingId: ID): Attachment!
   "Uploader or owner. Removes the stored file."
   deleteAttachment(id: ID!): Boolean!
