@@ -105,15 +105,15 @@ export function OutsideDatesNotice() {
         <span>
           {names.length === 1 ? (
             <>
-              <strong>{names[0]}</strong> is outside the trip dates ({range}), so part of it isn’t
-              on the itinerary.
+              <strong>{names[0]}</strong> is outside the trip dates ({range}). What falls outside
+              them isn’t on the itinerary.
             </>
           ) : (
             <>
               <strong>
                 {names.length} bookings are outside the trip dates ({range})
               </strong>
-              : {names.join(' · ')}. They aren’t fully on the itinerary.
+              : {names.join(' · ')}. What falls outside them isn’t on the itinerary.
             </>
           )}
         </span>
