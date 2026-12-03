@@ -44,7 +44,7 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
   const booked = a.booking ? BOOKING_TYPES[a.booking.type] : null;
   const { trip } = useTrip();
   const date = useContext(DayDateContext);
-  // Done steps back a tone and is struck through — never colour alone (rules §1.3).
+  // Done steps back a tone; the "Done:" screen-reader text carries it too (rules §1.3).
   const done = !lifted && isPast(date, a.startTime, trip.timeZone);
   const [placeOpen, setPlaceOpen] = useState(false);
   return (
@@ -77,7 +77,7 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
         {control}
       </div>
       <h3
-        className={`text-sm leading-snug font-semibold text-balance ${done ? 'text-ink-muted line-through decoration-1' : ''}`}
+        className={`text-sm leading-snug font-semibold text-balance ${done ? 'text-ink-muted' : ''}`}
       >
         {done && <span className="sr-only">Done: </span>}
         {state === 'now' && <span className="sr-only">Happening now: </span>}

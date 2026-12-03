@@ -131,9 +131,7 @@ export function SetupChecklist({
                   />
                 )}
                 <span className="flex min-w-0 flex-col gap-0.5">
-                  <span
-                    className={`text-base font-bold ${s.done ? 'text-ink-muted line-through decoration-1' : ''}`}
-                  >
+                  <span className={`text-base font-bold ${s.done ? 'text-ink-muted' : ''}`}>
                     {/* the space sits outside the hidden span, which trims it */}
                     <span className="sr-only">{s.done ? 'Done:' : 'To do:'}</span> {s.title}
                   </span>

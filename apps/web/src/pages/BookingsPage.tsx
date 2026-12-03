@@ -443,9 +443,7 @@ function BookingLine({
               {t.label}
               {time ? ` at ${time}` : ''}:{' '}
             </span>
-            <span className={done || cancelled ? 'line-through decoration-1' : ''}>
-              {route ?? b.title}
-            </span>
+            <span>{route ?? b.title}</span>
           </Link>
           {next && (
             <span className="rounded-full bg-signal px-2 py-0.5 text-xs font-extrabold text-sign">
