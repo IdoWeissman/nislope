@@ -301,8 +301,8 @@ export function AddBookingDialog({
               Drop confirmation emails, PDFs or screenshots
             </span>
             <span className="text-[13px] text-ink-muted">
-              or <span className="font-semibold text-accent">choose files</span> · PDF, EML, PNG,
-              JPG · up to 15 MB each
+              or <span className="font-semibold text-accent">choose files</span> · PDF, EML, MSG,
+              PNG, JPG · up to 15 MB each
             </span>
             <input
               ref={inputRef}

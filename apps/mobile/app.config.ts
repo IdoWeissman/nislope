@@ -55,7 +55,13 @@ const config: ExpoConfig = {
     [
       'expo-share-intent',
       {
-        androidIntentFilters: ['text/*', 'image/*', 'application/pdf', 'message/rfc822'],
+        androidIntentFilters: [
+          'text/*',
+          'image/*',
+          'application/pdf',
+          'message/rfc822',
+          'application/vnd.ms-outlook',
+        ],
         androidMultiIntentFilters: ['image/*', 'application/pdf'],
         disableIOS: true,
       },

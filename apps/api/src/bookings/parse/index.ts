@@ -1,6 +1,7 @@
-import { simpleParser, type ParsedMail } from 'mailparser';
+import type { ParsedMail } from 'mailparser';
 import { extractWithAi, type AiConfig } from './ai.js';
 import { draftsFromCalendar, parseCalendar } from './calendar.js';
+import { isMsg, MSG_MIME, readMail } from './msg.js';
 import { draftsFromJsonLd } from './schemaOrg.js';
 import { cityNames, draftFromText } from './text.js';
 import { flightTitle } from './title.js';
@@ -13,6 +14,7 @@ export type SourceKind = 'EMAIL' | 'PDF' | 'IMAGE' | 'TEXT';
 export const ACCEPTED_TYPES: Record<string, SourceKind> = {
   'application/pdf': 'PDF',
   'message/rfc822': 'EMAIL',
+  [MSG_MIME]: 'EMAIL',
   'image/png': 'IMAGE',
   'image/jpeg': 'IMAGE',
 };
@@ -25,6 +27,7 @@ export function sniff(buf: Buffer): { mime: string; kind: SourceKind } | null {
     return { mime: 'image/png', kind: 'IMAGE' };
   if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff)
     return { mime: 'image/jpeg', kind: 'IMAGE' };
+  if (isMsg(buf)) return { mime: MSG_MIME, kind: 'EMAIL' };
   const head = buf.subarray(0, 4096).toString('utf8');
   if (
     /^(Return-Path|Received|From|Date|Subject|MIME-Version|Message-ID|Delivered-To|X-[\w-]+):/im.test(
@@ -193,11 +196,11 @@ function ruleDrafts(
   return { drafts, exactLegs, text, calendars, exact: false };
 }
 
-/** Plain text of an email or PDF, kept with the file so the trip assistant can search it. */
+/** Plain text of an email (.eml or Outlook .msg) or PDF, kept with the file so the trip assistant can search it. */
 export async function documentText(buf: Buffer, kind: SourceKind): Promise<string | null> {
   try {
     if (kind === 'EMAIL') {
-      const mail = await simpleParser(buf);
+      const mail = await readMail(buf);
       const html = typeof mail.html === 'string' ? mail.html : '';
       const body = mail.text ?? html.replace(/<[^>]+>/g, ' ');
       return [mail.subject, body].filter(Boolean).join('\n\n').slice(0, 100_000) || null;
@@ -218,7 +221,7 @@ export async function parseFile(
 ): Promise<Draft[]> {
   try {
     if (kind === 'EMAIL') {
-      const mail = await simpleParser(buf);
+      const mail = await readMail(buf);
       const rules = ruleDrafts(mail, fileName);
       if (!opts.ai) return rules.drafts;
       // Attached e-tickets and vouchers go to the model as documents, as they are.

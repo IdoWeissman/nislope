@@ -6,13 +6,15 @@ import type { PickedFile } from './importer';
 const DOCUMENT_TYPES = [
   'application/pdf',
   'message/rfc822',
+  // Outlook emails saved as .msg.
+  'application/vnd.ms-outlook',
   'image/png',
   'image/jpeg',
-  // Some phones label saved .eml files as plain bytes.
+  // Some phones label saved .eml and .msg files as plain bytes.
   'application/octet-stream',
 ];
 
-/** PDFs, emails (.eml) and screenshots from the phone's files. Empty when cancelled. */
+/** PDFs, emails (.eml, Outlook .msg) and screenshots from the phone's files. Empty when cancelled. */
 export async function pickDocuments(): Promise<PickedFile[]> {
   const res = await DocumentPicker.getDocumentAsync({
     type: DOCUMENT_TYPES,

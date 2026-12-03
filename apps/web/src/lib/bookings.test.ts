@@ -35,6 +35,7 @@ describe('booking formatting', () => {
   it('labels files', () => {
     expect(fileExt('TAP e-ticket.pdf', 'application/pdf')).toBe('PDF');
     expect(fileExt('message', 'message/rfc822')).toBe('EML');
+    expect(fileExt('message', 'application/vnd.ms-outlook')).toBe('MSG');
   });
 });
 
