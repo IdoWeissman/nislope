@@ -17,6 +17,7 @@ import {
   UploadIcon,
 } from '../../../../../src/components/Icons';
 import { Segmented } from '../../../../../src/components/Segmented';
+import { MoveBookingSheet } from '../../../../../src/components/MoveBookingSheet';
 import { ConfirmSheet, Sheet } from '../../../../../src/components/Sheet';
 import { useToast } from '../../../../../src/components/Toast';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../../src/components/States';
@@ -28,6 +29,7 @@ import {
   RemoveAttachmentDocument,
   RemoveBookingDocument,
 } from '../../../../../src/lib/bookingMutations';
+import { canMoveBooking } from '../../../../../src/lib/moveTargets';
 import { messageFromError } from '../../../../../src/lib/errors';
 import { uploadBookingFile, type PickedFile } from '../../../../../src/lib/importer';
 import { pickDocuments, pickPhotos, takePhoto } from '../../../../../src/lib/pick';
@@ -227,6 +229,7 @@ function Detail({
   const [attaching, setAttaching] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [movingBooking, setMovingBooking] = useState(false);
   const [removingDoc, setRemovingDoc] = useState<Full['attachments'][number] | null>(null);
   const [attach] = useMutation(AttachDocument);
   const [removeBooking, { loading: deleting }] = useMutation(RemoveBookingDocument);
@@ -564,6 +567,15 @@ function Detail({
         )}
       </View>
 
+      {canMoveBooking(canEdit) && (
+        <Button
+          variant="secondary"
+          label="Move to another trip"
+          onPress={() => setMovingBooking(true)}
+          style={{ alignSelf: 'flex-start' }}
+        />
+      )}
+
       {canEdit && (
         <Button
           variant="destructive"
@@ -591,6 +603,21 @@ function Detail({
             onPress={() => void addDocuments(pickPhotos)}
           />
         </Sheet>
+      )}
+      {movingBooking && (
+        <MoveBookingSheet
+          tripId={trip.id}
+          bookingId={b.id}
+          title={b.title}
+          onClose={() => setMovingBooking(false)}
+          onMoved={async (toTripId) => {
+            router.replace({
+              pathname: '/trips/[id]/bookings/[bookingId]',
+              params: { id: toTripId, bookingId: b.id },
+            });
+            await client.refetchQueries({ include: 'active' });
+          }}
+        />
       )}
       {confirmDelete && (
         <ConfirmSheet
