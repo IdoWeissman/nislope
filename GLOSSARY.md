@@ -44,6 +44,10 @@ _Avoid_: Test account, guest account
 Replacing a forgotten password through a reset link sent to the account's email address, without knowing the old one. Completing it signs the account out everywhere else.
 _Avoid_: Password recovery, forgot password (except as the link label)
 
+**Linked Google account**:
+A Google account that can sign in to a Nislope account (Continue with Google). Linked the first time it's used: a new account when nobody has its email; an account with that email that has a password links only after that password is entered once. One Google account belongs to one Nislope account. An account made with Google has no password until one is set through a reset link.
+_Avoid_: Social login, SSO (in product copy)
+
 **Reset link**:
 The one-time link in a password-reset email. It stops working after 30 minutes, or as soon as the password changes.
 _Avoid_: Reset token (in product copy), magic link

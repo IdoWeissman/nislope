@@ -4,6 +4,7 @@ import type { Db } from '../db.js';
 import type { Storage } from '../storage.js';
 import { createResetLimiter, type ResetLimiter } from '../auth/resetLimiter.js';
 import type { Mailer } from '../mail/mailer.js';
+import type { GoogleSignIn } from '../auth/google.js';
 import { createLoaders, type Loaders } from './loaders.js';
 import type { PlacesClient } from '../places/google.js';
 import { placesFromEnv } from '../places/service.js';
@@ -22,6 +23,8 @@ export interface Context {
   mailer: Mailer | null;
   /** Reset emails per address per hour — one per app, shared across requests. */
   resetLimiter: ResetLimiter;
+  /** Sign in with Google, or null when GOOGLE_OAUTH_CLIENT_ID isn't set. */
+  google: GoogleSignIn | null;
   /** Google Places, or null when GOOGLE_PLACES_API_KEY isn't set. */
   places: PlacesClient | null;
   /** Google Routes (travel times for the day planner), or null: distances are then estimated. */
@@ -43,6 +46,7 @@ export function buildContext(
     auth?: Context['auth'];
     mailer?: Mailer | null;
     resetLimiter?: ResetLimiter;
+    google?: GoogleSignIn | null;
     places?: PlacesClient | null;
     routes?: GoogleRoutes | null;
   },
@@ -52,6 +56,7 @@ export function buildContext(
     auth: 'session',
     mailer: null,
     resetLimiter: fallbackLimiter,
+    google: null,
     places: placesFromEnv(base.env),
     routes: routesFromEnv(base.env),
     ...base,

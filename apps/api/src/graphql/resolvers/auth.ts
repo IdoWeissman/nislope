@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isDemoAccount } from '../../auth/demo.js';
+import { confirmGoogle, linkGoogleWithToken, userForGoogle } from '../../auth/googleAccounts.js';
 import { resetLinkAccountId, signResetLink, verifyResetLink } from '../../auth/passwordReset.js';
 import { hashPassword, verifyPassword } from '../../auth/passwords.js';
 import {
@@ -34,6 +35,27 @@ async function resetLinkAccount(ctx: Context, token: string) {
   return verifyResetLink(token, account, ctx.env.JWT_SECRET) ? account : null;
 }
 
+/** Password sign-in, web and phone alike. Accounts made with Google are told to use Google. */
+async function passwordAccount(
+  ctx: Context,
+  input: { email: string; password: string; googleLinkToken?: string | null },
+) {
+  const user = await ctx.db.user.findUnique({
+    where: { email: input.email.trim().toLowerCase() },
+  });
+  if (user && !user.passwordHash) {
+    throw badInput(
+      'This account signs in with Google. Choose Continue with Google, or reset the password to add one.',
+    );
+  }
+  if (!user || !(await verifyPassword(input.password, user.passwordHash))) {
+    throw badInput('Email or password is incorrect.');
+  }
+  // The password proves this is the account's owner: now the Google account may join it.
+  if (input.googleLinkToken) await linkGoogleWithToken(ctx, input.googleLinkToken, user.id);
+  return user;
+}
+
 function startSession(ctx: Context, userId: string) {
   const token = signSession(userId, ctx.env.JWT_SECRET);
   ctx.res?.cookie(AUTH_COOKIE, token, sessionCookieOptions(ctx.env.NODE_ENV === 'production'));
@@ -43,9 +65,24 @@ export const authResolvers: Resolvers = {
   Query: {
     me: (_p, _a, ctx) => (ctx.viewerId ? ctx.loaders.userById.load(ctx.viewerId) : null),
 
+    authConfig: (_p, _a, ctx) => ({ googleClientId: ctx.google?.clientId ?? null }),
+
     passwordResetPreview: async (_p, { token }, ctx) => {
       const account = await resetLinkAccount(ctx, token);
       return account ? { email: account.email } : null;
+    },
+  },
+  User: {
+    // Only the signed-in account sees its own methods (one small query, never in a list).
+    signInMethods: async (u, _a, ctx) => {
+      if (u.id !== ctx.viewerId) return [];
+      const google = await ctx.db.authIdentity.count({
+        where: { userId: u.id, provider: 'GOOGLE' },
+      });
+      return [
+        ...(u.passwordHash ? (['PASSWORD'] as const) : []),
+        ...(google ? (['GOOGLE'] as const) : []),
+      ];
     },
   },
   Mutation: {
@@ -66,24 +103,27 @@ export const authResolvers: Resolvers = {
     },
 
     signIn: async (_p, { input }, ctx) => {
-      const user = await ctx.db.user.findUnique({
-        where: { email: input.email.trim().toLowerCase() },
-      });
-      if (!user || !(await verifyPassword(input.password, user.passwordHash))) {
-        throw badInput('Email or password is incorrect.');
-      }
+      const user = await passwordAccount(ctx, input);
       startSession(ctx, user.id);
       return { user };
     },
 
     createMobileSession: async (_p, { input }, ctx) => {
-      const user = await ctx.db.user.findUnique({
-        where: { email: input.email.trim().toLowerCase() },
-      });
-      if (!user || !(await verifyPassword(input.password, user.passwordHash))) {
-        throw badInput('Email or password is incorrect.');
-      }
+      const user = await passwordAccount(ctx, input);
       return { token: signMobileSession(user.id, ctx.env.JWT_SECRET), user };
+    },
+
+    signInWithGoogle: async (_p, { input }, ctx) => {
+      const found = await userForGoogle(ctx, await confirmGoogle(ctx, input));
+      if (found.link) return { link: found.link };
+      startSession(ctx, found.user.id);
+      return { user: found.user };
+    },
+
+    createMobileSessionWithGoogle: async (_p, { input }, ctx) => {
+      const found = await userForGoogle(ctx, await confirmGoogle(ctx, input));
+      if (found.link) return { link: found.link };
+      return { token: signMobileSession(found.user.id, ctx.env.JWT_SECRET), user: found.user };
     },
 
     // Password reset (GLOSSARY). Unknown emails are named on purpose: sign-up already reveals
