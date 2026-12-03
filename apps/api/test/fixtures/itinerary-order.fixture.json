@@ -1,0 +1,50 @@
+{
+  "$comment": "The one sort rule for an itinerary day (design-rules §2 · 03, docs/adr/0002). Run by both apps/api/test/itinerary.test.ts and apps/web/src/pages/itinerary/timeline.test.ts. Items are listed in input order: bookings in load order, plans in saved order. time null = untimed.",
+  "cases": [
+    {
+      "name": "timed items by time",
+      "items": [
+        { "id": "dinner", "kind": "booking", "time": "19:30" },
+        { "id": "museum", "kind": "plan", "time": "10:00" },
+        { "id": "tour", "kind": "booking", "time": "08:15" }
+      ],
+      "expected": ["tour", "museum", "dinner"]
+    },
+    {
+      "name": "a booking comes before a plan at the same minute",
+      "items": [
+        { "id": "walk", "kind": "plan", "time": "14:00" },
+        { "id": "checkin", "kind": "booking", "time": "14:00" }
+      ],
+      "expected": ["checkin", "walk"]
+    },
+    {
+      "name": "untimed plans after timed items, in saved order",
+      "items": [
+        { "id": "late", "kind": "booking", "time": "21:00" },
+        { "id": "second", "kind": "plan", "time": null },
+        { "id": "lunch", "kind": "plan", "time": "12:00" },
+        { "id": "third", "kind": "plan", "time": null }
+      ],
+      "expected": ["lunch", "late", "second", "third"]
+    },
+    {
+      "name": "untimed bookings last",
+      "items": [
+        { "id": "undated", "kind": "booking", "time": null },
+        { "id": "idea", "kind": "plan", "time": null },
+        { "id": "show", "kind": "booking", "time": "20:00" }
+      ],
+      "expected": ["show", "idea", "undated"]
+    },
+    {
+      "name": "bookings at the same minute keep their load order",
+      "items": [
+        { "id": "first", "kind": "booking", "time": "09:00" },
+        { "id": "second", "kind": "booking", "time": "09:00" },
+        { "id": "plan", "kind": "plan", "time": "09:00" }
+      ],
+      "expected": ["first", "second", "plan"]
+    }
+  ]
+}

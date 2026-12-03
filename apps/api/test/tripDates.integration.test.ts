@@ -30,9 +30,9 @@ describe.runIf(run)('Trip dates', () => {
     return agent;
   };
   const DAYS = `query($t: ID!) { trip(id: $t) { startDate endDate
-    outsideBookings { title } datesToFit { startDate endDate }
+    nearMissBookings { title } outsideBookings { title } datesToFit { startDate endDate }
     unplannedActivities { title }
-    days { date position bookings { title } activities { title } } } }`;
+    days { date position bookingEntries { booking { title } } activities { title } } } }`;
 
   beforeAll(async () => {
     const base = { ...process.env, NODE_ENV: 'test', GOOGLE_PLACES_API_KEY: '' };
@@ -99,14 +99,15 @@ describe.runIf(run)('Trip dates', () => {
     await db.$disconnect();
   });
 
-  it('reports a booking that falls outside the trip, and the dates that fit it', async () => {
+  it('reports a booking that just misses the trip, and the dates that fit it', async () => {
     const owner = await signIn('demo@nislope.app');
     const res = await gql(owner, DAYS, { t: tripId });
     expect(res.errors).toBeUndefined();
     const t = res.data.trip;
     // The bug: the first leg (Nov 20) had no day, so it never showed.
     expect(t.days.map((d: { date: string }) => d.date.slice(0, 10))).not.toContain('2027-11-20');
-    expect(t.outsideBookings).toEqual([{ title: 'Tel Aviv ⇄ Rome' }]);
+    expect(t.nearMissBookings).toEqual([{ title: 'Tel Aviv ⇄ Rome' }]);
+    expect(t.outsideBookings).toEqual([]);
     expect(t.datesToFit).toEqual({ startDate: '2027-11-20', endDate: '2027-11-24' });
   });
 
@@ -114,14 +115,17 @@ describe.runIf(run)('Trip dates', () => {
     const owner = await signIn('demo@nislope.app');
     const res = await gql(
       owner,
-      'mutation($t: ID!) { updateTripDates(tripId: $t, startDate: "2027-11-20", endDate: "2027-11-24") { unplannedCount trip { id } } }',
+      'mutation($t: ID!) { updateTripDates(tripId: $t, startDate: "2027-11-20", endDate: "2027-11-24") { unplannedCount trip { id nearMissBookings { title } datesToFit { startDate } } } }',
       { t: tripId },
     );
     expect(res.errors).toBeUndefined();
     expect(res.data.updateTripDates.unplannedCount).toBe(0);
+    // Read in the same request as the change: the itinerary sees the new dates.
+    expect(res.data.updateTripDates.trip.nearMissBookings).toEqual([]);
+    expect(res.data.updateTripDates.trip.datesToFit).toBeNull();
     const t = (await gql(owner, DAYS, { t: tripId })).data.trip;
     expect(t.startDate).toBe('2027-11-20');
-    expect(t.outsideBookings).toEqual([]);
+    expect(t.nearMissBookings).toEqual([]);
     expect(t.datesToFit).toBeNull();
     expect(t.days.map((d: any) => [d.date.slice(0, 10), d.position])).toEqual([
       ['2027-11-20', 0],
@@ -130,7 +134,7 @@ describe.runIf(run)('Trip dates', () => {
       ['2027-11-23', 3],
       ['2027-11-24', 4],
     ]);
-    expect(t.days[0].bookings).toEqual([{ title: 'Tel Aviv ⇄ Rome' }]);
+    expect(t.days[0].bookingEntries).toEqual([{ booking: { title: 'Tel Aviv ⇄ Rome' } }]);
     expect(t.days[4].activities).toEqual([{ title: 'Last dinner' }]);
   });
 
@@ -145,7 +149,24 @@ describe.runIf(run)('Trip dates', () => {
     const t = (await gql(owner, DAYS, { t: tripId })).data.trip;
     expect(t.days).toHaveLength(3);
     expect(t.unplannedActivities).toEqual([{ title: 'Last dinner' }]);
-    expect(t.outsideBookings).toEqual([{ title: 'Tel Aviv ⇄ Rome' }]); // the return leg, Nov 24
+    expect(t.nearMissBookings).toEqual([{ title: 'Tel Aviv ⇄ Rome' }]); // the return leg, Nov 24
+  });
+
+  it('lists a booking far from the dates apart, without stretching the dates for it', async () => {
+    const owner = await signIn('demo@nislope.app');
+    const show = await gql(
+      owner,
+      'mutation($t: ID!, $i: BookingInput!) { createBooking(tripId: $t, input: $i) { id } }',
+      {
+        t: tripId,
+        i: { type: 'EVENT', title: 'Opera in December', startLocal: '2027-12-10T20:00' },
+      },
+    );
+    expect(show.errors).toBeUndefined();
+    const t = (await gql(owner, DAYS, { t: tripId })).data.trip;
+    expect(t.outsideBookings).toEqual([{ title: 'Opera in December' }]);
+    expect(t.nearMissBookings).toEqual([{ title: 'Tel Aviv ⇄ Rome' }]);
+    expect(t.datesToFit).toEqual({ startDate: '2027-11-20', endDate: '2027-11-24' });
   });
 
   it('validates dates and needs an editor', async () => {

@@ -6,10 +6,9 @@ import { loadGoogleMaps } from '../../lib/maps';
 import { useTrip } from '../../lib/trip';
 import type { Column } from './Board';
 import { BOOKING_TYPES } from '../../lib/bookings';
-import { standaloneBookings } from './bookedPlans';
 import { UNPLANNED, type ItineraryActivity } from './queries';
 import { spread } from './mapPins';
-import { bookingTimeOn, dayTimeline } from './timeline';
+import { dayTimeline, entryKey, shownBookings } from './timeline';
 
 type Items = Record<string, string[]>;
 const ALL = 'all';
@@ -83,23 +82,21 @@ export function TripMap({
       const list: Stop[] = [];
       let n = 0;
       // The day in time order: plans and booked events together, as the board shows them.
-      const date = c.day?.date.slice(0, 10) ?? '';
       const entries = dayTimeline(
         items[c.id] ?? [],
         (id) => byId.get(id)?.startTime,
-        c.day ? standaloneBookings(c.day) : [],
-        date,
+        c.day ? shownBookings(c.day) : [],
       );
       const isIdea = c.id === UNPLANNED;
       const dayNo = c.day ? c.day.position + 1 : null;
       const markOf = (n: number) => (isIdea ? '' : dayFilter === ALL ? `${dayNo}·${n}` : String(n));
       for (const e of entries) {
         if (e.kind === 'booking') {
-          const b = e.booking;
+          const b = e.entry.booking;
           if (!b.place) continue; // flights and trains have no single place
           n++;
           list.push({
-            key: `booking-${b.id}`,
+            key: `booking-${entryKey(e.entry)}`,
             kind: 'stop',
             title: b.title,
             mark: markOf(n),
@@ -108,7 +105,7 @@ export function TripMap({
             placeId: b.place.id,
             lat: b.place.lat,
             lng: b.place.lng,
-            time: bookingTimeOn(b, date),
+            time: e.time,
           });
           continue;
         }

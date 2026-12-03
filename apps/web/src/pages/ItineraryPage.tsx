@@ -17,13 +17,12 @@ import { useIsDesktop } from '../lib/useMediaQuery';
 import { ActivityCard } from './itinerary/ActivityCard';
 import { DayDateContext } from './itinerary/dayDate';
 import { AddActivityDialog } from './itinerary/AddActivityDialog';
-import { standaloneBookings } from './itinerary/bookedPlans';
 import { Board, type Column } from './itinerary/Board';
 import { BookingCard, StayStrip } from './itinerary/DayBookings';
 import { DayCheck } from './itinerary/DayCheck';
 import { DayPlanDialog } from './itinerary/DayPlanDialog';
 import { PlanningSettings } from './itinerary/PlanningSettings';
-import { OutsideDatesNotice, TripDatesButton } from '../components/TripDates';
+import { OutsideDatesNotice, OutsideTripBookings, TripDatesButton } from '../components/TripDates';
 import {
   DayPlansDocument,
   ItineraryDocument,
@@ -32,7 +31,14 @@ import {
   type DayPlan,
   type ItineraryActivity,
 } from './itinerary/queries';
-import { dayTimeline, doneActivityIds, entryStates, orderedActivities } from './itinerary/timeline';
+import {
+  dayTimeline,
+  doneActivityIds,
+  entryStates,
+  entryKey,
+  orderedActivities,
+  shownBookings,
+} from './itinerary/timeline';
 import { TripMap } from './itinerary/TripMap';
 import { TripRibbon } from './itinerary/TripRibbon';
 
@@ -106,8 +112,7 @@ export function ItineraryPage() {
     const entries = dayTimeline(
       items[col.id] ?? [],
       (id) => byId.get(id)?.startTime,
-      standaloneBookings(col.day),
-      col.day.date.slice(0, 10),
+      shownBookings(col.day),
     );
     return doneActivityIds(entries, entryStates(entries, true, nowTime));
   }, [columns, items, byId, nowTime]);
@@ -333,14 +338,15 @@ export function ItineraryPage() {
         />
       )}
 
+      <OutsideTripBookings />
+
       {planFor && planSettings && planByDay.get(planFor.id) && (
         <DayPlanDialog
           tripId={trip.id}
           dayId={planFor.id}
           dayName={`${planFor.label} · ${planFor.sublabel}`}
           plan={planByDay.get(planFor.id)!}
-          bookings={planFor.day ? standaloneBookings(planFor.day) : []}
-          date={planFor.day?.date.slice(0, 10) ?? ''}
+          bookings={planFor.day ? shownBookings(planFor.day) : []}
           pace={planSettings.pace}
           getAround={planSettings.getAround}
           canEdit={canEdit}
@@ -414,9 +420,9 @@ function MobileDayList({
 }: MobileProps) {
   const column = columns.find((c) => c.id === selected)!;
   const date = column.day?.date.slice(0, 10) ?? '';
-  const bookings = column.day ? standaloneBookings(column.day) : [];
+  const bookings = column.day ? shownBookings(column.day) : [];
   const ids = items[selected] ?? [];
-  const entries = dayTimeline(ids, (id) => byId.get(id)?.startTime, bookings, date);
+  const entries = dayTimeline(ids, (id) => byId.get(id)?.startTime, bookings);
   const states = entryStates(entries, !!column.isToday, nowTime);
   // Mid-trip the day leads with what's next: what's already over folds into one row.
   const done = entries.flatMap((e, i) => (states[i] === 'done' ? [{ e, i }] : []));
@@ -426,7 +432,7 @@ function MobileDayList({
     const st = states[i];
     const state = st === 'now' || st === 'next' ? st : undefined;
     if (e.kind === 'booking')
-      return <BookingCard key={e.booking.id} booking={e.booking} date={date} state={state} />;
+      return <BookingCard key={entryKey(e.entry)} entry={e.entry} date={date} state={state} />;
     const a = byId.get(e.id);
     if (!a) return null;
     // A booked plan moves with its booking, and a finished one stays where it happened.

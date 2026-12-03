@@ -13,27 +13,34 @@ export const ItineraryDocument = graphql(`
         activities {
           ...ItineraryActivity
         }
-        bookings {
-          id
-          type
-          title
-          provider
-          startLocal
-          endLocal
-          confirmationCode
-          missingFields
-          place {
+        bookingEntries {
+          kind
+          time
+          plan {
             id
-            lat
-            lng
           }
-          segments {
+          segment {
             id
             number
             fromCode
             toCode
             departLocal
             arriveLocal
+          }
+          booking {
+            id
+            type
+            title
+            provider
+            startLocal
+            endLocal
+            confirmationCode
+            missingFields
+            place {
+              id
+              lat
+              lng
+            }
           }
         }
         stay {

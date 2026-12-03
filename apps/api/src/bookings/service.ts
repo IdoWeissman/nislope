@@ -1,6 +1,6 @@
 import type { BookingSegment, Prisma } from '../generated/prisma/client.js';
-import type { BookingModel, StayNightModel } from '../graphql/models.js';
-import { daysBetween, isValidZone, localDate, localToInstant } from '../lib/time.js';
+import type { BookingModel } from '../graphql/models.js';
+import { isValidZone, localToInstant } from '../lib/time.js';
 
 export class BookingInputError extends Error {}
 
@@ -151,64 +151,4 @@ export function timedParts(b: BookingModel): { at: Date; segment: BookingSegment
   if (b.status === 'CANCELLED') return [];
   if (b.segments?.length) return b.segments.map((s) => ({ at: s.departsAt, segment: s }));
   return b.startsAt ? [{ at: b.startsAt, segment: null }] : [];
-}
-
-/** The stay covering `date` ("YYYY-MM-DD"): its nights, or its check-out morning. */
-export function stayNight(
-  bookings: BookingModel[],
-  date: string,
-  tripZone: string,
-): StayNightModel | null {
-  for (const b of bookings) {
-    if (b.type !== 'STAY' || b.status === 'CANCELLED' || !b.startsAt || !b.endsAt) continue;
-    const zone = b.timeZone ?? tripZone;
-    const inDate = localDate(b.startsAt, zone);
-    const outDate = localDate(b.endsAt, zone);
-    if (date < inDate || date > outDate) continue;
-    const nights = Math.max(1, daysBetween(inDate, outDate));
-    const isCheckOut = date === outDate;
-    return {
-      booking: b,
-      nights,
-      night: isCheckOut ? 0 : daysBetween(inDate, date) + 1,
-      isCheckIn: date === inDate,
-      isCheckOut,
-    };
-  }
-  return null;
-}
-
-/**
- * The local dates ("YYYY-MM-DD") a booking shows on in the itinerary: a stay's check-in and
- * check-out days, every leg's departure day, or the start day. Empty when it has no time yet.
- */
-export function bookingDates(b: BookingModel, tripZone: string): string[] {
-  if (b.status === 'CANCELLED') return [];
-  if (b.type === 'STAY') {
-    const zone = b.timeZone ?? tripZone;
-    return [b.startsAt, b.endsAt].flatMap((at) => (at ? [localDate(at, zone)] : []));
-  }
-  return timedParts(b).map((p) => localDate(p.at, p.segment?.departTz ?? b.timeZone ?? tripZone));
-}
-
-/** Bookings with a day outside the trip's dates (they'd have no day on the itinerary). */
-export function outsideTrip(
-  bookings: BookingModel[],
-  trip: { startDate: Date; endDate: Date; timeZone: string },
-) {
-  const start = trip.startDate.toISOString().slice(0, 10);
-  const end = trip.endDate.toISOString().slice(0, 10);
-  return bookings.filter((b) => bookingDates(b, trip.timeZone).some((d) => d < start || d > end));
-}
-
-/** The smallest date range that keeps the trip's dates and every booking: null when they fit. */
-export function datesToFit(
-  bookings: BookingModel[],
-  trip: { startDate: Date; endDate: Date; timeZone: string },
-): { startDate: string; endDate: string } | null {
-  const start = trip.startDate.toISOString().slice(0, 10);
-  const end = trip.endDate.toISOString().slice(0, 10);
-  const all = [start, end, ...bookings.flatMap((b) => bookingDates(b, trip.timeZone))].sort();
-  const fit = { startDate: all[0]!, endDate: all[all.length - 1]! };
-  return fit.startDate === start && fit.endDate === end ? null : fit;
 }

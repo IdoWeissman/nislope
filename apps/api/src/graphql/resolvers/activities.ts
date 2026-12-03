@@ -1,6 +1,4 @@
 import { GraphQLError } from 'graphql';
-import { matchBooking } from '../../bookings/match.js';
-import { dateKey } from '../../lib/time.js';
 import { placeForInput } from './places.js';
 import type { Resolvers } from '../__generated__/resolvers-types.js';
 import { badInput, requireTripRole } from '../errors.js';
@@ -51,6 +49,7 @@ export const activityResolvers: Resolvers = {
           position,
         },
       });
+      ctx.loaders.itineraryByTrip.clear(activity.tripId);
       await publishTripEvent(activity.tripId, schedule ? 'ACTIVITY_UPDATED' : 'ACTIVITY_PROPOSED', {
         activityId: activity.id,
         actorId: ctx.viewerId,
@@ -67,6 +66,7 @@ export const activityResolvers: Resolvers = {
         where: { id: activityId },
         data: { placeId: place?.id ?? null },
       });
+      ctx.loaders.itineraryByTrip.clear(updated.tripId);
       await publishTripEvent(updated.tripId, 'ACTIVITY_UPDATED', {
         activityId,
         actorId: ctx.viewerId,
@@ -105,6 +105,7 @@ export const activityResolvers: Resolvers = {
 
       ctx.loaders.voteCountByActivity.clear(activityId);
       ctx.loaders.viewerVoted.clear(activityId);
+      ctx.loaders.itineraryByTrip.clear(activity.tripId);
       await publishTripEvent(activity.tripId, 'VOTE_CHANGED', { activityId, actorId: userId });
       return activity;
     },
@@ -118,6 +119,7 @@ export const activityResolvers: Resolvers = {
         where: { id: activityId },
         data: { status: 'DECLINED' },
       });
+      ctx.loaders.itineraryByTrip.clear(activity.tripId);
       await publishTripEvent(activity.tripId, 'ACTIVITY_UPDATED', {
         activityId,
         actorId: ctx.viewerId,
@@ -172,6 +174,7 @@ export const activityResolvers: Resolvers = {
         return tx.activity.findUniqueOrThrow({ where: { id: target.id } });
       });
 
+      ctx.loaders.itineraryByTrip.clear(activity.tripId);
       await publishTripEvent(activity.tripId, 'ACTIVITY_MOVED', {
         activityId: activity.id,
         actorId: ctx.viewerId,
@@ -201,13 +204,7 @@ export const activityResolvers: Resolvers = {
     voters: (a, _args, ctx) => ctx.loaders.votersByActivity.load(a.id),
     booking: async (a, _args, ctx) => {
       if (a.status !== 'SCHEDULED' || !a.dayId) return null;
-      const [day, trip, bookings] = await Promise.all([
-        ctx.loaders.dayById.load(a.dayId),
-        ctx.loaders.tripById.load(a.tripId),
-        ctx.loaders.bookingsByTrip.load(a.tripId),
-      ]);
-      if (!day || !trip) return null;
-      return matchBooking(a, dateKey(day.date), bookings, trip.timeZone);
+      return (await ctx.loaders.itineraryByTrip.load(a.tripId))?.bookingOf(a.id) ?? null;
     },
   },
 };

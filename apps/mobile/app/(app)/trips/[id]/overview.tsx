@@ -6,6 +6,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 import { AgendaRow, AgendaSkeleton } from '../../../../src/components/AgendaRow';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../src/components/States';
 import { Text } from '../../../../src/components/Text';
+import { OutsideTripBookings, useRefetchTripDates } from '../../../../src/components/TripDates';
 import { graphql } from '../../../../src/gql';
 import type { DayAgendaQuery, TripOverviewQuery } from '../../../../src/gql/graphql';
 import { formatMoney, nowHHMM, todayIn, toNumber } from '../../../../src/lib/format';
@@ -171,9 +172,12 @@ export default function OverviewScreen() {
         ? `Starts ${inDays(today, startDate)} · ${tripDays} days · ${trip.destination}`
         : `Trip ended · ${tripDays} days · ${trip.destination}`;
 
+  const refetchTripDates = useRefetchTripDates();
   const refresh = async () => {
     setRefreshing(true);
-    await Promise.all([refetch(), day ? agendaQuery.refetch() : null]).catch(() => undefined);
+    await Promise.all([refetch(), day ? agendaQuery.refetch() : null, refetchTripDates()]).catch(
+      () => undefined,
+    );
     setRefreshing(false);
   };
 
@@ -310,6 +314,7 @@ export default function OverviewScreen() {
             <WaitingPanel tripId={trip.id} />
           </>
         )}
+        <OutsideTripBookings />
       </View>
     );
   }

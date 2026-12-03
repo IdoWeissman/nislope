@@ -26,11 +26,10 @@ import { Link } from 'react-router';
 import { GripIcon, PlusIcon } from '../../components/Icons';
 import { ActivityCard } from './ActivityCard';
 import { DayDateContext } from './dayDate';
-import { standaloneBookings } from './bookedPlans';
 import { BookingCard, StayStrip } from './DayBookings';
 import { DayCheck } from './DayCheck';
 import type { Day, DayPlan, ItineraryActivity } from './queries';
-import { dayTimeline, entryStates } from './timeline';
+import { dayTimeline, entryKey, entryStates, shownBookings } from './timeline';
 import { TripRibbon } from './TripRibbon';
 
 export interface Column {
@@ -236,8 +235,8 @@ export function Board({
         <div className="flex w-max items-start gap-4 pr-8">
           {columns.map((c) => {
             const date = c.day?.date.slice(0, 10) ?? '';
-            const bookings = c.day ? standaloneBookings(c.day) : [];
-            const entries = dayTimeline(items[c.id] ?? [], timeOf, bookings, date);
+            const bookings = c.day ? shownBookings(c.day) : [];
+            const entries = dayTimeline(items[c.id] ?? [], timeOf, bookings);
             const ids = entries.flatMap((e) => (e.kind === 'activity' ? [e.id] : []));
             const states = entryStates(entries, !!c.isToday, nowTime);
             const pill = (i: number) =>
@@ -266,8 +265,8 @@ export function Board({
                     if (e.kind === 'booking')
                       return (
                         <BookingCard
-                          key={e.booking.id}
-                          booking={e.booking}
+                          key={entryKey(e.entry)}
+                          entry={e.entry}
                           date={date}
                           state={pill(i)}
                         />

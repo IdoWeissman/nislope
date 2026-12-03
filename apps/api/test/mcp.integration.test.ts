@@ -165,6 +165,12 @@ describe.runIf(run)('MCP server', () => {
     const itinerary = (await call(client, 'get_itinerary', { tripId, date: firstDay })).data;
     expect(itinerary.days).toHaveLength(1);
     expect(itinerary.days[0].items.length).toBeGreaterThan(0);
+    expect(itinerary.outsideTheTrip).toBeUndefined();
+    // The whole trip also says which bookings have no day on it.
+    const whole = (await call(client, 'get_itinerary', { tripId })).data;
+    expect(whole.days).toHaveLength(trip.days.length);
+    expect(whole.nearMiss).toEqual(expect.any(Array));
+    expect(whole.outsideTheTrip).toEqual(expect.any(Array));
 
     const flights = (await call(client, 'list_bookings', { tripId, type: 'FLIGHT' })).data;
     expect(flights.length).toBeGreaterThan(0);

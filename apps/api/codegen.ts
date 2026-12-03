@@ -35,6 +35,7 @@ const config: CodegenConfig = {
           UpNext: `${models}#UpNextModel`,
           AgendaItem: `${models}#AgendaItemModel`,
           StayNight: `${models}#StayNightModel`,
+          BookingEntry: `${models}#BookingEntryModel`,
           DayPlan: `${models}#DayPlanModel`,
           PlanStop: `${models}#PlanStopModel`,
           DayArrangement: `${models}#DayArrangementModel`,

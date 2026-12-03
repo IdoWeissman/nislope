@@ -9,6 +9,11 @@ import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../src/components/Sta
 import { Text } from '../../../../src/components/Text';
 import { TextField } from '../../../../src/components/TextField';
 import { useToast } from '../../../../src/components/Toast';
+import {
+  NearMissNotice,
+  OutsideTripBookings,
+  useRefetchTripDates,
+} from '../../../../src/components/TripDates';
 import { TripMap } from '../../../../src/components/TripMap';
 import { TripRibbon, type RibbonDay } from '../../../../src/components/TripRibbon';
 import { graphql } from '../../../../src/gql';
@@ -16,7 +21,7 @@ import type { ItineraryDaysQuery } from '../../../../src/gql/graphql';
 import { messageFromError } from '../../../../src/lib/errors';
 import { formatDay, nowHHMM, todayIn } from '../../../../src/lib/format';
 import { mapStops } from '../../../../src/lib/mapStops';
-import { agendaStates, localTime } from '../../../../src/lib/shared';
+import { agendaStates } from '../../../../src/lib/shared';
 import { useTrip } from '../../../../src/lib/trip';
 import { useNow } from '../../../../src/lib/useNow';
 import { colors, font, radius, space, TOUCH } from '../../../../src/theme/tokens';
@@ -41,13 +46,11 @@ const ItineraryDaysDocument = graphql(`
             }
           }
         }
-        bookings {
-          id
-          type
-          startLocal
-          segments {
+        bookingEntries {
+          kind
+          time
+          plan {
             id
-            departLocal
           }
         }
       }
@@ -177,16 +180,12 @@ export default function ItineraryScreen() {
   const ribbon: RibbonDay[] = useMemo(
     () =>
       days.map((d) => {
-        // Same marks as the web ribbon: every plan, plus bookings no plan already stands for
-        // (stays show as nights, not marks).
-        const booked = new Set(d.activities.flatMap((a) => (a.booking ? [a.booking.id] : [])));
+        // Same marks as the web ribbon: every plan, plus booking entries no plan already stands
+        // for (stays show as nights, not marks).
         const entries = [
-          ...d.bookings
-            .filter((b) => b.type !== 'STAY' && !booked.has(b.id))
-            .map((b) => ({
-              kind: 'booking' as const,
-              time: localTime(b.segments[0]?.departLocal ?? b.startLocal) ?? '99:99',
-            })),
+          ...d.bookingEntries
+            .filter((e) => e.kind === 'BOOKING' && !e.plan)
+            .map((e) => ({ kind: 'booking' as const, time: e.time ?? '99:99' })),
           ...d.activities.map((a) => ({ kind: 'plan' as const, time: a.startTime ?? '99:99' })),
         ].sort((a, b) => a.time.localeCompare(b.time));
         return { id: d.id, date: d.date, position: d.position, marks: entries.map((e) => e.kind) };
@@ -216,9 +215,12 @@ export default function ItineraryScreen() {
     }
   };
 
+  const refetchTripDates = useRefetchTripDates();
   const refresh = async () => {
     setRefreshing(true);
-    await Promise.all([refetch(), dayId ? agendaQuery.refetch() : null]).catch(() => undefined);
+    await Promise.all([refetch(), dayId ? agendaQuery.refetch() : null, refetchTripDates()]).catch(
+      () => undefined,
+    );
     setRefreshing(false);
   };
 
@@ -294,6 +296,7 @@ export default function ItineraryScreen() {
           <ErrorBlock message="We couldn't load the itinerary." onRetry={() => void refetch()} />
         ) : (
           <>
+            <NearMissNotice />
             <Segmented
               label="Show the day as"
               value={view}
@@ -380,6 +383,7 @@ export default function ItineraryScreen() {
                 )}
               </>
             )}
+            <OutsideTripBookings />
           </>
         )}
       </ScrollView>
