@@ -20,6 +20,14 @@ describe('reset link', () => {
     expect(verifyResetLink(link, afterReset, SECRET, NOW)).toBe(false);
   });
 
+  it('lets an account made with Google set its first password, once', () => {
+    const googleOnly = { id: 'u3', passwordHash: null };
+    const link = signResetLink(googleOnly, SECRET, NOW);
+    expect(verifyResetLink(link, googleOnly, SECRET, NOW)).toBe(true);
+    const withPassword = { ...googleOnly, passwordHash: '$argon2id$v=19$m=65536$first-hash' };
+    expect(verifyResetLink(link, withPassword, SECRET, NOW)).toBe(false);
+  });
+
   it("can't be used for another account, or forged", () => {
     const link = signResetLink(shir, SECRET, NOW);
     expect(verifyResetLink(link, { ...shir, id: 'u2' }, SECRET, NOW)).toBe(false);

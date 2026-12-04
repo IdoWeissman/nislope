@@ -10,6 +10,11 @@ datasource db {
   provider = "postgresql"
 }
 
+/// Other ways to sign in besides a password.
+enum AuthProvider {
+  GOOGLE
+}
+
 enum TripRole {
   OWNER
   EDITOR
@@ -57,7 +62,8 @@ model User {
   id                String    @id @default(uuid()) @db.Uuid
   email             String    @unique
   name              String
-  passwordHash      String
+  /// Null for accounts made with Google that never set a password.
+  passwordHash      String?
   /// Sessions issued before this are rejected (ADR 0001: sign out everywhere on password change).
   passwordChangedAt DateTime?
   createdAt         DateTime  @default(now())
@@ -72,26 +78,27 @@ model User {
   reminderPreferences ReminderPreference[]
   apiTokens           ApiToken[]
   assistantUsage      AssistantUsage[]
+  identities          AuthIdentity[]
 }
 
 model Trip {
-  id            String   @id @default(uuid()) @db.Uuid
+  id            String    @id @default(uuid()) @db.Uuid
   name          String
   destination   String
-  startDate     DateTime @db.Date
-  endDate       DateTime @db.Date
-  currency      String   @default("EUR") @db.Char(3)
-  voteThreshold Int      @default(3)
+  startDate     DateTime  @db.Date
+  endDate       DateTime  @db.Date
+  currency      String    @default("EUR") @db.Char(3)
+  voteThreshold Int       @default(3)
   /// IANA zone used for activity times and manual bookings, e.g. "Europe/Lisbon".
-  timeZone      String   @default("UTC")
+  timeZone      String    @default("UTC")
   /// How full a day should be; the day planner's checks follow it.
   pace          Pace      @default(BALANCED)
   /// How the group gets between stops; sets the travel times the planner uses.
   getAround     GetAround @default(WALK_TRANSIT)
   /// Secret for the read-only calendar feed; null until first requested.
-  calendarToken String?  @unique
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  calendarToken String?   @unique
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   members       TripMember[]
   days          Day[]
@@ -133,22 +140,22 @@ model Day {
 }
 
 model Activity {
-  id            String         @id @default(uuid()) @db.Uuid
-  tripId        String         @db.Uuid
-  dayId         String?        @db.Uuid
-  createdById   String         @db.Uuid
-  title         String
-  description   String?
-  location      String?
-  startTime     String? // "HH:mm" local to the trip
+  id              String         @id @default(uuid()) @db.Uuid
+  tripId          String         @db.Uuid
+  dayId           String?        @db.Uuid
+  createdById     String         @db.Uuid
+  title           String
+  description     String?
+  location        String?
+  startTime       String? // "HH:mm" local to the trip
   /// How long it takes; null = estimated from the kind of place.
   durationMinutes Int?
-  costPerPerson Decimal?       @db.Decimal(12, 2)
+  costPerPerson   Decimal?       @db.Decimal(12, 2)
   /// The real place this activity happens at (Google Places), if one was picked.
-  placeId       String?        @db.Uuid
-  status        ActivityStatus @default(PROPOSED)
-  position      Int            @default(0)
-  createdAt     DateTime       @default(now())
+  placeId         String?        @db.Uuid
+  status          ActivityStatus @default(PROPOSED)
+  position        Int            @default(0)
+  createdAt       DateTime       @default(now())
 
   trip      Trip   @relation(fields: [tripId], references: [id], onDelete: Cascade)
   day       Day?   @relation(fields: [dayId], references: [id], onDelete: SetNull)
@@ -383,4 +390,21 @@ enum Pace {
 enum GetAround {
   WALK_TRANSIT
   DRIVE
+}
+
+/// A sign-in provider account linked to a user (Google). One provider account belongs to one user.
+model AuthIdentity {
+  id        String       @id @default(uuid()) @db.Uuid
+  userId    String       @db.Uuid
+  provider  AuthProvider
+  /// The provider's stable account id (Google's `sub`), never the email: emails can change.
+  subject   String
+  /// The provider's email when the link was made (for support; sign-in matches on subject).
+  email     String
+  createdAt DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, subject])
+  @@index([userId])
 }

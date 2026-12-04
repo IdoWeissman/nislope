@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { isDemoAccount } from '../../auth/demo.js';
+import { confirmGoogle, FRESH_GOOGLE_MINUTES } from '../../auth/googleAccounts.js';
 import { hashPassword, verifyPassword } from '../../auth/passwords.js';
 import { AUTH_COOKIE } from '../../auth/tokens.js';
 import type { Resolvers } from '../__generated__/resolvers-types.js';
@@ -12,15 +13,34 @@ export const DELETED_NAME = 'Deleted user';
 /**
  * Account deletion (Google Play's requirement, and the privacy policy's promise). The user row is
  * kept but emptied, because shared trips still point at it: who paid an expense, who added a
- * booking. Everything that identifies the person (name, email, password) is replaced.
+ * booking. Everything that identifies the person (name, email, password, linked Google account) is
+ * replaced or removed.
  */
 export const accountResolvers: Resolvers = {
   Mutation: {
-    deleteAccount: async (_p, { password }, ctx) => {
+    deleteAccount: async (_p, { password, google }, ctx) => {
       const userId = requireViewer(ctx);
       const user = await ctx.db.user.findUniqueOrThrow({ where: { id: userId } });
       if (isDemoAccount(user.email)) throw badInput("The Demo account can't be deleted.");
-      if (!(await verifyPassword(password, user.passwordHash))) {
+      if (google) {
+        // A fresh Continue with Google, from the Google account linked to this one.
+        const account = await confirmGoogle(ctx, google);
+        const linked = await ctx.db.authIdentity.findUnique({
+          where: { provider_subject: { provider: 'GOOGLE', subject: account.subject } },
+        });
+        if (linked?.userId !== userId) {
+          throw badInput('That Google account isn’t the one linked to this account.');
+        }
+        if (Date.now() - account.issuedAt.getTime() > FRESH_GOOGLE_MINUTES * 60_000) {
+          throw badInput('Please continue with Google again to confirm.');
+        }
+      } else if (!password) {
+        throw badInput(
+          user.passwordHash
+            ? 'Enter your password to confirm.'
+            : 'Continue with Google to confirm.',
+        );
+      } else if (!(await verifyPassword(password, user.passwordHash))) {
         throw badInput('That password is not right.');
       }
 
@@ -65,6 +85,8 @@ export const accountResolvers: Resolvers = {
         await tx.reminderLog.deleteMany({ where: { userId } });
         await tx.apiToken.deleteMany({ where: { userId } });
         await tx.assistantUsage.deleteMany({ where: { userId } });
+        // Otherwise the next Continue with Google would sign into the emptied account.
+        await tx.authIdentity.deleteMany({ where: { userId } });
         await tx.user.update({
           where: { id: userId },
           data: {

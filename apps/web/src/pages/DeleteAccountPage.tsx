@@ -1,23 +1,25 @@
 import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { authInputCls } from '../components/AuthLayout';
 import { Button } from '../components/Button';
+import { GoogleButton } from '../components/GoogleButton';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PlainLayout } from '../components/PlainLayout';
 import { graphql } from '../gql';
 import { messageFromError } from '../lib/errors';
+import { GoogleCancelled, useGoogleSignIn } from '../lib/google';
 import { clearSnapshots } from '../lib/overviewSnapshot';
 import { MeDocument } from '../lib/session';
 
 const DeleteAccountDocument = graphql(`
-  mutation DeleteAccount($password: String!) {
-    deleteAccount(password: $password)
+  mutation DeleteAccount($password: String, $google: GoogleCredentialInput) {
+    deleteAccount(password: $password, google: $google)
   }
 `);
 
 const WHAT_HAPPENS = [
-  'Your name, email and password are erased, and you are signed out everywhere.',
+  'Your name, email and password are erased, any linked Google account is unlinked, and you are signed out everywhere.',
   'Trips where you are the only member are deleted, with their files.',
   'In trips you share, you leave: ownership passes to the next member, and what you added stays for the group as “Deleted user”.',
   'Settle any open balance first.',
@@ -25,7 +27,8 @@ const WHAT_HAPPENS = [
 
 /**
  * Delete account — rules §2 · 18. Public (it's the URL on the Google Play listing): signed out it
- * explains and offers sign in; signed in it asks for the password, confirms, then deletes.
+ * explains and offers sign in; signed in it asks for the password (or, for an account made with Google, a fresh Continue with
+ * Google), confirms, then deletes.
  */
 export function DeleteAccountPage() {
   const client = useApolloClient();
@@ -35,15 +38,43 @@ export function DeleteAccountPage() {
   const [done, setDone] = useState(false);
   const [remove, { loading, error, reset }] = useMutation(DeleteAccountDocument);
   const me = data?.me;
+  // Accounts made with Google have no password: they confirm with Google instead.
+  const withGoogle = !!me && !me.signInMethods.includes('PASSWORD');
+  const google = useGoogleSignIn();
+  const [googleCode, setGoogleCode] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [googleError, setGoogleError] = useState<string | null>(null);
+  const { preload } = google;
+  useEffect(() => {
+    if (withGoogle) preload();
+  }, [withGoogle, preload]);
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (password) setConfirming(true);
   };
 
+  const confirmWithGoogle = async () => {
+    reset();
+    setGoogleError(null);
+    setOpening(true);
+    try {
+      setGoogleCode(await google.requestCode());
+      setConfirming(true);
+    } catch (err) {
+      if (!(err instanceof GoogleCancelled)) {
+        setGoogleError(err instanceof Error ? err.message : 'Google sign-in did not finish.');
+      }
+    } finally {
+      setOpening(false);
+    }
+  };
+
   const confirm = async () => {
-    const res = await remove({ variables: { password } }).catch(() => null);
+    const variables = withGoogle ? { google: { code: googleCode } } : { password };
+    const res = await remove({ variables }).catch(() => null);
     setConfirming(false);
+    setGoogleCode(null); // one use: a retry asks Google again
     if (!res?.data?.deleteAccount) return;
     clearSnapshots();
     await client.clearStore();
@@ -116,41 +147,73 @@ export function DeleteAccountPage() {
         be undone.
       </p>
       {list}
-      <form onSubmit={onSubmit} className="flex max-w-[400px] flex-col gap-4" noValidate>
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          Password
-          <input
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => {
-              setPassword(e.target.value);
-              if (error) reset();
-            }}
-            aria-invalid={error ? true : undefined}
-            className={authInputCls}
-          />
-        </label>
-        {error && (
-          <p role="alert" className="text-sm text-negative-ink">
-            {messageFromError(error)}
+      {withGoogle ? (
+        <div className="flex max-w-[400px] flex-col gap-4">
+          <p className="text-[15px] text-ink-secondary">
+            Your account signs in with Google. Continue with Google to confirm it&apos;s you.
           </p>
-        )}
-        <Button type="submit" disabled={!password || loading} variant="danger" className="h-12">
-          Delete my account
-        </Button>
-        <Link to="/" className="flex min-h-11 items-center text-sm font-bold">
-          Keep my account
-        </Link>
-      </form>
+          {(googleError || error) && (
+            <p role="alert" className="text-sm text-negative-ink">
+              {googleError ?? messageFromError(error)}
+            </p>
+          )}
+          {google.clientId || google.loading ? (
+            <GoogleButton
+              busy={opening ? 'Opening Google…' : null}
+              disabled={loading || !google.clientId}
+              onClick={() => void confirmWithGoogle()}
+              label="Continue with Google to delete"
+            />
+          ) : (
+            <p className="text-sm text-negative-ink">
+              Google sign-in isn&apos;t available right now, so the account can&apos;t be confirmed.
+              Please try again later.
+            </p>
+          )}
+          <Link to="/" className="flex min-h-11 items-center text-sm font-bold">
+            Keep my account
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={onSubmit} className="flex max-w-[400px] flex-col gap-4" noValidate>
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            Password
+            <input
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (error) reset();
+              }}
+              aria-invalid={error ? true : undefined}
+              className={authInputCls}
+            />
+          </label>
+          {error && (
+            <p role="alert" className="text-sm text-negative-ink">
+              {messageFromError(error)}
+            </p>
+          )}
+          <Button type="submit" disabled={!password || loading} variant="danger" className="h-12">
+            Delete my account
+          </Button>
+          <Link to="/" className="flex min-h-11 items-center text-sm font-bold">
+            Keep my account
+          </Link>
+        </form>
+      )}
       {confirming && (
         <ConfirmDialog
           title="Delete your account?"
           body="Your account is erased and you are signed out everywhere. This can't be undone."
           confirmLabel={loading ? 'Deleting…' : 'Delete account'}
           busy={loading}
-          onClose={() => setConfirming(false)}
+          onClose={() => {
+            setConfirming(false);
+            setGoogleCode(null);
+          }}
           onConfirm={() => void confirm()}
         />
       )}

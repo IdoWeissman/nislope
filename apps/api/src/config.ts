@@ -46,6 +46,12 @@ const EnvSchema = z.object({
   /** Map ID for advanced markers; DEMO_MAP_ID works for development. */
   GOOGLE_MAPS_MAP_ID: z.string().default('DEMO_MAP_ID'),
 
+  // Sign in with Google (OAuth client of type "Web application"). Off when the client id is unset.
+  /** Public: the web button and the phone app (as its server client id) use it too. */
+  GOOGLE_OAUTH_CLIENT_ID: z.string().min(1).optional(),
+  /** Server only: exchanges the web button's one-time code for Google's ID token. */
+  GOOGLE_OAUTH_CLIENT_SECRET: z.string().min(1).optional(),
+
   // Email reminders (Mailpit in docker-compose for development). Disabled when unset.
   SMTP_URL: z.string().url().optional(),
   MAIL_FROM: z.string().default('Nislope <reminders@nislope.local>'),

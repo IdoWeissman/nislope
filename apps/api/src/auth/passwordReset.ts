@@ -10,13 +10,14 @@ interface ResetPayload {
 
 /**
  * The signing key includes the account's current password hash, so a reset link stops working the
- * moment the password changes — single-use without storing anything (GLOSSARY: Reset link).
+ * moment the password changes — single-use without storing anything (GLOSSARY: Reset link). An account made with Google has no
+ * hash yet: its link is keyed on the empty string and stops working once a password is set.
  */
-const keyFor = (account: { passwordHash: string }, secret: string) =>
-  `${secret}:${account.passwordHash}`;
+const keyFor = (account: { passwordHash: string | null }, secret: string) =>
+  `${secret}:${account.passwordHash ?? ''}`;
 
 export function signResetLink(
-  account: { id: string; passwordHash: string },
+  account: { id: string; passwordHash: string | null },
   secret: string,
   now = Date.now(),
 ): string {
@@ -37,7 +38,7 @@ export function resetLinkAccountId(link: string): string | null {
 
 export function verifyResetLink(
   link: string,
-  account: { id: string; passwordHash: string },
+  account: { id: string; passwordHash: string | null },
   secret: string,
   now = Date.now(),
 ): boolean {
