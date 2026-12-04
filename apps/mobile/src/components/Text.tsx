@@ -1,4 +1,5 @@
 import { Text as RNText, type TextProps } from 'react-native';
+import { MAX_FONT_SCALE } from '../lib/textScale';
 import { colors, font, lineHeight, scale, text } from '../theme/tokens';
 
 /**
@@ -28,7 +29,7 @@ export function Text({
 }: TextProps & { variant?: TextVariant; color?: string }) {
   return (
     <RNText
-      maxFontSizeMultiplier={1.6}
+      maxFontSizeMultiplier={MAX_FONT_SCALE}
       {...props}
       style={[VARIANTS[variant], { color, fontVariant: ['tabular-nums'] }, style]}
     />
