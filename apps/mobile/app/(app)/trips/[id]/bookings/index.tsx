@@ -2,7 +2,14 @@ import { useQuery } from '@apollo/client/react';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { CodePlate } from '../../../../../src/components/CodePlate';
 import { AlertIcon, ChevronDownIcon, ExternalIcon } from '../../../../../src/components/Icons';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../../src/components/States';
@@ -13,6 +20,7 @@ import { graphql } from '../../../../../src/gql';
 import type { BookingListItemFragment } from '../../../../../src/gql/graphql';
 import { bookingTimetable, stayingLine } from '../../../../../src/lib/bookingTimetable';
 import { nowHHMM, todayIn } from '../../../../../src/lib/format';
+import { scaledWidth } from '../../../../../src/lib/textScale';
 import {
   BOOKING_TYPES,
   FILTER_GROUPS,
@@ -291,6 +299,9 @@ export default function BookingsScreen() {
   );
 }
 
+/** The time column's width at 1× text; it grows with the phone's font size (scaledWidth). */
+const TIME_COL = 64;
+
 /**
  * One timetable row: the time over the type chip, then the title (a leg's route), when, and meta;
  * the code plate and the provider link under it. The row opens the booking; the code stays
@@ -311,6 +322,7 @@ function BookingLine({
   staying: string | null;
   onOpen: () => void;
 }) {
+  const { fontScale } = useWindowDimensions();
   const b = r.booking;
   const type = BOOKING_TYPES[b.type];
   const leg = r.leg;
@@ -356,9 +368,10 @@ function BookingLine({
         onPress={onOpen}
         style={({ pressed }) => [styles.rowMain, pressed && { backgroundColor: colors.bg }]}
       >
-        <View style={styles.timeCol}>
+        <View style={[styles.timeCol, { width: scaledWidth(TIME_COL, fontScale) }]}>
           <Text
             variant="timetable"
+            numberOfLines={1}
             color={done ? colors.inkMuted : next ? colors.accentStrong : colors.ink}
             style={{ fontFamily: font.extrabold }}
           >
@@ -495,7 +508,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.m,
     paddingTop: space.m - 2,
   },
-  timeCol: { width: 64, gap: 6, alignItems: 'flex-start' },
+  timeCol: { gap: 6, alignItems: 'flex-start' },
   chip: { borderRadius: radius.chip, paddingHorizontal: 6, paddingVertical: 2 },
   chipBooked: { backgroundColor: colors.accentTint },
   chipDone: { backgroundColor: colors.surfaceMuted },
