@@ -1,0 +1,80 @@
+# Smoke test: the release build opens, signs in with the demo account and every trip tab loads.
+# CI runs it against a local API with the seed data (.github/workflows/mobile-e2e.yml), once at the
+# default font size and once at the largest one the app allows. Screenshots are named
+# <screen>-<FONT> so both runs can be compared in the workflow's artifacts.
+#
+# Run it yourself against a connected phone or emulator with the app installed:
+#   maestro test -e APP_ID=app.nislope.dev -e FONT=1x apps/mobile/.maestro/smoke.yaml
+appId: ${APP_ID}
+env:
+  APP_ID: app.nislope
+  FONT: 1x
+---
+- launchApp:
+    clearState: true
+
+# Sign in
+- extendedWaitUntil:
+    visible: Explore with the demo account
+    timeout: 60000
+- takeScreenshot: sign-in-${FONT}
+- tapOn: Explore with the demo account
+
+# Your trips
+- extendedWaitUntil:
+    visible: Your trips
+    timeout: 30000
+- extendedWaitUntil:
+    visible: Lisbon with the crew.*
+    timeout: 30000
+- takeScreenshot: trips-${FONT}
+- tapOn: Lisbon with the crew.*
+
+# Overview ("Waiting on the group" sits below the fold on a phone)
+- extendedWaitUntil:
+    visible:
+      id: tab-overview
+    timeout: 30000
+- assertNotVisible: Try again
+- takeScreenshot: overview-${FONT}
+- scrollUntilVisible:
+    element: Waiting on the group
+    direction: DOWN
+    timeout: 30000
+- assertNotVisible: Try again
+
+# Itinerary
+- tapOn:
+    id: tab-itinerary
+- extendedWaitUntil:
+    visible: Add plan
+    timeout: 30000
+- assertNotVisible: Try again
+- takeScreenshot: itinerary-${FONT}
+
+# Bookings
+- tapOn:
+    id: tab-bookings
+- extendedWaitUntil:
+    visible: Add booking
+    timeout: 30000
+- assertNotVisible: Try again
+- takeScreenshot: bookings-${FONT}
+
+# Proposals
+- tapOn:
+    id: tab-proposals
+- extendedWaitUntil:
+    visible: Ideas need .* votes to land on the itinerary.
+    timeout: 30000
+- assertNotVisible: Try again
+- takeScreenshot: proposals-${FONT}
+
+# Expenses
+- tapOn:
+    id: tab-expenses
+- extendedWaitUntil:
+    visible: Your balance.*
+    timeout: 30000
+- assertNotVisible: Try again
+- takeScreenshot: expenses-${FONT}

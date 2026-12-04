@@ -67,3 +67,21 @@ The `development` profile is a dev client: an installable "Nislope Dev" that loa
 3. Open Nislope Dev and pick the server from the list, or scan the QR code. With `expo-dev-client` installed, `expo start` targets the dev build; press `s` to switch to Expo Go.
 
 The Maps key comes from `GOOGLE_MAPS_ANDROID_API_KEY`: the development key (restricted to `app.nislope.dev` and the dev keystore's SHA-1) in the EAS `development` and `preview` environments, the production key in `production` only. Never commit either.
+
+## Smoke test (CI)
+
+`.github/workflows/mobile-e2e.yml` runs on pull requests that touch `apps/mobile`, `apps/api` or the lockfile, on `main`, and by hand (Actions → Mobile smoke test → Run workflow). It:
+
+1. starts Postgres with the seed data and the API on the runner,
+2. builds a **release** APK (shrunk by R8, like the Play build) with `E2E=1` and `EXPO_PUBLIC_API_URL=http://10.0.2.2:4000` (the emulator's address for the runner; `E2E=1` allows plain HTTP, store builds never set it),
+3. runs [`.maestro/smoke.yaml`](.maestro/smoke.yaml) on an Android 14 emulator twice, at the default font size and at 1.6× (`MAX_FONT_SCALE`): sign in with the demo account, open "Lisbon with the crew", and check that Overview, Itinerary, Bookings, Proposals and Expenses load without an error.
+
+It fails when the release build doesn't open or a screen doesn't load. Screenshots of every screen at both font sizes, Maestro's logs and the API log are in the run's **mobile-smoke-N** artifact: look at the `large` ones when a change touches layout. The first run takes about 30 minutes; later runs reuse the Gradle cache.
+
+To run the flow on your own phone or emulator, install [Maestro](https://docs.maestro.dev), install a build, and:
+
+```bash
+maestro test -e APP_ID=app.nislope.dev -e FONT=1x apps/mobile/.maestro/smoke.yaml
+```
+
+The flow taps the tabs by `testID` (`tab-overview`, `tab-itinerary`, …, set in `TabBar.tsx`). Keep the texts it waits for ("Waiting on the group", "Add plan", "Add booking", "Ideas need … votes", "Your balance") in step when you change those screens.
