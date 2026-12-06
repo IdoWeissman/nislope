@@ -12,13 +12,16 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../src/components/Button';
+import { GoogleButton } from '../src/components/GoogleButton';
 import { Logo } from '../src/components/Logo';
 import { Text } from '../src/components/Text';
 import { TextField } from '../src/components/TextField';
 import { graphql } from '../src/gql';
 import { useAuth } from '../src/lib/auth';
 import { API_URL } from '../src/lib/config';
-import { messageFromError } from '../src/lib/errors';
+import { logRequestError, messageFromError } from '../src/lib/errors';
+import { useGoogleSignIn } from '../src/lib/google';
+import { googleErrorMessage } from '../src/lib/googleErrors';
 import { colors, space, TOUCH } from '../src/theme/tokens';
 
 const CreateMobileSessionDocument = graphql(`
@@ -32,19 +35,77 @@ const CreateMobileSessionDocument = graphql(`
   }
 `);
 
+const CreateMobileSessionWithGoogleDocument = graphql(`
+  mutation CreateMobileSessionWithGoogle($input: GoogleCredentialInput!) {
+    createMobileSessionWithGoogle(input: $input) {
+      token
+      link {
+        email
+        linkToken
+      }
+    }
+  }
+`);
+
 const DEMO = { email: 'demo@nislope.app', password: 'nislope-demo' };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Sign in (rules §2 · 01): form first on phones, the sign panel under it says what Nislope is. */
+/**
+ * Sign in (rules §2 · 01): form first on phones, the sign panel under it says what Nislope is.
+ * Continue with Google (Android builds, when the API has Google on) signs in or creates the
+ * account; when an account with that email has a password, the screen asks for it once to link.
+ */
 export default function SignInScreen() {
   const insets = useSafeAreaInsets();
   const { signIn } = useAuth();
+  const google = useGoogleSignIn();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<{ email?: string; password?: string; form?: string }>({});
   const [create, { loading }] = useMutation(CreateMobileSessionDocument);
+  const [createWithGoogle] = useMutation(CreateMobileSessionWithGoogleDocument);
   const [demoBusy, setDemoBusy] = useState(false);
+  const [googleStep, setGoogleStep] = useState<'chooser' | 'signing' | null>(null);
+  const [linking, setLinking] = useState<{ email: string; linkToken: string } | null>(null);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const busy = loading || !!googleStep;
+
+  const continueWithGoogle = async () => {
+    setErrors({});
+    setGoogleStep('chooser');
+    try {
+      let idToken: string | null;
+      try {
+        idToken = await google.requestIdToken();
+      } catch (err) {
+        logRequestError('Google sign-in', err);
+        const message = googleErrorMessage(err);
+        if (message) setErrors({ form: message });
+        return;
+      }
+      if (!idToken) return; // closed the chooser
+      setGoogleStep('signing');
+      const res = await createWithGoogle({ variables: { input: { idToken } } });
+      const answer = res.data?.createMobileSessionWithGoogle;
+      if (answer?.token) await signIn(answer.token);
+      else if (answer?.link) {
+        setLinking(answer.link);
+        setEmail(answer.link.email);
+        setPassword('');
+      }
+    } catch (err) {
+      logRequestError('CreateMobileSessionWithGoogle', err);
+      setErrors({ form: messageFromError(err) });
+    } finally {
+      setGoogleStep(null);
+    }
+  };
+
+  const cancelLinking = () => {
+    setLinking(null);
+    setPassword('');
+    setErrors({});
+  };
 
   const validate = (field?: 'email' | 'password') => {
     const next = { ...errors, form: undefined };
@@ -61,11 +122,19 @@ export default function SignInScreen() {
     setErrors({});
     if (demo) setDemoBusy(true);
     try {
-      const res = await create({ variables: { input } });
+      const res = await create({
+        variables: {
+          input: linking && !demo ? { ...input, googleLinkToken: linking.linkToken } : input,
+        },
+      });
       const token = res.data?.createMobileSession.token;
       if (token) await signIn(token);
     } catch (err) {
-      setErrors({ form: messageFromError(err) });
+      const message = messageFromError(err);
+      // The link token lasted 10 minutes ("Linking Google took too long. Continue with Google
+      // again."): back to the normal form, where the Google button is, keeping the message.
+      if (linking && !demo && /Continue with Google again/.test(message)) setLinking(null);
+      setErrors({ form: message });
     } finally {
       setDemoBusy(false);
     }
@@ -85,9 +154,13 @@ export default function SignInScreen() {
           <Logo onSign={false} />
           <View style={{ gap: space.xs }}>
             <Text variant="headline" accessibilityRole="header">
-              Sign in
+              {linking ? 'Link your Google account' : 'Sign in'}
             </Text>
-            <Text color={colors.inkSecondary}>Welcome back. Your trips are waiting.</Text>
+            <Text color={colors.inkSecondary}>
+              {linking
+                ? `An account with ${linking.email} already exists. Enter its password once, and Continue with Google signs you in from then on.`
+                : 'Welcome back. Your trips are waiting.'}
+            </Text>
           </View>
           <TextField
             label="Email"
@@ -95,6 +168,8 @@ export default function SignInScreen() {
             onChangeText={setEmail}
             onBlur={() => email && validate('email')}
             error={errors.email}
+            editable={!linking}
+            style={linking ? styles.readOnly : undefined}
             autoCapitalize="none"
             autoComplete="email"
             keyboardType="email-address"
@@ -105,6 +180,8 @@ export default function SignInScreen() {
           <View style={{ gap: 0 }}>
             <TextField
               ref={passwordRef}
+              key={linking ? 'link' : 'sign-in'}
+              autoFocus={!!linking}
               label="Password"
               password
               value={password}
@@ -113,7 +190,7 @@ export default function SignInScreen() {
               autoComplete="current-password"
               textContentType="password"
               returnKeyType="go"
-              onSubmitEditing={() => void submit({ email, password })}
+              onSubmitEditing={() => !busy && void submit({ email: email.trim(), password })}
             />
             <Pressable
               accessibilityRole="link"
@@ -133,37 +210,62 @@ export default function SignInScreen() {
             </View>
           )}
           <Button
-            label={loading && !demoBusy ? 'Signing in…' : 'Sign in'}
+            label={
+              loading && !demoBusy ? 'Signing in…' : linking ? 'Sign in and link Google' : 'Sign in'
+            }
             busy={loading && !demoBusy}
-            disabled={loading}
+            disabled={busy}
             onPress={() => void submit({ email: email.trim(), password })}
           />
-          <View style={styles.divider} aria-hidden>
-            <View style={styles.rule} />
-            <Text variant="meta" color={colors.inkMuted}>
-              or
-            </Text>
-            <View style={styles.rule} />
-          </View>
-          <Button
-            variant="secondary"
-            label={demoBusy ? 'Opening the demo…' : 'Explore with the demo account'}
-            busy={demoBusy}
-            disabled={loading}
-            onPress={() => void submit(DEMO, true)}
-          />
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => void Linking.openURL(`${API_URL}/sign-up`)}
-            style={styles.create}
-          >
-            <Text color={colors.inkSecondary}>
-              New to Nislope?{' '}
-              <Text color={colors.accentStrong} style={styles.linkText}>
-                Create an account
+          {linking ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={cancelLinking}
+              disabled={loading}
+              style={styles.create}
+            >
+              <Text variant="strong" color={colors.accentStrong}>
+                Cancel
               </Text>
-            </Text>
-          </Pressable>
+            </Pressable>
+          ) : (
+            <>
+              <View style={styles.divider} aria-hidden>
+                <View style={styles.rule} />
+                <Text variant="meta" color={colors.inkMuted}>
+                  or
+                </Text>
+                <View style={styles.rule} />
+              </View>
+              {google.enabled && (
+                <GoogleButton
+                  busy={!!googleStep}
+                  busyLabel={googleStep === 'signing' ? 'Signing in…' : 'Opening Google…'}
+                  disabled={busy}
+                  onPress={() => void continueWithGoogle()}
+                />
+              )}
+              <Button
+                variant="secondary"
+                label={demoBusy ? 'Opening the demo…' : 'Explore with the demo account'}
+                busy={demoBusy}
+                disabled={busy}
+                onPress={() => void submit(DEMO, true)}
+              />
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => void Linking.openURL(`${API_URL}/sign-up`)}
+                style={styles.create}
+              >
+                <Text color={colors.inkSecondary}>
+                  New to Nislope?{' '}
+                  <Text color={colors.accentStrong} style={styles.linkText}>
+                    Create an account
+                  </Text>
+                </Text>
+              </Pressable>
+            </>
+          )}
         </View>
 
         <View
@@ -196,6 +298,7 @@ const styles = StyleSheet.create({
   form: { paddingHorizontal: space.l, paddingBottom: space.xl, gap: space.m + 4 },
   forgot: { alignSelf: 'flex-end', minHeight: TOUCH, justifyContent: 'center' },
   linkText: { textDecorationLine: 'underline' },
+  readOnly: { backgroundColor: colors.surfaceMuted, color: colors.inkSecondary },
   formError: { backgroundColor: colors.attention, borderRadius: 8, padding: space.m - 4 },
   divider: { flexDirection: 'row', alignItems: 'center', gap: space.m - 4 },
   rule: { flex: 1, height: 1, backgroundColor: colors.border },
