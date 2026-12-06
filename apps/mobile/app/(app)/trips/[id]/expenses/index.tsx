@@ -1,7 +1,14 @@
 import { useMutation, useQuery } from '@apollo/client/react';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { Avatar } from '../../../../../src/components/Avatar';
 import { Button } from '../../../../../src/components/Button';
 import { ChevronRightIcon, TrashIcon } from '../../../../../src/components/Icons';
@@ -14,6 +21,7 @@ import type { TripExpensesQuery } from '../../../../../src/gql/graphql';
 import { messageFromError } from '../../../../../src/lib/errors';
 import { settlementLine } from '../../../../../src/lib/expenses';
 import { formatMoney, toNumber } from '../../../../../src/lib/format';
+import { isLargeText } from '../../../../../src/lib/textScale';
 import { useTrip } from '../../../../../src/lib/trip';
 import { colors, font, radius, space, TOUCH } from '../../../../../src/theme/tokens';
 
@@ -90,6 +98,7 @@ const DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', 
  */
 export default function ExpensesScreen() {
   const { trip, viewerId, canEdit, isOwner } = useTrip();
+  const stacked = isLargeText(useWindowDimensions().fontScale);
   const toast = useToast();
   const { data, loading, error, refetch } = useQuery(TripExpensesDocument, {
     variables: { id: trip.id },
@@ -151,8 +160,8 @@ export default function ExpensesScreen() {
   };
 
   const header = (
-    <View style={styles.headRow}>
-      <View style={{ flex: 1, gap: 2 }}>
+    <View style={stacked ? styles.headStack : styles.headRow}>
+      <View style={[stacked ? styles.headTextStacked : styles.headText, { gap: 2 }]}>
         <Text variant="headline" accessibilityRole="header">
           Expenses
         </Text>
@@ -382,6 +391,10 @@ const styles = StyleSheet.create({
   bold: { fontFamily: font.bold },
   semibold: { fontFamily: font.semibold },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: space.m },
+  headText: { flex: 1 },
+  // large text (§1.6): the text gets the full width and the button drops under it
+  headStack: { alignItems: 'flex-start', gap: space.s + 4 },
+  headTextStacked: { alignSelf: 'stretch' },
   balance: { borderRadius: radius.card, padding: space.m + 4, gap: space.xs },
   statRow: { flexDirection: 'row', gap: space.m, marginTop: space.s + 4 },
   card: {
