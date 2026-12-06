@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_FONT_SCALE, scaledWidth } from './textScale';
+import { isLargeText, MAX_FONT_SCALE, scaledWidth } from './textScale';
 
 describe('scaledWidth', () => {
   it('keeps the width at the default font size', () => {
@@ -17,5 +17,17 @@ describe('scaledWidth', () => {
 
   it('never shrinks below the base width with a smaller font size', () => {
     expect(scaledWidth(64, 0.85)).toBe(64);
+  });
+});
+
+describe('isLargeText', () => {
+  it('is off at and around the default font size', () => {
+    expect(isLargeText(1)).toBe(false);
+    expect(isLargeText(1.3)).toBe(false);
+  });
+
+  it('is on at the larger font sizes', () => {
+    expect(isLargeText(1.5)).toBe(true);
+    expect(isLargeText(MAX_FONT_SCALE)).toBe(true);
   });
 });

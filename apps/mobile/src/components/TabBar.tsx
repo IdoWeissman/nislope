@@ -6,6 +6,12 @@ import { colors, font, scale } from '../theme/tokens';
 import { BulbIcon, CalendarIcon, HomeIcon, SuitcaseIcon, WalletIcon } from './Icons';
 import { Text } from './Text';
 
+/**
+ * Tab labels grow less than body text (the icon carries the meaning), and shrink back to fit when
+ * five of them don't fit side by side (a 390dp phone at the larger font sizes).
+ */
+const TAB_LABEL_MAX_SCALE = 1.2;
+
 /** The same icon per section as the web's phone tab bar (TripLayout SECTIONS). */
 const ICONS: Record<string, ComponentType<{ size?: number; color: string }>> = {
   overview: HomeIcon,
@@ -57,8 +63,11 @@ export function TabBar({
             {TabIcon && <TabIcon size={22} color={color} />}
             <Text
               numberOfLines={1}
+              maxFontSizeMultiplier={TAB_LABEL_MAX_SCALE}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
               color={color}
-              style={{ fontFamily: on ? font.bold : font.medium, fontSize: scale.label }}
+              style={[styles.label, { fontFamily: on ? font.bold : font.medium }]}
             >
               {label}
             </Text>
@@ -86,6 +95,8 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingTop: 6,
   },
+  // the tab's full width, so a label too long for it shrinks instead of cutting off
+  label: { alignSelf: 'stretch', textAlign: 'center', fontSize: scale.label },
   // the you-are-here bar: inset 22% each side, rounded underneath
   youAreHere: {
     position: 'absolute',

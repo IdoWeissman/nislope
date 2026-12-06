@@ -274,7 +274,7 @@ export default function ItineraryScreen() {
       >
         <View style={{ gap: space.xs }}>
           <View style={styles.headRow}>
-            <Text variant="headline" accessibilityRole="header" style={{ flex: 1 }}>
+            <Text variant="headline" accessibilityRole="header" style={styles.heading}>
               Itinerary
             </Text>
             {canEdit && day && <Button label="Add plan" onPress={() => setAdding(true)} />}
@@ -518,7 +518,15 @@ function AddPlanSheet({
 
 const styles = StyleSheet.create({
   content: { padding: space.m, paddingTop: space.l, paddingBottom: space.xl, gap: space.l },
-  headRow: { flexDirection: 'row', alignItems: 'center', gap: space.m },
+  headRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: space.m,
+    rowGap: space.s,
+  },
+  // never squeezed: when the button doesn't fit beside it, the row wraps (§1.6)
+  heading: { flexGrow: 1, flexShrink: 0 },
   panel: { backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: 4 },
   panelHead: { paddingHorizontal: space.m, paddingVertical: space.m - 4, gap: 2 },
   moveBtn: {
