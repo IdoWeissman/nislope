@@ -18,7 +18,7 @@ const config: ExpoConfig = {
   slug: 'nislope',
   owner: 'ido2809',
   scheme: 'nislope',
-  version: '0.1.0',
+  version: '0.2.0',
   orientation: 'portrait',
   userInterfaceStyle: 'light',
   backgroundColor: '#f2f4f8',
