@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, type PressableProps } from 'react-native';
 import { colors, radius, space } from '../theme/tokens';
 import { Text } from './Text';
@@ -8,6 +9,7 @@ type Variant = 'primary' | 'secondary' | 'onSign' | 'destructive' | 'confirmDele
  * Buttons (rules §1.5): primary = sign blue, white, 48px on phones; secondary = white with a
  * 1.5px border; `onSign` = the white button that sits on a sign-blue panel; `destructive` =
  * `negative-ink` text on no fill (Delete booking); `confirmDelete` = the solid one that confirms it.
+ * `icon` sits before the label (Continue with Google's mark); the spinner takes its place while busy.
  */
 export function Button({
   label,
@@ -15,8 +17,14 @@ export function Button({
   busy = false,
   disabled,
   style,
+  icon,
   ...props
-}: Omit<PressableProps, 'children'> & { label: string; variant?: Variant; busy?: boolean }) {
+}: Omit<PressableProps, 'children'> & {
+  label: string;
+  variant?: Variant;
+  busy?: boolean;
+  icon?: ReactNode;
+}) {
   const off = disabled || busy;
   return (
     <Pressable
@@ -42,6 +50,7 @@ export function Button({
           }
         />
       )}
+      {!busy && icon}
       <Text
         variant="strong"
         color={

@@ -1,14 +1,19 @@
 import { CombinedGraphQLErrors } from '@apollo/client/errors';
 import { API_URL } from './config';
 
-/** The server's own message for a user error (wrong password), otherwise the fallback. */
+/**
+ * The server's own message for a user error (wrong password, or a Google sign-in it couldn't
+ * confirm), otherwise the fallback.
+ */
 export function messageFromError(
   err: unknown,
   fallback = "Couldn't reach Nislope. Check your connection and try again.",
 ): string {
   if (CombinedGraphQLErrors.is(err)) {
     const first = err.errors[0];
-    if (first?.extensions?.code === 'BAD_USER_INPUT' && first.message) return first.message;
+    const code = String(first?.extensions?.code ?? '');
+    if ((code === 'BAD_USER_INPUT' || code.startsWith('GOOGLE_')) && first?.message)
+      return first.message;
   }
   return fallback;
 }

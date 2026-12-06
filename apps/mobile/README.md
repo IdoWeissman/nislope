@@ -23,6 +23,20 @@ Sign in with your account or **Explore with the demo account**.
 
 `createMobileSession` returns a 60-day session token (no cookie). It's kept in the Android Keystore through `expo-secure-store` and sent as `Authorization: Bearer <token>` on every request, and as `connectionParams.authorization` on the live-updates WebSocket. Changing your password signs every phone out.
 
+**Continue with Google** (Android builds only; not in Expo Go, the web preview or iOS yet) uses Google's native account chooser (`@react-native-google-signin/google-signin`). The app asks the API for its Google web client ID (`authConfig.googleClientId`), Google issues an ID token for that client, and `createMobileSessionWithGoogle` checks it and returns the same session token. The button is hidden while the API has Google sign-in off.
+
+### Sign in with Google: Android OAuth clients
+
+Google only answers an app whose package name and signing-key SHA-1 are registered as an **Android** OAuth client in the **same Google Cloud project** as the web client the API uses (`GOOGLE_OAUTH_CLIENT_ID`). Otherwise the app shows "Google sign-in isn't set up for this version of the app" (Google's `DEVELOPER_ERROR`). Nothing goes into the app or EAS: Google Cloud → **Clients** → **Create client** → **Android**, with:
+
+| Build                                      | Package           | SHA-1 from                                                            | Project (the API it talks to) |
+| ------------------------------------------ | ----------------- | --------------------------------------------------------------------- | ----------------------------- |
+| `development` (dev client, your local API) | `app.nislope.dev` | `eas credentials -p android` → development keystore                   | development                   |
+| `preview` (production API)                 | `app.nislope.dev` | the same keystore as `development`                                    | production                    |
+| `production` (Google Play)                 | `app.nislope`     | Play Console → Test and release → App integrity → **App signing key** | production                    |
+
+A package and SHA-1 pair can be registered in only one project, so `development` and `preview` (same package, same key) can't both have Google: register `app.nislope.dev` in the project you test against. Run `eas` from `apps/mobile`.
+
 ## Code map
 
 ```

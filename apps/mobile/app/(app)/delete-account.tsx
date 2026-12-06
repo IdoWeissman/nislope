@@ -1,9 +1,11 @@
 import { useApolloClient, useMutation } from '@apollo/client/react';
+import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../../src/components/Button';
+import { GoogleButton } from '../../src/components/GoogleButton';
 import { ChevronLeftIcon } from '../../src/components/Icons';
 import { ConfirmSheet } from '../../src/components/Sheet';
 import { Text } from '../../src/components/Text';
@@ -11,13 +13,16 @@ import { TextField } from '../../src/components/TextField';
 import { useToast } from '../../src/components/Toast';
 import { graphql } from '../../src/gql';
 import { useAuth } from '../../src/lib/auth';
+import { API_URL } from '../../src/lib/config';
 import { logRequestError, messageFromError } from '../../src/lib/errors';
+import { useGoogleSignIn } from '../../src/lib/google';
+import { googleErrorMessage } from '../../src/lib/googleErrors';
 import { useMe } from '../../src/lib/useMe';
 import { colors, radius, space, TOUCH } from '../../src/theme/tokens';
 
 const DeleteAccountDocument = graphql(`
-  mutation DeleteAccount($password: String!) {
-    deleteAccount(password: $password)
+  mutation DeleteAccount($password: String, $google: GoogleCredentialInput) {
+    deleteAccount(password: $password, google: $google)
   }
 `);
 
@@ -30,7 +35,8 @@ const WHAT_HAPPENS = [
 
 /**
  * Delete account on the phone (rules M1–M4 · App delete account; Google Play asks for it in the
- * app): what happens, the password, a confirm sheet, then signed out with a toast.
+ * app): what happens, the password, a confirm sheet, then signed out with a toast. An account made
+ * with Google (no password) confirms with Google instead of the password field.
  */
 export default function DeleteAccountScreen() {
   const insets = useSafeAreaInsets();
@@ -38,17 +44,44 @@ export default function DeleteAccountScreen() {
   const client = useApolloClient();
   const { signOut } = useAuth();
   const me = useMe().data?.me;
+  const google = useGoogleSignIn();
+  const googleOnly = !!me && !me.signInMethods.includes('PASSWORD');
   const [password, setPassword] = useState('');
+  const [idToken, setIdToken] = useState<string | null>(null);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [remove, { loading }] = useMutation(DeleteAccountDocument);
 
+  const confirmWithGoogle = async () => {
+    setFieldError(null);
+    setGoogleBusy(true);
+    try {
+      const token = await google.requestIdToken();
+      if (!token) return; // closed the chooser
+      setIdToken(token);
+      setConfirming(true);
+    } catch (err) {
+      logRequestError('Google sign-in', err);
+      setFieldError(googleErrorMessage(err));
+    } finally {
+      setGoogleBusy(false);
+    }
+  };
+
+  const closeSheet = () => {
+    setConfirming(false);
+    setIdToken(null);
+  };
+
   const confirm = async () => {
     try {
-      await remove({ variables: { password } });
+      await remove({
+        variables: googleOnly ? { google: { idToken } } : { password },
+      });
     } catch (err) {
       logRequestError('DeleteAccount', err);
-      setConfirming(false);
+      closeSheet();
       setFieldError(messageFromError(err));
       return;
     }
@@ -97,23 +130,77 @@ export default function DeleteAccountScreen() {
             </View>
           ))}
         </View>
-        <TextField
-          label="Password"
-          password
-          autoComplete="current-password"
-          value={password}
-          onChangeText={(v) => {
-            setPassword(v);
-            setFieldError(null);
-          }}
-          error={fieldError}
-        />
-        <Button
-          variant="confirmDelete"
-          label="Delete my account"
-          disabled={!password}
-          onPress={() => setConfirming(true)}
-        />
+        {googleOnly ? (
+          <View style={{ gap: space.s }}>
+            <Text color={colors.inkSecondary}>
+              Your account signs in with Google. Continue with Google to confirm it&apos;s you.
+            </Text>
+            {fieldError && (
+              <Text color={colors.negativeInk} accessibilityRole="alert">
+                {fieldError}
+              </Text>
+            )}
+            {google.enabled ? (
+              <GoogleButton
+                label="Continue with Google to delete"
+                busyLabel="Opening Google…"
+                busy={googleBusy}
+                disabled={loading}
+                onPress={() => void confirmWithGoogle()}
+              />
+            ) : google.failed ? (
+              <>
+                <Text color={colors.negativeInk}>
+                  Couldn&apos;t reach Nislope. Check your connection and try again.
+                </Text>
+                <Button
+                  variant="secondary"
+                  label="Try again"
+                  onPress={() => void google.refetch().catch(() => undefined)}
+                />
+              </>
+            ) : (
+              !google.loading && (
+                <>
+                  <Text color={colors.negativeInk}>
+                    {google.native
+                      ? 'Google sign-in isn’t available right now, so your account can’t be confirmed here.'
+                      : 'Google sign-in isn’t available in this version of the app, so your account can’t be confirmed here.'}
+                  </Text>
+                  <Pressable
+                    accessibilityRole="link"
+                    onPress={() => void Linking.openURL(`${API_URL}/delete-account`)}
+                    style={styles.webLink}
+                  >
+                    <Text variant="strong" color={colors.accentStrong} style={styles.underline}>
+                      Delete it on the web instead
+                    </Text>
+                  </Pressable>
+                </>
+              )
+            )}
+          </View>
+        ) : (
+          <>
+            <TextField
+              label="Password"
+              password
+              autoComplete="current-password"
+              value={password}
+              onChangeText={(v) => {
+                setPassword(v);
+                setFieldError(null);
+              }}
+              error={fieldError}
+            />
+            <Button
+              variant="confirmDelete"
+              label="Delete my account"
+              disabled={!password}
+              onPress={() => setConfirming(true)}
+            />
+          </>
+        )}
         <Button
           variant="secondary"
           label="Keep my account"
@@ -127,7 +214,7 @@ export default function DeleteAccountScreen() {
           confirmLabel="Delete account"
           busy={loading}
           onConfirm={() => void confirm()}
-          onClose={() => setConfirming(false)}
+          onClose={closeSheet}
         />
       )}
     </View>
@@ -153,4 +240,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   point: { flexDirection: 'row', gap: space.s },
+  webLink: { minHeight: TOUCH, justifyContent: 'center', alignSelf: 'flex-start' },
+  underline: { textDecorationLine: 'underline' },
 });

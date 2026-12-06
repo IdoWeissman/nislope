@@ -9,6 +9,7 @@ export const MeDocument = graphql(`
       id
       name
       email
+      signInMethods
     }
   }
 `);
