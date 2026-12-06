@@ -5,10 +5,8 @@
 #
 # Run it yourself against a connected phone or emulator with the app installed:
 #   maestro test -e APP_ID=app.nislope.dev -e FONT=1x apps/mobile/.maestro/smoke.yaml
+# Pass both with -e: a default in an env block here would override them.
 appId: ${APP_ID}
-env:
-  APP_ID: app.nislope
-  FONT: 1x
 ---
 - launchApp:
     clearState: true
