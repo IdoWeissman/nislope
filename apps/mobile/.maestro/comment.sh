@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Shows the smoke test's screenshots on the pull request (.github/workflows/mobile-e2e.yml).
+# GitHub can't attach images to a comment from a workflow, so the screenshots go to the
+# ci-screenshots branch (one folder per PR, replaced on every run, shrunk to 540px wide), and one
+# comment on the PR, found by its marker, is kept up to date with a 1× / 1.6× table of them.
+#
+# Needs: GH_TOKEN, REPO, PR, OUTCOME (the smoke step's outcome), RUN_URL, ARTIFACT_URL.
+set -euo pipefail
+
+BRANCH=ci-screenshots
+MARKER='<!-- mobile-smoke-screenshots -->'
+DIR="pr-$PR"
+OUT="$GITHUB_WORKSPACE/maestro-output"
+SCREENS=(sign-in trips overview itinerary bookings proposals expenses)
+NAMES=("Sign in" "Your trips" "Overview" "Itinerary" "Bookings" "Proposals" "Expenses")
+FONTS=(1x large)
+
+git config --global user.name "github-actions[bot]"
+git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+work=$(mktemp -d)
+if git fetch -q --depth 1 origin "$BRANCH" 2>/dev/null; then
+  git worktree add -q --detach "$work" FETCH_HEAD
+else
+  git worktree add -q --detach "$work"
+  git -C "$work" checkout -q --orphan "$BRANCH"
+  git -C "$work" rm -rqf .
+  printf '# CI screenshots\n\nWritten by the Mobile smoke test workflow: one folder per pull request, replaced on every run. Nothing here is code.\n' > "$work/README.md"
+fi
+
+rm -rf "${work:?}/$DIR"
+mkdir -p "$work/$DIR"
+for font in "${FONTS[@]}"; do
+  for screen in "${SCREENS[@]}"; do
+    src=$(find "$OUT/$font" -name "$screen-$font.png" 2>/dev/null | head -1)
+    [ -n "$src" ] || continue
+    # Full-size emulator screenshots are ~1080px; 540px is plenty to review and keeps the branch small.
+    if command -v convert > /dev/null; then
+      convert "$src" -resize 540x "$work/$DIR/$screen-$font.png"
+    else
+      cp "$src" "$work/$DIR/$screen-$font.png"
+    fi
+  done
+done
+
+sha=""
+if [ -n "$(ls -A "$work/$DIR")" ]; then
+  git -C "$work" add -A
+  git -C "$work" commit -qm "Screenshots for #$PR (run ${RUN_URL##*/})"
+  for attempt in 1 2 3; do
+    if git -C "$work" push -q origin "HEAD:refs/heads/$BRANCH"; then break; fi
+    # Another PR's run pushed first: replay this commit on top of it (different folders).
+    git -C "$work" fetch -q origin "$BRANCH"
+    git -C "$work" rebase -q FETCH_HEAD
+    [ "$attempt" = 3 ] && { echo "Could not push the screenshots"; exit 1; }
+  done
+  sha=$(git -C "$work" rev-parse HEAD)
+fi
+
+if [ "$OUTCOME" = "success" ]; then status="passed ✅"; else status="failed ❌"; fi
+body=$(mktemp)
+{
+  echo "$MARKER"
+  echo "### 📱 Mobile smoke test $status"
+  echo
+  echo "Release build on an Android 14 emulator, signed in with the demo account, at the default font size and at 1.6× (the largest the app allows). [Run log]($RUN_URL) · [all screenshots and logs]($ARTIFACT_URL)"
+  echo
+  if [ -z "$sha" ]; then
+    echo "No screenshots: the run stopped before the app opened. See the run log."
+  else
+    echo "| Screen | 1× | 1.6× |"
+    echo "|---|---|---|"
+    for i in "${!SCREENS[@]}"; do
+      row="| ${NAMES[$i]} |"
+      for font in "${FONTS[@]}"; do
+        file="$DIR/${SCREENS[$i]}-$font.png"
+        if [ -f "$work/$file" ]; then
+          row="$row <img src=\"https://raw.githubusercontent.com/$REPO/$sha/$file\" width=\"240\" alt=\"${NAMES[$i]} at $font\"> |"
+        else
+          row="$row — |"
+        fi
+      done
+      echo "$row"
+    done
+  fi
+} > "$body"
+
+existing=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+  -q ".[] | select(.body | startswith(\"$MARKER\")) | .id" | head -1)
+if [ -n "$existing" ]; then
+  gh api -X PATCH "repos/$REPO/issues/comments/$existing" -F body=@"$body" > /dev/null
+else
+  gh api "repos/$REPO/issues/$PR/comments" -F body=@"$body" > /dev/null
+fi
+git worktree remove --force "$work"

@@ -1,0 +1,144 @@
+name: Mobile smoke test
+
+# Builds the phone app in release mode (shrunk by R8, like the Play build), runs it on an Android
+# emulator against a local API with the seed data, and walks through it with Maestro
+# (apps/mobile/.maestro/smoke.yaml) at the default and the largest font size. It catches a
+# release build that doesn't open, a screen that fails to load, and gives screenshots to review.
+on:
+  pull_request:
+    paths:
+      - 'apps/mobile/**'
+      - 'apps/api/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/mobile-e2e.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mobile/**'
+      - 'apps/api/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/mobile-e2e.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    # Push the screenshots to the ci-screenshots branch and comment them on the PR.
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      DATABASE_URL: postgresql://nislope:nislope@localhost:5432/nislope
+      JWT_SECRET: ci-only-secret-for-the-mobile-smoke-test-0123456789
+      STORAGE_DRIVER: memory
+      MAESTRO_VERSION: 2.13.0
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: nislope
+          POSTGRES_PASSWORD: nislope
+          POSTGRES_DB: nislope
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U nislope" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install dependencies, then generate the Prisma client and GraphQL types
+        run: pnpm install --frozen-lockfile && pnpm generate
+
+      - name: Migrate and seed the database
+        run: |
+          pnpm --filter @nislope/api db:deploy
+          pnpm db:seed
+
+      - name: Start the API (the emulator reaches it at 10.0.2.2:4000)
+        working-directory: apps/api
+        run: |
+          nohup node --import tsx src/index.ts > "$GITHUB_WORKSPACE/api.log" 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf -X POST -H 'content-type: application/json' \
+              --data '{"query":"{ __typename }"}' http://localhost:4000/graphql > /dev/null; then
+              echo "API is up"; exit 0
+            fi
+            sleep 2
+          done
+          cat "$GITHUB_WORKSPACE/api.log"; exit 1
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/app.config.ts') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Build the release APK for the emulator
+        working-directory: apps/mobile
+        env:
+          E2E: '1'
+          EXPO_PUBLIC_API_URL: http://10.0.2.2:4000
+        run: |
+          npx expo prebuild --platform android --no-install
+          cd android
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the smoke test on an emulator
+        id: smoke
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash apps/mobile/.maestro/ci.sh
+
+      - name: Keep the screenshots and logs (14 days)
+        id: artifact
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: mobile-smoke-${{ github.run_number }}
+          path: |
+            maestro-output/
+            api.log
+          retention-days: 14
+
+      - name: Show the screenshots on the pull request
+        # Not for PRs from forks: their token can't push or comment.
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          OUTCOME: ${{ steps.smoke.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
+        run: bash apps/mobile/.maestro/comment.sh

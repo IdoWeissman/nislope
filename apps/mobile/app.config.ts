@@ -9,6 +9,8 @@ import type { ExpoConfig } from 'expo/config';
  * key is restricted to that ID only, so it can never work in a production build.
  */
 const DEV = process.env.APP_VARIANT === 'development';
+/** The emulator build for the CI smoke test (.github/workflows/mobile-e2e.yml). */
+const E2E = process.env.E2E === '1';
 const APP_ID = DEV ? 'app.nislope.dev' : 'app.nislope';
 
 const config: ExpoConfig = {
@@ -82,6 +84,9 @@ const config: ExpoConfig = {
             '-keep class * extends androidx.room.RoomDatabase { <init>(); }',
             '-keep class androidx.work.impl.WorkDatabase_Impl { *; }',
           ].join('\n'),
+          // The CI smoke test (E2E=1) talks to a local API over plain http://10.0.2.2:4000, which
+          // release builds otherwise refuse. Store builds never set E2E, so they stay HTTPS-only.
+          usesCleartextTraffic: E2E,
         },
       },
     ],
