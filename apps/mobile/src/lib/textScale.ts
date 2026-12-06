@@ -13,3 +13,13 @@ export function scaledWidth(base: number, fontScale: number): number {
   const factor = Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE);
   return Math.ceil(base * factor);
 }
+
+/**
+ * Above this font scale a heading block with text beside a button stacks (button under the text)
+ * and the Overview board puts its time above the title: side by side, neither has room (§1.6).
+ */
+export const LARGE_TEXT_SCALE = 1.3;
+
+export function isLargeText(fontScale: number): boolean {
+  return fontScale > LARGE_TEXT_SCALE;
+}

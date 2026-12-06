@@ -7,6 +7,7 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Avatar } from '../../../../src/components/Avatar';
@@ -22,6 +23,7 @@ import { graphql } from '../../../../src/gql';
 import type { ActivityStatus, ProposalListQuery } from '../../../../src/gql/graphql';
 import { messageFromError } from '../../../../src/lib/errors';
 import { formatDay, formatMoney, formatRelative, toNumber } from '../../../../src/lib/format';
+import { isLargeText } from '../../../../src/lib/textScale';
 import { useTrip } from '../../../../src/lib/trip';
 import { colors, font, radius, space } from '../../../../src/theme/tokens';
 
@@ -123,6 +125,7 @@ function voterLine(voters: Voter[], viewerId: string) {
  */
 export default function ProposalsScreen() {
   const { trip, canEdit, isOwner, viewerId } = useTrip();
+  const stacked = isLargeText(useWindowDimensions().fontScale);
   const toast = useToast();
   const me = trip.members.find((m) => m.user.id === viewerId)?.user;
   const memberIndex = (id: string) =>
@@ -189,8 +192,8 @@ export default function ProposalsScreen() {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >
-        <View style={styles.headRow}>
-          <View style={{ flex: 1, gap: space.xs }}>
+        <View style={stacked ? styles.headStack : styles.headRow}>
+          <View style={[stacked ? styles.headTextStacked : styles.headText, { gap: space.xs }]}>
             <Text variant="headline" accessibilityRole="header">
               Proposals
             </Text>
@@ -551,6 +554,10 @@ function ProposeSheet({
 const styles = StyleSheet.create({
   content: { padding: space.m, paddingTop: space.l, paddingBottom: space.xl, gap: space.m + 4 },
   headRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.m },
+  headText: { flex: 1 },
+  // large text (§1.6): the text gets the full width and the button drops under it
+  headStack: { alignItems: 'flex-start', gap: space.s + 4 },
+  headTextStacked: { alignSelf: 'stretch' },
   card: {
     backgroundColor: colors.surface,
     borderWidth: 1,
