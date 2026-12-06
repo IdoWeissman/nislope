@@ -1,14 +1,17 @@
 import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { graphql } from '../gql';
 import { messageFromError } from '../lib/errors';
 import { formatDateRange, formatDay } from '../lib/format';
+import { canMoveBooking } from '../lib/moveTargets';
 import { BOOKING_TYPES } from '../lib/shared';
 import { useTrip } from '../lib/trip';
 import { colors, font, radius, space, TOUCH } from '../theme/tokens';
 import { Button } from './Button';
 import { AlertIcon, ChevronRightIcon } from './Icons';
+import { MoveBookingSheet } from './MoveBookingSheet';
 import { Text } from './Text';
 import { useToast } from './Toast';
 
@@ -135,11 +138,13 @@ export function NearMissNotice() {
 
 /**
  * Bookings more than 2 days from the trip's dates (GLOSSARY "Outside the trip"), listed apart
- * from the itinerary with no action: they don't look like a date mistake. Each row opens the
- * booking. Says nothing while loading, on an error, or when there are none.
+ * from the itinerary with no dates suggestion: they don't look like a date mistake. Each row opens
+ * the booking, and editors get a Move button to send it to another trip. Says nothing while loading, on an error, or when there are none.
  */
 export function OutsideTripBookings() {
-  const { trip } = useTrip();
+  const { trip, canEdit } = useTrip();
+  const client = useApolloClient();
+  const [moving, setMoving] = useState<{ id: string; title: string } | null>(null);
   const { data } = useQuery(TripDatesCheckDocument, { variables: { id: trip.id } });
   const t = data?.trip;
   if (!t || t.outsideBookings.length === 0) return null;
@@ -158,32 +163,56 @@ export function OutsideTripBookings() {
         const type = BOOKING_TYPES[b.type];
         const when = b.startLocal ? formatDay(b.startLocal.slice(0, 10)) : '';
         return (
-          <Pressable
-            key={b.id}
-            accessibilityRole="link"
-            accessibilityLabel={`${type.label} booking: ${b.title}${when ? `, ${when}` : ''}`}
-            onPress={() => openBooking(trip.id, b.id)}
-            style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.bg }]}
-          >
-            <View style={styles.chip}>
-              <Text variant="label" color={colors.accentStrong} style={styles.extrabold}>
-                {type.code}
-              </Text>
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text variant="strong" numberOfLines={1}>
-                {b.title}
-              </Text>
-              {when ? (
-                <Text variant="meta" color={colors.inkMuted}>
-                  {when}
+          <View key={b.id} style={styles.row}>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={`${type.label} booking: ${b.title}${when ? `, ${when}` : ''}`}
+              onPress={() => openBooking(trip.id, b.id)}
+              style={({ pressed }) => [styles.open, pressed && { backgroundColor: colors.bg }]}
+            >
+              <View style={styles.chip}>
+                <Text variant="label" color={colors.accentStrong} style={styles.extrabold}>
+                  {type.code}
                 </Text>
-              ) : null}
-            </View>
-            <ChevronRightIcon size={18} color={colors.inkMuted} />
-          </Pressable>
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text variant="strong" numberOfLines={1}>
+                  {b.title}
+                </Text>
+                {when ? (
+                  <Text variant="meta" color={colors.inkMuted}>
+                    {when}
+                  </Text>
+                ) : null}
+              </View>
+              {!canMoveBooking(canEdit) && <ChevronRightIcon size={18} color={colors.inkMuted} />}
+            </Pressable>
+            {canMoveBooking(canEdit) && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Move ${b.title} to another trip`}
+                onPress={() => setMoving({ id: b.id, title: b.title })}
+                style={({ pressed }) => [styles.move, pressed && { backgroundColor: colors.bg }]}
+              >
+                <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
+                  Move
+                </Text>
+              </Pressable>
+            )}
+          </View>
         );
       })}
+      {moving && (
+        <MoveBookingSheet
+          tripId={trip.id}
+          bookingId={moving.id}
+          title={moving.title}
+          onClose={() => setMoving(null)}
+          onMoved={async () => {
+            await client.refetchQueries({ include: 'active' });
+          }}
+        />
+      )}
     </View>
   );
 }
@@ -205,12 +234,28 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.m - 4,
-    minHeight: TOUCH + 8,
-    paddingHorizontal: space.m,
-    paddingVertical: space.s,
     borderTopWidth: 1,
     borderTopColor: colors.border,
+  },
+  open: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m - 4,
+    minHeight: TOUCH + 8,
+    paddingLeft: space.m,
+    paddingRight: space.s,
+    paddingVertical: space.s,
+  },
+  move: {
+    minWidth: TOUCH,
+    minHeight: TOUCH,
+    marginRight: space.s,
+    paddingHorizontal: space.s,
+    borderRadius: radius.control,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   chip: {
     borderRadius: radius.chip,
