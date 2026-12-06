@@ -80,13 +80,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/app.config.ts') }}
-          restore-keys: gradle-${{ runner.os }}-
+      # Caches Gradle's downloads and its build cache (compiled native modules), so a PR that only
+      # changes JavaScript reuses them and just re-bundles the app. Runs on main write the cache;
+      # pull requests read it.
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Build the release APK for the emulator
         working-directory: apps/mobile
@@ -96,7 +93,7 @@ jobs:
         run: |
           npx expo prebuild --platform android --no-install
           cd android
-          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --build-cache
 
       - name: Install Maestro
         run: |
@@ -109,6 +106,29 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # A booted emulator saved as a snapshot: later runs restore it instead of cold-booting.
+      # https://github.com/ReactiveCircus/android-emulator-runner#usage--examples
+      - name: Restore the emulator snapshot
+        id: avd-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-34-google_apis-x86_64-v1
+
+      - name: Create the emulator and save its snapshot
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Emulator snapshot saved for the cache."
+
       - name: Run the smoke test on an emulator
         id: smoke
         uses: reactivecircus/android-emulator-runner@v2
@@ -116,8 +136,9 @@ jobs:
           api-level: 34
           target: google_apis
           arch: x86_64
+          force-avd-creation: false
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash apps/mobile/.maestro/ci.sh
 
       - name: Keep the screenshots and logs (14 days)
