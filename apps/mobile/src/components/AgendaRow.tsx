@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { BookingType } from '../gql/graphql';
 import { BOOKING_TYPES, type AgendaState } from '../lib/shared';
+import { scaledWidth } from '../lib/textScale';
 import { colors, radius, space } from '../theme/tokens';
 import { Skeleton } from './States';
 import { Text } from './Text';
@@ -37,6 +38,7 @@ export function AgendaRow({
   first?: boolean;
   action?: ReactNode;
 }) {
+  const { fontScale } = useWindowDimensions();
   const done = state === 'done';
   const type = item.booking ? BOOKING_TYPES[item.booking.type] : null;
   return (
@@ -49,7 +51,8 @@ export function AgendaRow({
         <Text
           variant="timetable"
           color={done ? colors.inkMuted : state === 'next' ? colors.accentStrong : colors.ink}
-          style={styles.time}
+          numberOfLines={1}
+          style={{ width: scaledWidth(64, fontScale) }}
         >
           {item.time ?? '—'}
         </Text>
@@ -118,7 +121,6 @@ const styles = StyleSheet.create({
   main: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: space.m },
   hairline: { borderTopWidth: 1, borderTopColor: colors.border },
   nowRow: { backgroundColor: colors.signalTint },
-  time: { width: 64 },
   chips: { flexDirection: 'row', gap: space.s, alignItems: 'center' },
   chip: { borderRadius: radius.chip, paddingHorizontal: 6, paddingVertical: 2 },
   chipBooked: { backgroundColor: colors.accentTint },
