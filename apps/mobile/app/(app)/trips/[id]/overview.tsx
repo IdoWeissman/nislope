@@ -34,6 +34,7 @@ import {
   untilTime,
   type AgendaState,
 } from '../../../../src/lib/shared';
+import { isLargeText } from '../../../../src/lib/textScale';
 import { useTrip } from '../../../../src/lib/trip';
 import { useNow } from '../../../../src/lib/useNow';
 import { colors, font, radius, space, TOUCH } from '../../../../src/theme/tokens';
@@ -340,7 +341,7 @@ export default function OverviewScreen() {
 /** Large text: stack the time above its title so neither is squeezed (rules §1.6). */
 function useBoardRow() {
   const { fontScale } = useWindowDimensions();
-  return fontScale > 1.3
+  return isLargeText(fontScale)
     ? ([styles.boardRow, { flexDirection: 'column', alignItems: 'flex-start' }] as const)
     : ([styles.boardRow] as const);
 }
