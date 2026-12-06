@@ -110,7 +110,11 @@ export default function BookingsScreen() {
 
   const header = (
     <View style={styles.headRow}>
-      <Text variant="headline" accessibilityRole="header" style={{ flex: 1 }}>
+      <Text
+        variant="headline"
+        accessibilityRole="header"
+        style={{ flexGrow: 1, flexShrink: 1, flexBasis: 200 }}
+      >
         Bookings
       </Text>
       {canEdit && <Button label="Add booking" onPress={add} />}
@@ -448,7 +452,13 @@ function BookingLine({
 const styles = StyleSheet.create({
   content: { padding: space.m, paddingTop: space.l, paddingBottom: space.xl, gap: space.l - 4 },
   bold: { fontFamily: font.bold },
-  headRow: { flexDirection: 'row', alignItems: 'center', gap: space.m },
+  headRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: space.m,
+    rowGap: space.s,
+  },
   pillTrack: { marginHorizontal: -space.m, flexGrow: 0 },
   pills: { gap: space.s, paddingHorizontal: space.m },
   pill: {

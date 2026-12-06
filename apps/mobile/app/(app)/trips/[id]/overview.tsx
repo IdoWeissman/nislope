@@ -2,7 +2,14 @@ import { useQuery } from '@apollo/client/react';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { AgendaRow, AgendaSkeleton } from '../../../../src/components/AgendaRow';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../src/components/States';
 import { Text } from '../../../../src/components/Text';
@@ -330,6 +337,14 @@ export default function OverviewScreen() {
   );
 }
 
+/** Large text: stack the time above its title so neither is squeezed (rules §1.6). */
+function useBoardRow() {
+  const { fontScale } = useWindowDimensions();
+  return fontScale > 1.3
+    ? ([styles.boardRow, { flexDirection: 'column', alignItems: 'flex-start' }] as const)
+    : ([styles.boardRow] as const);
+}
+
 function SignPanel({ title, body }: { title: string; body: string }) {
   return (
     <View style={[styles.board, styles.pad]}>
@@ -354,6 +369,7 @@ function PlanBoard({
   subtitle?: string | null;
   until: string;
 }) {
+  const row = useBoardRow();
   return (
     <View style={styles.board}>
       <View style={styles.boardHead}>
@@ -364,8 +380,8 @@ function PlanBoard({
           Starts {until}
         </Text>
       </View>
-      <View style={[styles.pad, styles.boardRow]}>
-        <Text variant="board" color={colors.signal}>
+      <View style={[styles.pad, ...row]}>
+        <Text variant="board" color={colors.signal} numberOfLines={1}>
           {time}
         </Text>
         <View style={{ flex: 1, gap: 4 }}>
@@ -396,6 +412,7 @@ function BookingBoard({
   nowMs: number;
   reminder?: { title: string; when: string } | undefined;
 }) {
+  const row = useBoardRow();
   const { booking: b, segment: s } = upNext;
   const type = BOOKING_TYPES[b.type];
   const route = directions(b, s);
@@ -435,8 +452,9 @@ function BookingBoard({
         </Text>
       </View>
       <View style={[styles.pad, { gap: space.m }]}>
-        <View style={styles.boardRow}>
+        <View style={row}>
           <Text
+            numberOfLines={1}
             variant={later ? 'timetable' : 'board'}
             color={later ? colors.surface : colors.signal}
             style={{ fontFamily: font.extrabold }}

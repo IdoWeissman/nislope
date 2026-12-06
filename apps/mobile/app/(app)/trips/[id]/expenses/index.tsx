@@ -152,7 +152,7 @@ export default function ExpensesScreen() {
 
   const header = (
     <View style={styles.headRow}>
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 200, gap: 2 }}>
         <Text variant="headline" accessibilityRole="header">
           Expenses
         </Text>
@@ -381,7 +381,13 @@ const styles = StyleSheet.create({
   content: { padding: space.m, paddingTop: space.l, paddingBottom: space.xl, gap: space.m },
   bold: { fontFamily: font.bold },
   semibold: { fontFamily: font.semibold },
-  headRow: { flexDirection: 'row', alignItems: 'center', gap: space.m },
+  headRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: space.m,
+    rowGap: space.s,
+  },
   balance: { borderRadius: radius.card, padding: space.m + 4, gap: space.xs },
   statRow: { flexDirection: 'row', gap: space.m, marginTop: space.s + 4 },
   card: {

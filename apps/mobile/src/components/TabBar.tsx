@@ -6,6 +6,9 @@ import { colors, font, scale } from '../theme/tokens';
 import { BulbIcon, CalendarIcon, HomeIcon, SuitcaseIcon, WalletIcon } from './Icons';
 import { Text } from './Text';
 
+/** Tab labels grow less than body text (the icon carries the meaning); five must fit 390dp. */
+const TAB_LABEL_MAX_SCALE = 1.2;
+
 /** The same icon per section as the web's phone tab bar (TripLayout SECTIONS). */
 const ICONS: Record<string, ComponentType<{ size?: number; color: string }>> = {
   overview: HomeIcon,
@@ -57,6 +60,7 @@ export function TabBar({
             {TabIcon && <TabIcon size={22} color={color} />}
             <Text
               numberOfLines={1}
+              maxFontSizeMultiplier={TAB_LABEL_MAX_SCALE}
               color={color}
               style={{ fontFamily: on ? font.bold : font.medium, fontSize: scale.label }}
             >

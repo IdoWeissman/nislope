@@ -190,7 +190,7 @@ export default function ProposalsScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >
         <View style={styles.headRow}>
-          <View style={{ flex: 1, gap: space.xs }}>
+          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 200, gap: space.xs }}>
             <Text variant="headline" accessibilityRole="header">
               Proposals
             </Text>
@@ -550,7 +550,13 @@ function ProposeSheet({
 
 const styles = StyleSheet.create({
   content: { padding: space.m, paddingTop: space.l, paddingBottom: space.xl, gap: space.m + 4 },
-  headRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.m },
+  headRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
+    columnGap: space.m,
+    rowGap: space.s,
+  },
   card: {
     backgroundColor: colors.surface,
     borderWidth: 1,
