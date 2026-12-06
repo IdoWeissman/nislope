@@ -28,6 +28,10 @@ jobs:
   smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    # Push the screenshots to the ci-screenshots branch and comment them on the PR.
+    permissions:
+      contents: write
+      pull-requests: write
     env:
       DATABASE_URL: postgresql://nislope:nislope@localhost:5432/nislope
       JWT_SECRET: ci-only-secret-for-the-mobile-smoke-test-0123456789
@@ -106,6 +110,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Run the smoke test on an emulator
+        id: smoke
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -116,6 +121,7 @@ jobs:
           script: bash apps/mobile/.maestro/ci.sh
 
       - name: Keep the screenshots and logs (14 days)
+        id: artifact
         if: always()
         uses: actions/upload-artifact@v5
         with:
@@ -124,3 +130,15 @@ jobs:
             maestro-output/
             api.log
           retention-days: 14
+
+      - name: Show the screenshots on the pull request
+        # Not for PRs from forks: their token can't push or comment.
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          OUTCOME: ${{ steps.smoke.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
+        run: bash apps/mobile/.maestro/comment.sh

@@ -76,7 +76,7 @@ The Maps key comes from `GOOGLE_MAPS_ANDROID_API_KEY`: the development key (rest
 2. builds a **release** APK (shrunk by R8, like the Play build) with `E2E=1` and `EXPO_PUBLIC_API_URL=http://10.0.2.2:4000` (the emulator's address for the runner; `E2E=1` allows plain HTTP, store builds never set it),
 3. runs [`.maestro/smoke.yaml`](.maestro/smoke.yaml) on an Android 14 emulator twice, at the default font size and at 1.6× (`MAX_FONT_SCALE`): sign in with the demo account, open "Lisbon with the crew", and check that Overview, Itinerary, Bookings, Proposals and Expenses load without an error.
 
-It fails when the release build doesn't open or a screen doesn't load. Screenshots of every screen at both font sizes, Maestro's logs and the API log are in the run's **mobile-smoke-N** artifact: look at the `large` ones when a change touches layout. The first run takes about 30 minutes; later runs reuse the Gradle cache.
+It fails when the release build doesn't open or a screen doesn't load. On a pull request it keeps one comment up to date with every screen at both font sizes side by side: look at the 1.6× column when a change touches layout. The images live on the `ci-screenshots` branch (one folder per PR, replaced on every run; `.maestro/comment.sh`). Maestro's logs, the full-size screenshots and the API log are in the run's **mobile-smoke-N** artifact. The first run takes about 30 minutes; later runs reuse the Gradle cache.
 
 To run the flow on your own phone or emulator, install [Maestro](https://docs.maestro.dev), install a build, and:
 
