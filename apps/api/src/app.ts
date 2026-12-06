@@ -11,6 +11,7 @@ import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { useServer } from 'graphql-ws/use/ws';
 import { WebSocketServer } from 'ws';
+import { googleFromEnv, type GoogleSignIn } from './auth/google.js';
 import { createResetLimiter } from './auth/resetLimiter.js';
 import { resolveSession, sessionBearer, sessionFromRequest } from './auth/session.js';
 import { createSmtpMailer, type Mailer } from './mail/mailer.js';
@@ -42,6 +43,8 @@ export async function createApp(
     fetch?: typeof fetch;
     /** Test seam: replaces the SMTP mailer (null = email not configured). */
     mailer?: Mailer | null;
+    /** Test seam: replaces the Google sign-in check (null = not configured). */
+    google?: GoogleSignIn | null;
   } = {},
 ): Promise<App> {
   const app = express();
@@ -53,6 +56,7 @@ export async function createApp(
     storage,
     mailer: options.mailer !== undefined ? options.mailer : createSmtpMailer(env),
     resetLimiter: createResetLimiter(),
+    google: options.google !== undefined ? options.google : googleFromEnv(env),
     places: placesFromEnv(env, options.fetch),
     routes: routesFromEnv(env, options.fetch),
   };
@@ -105,9 +109,21 @@ export async function createApp(
       contentSecurityPolicy: isProd
         ? {
             directives: {
-              // The trip map loads the Maps JavaScript API and its tiles, fonts and photos.
-              scriptSrc: ["'self'", 'https://maps.googleapis.com', 'https://maps.gstatic.com'],
-              styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+              // The trip map loads the Maps JavaScript API and its tiles, fonts and photos;
+              // Continue with Google loads Google Identity Services from accounts.google.com.
+              scriptSrc: [
+                "'self'",
+                'https://maps.googleapis.com',
+                'https://maps.gstatic.com',
+                'https://accounts.google.com/gsi/client',
+              ],
+              styleSrc: [
+                "'self'",
+                "'unsafe-inline'",
+                'https://fonts.googleapis.com',
+                'https://accounts.google.com/gsi/style',
+              ],
+              frameSrc: ['https://accounts.google.com/gsi/'],
               fontSrc: ["'self'", 'https://fonts.gstatic.com'],
               imgSrc: [
                 "'self'",
@@ -123,12 +139,15 @@ export async function createApp(
                 'wss:',
                 'https://maps.googleapis.com',
                 'https://places.googleapis.com',
+                'https://accounts.google.com/gsi/',
               ],
               workerSrc: ["'self'", 'blob:'],
               upgradeInsecureRequests: [],
             },
           }
         : false,
+      // Continue with Google talks to its popup window; plain same-origin would cut it off.
+      crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
     }),
   );
   app.get('/health', (_req, res) => {

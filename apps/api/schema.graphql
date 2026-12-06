@@ -51,6 +51,28 @@ type User {
   id: ID!
   email: String!
   name: String!
+  "How this account can sign in. Only for the signed-in account itself (empty for anyone else)."
+  signInMethods: [SignInMethod!]!
+}
+
+enum SignInMethod {
+  PASSWORD
+  GOOGLE
+}
+
+"Public sign-in settings for the sign-in screens."
+type AuthConfig {
+  "The Google OAuth client id for Continue with Google, or null when Google sign-in is off."
+  googleClientId: String
+}
+
+"""
+What a client got from Google: the web button's one-time `code` (popup code flow), or the phone
+app's `idToken` (issued for the web client id). Exactly one.
+"""
+input GoogleCredentialInput {
+  code: String
+  idToken: String
 }
 
 "A real place (Google Places). Only its id and coordinates are stored; details are fetched live."
@@ -609,6 +631,25 @@ input SignUpInput {
 input SignInInput {
   email: String!
   password: String!
+  "From GoogleSignIn.link: after the password checks out, that Google account is linked to this one."
+  googleLinkToken: String
+}
+
+"""
+Continue with Google's answer: `user` when signed in, or `link` when an account with this email
+already has a password and must enter it once to link Google (signIn with googleLinkToken).
+"""
+type GoogleSignIn {
+  user: User
+  "The phone app's session token (createMobileSessionWithGoogle only), when signed in."
+  token: String
+  link: GoogleLinkRequired
+}
+
+type GoogleLinkRequired {
+  email: String!
+  "Valid for 10 minutes. Pass it as SignInInput.googleLinkToken."
+  linkToken: String!
 }
 
 type DateRange {
@@ -733,6 +774,8 @@ type PlaceSuggestion {
 
 type Query {
   me: User
+  "Public (no sign-in needed)."
+  authConfig: AuthConfig!
   trips: [Trip!]!
   "Destination suggestions as you type (signed-in users; at least 2 characters)."
   placeSearch(query: String!): [PlaceSuggestion!]!
@@ -758,6 +801,16 @@ type Mutation {
   Error codes: BAD_USER_INPUT (wrong email or password).
   """
   createMobileSession(input: SignInInput!): MobileSession!
+  """
+  Continue with Google on the web (sets the session cookie when signed in). An account is created
+  on first use. When an account with that email exists and has a password, nothing is signed in:
+  the answer is `link`, and signing in with that password and `googleLinkToken` links Google.
+  Error codes: GOOGLE_UNAVAILABLE (not configured), GOOGLE_SIGN_IN_FAILED (Google didn't confirm
+  it), GOOGLE_EMAIL_UNVERIFIED, BAD_USER_INPUT (no credential, or the Demo account).
+  """
+  signInWithGoogle(input: GoogleCredentialInput!): GoogleSignIn!
+  "The phone app's Continue with Google: like signInWithGoogle, but returns a 60-day session token."
+  createMobileSessionWithGoogle(input: GoogleCredentialInput!): GoogleSignIn!
   signOut: Boolean!
   """
   Emails a reset link (30 minutes). `next` (an in-app path) is carried through the link.
@@ -771,13 +824,17 @@ type Mutation {
   """
   resetPassword(token: String!, password: String!): AuthPayload!
   """
-  Deletes the signed-in account after checking its password, and signs out every session.
+  Deletes the signed-in account after checking its password, or a fresh Continue with Google
+  (an ID token Google issued within the last 10 minutes; on the web that is the popup the
+  person just completed) from the Google account linked to it, and signs out
+  every session. Accounts without a password must use Google.
   Trips where nobody else is a member are deleted with their files. In shared trips the
   account leaves (ownership passes to the member who joined next) and what it added stays for
   the group, shown as "Deleted user"; name, email and password are erased.
-  Error codes: BAD_USER_INPUT (wrong password, an unsettled balance, or the Demo account).
+  Error codes: BAD_USER_INPUT (wrong password, a different or stale Google sign-in, an unsettled
+  balance, or the Demo account), GOOGLE_SIGN_IN_FAILED, GOOGLE_UNAVAILABLE.
   """
-  deleteAccount(password: String!): Boolean!
+  deleteAccount(password: String, google: GoogleCredentialInput): Boolean!
   createTrip(input: CreateTripInput!): Trip!
   """
   Editors and owners. Changes the trip's dates (at most 60 days). Days still in range keep their
