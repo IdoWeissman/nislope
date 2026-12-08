@@ -16,6 +16,7 @@ import { hashPassword } from '../src/auth/passwords.js';
 const run = process.env.INTEGRATION === '1';
 const EMAIL = 'mobile-session-test@example.com';
 const PASSWORD = 'phone-password-1';
+const NEW_EMAIL = 'mobile-account-test@example.com';
 
 describe.runIf(run)('Mobile sessions', () => {
   let db: Db;
@@ -37,7 +38,7 @@ describe.runIf(run)('Mobile sessions', () => {
   beforeAll(async () => {
     const env = loadEnv({ ...process.env, NODE_ENV: 'test' });
     db = createDb(env.DATABASE_URL);
-    await db.user.deleteMany({ where: { email: EMAIL } });
+    await db.user.deleteMany({ where: { email: { in: [EMAIL, NEW_EMAIL] } } });
     await db.user.create({
       data: { email: EMAIL, name: 'Phone', passwordHash: await hashPassword(PASSWORD) },
     });
@@ -47,7 +48,7 @@ describe.runIf(run)('Mobile sessions', () => {
   });
 
   afterAll(async () => {
-    await db.user.deleteMany({ where: { email: EMAIL } });
+    await db.user.deleteMany({ where: { email: { in: [EMAIL, NEW_EMAIL] } } });
     await server.stop();
     await db.$disconnect();
   });
@@ -60,6 +61,24 @@ describe.runIf(run)('Mobile sessions', () => {
 
     const wrong = await post(SIGN_IN, { i: { email: EMAIL, password: 'nope-nope-nope' } });
     expect(wrong.body.errors[0].extensions.code).toBe('BAD_USER_INPUT');
+  });
+
+  it('creates an account from the phone and returns a token, not a cookie', async () => {
+    const CREATE =
+      'mutation($i: SignUpInput!) { createMobileAccount(input: $i) { token user { email name } } }';
+    const input = { email: ` ${NEW_EMAIL.toUpperCase()} `, name: ' Noam ', password: 'new-pw-123' };
+    const res = await post(CREATE, { i: input });
+    expect(res.headers['set-cookie']).toBeUndefined();
+    expect(res.body.data.createMobileAccount.user).toEqual({ email: NEW_EMAIL, name: 'Noam' });
+    const token = res.body.data.createMobileAccount.token as string;
+    expect((await post(ME, {}, token)).body.data.me).toEqual({ email: NEW_EMAIL });
+
+    const again = await post(CREATE, { i: input });
+    expect(again.body.errors[0].extensions.code).toBe('ACCOUNT_EXISTS');
+    const short = await post(CREATE, {
+      i: { ...input, email: 'mobile-short-pw@example.com', password: 'short' },
+    });
+    expect(short.body.errors[0].message).toBe('Password must be at least 8 characters');
   });
 
   it('authenticates GraphQL and REST requests with the bearer token', async () => {

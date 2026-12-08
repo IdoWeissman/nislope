@@ -21,7 +21,7 @@ Sign in with your account or **Explore with the demo account**.
 
 ## How it signs in
 
-`createMobileSession` returns a 60-day session token (no cookie). It's kept in the Android Keystore through `expo-secure-store` and sent as `Authorization: Bearer <token>` on every request, and as `connectionParams.authorization` on the live-updates WebSocket. Changing your password signs every phone out.
+`createMobileSession` (sign in) and `createMobileAccount` (create account) return a 60-day session token (no cookie). It's kept in the Android Keystore through `expo-secure-store` and sent as `Authorization: Bearer <token>` on every request, and as `connectionParams.authorization` on the live-updates WebSocket. Changing your password signs every phone out.
 
 **Continue with Google** (Android builds only; not in Expo Go, the web preview or iOS yet) uses Google's native account chooser (`@react-native-google-signin/google-signin`). The app asks the API for its Google web client ID (`authConfig.googleClientId`), Google issues an ID token for that client, and `createMobileSessionWithGoogle` checks it and returns the same session token. The button is hidden while the API has Google sign-in off.
 
