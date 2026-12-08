@@ -27,7 +27,10 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm test # includes the phone app's screen tests (jest-expo)
+      # Expo's own checks on the phone app: package versions that don't match the Expo SDK, config
+      # errors and duplicate native modules — caught here, before the emulator build.
+      - run: pnpm --filter @nislope/mobile check:expo
       # Booking-importer evals: fails if any case scores below evals/importer/baseline.json
       - run: pnpm --filter @nislope/api eval:import --check
       - run: pnpm build

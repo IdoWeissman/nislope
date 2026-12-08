@@ -26,6 +26,7 @@ export function Skeleton({
   return (
     <Animated.View
       aria-hidden
+      testID="skeleton"
       style={[{ backgroundColor: tone, borderRadius: radius.control, opacity: pulse }, style]}
     />
   );

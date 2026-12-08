@@ -25,7 +25,7 @@ import { isLargeText } from '../../../../../src/lib/textScale';
 import { useTrip } from '../../../../../src/lib/trip';
 import { colors, font, radius, space, TOUCH } from '../../../../../src/theme/tokens';
 
-const TripExpensesDocument = graphql(`
+export const TripExpensesDocument = graphql(`
   query TripExpenses($id: ID!) {
     trip(id: $id) {
       id
