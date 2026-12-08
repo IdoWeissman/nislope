@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@apollo/client/react';
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../../src/components/Button';
@@ -81,6 +82,8 @@ export default function JoinScreen() {
         { paddingTop: insets.top + space.l, paddingBottom: insets.bottom + space.xl },
       ]}
     >
+      {/* The only screen on the light page background without a sign header: dark status bar. */}
+      <StatusBar style="dark" />
       <View style={styles.logo}>
         <Logo onSign={false} />
       </View>
