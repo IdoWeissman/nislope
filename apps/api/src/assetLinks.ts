@@ -9,9 +9,19 @@
  * - app.nislope.dev (development and preview builds): the EAS keystore for that package,
  *   expo.dev → Nislope → Credentials → Android → app.nislope.dev, SHA-256.
  */
-const ANDROID_APPS: { packageName: string; fingerprints: string[] }[] = [
-  { packageName: 'app.nislope', fingerprints: [] },
-  { packageName: 'app.nislope.dev', fingerprints: [] },
+export const ANDROID_APPS: { packageName: string; fingerprints: string[] }[] = [
+  {
+    packageName: 'app.nislope',
+    fingerprints: [
+      '3F:CD:20:12:1A:9E:B9:6C:2F:07:14:77:AC:87:84:63:03:75:34:80:B6:02:DB:57:FF:DE:B1:08:6E:96:14:2F',
+    ],
+  },
+  {
+    packageName: 'app.nislope.dev',
+    fingerprints: [
+      '55:1E:6E:60:5C:02:AF:42:8F:58:B6:D8:97:92:A6:17:9F:A6:03:67:04:E4:25:81:F2:56:83:48:C2:23:F3:F3',
+    ],
+  },
 ];
 
 export function assetLinks(apps = ANDROID_APPS) {
