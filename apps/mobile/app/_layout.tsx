@@ -14,6 +14,7 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '../src/components/Toast';
 import { AuthProvider, useAuth } from '../src/lib/auth';
+import { takeInvite } from '../src/lib/invite';
 import { colors } from '../src/theme/tokens';
 
 void SplashScreen.preventAutoHideAsync();
@@ -37,6 +38,12 @@ function Routes() {
   useEffect(() => {
     if (ready && status === 'signedIn' && hasShareIntent) router.push('/share');
   }, [ready, status, hasShareIntent]);
+  // An invite link opened while signed out: back to its join screen once you've signed in.
+  useEffect(() => {
+    if (!ready || status !== 'signedIn') return;
+    const invite = takeInvite();
+    if (invite) router.replace({ pathname: '/join/[token]', params: { token: invite } });
+  }, [ready, status]);
   if (!ready) return null;
 
   return (
@@ -47,6 +54,8 @@ function Routes() {
       <Stack.Protected guard={status === 'signedOut'}>
         <Stack.Screen name="sign-in" />
       </Stack.Protected>
+      {/* Invite links (/join/:token) open in either state: the screen asks you to sign in. */}
+      <Stack.Screen name="join/[token]" />
     </Stack>
   );
 }
