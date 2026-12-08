@@ -1,6 +1,7 @@
 import { useMutation } from '@apollo/client/react';
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useRef, useState, type ComponentRef } from 'react';
 import {
   KeyboardAvoidingView,
@@ -215,6 +216,8 @@ export function AuthScreen({ mode }: { mode: 'signIn' | 'signUp' }) {
         contentContainerStyle={{ flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
       >
+        {/* The form sits on white, not the sign: a dark status bar, or the clock disappears. */}
+        <StatusBar style="dark" />
         <View style={[styles.form, { paddingTop: insets.top + space.l }]}>
           <Logo onSign={false} />
           <View style={{ gap: space.xs }}>

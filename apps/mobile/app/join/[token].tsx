@@ -57,7 +57,13 @@ export default function JoinScreen() {
   });
   const invite = data?.invitePreview;
 
-  const openTrip = (id: string) => router.replace(`/trips/${id}/overview`);
+  // Your trips, then the trip, as if opened from the list: an invite opened while signed out
+  // leaves this screen under sign-in and coming back adds another, so Back mustn't lead to an invite.
+  const openTrip = (id: string) => {
+    if (router.canDismiss()) router.dismissAll();
+    router.replace('/');
+    router.push(`/trips/${id}/overview`);
+  };
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const onJoin = async () => {
     try {
