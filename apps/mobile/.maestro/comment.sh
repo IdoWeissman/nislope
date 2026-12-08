@@ -12,8 +12,9 @@ BRANCH=ci-screenshots
 MARKER='<!-- mobile-smoke-screenshots -->'
 DIR="pr-$PR"
 OUT="$GITHUB_WORKSPACE/maestro-output"
-SCREENS=(sign-in trips overview itinerary bookings proposals expenses expense-added)
-NAMES=("Sign in" "Your trips" "Overview" "Itinerary" "Bookings" "Proposals" "Expenses" "Expense added")
+# "failure" is Maestro's own screenshot of the screen at the step that failed (only when one did).
+SCREENS=(sign-in trips overview itinerary bookings proposals expenses expense-added failure)
+NAMES=("Sign in" "Your trips" "Overview" "Itinerary" "Bookings" "Proposals" "Expenses" "Expense added" "❌ Where it failed")
 FONTS=(1x large)
 
 git config --global user.name "github-actions[bot]"
@@ -33,7 +34,11 @@ rm -rf "${work:?}/$DIR"
 mkdir -p "$work/$DIR"
 for font in "${FONTS[@]}"; do
   for screen in "${SCREENS[@]}"; do
-    src=$(find "$OUT/$font" -name "$screen-$font.png" 2>/dev/null | head -1)
+    if [ "$screen" = failure ]; then
+      src=$(find "$OUT/$font" \( -name '*❌*.png' -o -name '*failed*.png' \) 2>/dev/null | head -1)
+    else
+      src=$(find "$OUT/$font" -name "$screen-$font.png" 2>/dev/null | head -1)
+    fi
     [ -n "$src" ] || continue
     # Full-size emulator screenshots are ~1080px; 540px is plenty to review and keeps the branch small.
     if command -v convert > /dev/null; then
@@ -77,6 +82,10 @@ body=$(mktemp)
     echo "| Screen | 1× | 1.6× |"
     echo "|---|---|---|"
     for i in "${!SCREENS[@]}"; do
+      # Leave out the failure row when no run failed at a step.
+      if [ "${SCREENS[$i]}" = failure ] && ! ls "$work/$DIR"/failure-*.png > /dev/null 2>&1; then
+        continue
+      fi
       row="| ${NAMES[$i]} |"
       for font in "${FONTS[@]}"; do
         file="$DIR/${SCREENS[$i]}-$font.png"
