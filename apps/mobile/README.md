@@ -122,4 +122,4 @@ To run the flow on your own phone or emulator, install [Maestro](https://docs.ma
 maestro test -e APP_ID=app.nislope.dev -e FONT=1x apps/mobile/.maestro/smoke.yaml
 ```
 
-The flow taps the tabs by `testID` (`tab-overview`, `tab-itinerary`, …, set in `TabBar.tsx`) and the expense form's fields by `expense-amount` and `expense-description`. Keep the texts it waits for ("Waiting on the group", "Add plan", "Add booking", "Ideas need … votes", "Your balance", "Add expense", "Save expense") in step when you change those screens.
+The flow taps the tabs by `testID` (`tab-overview`, `tab-itinerary`, …, set in `TabBar.tsx`) and the expense form's fields by `expense-amount` and `expense-description`. Keep the texts it waits for ("Welcome back", "Explore with the demo account", "Waiting on the group", "Add plan", "Add booking", "Ideas need … votes", "Your balance", "Add expense", "Save expense") in step when you change those screens.

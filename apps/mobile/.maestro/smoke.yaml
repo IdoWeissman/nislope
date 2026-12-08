@@ -12,11 +12,16 @@ appId: ${APP_ID}
 - launchApp:
     clearState: true
 
-# Sign in
+# Sign in. At 1.6x the demo button sits on the bottom edge of the screen (the form scrolls), so
+# wait for the heading, then scroll the button fully into view before tapping it.
 - extendedWaitUntil:
-    visible: Explore with the demo account
+    visible: Welcome back.*
     timeout: 60000
 - takeScreenshot: sign-in-${FONT}
+- scrollUntilVisible:
+    element: Explore with the demo account
+    direction: DOWN
+    timeout: 30000
 - tapOn: Explore with the demo account
 
 # Your trips
