@@ -4,15 +4,16 @@
 # ci-screenshots branch (one folder per PR, replaced on every run, shrunk to 540px wide), and one
 # comment on the PR, found by its marker, is kept up to date with a 1× / 1.6× table of them.
 #
-# Needs: GH_TOKEN, REPO, PR, OUTCOME (the smoke step's outcome), RUN_URL, ARTIFACT_URL.
+# Needs: GH_TOKEN, REPO, PR, OUTCOME (the smoke step's outcome), RUN_URL, ARTIFACT_URL, and
+# LARGE_FONT=false when the workflow skipped the 1.6× run.
 set -euo pipefail
 
 BRANCH=ci-screenshots
 MARKER='<!-- mobile-smoke-screenshots -->'
 DIR="pr-$PR"
 OUT="$GITHUB_WORKSPACE/maestro-output"
-SCREENS=(sign-in trips overview itinerary bookings proposals expenses)
-NAMES=("Sign in" "Your trips" "Overview" "Itinerary" "Bookings" "Proposals" "Expenses")
+SCREENS=(sign-in trips overview itinerary bookings proposals expenses expense-added)
+NAMES=("Sign in" "Your trips" "Overview" "Itinerary" "Bookings" "Proposals" "Expenses" "Expense added")
 FONTS=(1x large)
 
 git config --global user.name "github-actions[bot]"
@@ -63,7 +64,12 @@ body=$(mktemp)
   echo "$MARKER"
   echo "### 📱 Mobile smoke test $status"
   echo
-  echo "Release build on an Android 14 emulator, signed in with the demo account, at the default font size and at 1.6× (the largest the app allows). [Run log]($RUN_URL) · [all screenshots and logs]($ARTIFACT_URL)"
+  if [ "${LARGE_FONT:-true}" = "false" ]; then
+    sizes="at the default font size (the 1.6× run is skipped: only the API changed)"
+  else
+    sizes="at the default font size and at 1.6× (the largest the app allows)"
+  fi
+  echo "Release build on an Android 14 emulator, signed in with the demo account, $sizes. [Run log]($RUN_URL) · [all screenshots and logs]($ARTIFACT_URL)"
   echo
   if [ -z "$sha" ]; then
     echo "No screenshots: the run stopped before the app opened. See the run log."
