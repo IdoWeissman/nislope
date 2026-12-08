@@ -82,6 +82,19 @@ The `development` profile is a dev client: an installable "Nislope Dev" that loa
 
 The Maps key comes from `GOOGLE_MAPS_ANDROID_API_KEY`: the development key (restricted to `app.nislope.dev` and the dev keystore's SHA-1) in the EAS `development` and `preview` environments, the production key in `production` only. Never commit either.
 
+## Invite links
+
+An owner's invite link (`https://<web address>/join/<token>`) opens the app's Join screen (`app/join/[token].tsx`) instead of the browser when the app is installed. Signed out, it offers **Sign in to join** and comes back after sign-in.
+
+This uses Android App Links. The app declares the link (`intentFilters` in `app.config.ts`, for the https host of `EXPO_PUBLIC_WEB_URL` / `EXPO_PUBLIC_API_URL`), and the site vouches for the app at `/.well-known/assetlinks.json` (`apps/api/src/assetLinks.ts`). Android checks that file when the app is installed or updated. A build whose signing key isn't listed still installs, but its links open in the browser. To add a key, put its SHA-256 there and deploy the API:
+
+| Build                | Package           | SHA-256 from                                                             |
+| -------------------- | ----------------- | ------------------------------------------------------------------------ |
+| Play (production)    | `app.nislope`     | Play Console → App integrity → App signing → App signing key certificate |
+| development, preview | `app.nislope.dev` | expo.dev → Nislope → Credentials → Android → `app.nislope.dev`           |
+
+To open the screen without a verified link: `adb shell am start -a android.intent.action.VIEW -d "nislope://join/<token>"`. To see whether Android verified the link: `adb shell pm get-app-links app.nislope`.
+
 ## Smoke test (CI)
 
 `.github/workflows/mobile-e2e.yml` runs on pull requests that touch `apps/mobile`, `apps/api` or the lockfile, on `main`, and by hand (Actions → Mobile smoke test → Run workflow). It:

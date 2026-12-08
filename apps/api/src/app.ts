@@ -26,6 +26,7 @@ import { createStorage, type Storage } from './storage.js';
 import { buildContext, type Context } from './graphql/context.js';
 import { schema } from './graphql/schema.js';
 import { mcpRouter } from './mcp/server.js';
+import { assetLinks } from './assetLinks.js';
 import { assistantRouter } from './assistant/route.js';
 
 export interface App {
@@ -152,6 +153,11 @@ export async function createApp(
   );
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok' });
+  });
+  // Android App Links: lets the phone app open invite links (src/assetLinks.ts).
+  app.get('/.well-known/assetlinks.json', (_req, res) => {
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.json(assetLinks());
   });
 
   app.use(calendarRouter(env, db));

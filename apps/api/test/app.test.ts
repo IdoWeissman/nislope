@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type App } from '../src/app.js';
+import { assetLinks } from '../src/assetLinks.js';
 import { loadEnv } from '../src/config.js';
 import { createDb } from '../src/db.js';
 
@@ -24,6 +25,31 @@ describe('api', () => {
     const res = await request(server.app).get('/health');
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: 'ok' });
+  });
+
+  it('serves the Android App Links statement as JSON', async () => {
+    const res = await request(server.app).get('/.well-known/assetlinks.json');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/^application\/json/);
+    expect(res.body).toEqual(assetLinks());
+  });
+
+  it('lists only apps with fingerprints, for every URL', () => {
+    expect(
+      assetLinks([
+        { packageName: 'app.a', fingerprints: ['AA:BB'] },
+        { packageName: 'app.b', fingerprints: [] },
+      ]),
+    ).toEqual([
+      {
+        relation: ['delegate_permission/common.handle_all_urls'],
+        target: {
+          namespace: 'android_app',
+          package_name: 'app.a',
+          sha256_cert_fingerprints: ['AA:BB'],
+        },
+      },
+    ]);
   });
 
   it('returns null for `me` when signed out', async () => {
