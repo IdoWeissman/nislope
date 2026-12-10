@@ -11,6 +11,7 @@ const LABEL: Record<string, string> = {
   ATTRACTION: 'Attraction',
   TOUR: 'Tour',
   TRANSPORT: 'Transport',
+  CAR_RENTAL: 'Car rental',
   DINING: 'Dining',
   OTHER: 'Booking',
 };

@@ -36,7 +36,7 @@ export interface UpNextModel {
   startsAt: Date;
 }
 export interface AgendaItemModel {
-  kind: 'BOOKING' | 'CHECK_IN' | 'CHECK_OUT' | 'ACTIVITY';
+  kind: 'BOOKING' | 'CHECK_IN' | 'CHECK_OUT' | 'PICK_UP' | 'DROP_OFF' | 'ACTIVITY';
   time: string | null;
   title: string;
   subtitle: string | null;
@@ -52,9 +52,16 @@ export interface StayNightModel {
   isCheckIn: boolean;
   isCheckOut: boolean;
 }
+export interface CarRentalDayModel {
+  booking: BookingModel;
+  day: number;
+  days: number;
+  isPickUp: boolean;
+  isDropOff: boolean;
+}
 export interface ReminderModel {
   key: string;
-  kind: 'CHECK_IN_OPENS' | 'LEAVE_FOR_AIRPORT' | 'CHECK_OUT' | 'STARTING_SOON';
+  kind: 'CHECK_IN_OPENS' | 'LEAVE_FOR_AIRPORT' | 'CHECK_OUT' | 'RETURN_CAR' | 'STARTING_SOON';
   title: string;
   body: string;
   fireAt: Date;

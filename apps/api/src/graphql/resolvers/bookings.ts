@@ -25,6 +25,13 @@ async function tripZone(ctx: Context, tripId: string) {
 const zoneOf = async (ctx: Context, b: BookingModel) =>
   b.timeZone ?? (await tripZone(ctx, b.tripId));
 
+const END_LABEL = {
+  CHECK_IN: 'Check in',
+  CHECK_OUT: 'Check out',
+  PICK_UP: 'Pick up',
+  DROP_OFF: 'Return',
+} as const;
+
 /** An itinerary entry as the agenda shows it: a plan paired with a booking rides on its row. */
 function agendaItem(e: Entry): AgendaItemModel {
   if (e.kind === 'PLAN')
@@ -41,7 +48,7 @@ function agendaItem(e: Entry): AgendaItemModel {
   if (e.kind !== 'BOOKING')
     return {
       ...base,
-      title: `${e.kind === 'CHECK_IN' ? 'Check in' : 'Check out'} · ${b.title}`,
+      title: `${END_LABEL[e.kind]} · ${b.title}`,
       subtitle: b.address ?? b.location,
     };
   const s = e.segment;
@@ -164,6 +171,8 @@ export const bookingResolvers: Resolvers = {
     },
     stay: async (day, _a, ctx) =>
       (await ctx.loaders.itineraryByTrip.load(day.tripId))?.day(day.id)?.stay ?? null,
+    carRental: async (day, _a, ctx) =>
+      (await ctx.loaders.itineraryByTrip.load(day.tripId))?.day(day.id)?.carRental ?? null,
   },
 
   Booking: {
