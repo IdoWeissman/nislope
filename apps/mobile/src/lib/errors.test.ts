@@ -2,7 +2,7 @@ import { CombinedGraphQLErrors } from '@apollo/client/errors';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('./config', () => ({ API_URL: 'http://api.test' }));
-const { messageFromError } = await import('./errors');
+const { codeFromError, messageFromError } = await import('./errors');
 
 const serverError = (code: string, message: string) =>
   new CombinedGraphQLErrors({ errors: [{ message, extensions: { code } }] });
@@ -28,6 +28,13 @@ describe('messageFromError', () => {
         serverError('GOOGLE_UNAVAILABLE', "Sign in with Google isn't available right now."),
       ),
     ).toBe("Sign in with Google isn't available right now.");
+  });
+
+  it("shows the server's message when the email already has an account", () => {
+    const err = serverError('ACCOUNT_EXISTS', 'An account with this email already exists.');
+    expect(messageFromError(err)).toBe('An account with this email already exists.');
+    expect(codeFromError(err)).toBe('ACCOUNT_EXISTS');
+    expect(codeFromError(new TypeError('Network request failed'))).toBeNull();
   });
 
   it('falls back for other server errors and for network errors', () => {

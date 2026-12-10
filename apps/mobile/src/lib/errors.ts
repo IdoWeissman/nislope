@@ -1,9 +1,12 @@
 import { CombinedGraphQLErrors } from '@apollo/client/errors';
 import { API_URL } from './config';
 
+/** Error codes whose server message is written for people (wrong password, email taken, …). */
+const USER_CODES = new Set(['BAD_USER_INPUT', 'ACCOUNT_EXISTS']);
+
 /**
- * The server's own message for a user error (wrong password, or a Google sign-in it couldn't
- * confirm), otherwise the fallback.
+ * The server's own message for a user error (wrong password, an email that already has an account,
+ * or a Google sign-in it couldn't confirm), otherwise the fallback.
  */
 export function messageFromError(
   err: unknown,
@@ -12,10 +15,17 @@ export function messageFromError(
   if (CombinedGraphQLErrors.is(err)) {
     const first = err.errors[0];
     const code = String(first?.extensions?.code ?? '');
-    if ((code === 'BAD_USER_INPUT' || code.startsWith('GOOGLE_')) && first?.message)
+    if ((USER_CODES.has(code) || code.startsWith('GOOGLE_')) && first?.message)
       return first.message;
   }
   return fallback;
+}
+
+/** The API's error code (extensions.code), e.g. 'ACCOUNT_EXISTS', or null. */
+export function codeFromError(err: unknown): string | null {
+  if (!CombinedGraphQLErrors.is(err)) return null;
+  const code = err.errors[0]?.extensions?.code;
+  return typeof code === 'string' ? code : null;
 }
 
 /**
