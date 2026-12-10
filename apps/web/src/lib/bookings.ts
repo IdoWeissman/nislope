@@ -44,6 +44,12 @@ export const BOOKING_TYPES: Record<
     chip: 'bg-accent-tint text-accent-strong',
     tint: 'bg-accent-tint text-accent-strong',
   },
+  CAR_RENTAL: {
+    label: 'Car rental',
+    code: 'CAR',
+    chip: 'bg-accent-tint text-accent-strong',
+    tint: 'bg-accent-tint text-accent-strong',
+  },
   DINING: {
     label: 'Dining',
     code: 'FOOD',
@@ -58,6 +64,15 @@ export const BOOKING_TYPES: Record<
   },
 };
 
+/** The chip on an agenda row for one end of a stay or a car rental (the title says which booking). */
+export const BOOKING_END = {
+  CHECK_IN: { code: 'IN', label: 'Check-in' },
+  CHECK_OUT: { code: 'OUT', label: 'Check-out' },
+  PICK_UP: { code: 'CAR', label: 'Car pick-up' },
+  DROP_OFF: { code: 'CAR', label: 'Car return' },
+} as const;
+export type BookingEnd = keyof typeof BOOKING_END;
+
 export const BOOKING_TYPE_ORDER: BookingType[] = [
   'FLIGHT',
   'STAY',
@@ -65,6 +80,7 @@ export const BOOKING_TYPE_ORDER: BookingType[] = [
   'ATTRACTION',
   'TOUR',
   'TRANSPORT',
+  'CAR_RENTAL',
   'DINING',
   'OTHER',
 ];
@@ -75,7 +91,7 @@ export const FILTER_GROUPS = [
   { value: 'FLIGHT', label: 'Flights', types: ['FLIGHT'] },
   { value: 'STAY', label: 'Stays', types: ['STAY'] },
   { value: 'THINGS', label: 'Things to do', types: ['EVENT', 'ATTRACTION', 'TOUR'] },
-  { value: 'TRANSPORT', label: 'Transport', types: ['TRANSPORT'] },
+  { value: 'TRANSPORT', label: 'Transport', types: ['TRANSPORT', 'CAR_RENTAL'] },
   { value: 'DINING', label: 'Dining', types: ['DINING', 'OTHER'] },
 ] as const satisfies readonly { value: string; label: string; types: readonly BookingType[] }[];
 

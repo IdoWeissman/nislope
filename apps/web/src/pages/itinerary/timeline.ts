@@ -5,11 +5,14 @@ import type { Day } from './queries';
 export type DayBookingEntry = Day['bookingEntries'][number];
 
 /**
- * The booking cards a day shows on their own: not a stay's check-in or check-out (the stay strip
- * says those), and not a booking a scheduled plan already stands for (the plan's card shows it).
+ * The booking cards a day shows on their own: bookings, and a car rental's pick-up and return.
+ * Not a stay's check-in or check-out (the stay strip says those), and not a booking a scheduled
+ * plan already stands for (the plan's card shows it).
  */
 export function shownBookings(day: Pick<Day, 'bookingEntries'>): DayBookingEntry[] {
-  return day.bookingEntries.filter((e) => e.kind === 'BOOKING' && !e.plan);
+  return day.bookingEntries.filter(
+    (e) => (e.kind === 'BOOKING' || e.kind === 'PICK_UP' || e.kind === 'DROP_OFF') && !e.plan,
+  );
 }
 
 /** A stable key for a booking entry: a round trip's two legs, or a stay's two ends, differ. */

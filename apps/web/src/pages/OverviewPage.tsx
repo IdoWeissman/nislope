@@ -17,7 +17,9 @@ import { graphql } from '../gql';
 import type { DayAgendaQuery, TripOverviewQuery } from '../gql/graphql';
 import {
   agendaStates,
+  BOOKING_END,
   BOOKING_TYPES,
+  type BookingEnd,
   countdown,
   dayShift,
   daysFrom,
@@ -1028,18 +1030,9 @@ function Timetable({
           {agenda.map((a, i) => {
             const state = states[i] ?? 'untimed';
             const type = a.booking ? BOOKING_TYPES[a.booking.type] : null;
-            const code =
-              a.kind === 'CHECK_IN'
-                ? 'IN'
-                : a.kind === 'CHECK_OUT'
-                  ? 'OUT'
-                  : (type?.code ?? 'PLAN');
-            const label =
-              a.kind === 'CHECK_IN'
-                ? 'Check-in'
-                : a.kind === 'CHECK_OUT'
-                  ? 'Check-out'
-                  : (type?.label ?? 'Plan, not booked');
+            const end = a.kind in BOOKING_END ? BOOKING_END[a.kind as BookingEnd] : null;
+            const code = end?.code ?? type?.code ?? 'PLAN';
+            const label = end?.label ?? type?.label ?? 'Plan, not booked';
             const done = state === 'done';
             // Booked = solid chip; a plan nobody has booked yet = dashed.
             const chip = done

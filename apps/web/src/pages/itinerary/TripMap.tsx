@@ -94,6 +94,8 @@ export function TripMap({
         if (e.kind === 'booking') {
           const b = e.entry.booking;
           if (!b.place) continue; // flights and trains have no single place
+          // The place is the rental desk; the car may go back somewhere else.
+          if (e.entry.kind === 'DROP_OFF') continue;
           n++;
           list.push({
             key: `booking-${entryKey(e.entry)}`,

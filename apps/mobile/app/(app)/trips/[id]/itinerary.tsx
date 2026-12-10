@@ -181,10 +181,13 @@ export default function ItineraryScreen() {
     () =>
       days.map((d) => {
         // Same marks as the web ribbon: every plan, plus booking entries no plan already stands
-        // for (stays show as nights, not marks).
+        // for, a car's pick-up and return included (stays show as nights, not marks).
         const entries = [
           ...d.bookingEntries
-            .filter((e) => e.kind === 'BOOKING' && !e.plan)
+            .filter(
+              (e) =>
+                (e.kind === 'BOOKING' || e.kind === 'PICK_UP' || e.kind === 'DROP_OFF') && !e.plan,
+            )
             .map((e) => ({ kind: 'booking' as const, time: e.time ?? '99:99' })),
           ...d.activities.map((a) => ({ kind: 'plan' as const, time: a.startTime ?? '99:99' })),
         ].sort((a, b) => a.time.localeCompare(b.time));

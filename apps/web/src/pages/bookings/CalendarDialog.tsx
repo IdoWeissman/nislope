@@ -58,11 +58,15 @@ const REMINDERS: { key: PrefKey; title: string; when: string }[] = [
     title: 'Time to leave for the airport',
     when: 'Flights · 2 h 30 min before departure',
   },
-  { key: 'checkOut', title: 'Check-out today', when: 'Stays · 08:00 on check-out day' },
+  {
+    key: 'checkOut',
+    title: 'Check-out and car return',
+    when: 'Stays · 08:00 on check-out day · Rental cars · 2 h before drop-off',
+  },
   {
     key: 'startingSoon',
     title: 'Starting soon',
-    when: 'Shows, tours and reservations · 1 h before',
+    when: 'Shows, tours, reservations and car pick-ups · 1 h before',
   },
   { key: 'email', title: 'Also email me', when: 'To the address on your account' },
 ];

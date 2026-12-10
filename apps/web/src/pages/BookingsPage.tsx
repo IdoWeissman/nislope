@@ -496,7 +496,10 @@ function BookingLine({
   );
 }
 
-/** "Staying · night 3 of 5 · check-out Wed, May 19 · 11:00" — for rows pinned to Today. */
+/**
+ * "Staying · night 3 of 5 · check-out Wed, May 19 · 11:00" or "Car rental · day 2 of 4 · return
+ * Thu, Nov 19 · 18:00" — for rows pinned to Today.
+ */
 function stayingLine(r: Row, today: string): string {
   const day = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
   const startDay = r.start!.slice(0, 10);
@@ -509,6 +512,11 @@ function stayingLine(r: Row, today: string): string {
     );
     const night = Math.min(nights, Math.round((day(today) - day(startDay)) / 86_400_000) + 1);
     return `Staying · night ${night} of ${nights} · check-out ${until}`;
+  }
+  if (r.booking.type === 'CAR_RENTAL') {
+    const days = Math.round((day(endLocal.slice(0, 10)) - day(startDay)) / 86_400_000) + 1;
+    const n = Math.min(days, Math.round((day(today) - day(startDay)) / 86_400_000) + 1);
+    return `Car rental · day ${n} of ${days} · return ${until}`;
   }
   return `In progress · until ${until}`;
 }

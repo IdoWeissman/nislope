@@ -72,8 +72,9 @@ export function BookingForm({
   const showLegs = usesLegs && (f.legs.length > 0 || f.type === 'FLIGHT');
   const missingStart = !showLegs && !f.startDate;
   const isStay = f.type === 'STAY';
-  const startLabel = isStay ? 'Check-in' : 'Starts';
-  const endLabel = isStay ? 'Check-out' : 'Ends';
+  const isCar = f.type === 'CAR_RENTAL';
+  const startLabel = isStay ? 'Check-in' : isCar ? 'Pick-up' : 'Starts';
+  const endLabel = isStay ? 'Check-out' : isCar ? 'Drop-off' : 'Ends';
   const setLeg = (i: number, patch: Partial<LegState>) =>
     set(
       'legs',

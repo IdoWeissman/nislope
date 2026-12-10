@@ -26,7 +26,7 @@ import { Link } from 'react-router';
 import { GripIcon, PlusIcon } from '../../components/Icons';
 import { ActivityCard } from './ActivityCard';
 import { DayDateContext } from './dayDate';
-import { BookingCard, StayStrip } from './DayBookings';
+import { BookingCard, CarStrip, StayStrip } from './DayBookings';
 import { DayCheck } from './DayCheck';
 import type { Day, DayPlan, ItineraryActivity } from './queries';
 import { dayTimeline, entryKey, entryStates, shownBookings } from './timeline';
@@ -369,6 +369,7 @@ function DayColumn({
         </div>
       )}
       {column.day && <StayStrip day={column.day} />}
+      {column.day && <CarStrip day={column.day} />}
       {check}
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         {children}
