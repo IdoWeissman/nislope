@@ -10,6 +10,7 @@ import type { PlacesClient } from '../places/google.js';
 import { placesFromEnv } from '../places/service.js';
 import { routesFromEnv } from '../planning/service.js';
 import type { GoogleRoutes } from '../planning/travel.js';
+import { frankfurterRates, type RatesClient } from '../lib/fx.js';
 
 export interface Context {
   db: Db;
@@ -29,6 +30,8 @@ export interface Context {
   places: PlacesClient | null;
   /** Google Routes (travel times for the day planner), or null: distances are then estimated. */
   routes: GoogleRoutes | null;
+  /** Exchange rates for expenses in another currency than the trip's. */
+  rates: RatesClient;
   /** Present for HTTP operations; absent over WebSocket. */
   req?: Request;
   res?: Response;
@@ -36,6 +39,8 @@ export interface Context {
 
 /** For contexts built without one (AI assistant / MCP runs never send reset emails). */
 const fallbackLimiter = createResetLimiter();
+/** One rate cache per process for contexts built without one. */
+const defaultRates = frankfurterRates();
 
 export function buildContext(
   base: {
@@ -49,6 +54,7 @@ export function buildContext(
     google?: GoogleSignIn | null;
     places?: PlacesClient | null;
     routes?: GoogleRoutes | null;
+    rates?: RatesClient;
   },
   http?: { req: Request; res: Response },
 ): Context {
@@ -59,6 +65,7 @@ export function buildContext(
     google: null,
     places: placesFromEnv(base.env),
     routes: routesFromEnv(base.env),
+    rates: defaultRates,
     ...base,
     ...http,
     loaders: createLoaders(base.db, base.viewerId),

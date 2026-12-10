@@ -187,6 +187,12 @@ model Expense {
   description String
   category    String      @default("Other")
   amount      Decimal     @db.Decimal(12, 2)
+  /// ISO 4217 code the expense was paid in; `amount` and the splits are in it.
+  currency    String      @db.Char(3)
+  /// Trip-currency units per unit of `currency` (1 when they're the same).
+  exchangeRate Decimal    @default(1) @db.Decimal(18, 8)
+  /// `amount` converted to the trip's currency; totals, balances and settle-up add these up.
+  tripAmount  Decimal     @db.Decimal(12, 2)
   splitMethod SplitMethod @default(EQUAL)
   spentAt     DateTime    @default(now())
   createdAt   DateTime    @default(now())

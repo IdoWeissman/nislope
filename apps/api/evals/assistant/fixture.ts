@@ -131,7 +131,15 @@ export async function createFixture(db: Db): Promise<string> {
 
   const expense = (description: string, amount: string, category: string) =>
     db.expense.create({
-      data: { tripId: trip.id, paidById: user.id, description, amount, category },
+      data: {
+        tripId: trip.id,
+        paidById: user.id,
+        description,
+        amount,
+        currency: trip.currency,
+        tripAmount: amount,
+        category,
+      },
     });
   await expense('Airport taxi', '64.00', 'Transport');
   await expense('Groceries', '48.50', 'Food');

@@ -481,11 +481,16 @@ export function defineTools(gql: RunGraphQL, viewerId: string): NislopeTool[] {
     {
       title: 'Add an expense',
       description:
-        'Records a shared expense split equally. The payer defaults to the user ("me"); the split defaults to every member. Members can be given by name. Needs editor access.',
+        'Records a shared expense split equally, in the trip currency or any other (converted at the day\'s reference rate). The payer defaults to the user ("me"); the split defaults to every member. Members can be given by name. Needs editor access.',
       inputSchema: {
         tripId,
         description: z.string().min(1).max(200),
         amount: money,
+        currency: z
+          .string()
+          .length(3)
+          .optional()
+          .describe('ISO 4217 code the expense was paid in; defaults to the trip currency'),
         category: z.string().max(40).optional().describe('e.g. Food, Transport, Stay, Activities'),
         paidBy: z.string().default('me').describe('Member name or "me"'),
         splitBetween: z
@@ -497,20 +502,22 @@ export function defineTools(gql: RunGraphQL, viewerId: string): NislopeTool[] {
       },
       annotations: WRITE,
     },
-    async ({ tripId, description, amount, category, paidBy, splitBetween, spentAt }) => {
+    async ({ tripId, description, amount, currency, category, paidBy, splitBetween, spentAt }) => {
       const trip = await basics(tripId);
       const ids = splitBetween
         ? [...new Set(splitBetween.map((who) => memberId(trip, who)))]
         : trip.members.map((m) => m.user.id);
       const { addExpense } = await gql<{ addExpense: unknown }>(
         `mutation($i: AddExpenseInput!) { addExpense(input: $i) {
-          id description category amount spentAt paidBy { name } splits { user { name } amount }
+          id description category amount currency tripAmount spentAt paidBy { name }
+          splits { user { name } amount }
         } }`,
         {
           i: {
             tripId,
             description,
             amount,
+            currency,
             category,
             paidById: memberId(trip, paidBy),
             splitMethod: 'EQUAL',
@@ -519,7 +526,7 @@ export function defineTools(gql: RunGraphQL, viewerId: string): NislopeTool[] {
           },
         },
       );
-      return { added: addExpense, currency: trip.currency };
+      return { added: addExpense, tripCurrency: trip.currency };
     },
   );
   return tools;

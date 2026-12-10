@@ -228,6 +228,8 @@ async function main() {
         description,
         category,
         amount,
+        currency: 'EUR',
+        tripAmount: amount,
         spentAt: new Date(start.getTime() + dayIndex * DAY + 12 * 60 * 60 * 1000),
         splits: {
           create: shares.map((sh) => ({ userId: sh.userId, amount: fromCents(sh.cents) })),

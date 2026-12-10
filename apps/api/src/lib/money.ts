@@ -38,7 +38,7 @@ export interface Share {
 }
 
 /** Distributes `total` according to `weights`, using largest remainders so shares sum exactly. */
-function apportion(total: number, userIds: string[], weights: number[]): Share[] {
+export function apportion(total: number, userIds: string[], weights: number[]): Share[] {
   const weightSum = weights.reduce((a, b) => a + b, 0);
   const raw = weights.map((w) => (total * w) / weightSum);
   const shares = raw.map(Math.floor);
