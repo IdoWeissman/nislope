@@ -4,15 +4,17 @@
 # ci-screenshots branch (one folder per PR, replaced on every run, shrunk to 540px wide), and one
 # comment on the PR, found by its marker, is kept up to date with a 1× / 1.6× table of them.
 #
-# Needs: GH_TOKEN, REPO, PR, OUTCOME (the smoke step's outcome), RUN_URL, ARTIFACT_URL.
+# Needs: GH_TOKEN, REPO, PR, OUTCOME (the smoke step's outcome), RUN_URL, ARTIFACT_URL, and
+# LARGE_FONT=false when the workflow skipped the 1.6× run.
 set -euo pipefail
 
 BRANCH=ci-screenshots
 MARKER='<!-- mobile-smoke-screenshots -->'
 DIR="pr-$PR"
 OUT="$GITHUB_WORKSPACE/maestro-output"
-SCREENS=(sign-in trips overview itinerary bookings proposals expenses)
-NAMES=("Sign in" "Your trips" "Overview" "Itinerary" "Bookings" "Proposals" "Expenses")
+# "failure" is Maestro's own screenshot of the screen at the step that failed (only when one did).
+SCREENS=(sign-in trips overview itinerary bookings proposals expenses expense-added failure)
+NAMES=("Sign in" "Your trips" "Overview" "Itinerary" "Bookings" "Proposals" "Expenses" "Expense added" "❌ Where it failed")
 FONTS=(1x large)
 
 git config --global user.name "github-actions[bot]"
@@ -32,7 +34,11 @@ rm -rf "${work:?}/$DIR"
 mkdir -p "$work/$DIR"
 for font in "${FONTS[@]}"; do
   for screen in "${SCREENS[@]}"; do
-    src=$(find "$OUT/$font" -name "$screen-$font.png" 2>/dev/null | head -1)
+    if [ "$screen" = failure ]; then
+      src=$(find "$OUT/$font" \( -name '*❌*.png' -o -name '*failed*.png' \) 2>/dev/null | head -1)
+    else
+      src=$(find "$OUT/$font" -name "$screen-$font.png" 2>/dev/null | head -1)
+    fi
     [ -n "$src" ] || continue
     # Full-size emulator screenshots are ~1080px; 540px is plenty to review and keeps the branch small.
     if command -v convert > /dev/null; then
@@ -63,7 +69,12 @@ body=$(mktemp)
   echo "$MARKER"
   echo "### 📱 Mobile smoke test $status"
   echo
-  echo "Release build on an Android 14 emulator, signed in with the demo account, at the default font size and at 1.6× (the largest the app allows). [Run log]($RUN_URL) · [all screenshots and logs]($ARTIFACT_URL)"
+  if [ "${LARGE_FONT:-true}" = "false" ]; then
+    sizes="at the default font size (the 1.6× run is skipped: only the API changed)"
+  else
+    sizes="at the default font size and at 1.6× (the largest the app allows)"
+  fi
+  echo "Release build on an Android 14 emulator, signed in with the demo account, $sizes. [Run log]($RUN_URL) · [all screenshots and logs]($ARTIFACT_URL)"
   echo
   if [ -z "$sha" ]; then
     echo "No screenshots: the run stopped before the app opened. See the run log."
@@ -71,6 +82,10 @@ body=$(mktemp)
     echo "| Screen | 1× | 1.6× |"
     echo "|---|---|---|"
     for i in "${!SCREENS[@]}"; do
+      # Leave out the failure row when no run failed at a step.
+      if [ "${SCREENS[$i]}" = failure ] && ! ls "$work/$DIR"/failure-*.png > /dev/null 2>&1; then
+        continue
+      fi
       row="| ${NAMES[$i]} |"
       for font in "${FONTS[@]}"; do
         file="$DIR/${SCREENS[$i]}-$font.png"

@@ -26,7 +26,7 @@ import { useTrip } from '../../../../src/lib/trip';
 import { useNow } from '../../../../src/lib/useNow';
 import { colors, font, radius, space, TOUCH } from '../../../../src/theme/tokens';
 
-const ItineraryDaysDocument = graphql(`
+export const ItineraryDaysDocument = graphql(`
   query ItineraryDays($id: ID!) {
     trip(id: $id) {
       id
@@ -85,7 +85,7 @@ const ItineraryDaysDocument = graphql(`
 `);
 
 /** The chosen day in time order, as the server lays it out (same order as the board). */
-const ItineraryAgendaDocument = graphql(`
+export const ItineraryAgendaDocument = graphql(`
   query ItineraryAgenda($id: ID!, $dayId: ID!) {
     trip(id: $id) {
       id

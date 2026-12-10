@@ -1,0 +1,14 @@
+# Every trip tab can still be reached: run after each tab loads, so a tab bar that a larger font
+# pushes off screen (or a tab that disappears) fails the smoke test instead of hiding in a screenshot.
+appId: ${APP_ID}
+---
+- assertVisible:
+    id: tab-overview
+- assertVisible:
+    id: tab-itinerary
+- assertVisible:
+    id: tab-bookings
+- assertVisible:
+    id: tab-proposals
+- assertVisible:
+    id: tab-expenses
