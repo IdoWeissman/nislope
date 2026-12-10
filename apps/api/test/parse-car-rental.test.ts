@@ -6,6 +6,8 @@ import {
   findTravellers,
   guessType,
   pickUpPlace,
+  carRentalDetails,
+  dropOffPlace,
 } from '../src/bookings/parse/text.js';
 
 const ld = (data: object) =>
@@ -117,5 +119,76 @@ describe('car rentals in the importer', () => {
 
   it('takes no place from a heading or a sentence without a time', () => {
     expect(pickUpPlace('Pick-up and drop-off\nPick-up is at the desk')).toBeNull();
+  });
+});
+
+describe('car details in the importer', () => {
+  it('reads the car, gearbox, drivers, fuel, insurance and pick-up instructions', () => {
+    const c = carRentalDetails(
+      [
+        'Car rental confirmation',
+        'Pick-up: Lisbon Airport (LIS), Fri 11 Dec 2026 09:30',
+        'Return: Lisbon Airport (LIS), Sun 13 Dec 2026 14:30',
+        'Car: Renault Clio or similar',
+        'Transmission: Manual',
+        'Main driver: Ido Example',
+        'Additional driver: Maya Example',
+        'Fuel policy: Full to full',
+        'Insurance and payment',
+        'Insurance: Collision damage waiver included',
+        'Pick-up instructions',
+        'Follow the "Car rental" signs after baggage claim.',
+        'Bring your driving licence.',
+      ].join('\n'),
+    );
+    expect(c).toMatchObject({
+      car: 'Renault Clio or similar',
+      gearbox: 'MANUAL',
+      drivers: ['Ido Example', 'Maya Example'],
+      fuelPolicy: 'Full to full',
+      insurance: 'Collision damage waiver included',
+      pickUpInstructions:
+        'Follow the "Car rental" signs after baggage claim. Bring your driving licence.',
+      dropOffLocation: null,
+      dropOffAddress: null,
+    });
+  });
+
+  it('keeps the drop-off place only when it differs from the pick-up', () => {
+    expect(dropOffPlace('Drop-off: Porto Airport (OPO), Sun 13 Dec 2026 14:30')).toBe(
+      'Porto Airport (OPO)',
+    );
+    const c = carRentalDetails(
+      'Pick-up: Lisbon Airport (LIS), 11 Dec 2026 09:30\nDrop-off: Porto Airport (OPO), 13 Dec 2026 14:30\nAutomatic transmission',
+    );
+    expect(c.dropOffLocation).toBe('Porto Airport (OPO)');
+    expect(c.gearbox).toBe('AUTOMATIC');
+    expect(c.car).toBeNull();
+  });
+
+  it('reads the car, driver and another drop-off from schema.org', () => {
+    const [d] = draftsFromJsonLd(
+      ld({
+        '@context': 'http://schema.org',
+        '@type': 'RentalCarReservation',
+        reservationNumber: 'CR-1',
+        underName: { '@type': 'Person', name: 'Maya Example' },
+        pickupTime: '2026-11-17T12:00:00+01:00',
+        dropoffTime: '2026-11-19T18:00:00+01:00',
+        pickupLocation: { '@type': 'Place', name: 'Rome Fiumicino Airport' },
+        dropoffLocation: { '@type': 'Place', name: 'Rome Termini Station' },
+        reservationFor: {
+          '@type': 'RentalCar',
+          brand: { '@type': 'Brand', name: 'Fiat' },
+          model: '500',
+          rentalCompany: { '@type': 'Organization', name: 'Drive Example' },
+        },
+      }),
+    );
+    expect(d?.carRental).toMatchObject({
+      car: 'Fiat 500',
+      drivers: ['Maya Example'],
+      dropOffLocation: 'Rome Termini Station',
+    });
   });
 });

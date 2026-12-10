@@ -257,11 +257,31 @@ function single(r: Json, kind: string): Draft | null {
         location: name(r.pickupLocation),
         address: isObj(r.pickupLocation) ? formatAddress(r.pickupLocation.address) : null,
         segments: [],
+        carRental: carDetails(r, f),
       });
     }
     default:
       return null;
   }
+}
+
+/**
+ * A RentalCarReservation's car ("Renault Clio", from its brand and model or name), the driver it is
+ * under, and where it goes back when that isn't where it was picked up.
+ */
+function carDetails(r: Json, car: Json) {
+  const model = [name(car.brand), str(car.model)].filter(Boolean).join(' ') || name(car);
+  const pickUp = name(r.pickupLocation);
+  const dropOff = name(r.dropoffLocation);
+  const elsewhere = dropOff && dropOff !== pickUp;
+  const driver = name(r.underName);
+  return {
+    car: model || null,
+    drivers: driver ? [driver] : [],
+    dropOffLocation: elsewhere ? dropOff : null,
+    dropOffAddress:
+      elsewhere && isObj(r.dropoffLocation) ? formatAddress(r.dropoffLocation.address) : null,
+  };
 }
 
 /** Bookings described by schema.org markup in an HTML email. */

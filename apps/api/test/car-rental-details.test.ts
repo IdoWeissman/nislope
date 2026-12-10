@@ -6,6 +6,7 @@ import {
   nextDetails,
   readCarRental,
 } from '../src/bookings/carRental.js';
+import { draftsFromAi } from '../src/bookings/parse/ai.js';
 import { withProvenance } from '../src/bookings/parse/types.js';
 
 const car = cleanCarRental({
@@ -72,5 +73,53 @@ describe('car rental details', () => {
       withProvenance({ type: 'CAR_RENTAL', title: 'x', segments: [], carRental: { drivers: [] } })
         .carRental,
     ).toBeNull();
+  });
+});
+
+describe('car details from the AI reader', () => {
+  const answer = (carRental: object, type = 'CAR_RENTAL') => ({
+    bookings: [
+      {
+        type,
+        title: 'Car rental · Lusa Drive Example',
+        startLocal: '2026-12-11T09:30',
+        endLocal: '2026-12-13T14:30',
+        segments: [],
+        carRental,
+      },
+    ],
+  });
+  const doc = 'Main driver Dana Levi\nAdditional driver Noa Cohen\nGearbox Manual';
+
+  it('keeps the car details of a car rental, with drivers the document names', () => {
+    const [d] = draftsFromAi(
+      answer({
+        car: 'Renault Clio or similar',
+        gearbox: 'MANUAL',
+        drivers: ['Dana Levi', ' Noa Cohen '],
+        fuelPolicy: '',
+        insurance: 'CDW included',
+      }),
+      doc,
+    );
+    expect(d!.carRental).toMatchObject({
+      car: 'Renault Clio or similar',
+      gearbox: 'MANUAL',
+      drivers: ['Dana Levi', 'Noa Cohen'],
+      fuelPolicy: null,
+      insurance: 'CDW included',
+    });
+    expect(d!.toCheck).not.toContain('carRental.drivers');
+  });
+
+  it('asks to check a driver the document does not name, and ignores car details elsewhere', () => {
+    const [d] = draftsFromAi(
+      answer({ drivers: ['Dana Levi', 'Yoav Ben-Ami'], gearbox: 'CVT' }),
+      doc,
+    );
+    expect(d!.toCheck).toContain('carRental.drivers');
+    expect(d!.carRental?.gearbox ?? null).toBeNull();
+    const [t] = draftsFromAi(answer({ car: 'Minivan', drivers: [] }, 'TRANSPORT'), doc);
+    expect(t!.carRental).toBeNull();
   });
 });

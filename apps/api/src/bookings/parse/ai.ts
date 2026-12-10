@@ -63,7 +63,8 @@ Rules:
 - title: short and human, never the email subject. Flights/trains: city names, "Tel Aviv ⇄ Rome" for a round trip, "Tel Aviv → Rome" one way (connections don't count as destinations). Stays: the property name. Events, tours, attractions, restaurants: the name of the show, place or venue.
 - Times are local wall-clock times at that place, formatted "YYYY-MM-DDTHH:mm" (or "YYYY-MM-DD" when there is no time). Never convert to UTC. departTz/arriveTz/timeZone: IANA zone (e.g. "Europe/Rome") when you can tell the city, else null.
 - Stays: startLocal = check-in, endLocal = check-out.
-- Car rentals: type CAR_RENTAL (never TRANSPORT), title "Car rental · <rental company>", startLocal = pick-up, endLocal = drop-off, location = the pick-up place, no segments. Airport transfers, taxis and shuttles are TRANSPORT.
+- Car rentals: type CAR_RENTAL (never TRANSPORT), title "Car rental · <rental company>", startLocal = pick-up, endLocal = drop-off, location = the pick-up place, address = the pick-up address, no segments. Airport transfers, taxis and shuttles are TRANSPORT.
+- carRental (car rentals only; all empty for other types): dropOffLocation/dropOffAddress only when the car goes back somewhere else than it was picked up; car = the model or class as written ("Renault Clio or similar"); gearbox MANUAL or AUTOMATIC when stated; drivers = the named drivers, main driver first, as written; fuelPolicy as written ("Full to full"); insurance = what the cover includes and the excess, one line; pickUpInstructions = where the desk is and what to bring, at most 3 short sentences.
 - price: the total actually paid for the whole booking including taxes and fees, as a decimal string with a dot ("324.97"); currency: ISO 4217 code. Not a per-person fare or a single tax line. Vouchers and package bookings often state no price: then leave it empty. Never use optional fees, deposits, parking, pet or resort fees as the price.
 - travellers: number of people on the booking ("Dana Levi +1 guest" is 2). 0 when not stated.
 - Stays: when check-in/check-out times appear only in the policy text ("Check-in from 4:00 PM", "Check-out by 11:00 AM"), use them.
@@ -81,6 +82,17 @@ const obj = (properties: Record<string, unknown>) => ({
   properties,
   required: Object.keys(properties),
   additionalProperties: false,
+});
+
+const CAR_RENTAL = obj({
+  dropOffLocation: str,
+  dropOffAddress: str,
+  car: str,
+  gearbox: { type: 'string', enum: ['', 'MANUAL', 'AUTOMATIC'] },
+  drivers: { type: 'array', items: str },
+  fuelPolicy: str,
+  insurance: str,
+  pickUpInstructions: str,
 });
 
 const SEGMENT = obj({
@@ -124,6 +136,7 @@ const SCHEMA = obj({
       travellers: { type: 'integer' },
       notes: str,
       segments: { type: 'array', items: SEGMENT },
+      carRental: CAR_RENTAL,
       evidence: obj(Object.fromEntries(EVIDENCE_FIELDS.map((f) => [f, str]))),
     }),
   },
@@ -172,6 +185,28 @@ const Segment = z.object({
   arriveTz: zone,
 });
 
+const CarRental = z.object({
+  dropOffLocation: text(200),
+  dropOffAddress: text(300),
+  car: text(120),
+  gearbox: z
+    .string()
+    .nullish()
+    .transform((v) => (v === 'MANUAL' || v === 'AUTOMATIC' ? v : null)),
+  drivers: z
+    .array(z.string())
+    .catch([])
+    .transform((names) =>
+      names
+        .map((n) => n.trim())
+        .filter(Boolean)
+        .slice(0, 8),
+    ),
+  fuelPolicy: text(200),
+  insurance: text(500),
+  pickUpInstructions: text(1000),
+});
+
 const Booking = z.object({
   type: z
     .preprocess((v) => (typeof v === 'string' ? v.toUpperCase() : v), z.enum(TYPES))
@@ -209,6 +244,7 @@ const Booking = z.object({
     .transform((v) => (v && v > 0 && v < 100 ? v : null)),
   notes: text(1000),
   segments: z.array(Segment).max(12).catch([]),
+  carRental: CarRental.nullish().catch(null),
 });
 
 const Result = z.object({ bookings: z.array(z.unknown()).max(10) });
@@ -232,7 +268,8 @@ export function draftsFromAi(input: unknown, docText: string | null = null): Dra
     const segments = b.data.segments
       .filter((s) => s.departLocal)
       .map((s) => ({ ...s, departLocal: s.departLocal! }));
-    const draft = withProvenance({ ...b.data, segments });
+    const carRental = b.data.type === 'CAR_RENTAL' ? (b.data.carRental ?? null) : null;
+    const draft = withProvenance({ ...b.data, segments, carRental });
     const evidence = EvidenceSchema.parse(
       (raw as { evidence?: unknown }).evidence ?? {},
     ) as Evidence;

@@ -88,6 +88,14 @@ export function fieldsToCheck(d: Draft, evidence: Evidence, docText: string | nu
     if (dep !== null && previous !== null && dep < previous) out.add('segments');
     previous = arr ?? dep ?? previous;
   }
+  if (doc && d.carRental?.drivers.length) {
+    // A driver is someone the document names: each part of the name must appear in it.
+    const named = (n: string) =>
+      normalize(n)
+        .split(' ')
+        .every((part) => doc.includes(part));
+    if (!d.carRental.drivers.every(named)) out.add('carRental.drivers');
+  }
   if (doc) {
     // Flight numbers must appear in the document ("XQ 381" matches "XQ381").
     const compact = doc.replace(/\s/g, '');
