@@ -1,6 +1,14 @@
 import { randomBytes } from 'node:crypto';
 import { GraphQLError } from 'graphql';
 import { aiConfig, parseText } from '../../bookings/parse/index.js';
+import {
+  CarRentalInputError,
+  cleanCarRental,
+  DB_NULL,
+  nextDetails,
+  readCarRental,
+  type CarRentalStored,
+} from '../../bookings/carRental.js';
 import { computeReminders, DEFAULT_PREFS, upcoming } from '../../bookings/reminders.js';
 import {
   BookingInputError,
@@ -8,6 +16,7 @@ import {
   timedParts,
   toBookingData,
 } from '../../bookings/service.js';
+import { Prisma } from '../../generated/prisma/client.js';
 import type { Entry } from '../../itinerary/index.js';
 import { instantToLocal, localTime } from '../../lib/time.js';
 import type { Resolvers } from '../__generated__/resolvers-types.js';
@@ -86,10 +95,33 @@ function wrapInput<T>(fn: () => T): T {
   try {
     return fn();
   } catch (err) {
-    if (err instanceof BookingInputError) throw badInput(err.message);
+    if (err instanceof BookingInputError || err instanceof CarRentalInputError)
+      throw badInput(err.message);
     throw err;
   }
 }
+
+/**
+ * The car details to save (undefined: leave them as they are). Drivers must be on the trip;
+ * someone who isn't can't be listed, so a booking can't name strangers.
+ */
+async function carRentalToSave(
+  ctx: Context,
+  tripId: string,
+  input: { type: string; carRental?: Parameters<typeof cleanCarRental>[0] | null },
+): Promise<CarRentalStored | undefined> {
+  if (input.type !== 'CAR_RENTAL' || input.carRental === undefined) return undefined;
+  const car = wrapInput(() => cleanCarRental(input.carRental ?? {}));
+  if (car.driverIds.length) {
+    const members = await ctx.loaders.memberIdsByTrip.load(tripId);
+    if (car.driverIds.some((id) => !members.has(id)))
+      throw badInput('Drivers must be members of this trip.');
+  }
+  return car;
+}
+
+const toDbDetails = (d: ReturnType<typeof nextDetails>) =>
+  d === DB_NULL ? Prisma.DbNull : (d as Prisma.InputJsonValue | undefined);
 
 async function myPrefs(ctx: Context, tripId: string) {
   const row = await ctx.db.reminderPreference.findUnique({
@@ -186,6 +218,11 @@ export const bookingResolvers: Resolvers = {
     endLocal: async (b, _a, ctx) =>
       b.endsAt ? instantToLocal(b.endsAt, await zoneOf(ctx, b)) : null,
     missingFields: (b) => missingFields(b),
+    carRental: (b) => {
+      if (b.type !== 'CAR_RENTAL') return null;
+      const car = readCarRental(b.details);
+      return car ? { ...car, tripId: b.tripId } : null;
+    },
     createdBy: async (b, _a, ctx) => {
       const u = await ctx.loaders.userById.load(b.createdById);
       if (!u) throw notFound('User');
@@ -241,6 +278,18 @@ export const bookingResolvers: Resolvers = {
         : null,
   },
 
+  CarRentalDetails: {
+    // Only people still on the trip, in the order they were listed.
+    drivers: async (c, _a, ctx) => {
+      if (!c.driverIds.length) return [];
+      const members = await ctx.loaders.memberIdsByTrip.load(c.tripId);
+      const users = await Promise.all(
+        c.driverIds.filter((id) => members.has(id)).map((id) => ctx.loaders.userById.load(id)),
+      );
+      return users.filter((u) => u !== null);
+    },
+  },
+
   BookingDraft: {
     toCheck: (d) => d.toCheck ?? [],
     segments: (d) => d.segments,
@@ -252,6 +301,8 @@ export const bookingResolvers: Resolvers = {
       // Times without an explicit zone are in the trip's zone.
       const tz = await tripZone(ctx, tripId);
       const final = wrapInput(() => toBookingData(input, tz));
+      const car = await carRentalToSave(ctx, tripId, input);
+      const details = toDbDetails(nextDetails(null, input.type, car));
       const ids = [...new Set(attachmentIds ?? [])];
       if (ids.length) {
         const owned = await ctx.db.attachment.count({ where: { id: { in: ids }, tripId } });
@@ -261,6 +312,7 @@ export const bookingResolvers: Resolvers = {
         const created = await tx.booking.create({
           data: {
             ...final.data,
+            ...(details !== undefined && { details }),
             tripId,
             createdById: ctx.viewerId!,
             source: source ?? 'MANUAL',
@@ -286,11 +338,17 @@ export const bookingResolvers: Resolvers = {
       await requireTripRole(ctx, existing.tripId, 'EDITOR');
       const fallback = existing.timeZone ?? (await tripZone(ctx, existing.tripId));
       const { data, segments } = wrapInput(() => toBookingData(input, fallback));
+      const car = await carRentalToSave(ctx, existing.tripId, input);
+      const details = toDbDetails(nextDetails(existing.details, input.type, car));
       const booking = await ctx.db.$transaction(async (tx) => {
         await tx.bookingSegment.deleteMany({ where: { bookingId: id } });
         return tx.booking.update({
           where: { id },
-          data: { ...data, segments: { create: segments } },
+          data: {
+            ...data,
+            ...(details !== undefined && { details }),
+            segments: { create: segments },
+          },
           include: { segments: { orderBy: { position: 'asc' } } },
         });
       });

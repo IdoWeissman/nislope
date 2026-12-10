@@ -92,6 +92,15 @@ export function createLoaders(db: Db, viewerId: string | null) {
       return tripIds.map((id) => rows.filter((r) => r.tripId === id));
     }),
 
+    /** Member user ids of each trip (who may be listed as a rental car's driver). */
+    memberIdsByTrip: new DataLoader<string, Set<string>>(async (tripIds) => {
+      const rows = await db.tripMember.findMany({
+        where: { tripId: { in: [...tripIds] } },
+        select: { tripId: true, userId: true },
+      });
+      return tripIds.map((id) => new Set(rows.filter((r) => r.tripId === id).map((r) => r.userId)));
+    }),
+
     attachmentsByBooking: new DataLoader<string, Attachment[]>(async (ids) => {
       const rows = await db.attachment.findMany({
         where: { bookingId: { in: [...ids] } },
