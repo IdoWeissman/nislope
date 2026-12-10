@@ -14,6 +14,7 @@ const day = {
   position: 0,
   activities: [],
   stay: null,
+  carRental: null,
   bookingEntries: [],
 };
 
@@ -23,6 +24,52 @@ const days = {
     data: {
       __typename: 'Query',
       trip: { __typename: 'Trip', id: trip.id, days: [day], unplannedActivities: [] },
+    } satisfies ItineraryDaysQuery,
+  },
+};
+
+// A day between check-in and check-out, and between the car's pick-up and return.
+const midTrip = {
+  ...days,
+  result: {
+    data: {
+      __typename: 'Query',
+      trip: {
+        __typename: 'Trip',
+        id: trip.id,
+        days: [
+          {
+            ...day,
+            stay: {
+              __typename: 'StayNight' as const,
+              night: 3,
+              nights: 5,
+              isCheckIn: false,
+              isCheckOut: false,
+              booking: {
+                __typename: 'Booking' as const,
+                id: 'stay-1',
+                title: 'Casa do Largo',
+                place: null,
+              },
+            },
+            carRental: {
+              __typename: 'CarRentalDay' as const,
+              day: 2,
+              days: 3,
+              isPickUp: false,
+              isDropOff: false,
+              booking: {
+                __typename: 'Booking' as const,
+                id: 'car-1',
+                title: 'Car rental · Drive Example',
+                endLocal: '2030-05-02T14:00',
+              },
+            },
+          },
+        ],
+        unplannedActivities: [],
+      },
     } satisfies ItineraryDaysQuery,
   },
 };
@@ -71,5 +118,18 @@ describe('Itinerary', () => {
       mocks: [days, failing(ItineraryAgendaDocument, { id: trip.id, dayId: day.id }), tripDatesFit],
     });
     expect(await screen.findByText("We couldn't load this day's plan.")).toBeTruthy();
+  });
+
+  test('a day mid-stay and mid-rental: says which night and which car day', async () => {
+    await renderScreen(<ItineraryScreen />, {
+      inTrip: true,
+      mocks: [midTrip, emptyAgenda, tripDatesFit],
+    });
+    expect(await screen.findByLabelText('Stay: Night 3 of 5 · Casa do Largo')).toBeTruthy();
+    expect(
+      screen.getByLabelText(
+        'Rental car: Day 2 of 3 · Car rental · Drive Example · return Thu, May 2',
+      ),
+    ).toBeTruthy();
   });
 });

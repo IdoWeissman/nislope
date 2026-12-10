@@ -5,6 +5,7 @@ import { AgendaRow, AgendaSkeleton } from '../../../../src/components/AgendaRow'
 import { Button } from '../../../../src/components/Button';
 import { Segmented } from '../../../../src/components/Segmented';
 import { OptionSheet, Sheet } from '../../../../src/components/Sheet';
+import { DayStrips } from '../../../../src/components/DayStrips';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../src/components/States';
 import { Text } from '../../../../src/components/Text';
 import { TextField } from '../../../../src/components/TextField';
@@ -38,12 +39,27 @@ export const ItineraryDaysDocument = graphql(`
           ...MobilePlan
         }
         stay {
+          night
+          nights
+          isCheckIn
+          isCheckOut
           booking {
             id
             title
             place {
               ...MobilePlace
             }
+          }
+        }
+        carRental {
+          day
+          days
+          isPickUp
+          isDropOff
+          booking {
+            id
+            title
+            endLocal
           }
         }
         bookingEntries {
@@ -327,6 +343,7 @@ export default function ItineraryScreen() {
                   <Text variant="title" accessibilityRole="header" style={styles.panelHead}>
                     {dayLabel}
                   </Text>
+                  <DayStrips tripId={trip.id} day={day} />
                   {agendaQuery.loading && !agendaQuery.data ? (
                     <AgendaSkeleton />
                   ) : agendaQuery.error && !agendaQuery.data ? (
