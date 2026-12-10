@@ -17,6 +17,8 @@ export const ExpensesDocument = graphql(`
         description
         category
         amount
+        currency
+        tripAmount
         spentAt
         viewerShare
         isSettlement
@@ -58,6 +60,16 @@ export const AddExpenseDocument = graphql(`
   mutation AddExpense($input: AddExpenseInput!) {
     addExpense(input: $input) {
       id
+    }
+  }
+`);
+
+/** The day's reference rate into the trip's currency (null when none is published). */
+export const ExchangeRateDocument = graphql(`
+  query ExchangeRate($tripId: ID!, $currency: String!, $date: Date) {
+    exchangeRate(tripId: $tripId, currency: $currency, date: $date) {
+      rate
+      date
     }
   }
 `);

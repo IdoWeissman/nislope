@@ -22,3 +22,19 @@ export function equalShares(totalCents: number, count: number): number[] {
   const rest = totalCents - base * count;
   return Array.from({ length: count }, (_, i) => base + (i < rest ? 1 : 0));
 }
+
+const RATE_RE = /^\d{1,10}(\.\d{1,8})?$/;
+
+/** True for a rate the API accepts: positive, up to 8 decimals. */
+export function isValidRate(rate: string): boolean {
+  const v = rate.trim();
+  return RATE_RE.test(v) && Number(v) > 0;
+}
+
+/** Cents × rate, rounded half up — the API's conversion, for the live "counts as" preview. */
+export function convertCents(cents: number, rate: string): number | null {
+  if (!isValidRate(rate)) return null;
+  const [whole = '0', frac = ''] = rate.trim().split('.');
+  const scaled = BigInt(whole) * 100_000_000n + BigInt(frac.padEnd(8, '0'));
+  return Number((BigInt(cents) * scaled + 50_000_000n) / 100_000_000n);
+}
