@@ -56,6 +56,23 @@ async function passwordAccount(
   return user;
 }
 
+/** Create account with a password, web and phone alike. */
+async function createAccount(
+  ctx: Context,
+  input: { email: string; name: string; password: string },
+) {
+  const parsed = SignUp.safeParse(input);
+  if (!parsed.success) throw badInput(parsed.error.issues[0]?.message ?? 'Invalid input');
+  const { email, name, password } = parsed.data;
+
+  const existing = await ctx.db.user.findUnique({ where: { email } });
+  if (existing) throw errorWithCode('An account with this email already exists.', 'ACCOUNT_EXISTS');
+
+  return ctx.db.user.create({
+    data: { email, name, passwordHash: await hashPassword(password) },
+  });
+}
+
 function startSession(ctx: Context, userId: string) {
   const token = signSession(userId, ctx.env.JWT_SECRET);
   ctx.res?.cookie(AUTH_COOKIE, token, sessionCookieOptions(ctx.env.NODE_ENV === 'production'));
@@ -87,17 +104,7 @@ export const authResolvers: Resolvers = {
   },
   Mutation: {
     signUp: async (_p, { input }, ctx) => {
-      const parsed = SignUp.safeParse(input);
-      if (!parsed.success) throw badInput(parsed.error.issues[0]?.message ?? 'Invalid input');
-      const { email, name, password } = parsed.data;
-
-      const existing = await ctx.db.user.findUnique({ where: { email } });
-      if (existing)
-        throw errorWithCode('An account with this email already exists.', 'ACCOUNT_EXISTS');
-
-      const user = await ctx.db.user.create({
-        data: { email, name, passwordHash: await hashPassword(password) },
-      });
+      const user = await createAccount(ctx, input);
       startSession(ctx, user.id);
       return { user };
     },
@@ -110,6 +117,11 @@ export const authResolvers: Resolvers = {
 
     createMobileSession: async (_p, { input }, ctx) => {
       const user = await passwordAccount(ctx, input);
+      return { token: signMobileSession(user.id, ctx.env.JWT_SECRET), user };
+    },
+
+    createMobileAccount: async (_p, { input }, ctx) => {
+      const user = await createAccount(ctx, input);
       return { token: signMobileSession(user.id, ctx.env.JWT_SECRET), user };
     },
 

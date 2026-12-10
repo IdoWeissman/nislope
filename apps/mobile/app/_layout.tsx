@@ -19,7 +19,7 @@ import { colors } from '../src/theme/tokens';
 
 void SplashScreen.preventAutoHideAsync();
 
-/** Signed out: only the sign-in screen exists. Signed in: the trips and everything under them. */
+/** Signed out: only sign-in and create account exist. Signed in: the trips and everything under them. */
 function Routes() {
   const { status } = useAuth();
   const [fontsLoaded] = useFonts({
@@ -53,6 +53,7 @@ function Routes() {
       </Stack.Protected>
       <Stack.Protected guard={status === 'signedOut'}>
         <Stack.Screen name="sign-in" />
+        <Stack.Screen name="sign-up" />
       </Stack.Protected>
       {/* Invite links (/join/:token) open in either state: the screen asks you to sign in. */}
       <Stack.Screen name="join/[token]" />

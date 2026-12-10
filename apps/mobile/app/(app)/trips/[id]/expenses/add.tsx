@@ -144,6 +144,7 @@ export default function AddExpenseScreen() {
               {currencySymbol(trip.currency)}
             </Text>
             <TextInput
+              testID="expense-amount"
               accessibilityLabel={`Amount in ${trip.currency}`}
               aria-labelledby="amount"
               aria-invalid={amountInvalid}
@@ -170,6 +171,7 @@ export default function AddExpenseScreen() {
         </View>
 
         <TextField
+          testID="expense-description"
           label="Description"
           value={description}
           onChangeText={setDescription}

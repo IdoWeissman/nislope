@@ -39,7 +39,7 @@ import { useTrip } from '../../../../src/lib/trip';
 import { useNow } from '../../../../src/lib/useNow';
 import { colors, font, radius, space, TOUCH } from '../../../../src/theme/tokens';
 
-const TripOverviewDocument = graphql(`
+export const TripOverviewDocument = graphql(`
   query TripOverview($id: ID!) {
     trip(id: $id) {
       id
@@ -94,7 +94,7 @@ const TripOverviewDocument = graphql(`
   }
 `);
 
-const DayAgendaDocument = graphql(`
+export const DayAgendaDocument = graphql(`
   query DayAgenda($id: ID!, $dayId: ID!) {
     trip(id: $id) {
       id
