@@ -41,6 +41,8 @@ export const TripExpensesDocument = graphql(`
         description
         category
         amount
+        currency
+        tripAmount
         spentAt
         viewerShare
         isSettlement
@@ -114,8 +116,8 @@ export default function ExpensesScreen() {
   const avatar = (u: { id: string; name: string }, size = 32) => (
     <Avatar name={u.name} index={indexOf.get(u.id) ?? 0} size={size} />
   );
-  const money = (decimal: string, signed = false) =>
-    formatMoney(toNumber(decimal), trip.currency, signed);
+  const money = (decimal: string, signed = false, currency = trip.currency) =>
+    formatMoney(toNumber(decimal), currency, signed);
   const nameOf = (u: { id: string; name: string }) => (u.id === viewerId ? 'You' : u.name);
   const add = () => router.push({ pathname: '/trips/[id]/expenses/add', params: { id: trip.id } });
 
@@ -166,7 +168,7 @@ export default function ExpensesScreen() {
           Expenses
         </Text>
         <Text variant="meta" color={colors.inkMuted}>
-          All amounts in {trip.currency} · split equally unless noted
+          Totals in {trip.currency} · split equally unless noted
         </Text>
       </View>
       {canEdit && <Button label="+ Expense" accessibilityLabel="Add expense" onPress={add} />}
@@ -327,11 +329,21 @@ export default function ExpensesScreen() {
                     {nameOf(e.paidBy)} paid · {DATE.format(new Date(e.spentAt))}
                     {e.isSettlement ? '' : ` · ${e.category}`}
                     {!e.isSettlement && toNumber(e.viewerShare)
-                      ? ` · your share ${money(e.viewerShare)}`
+                      ? ` · your share ${money(e.viewerShare, false, e.currency)}`
                       : ''}
                   </Text>
                 </View>
-                <Text variant="strong">{money(e.amount)}</Text>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text variant="strong" numberOfLines={1}>
+                    {money(e.amount, false, e.currency)}
+                  </Text>
+                  {e.currency !== trip.currency && (
+                    // What an expense in another currency counts as in the trip's totals.
+                    <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
+                      ≈ {money(e.tripAmount)}
+                    </Text>
+                  )}
+                </View>
                 {canDelete(e) && (
                   <Pressable
                     accessibilityRole="button"
@@ -362,7 +374,7 @@ export default function ExpensesScreen() {
       {deleting && (
         <ConfirmSheet
           title="Delete expense?"
-          body={`“${deleting.description}” (${money(deleting.amount)}) will be removed and balances recalculated.`}
+          body={`“${deleting.description}” (${money(deleting.amount, false, deleting.currency)}) will be removed and balances recalculated.`}
           confirmLabel="Delete"
           busy={removing}
           onConfirm={() => void confirmDelete()}
