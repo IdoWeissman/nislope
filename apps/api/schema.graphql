@@ -826,6 +826,11 @@ type Mutation {
   """
   createMobileSession(input: SignInInput!): MobileSession!
   """
+  Create account from the phone app: like signUp, but returns a session token instead of a cookie.
+  Error codes: ACCOUNT_EXISTS (that email already has an account), BAD_USER_INPUT.
+  """
+  createMobileAccount(input: SignUpInput!): MobileSession!
+  """
   Continue with Google on the web (sets the session cookie when signed in). An account is created
   on first use. When an account with that email exists and has a password, nothing is signed in:
   the answer is `link`, and signing in with that password and `googleLinkToken` links Google.

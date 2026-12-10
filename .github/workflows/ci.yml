@@ -27,7 +27,23 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm test # includes the phone app's screen tests (jest-expo)
       # Booking-importer evals: fails if any case scores below evals/importer/baseline.json
       - run: pnpm --filter @nislope/api eval:import --check
       - run: pnpm build
+
+  # Expo's own checks on the phone app: package versions that don't match the Expo SDK, config
+  # errors and duplicate native modules. A separate job, not a required check: it compares against
+  # Expo's latest releases, so a new Expo patch can turn it red on a PR that changed nothing. Fix
+  # with `npx expo install --fix` in apps/mobile (in its own PR).
+  expo-doctor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @nislope/mobile check:expo

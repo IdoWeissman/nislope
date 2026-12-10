@@ -1,5 +1,4 @@
 import { useMutation, useQuery } from '@apollo/client/react';
-import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -10,7 +9,6 @@ import { EmptyBlock, ErrorBlock, Skeleton } from '../../src/components/States';
 import { Text } from '../../src/components/Text';
 import { graphql } from '../../src/gql';
 import { useAuth } from '../../src/lib/auth';
-import { WEB_URL } from '../../src/lib/config';
 import { logRequestError, messageFromError } from '../../src/lib/errors';
 import { holdInvite } from '../../src/lib/invite';
 import { colors, radius, space } from '../../src/theme/tokens';
@@ -39,7 +37,7 @@ const AppJoinTripDocument = graphql(`
 /**
  * Join trip (rules §2 · 07 on a phone): an invite link (https://…/join/:token, or nislope://join/:token)
  * opens here instead of the browser. Signed in → Join trip (or Open trip if you're already in);
- * signed out → sign in here and come back, or create the account on the web, which joins there.
+ * signed out → sign in or create the account here, then come back to join.
  */
 export default function JoinScreen() {
   const insets = useSafeAreaInsets();
@@ -59,7 +57,13 @@ export default function JoinScreen() {
   });
   const invite = data?.invitePreview;
 
-  const openTrip = (id: string) => router.replace(`/trips/${id}/overview`);
+  // Your trips, then the trip, as if opened from the list: an invite opened while signed out
+  // leaves this screen under sign-in and coming back adds another, so Back mustn't lead to an invite.
+  const openTrip = (id: string) => {
+    if (router.canDismiss()) router.dismissAll();
+    router.replace('/');
+    router.push(`/trips/${id}/overview`);
+  };
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const onJoin = async () => {
     try {
@@ -69,11 +73,12 @@ export default function JoinScreen() {
       logRequestError('JoinTrip', err);
     }
   };
-  const signInFirst = () => {
+  // Signed out: the invite is held while you sign in or create the account, and the root layout
+  // brings you back here once you're signed in.
+  const signedOutTo = (pathname: '/sign-in' | '/sign-up') => {
     holdInvite(token);
-    router.push('/sign-in');
+    router.push(pathname);
   };
-  const next = encodeURIComponent(`/join/${token}`);
 
   return (
     <ScrollView
@@ -124,11 +129,11 @@ export default function JoinScreen() {
             />
           ) : (
             <View style={styles.actions}>
-              <Button label="Sign in to join" onPress={signInFirst} />
+              <Button label="Sign in to join" onPress={() => signedOutTo('/sign-in')} />
               <Button
                 variant="secondary"
                 label="Create an account"
-                onPress={() => void Linking.openURL(`${WEB_URL}/sign-up?next=${next}`)}
+                onPress={() => signedOutTo('/sign-up')}
               />
             </View>
           )}

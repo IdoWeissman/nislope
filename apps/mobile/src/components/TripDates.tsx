@@ -15,7 +15,7 @@ import { MoveBookingSheet } from './MoveBookingSheet';
 import { Text } from './Text';
 import { useToast } from './Toast';
 
-const TripDatesCheckDocument = graphql(`
+export const TripDatesCheckDocument = graphql(`
   query TripDatesCheck($id: ID!) {
     trip(id: $id) {
       id
