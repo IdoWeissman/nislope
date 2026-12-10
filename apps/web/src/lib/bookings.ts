@@ -289,7 +289,16 @@ export function bookingWhen(b: WhenLike): string {
   const start = localTime(b.startLocal);
   if (!start) return b.startLocal ? 'Time not set' : 'Date and time missing';
   const end = localTime(b.endLocal);
-  return (end ? `${start} – ${end}` : start) + people(b.travellers, 'person', 'people');
+  const more = people(b.travellers, 'person', 'people');
+  // A car kept for days names the return day, or "10:00 – 14:00" would read as one afternoon.
+  if (
+    b.type === 'CAR_RENTAL' &&
+    b.endLocal &&
+    end &&
+    b.endLocal.slice(0, 10) !== b.startLocal?.slice(0, 10)
+  )
+    return `${start} → return ${localDayTime(b.endLocal)}${more}`;
+  return (end ? `${start} – ${end}` : start) + more;
 }
 
 /** Section heading for a trip day: "Fri, May 14 · Day 1" (outside the trip: no day number). */
