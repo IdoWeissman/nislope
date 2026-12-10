@@ -1,0 +1,6 @@
+<en-US>
+• Car rentals: add a rental car as its own booking, with pick-up and return times, the car, gearbox, drivers, fuel policy, insurance and pick-up instructions. Import it from a confirmation PDF or email and the details are filled in.
+• Your itinerary shows the car's days and your hotel nights, and a reminder tells you when to return the car (with your flight that day).
+• Create an account right in the app.
+• Invite links now open in the app.
+</en-US>

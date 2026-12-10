@@ -68,6 +68,8 @@ eas build -p android --profile production   # an .aab for Google Play
 eas submit -p android --profile production  # uploads it to Play's internal testing track
 ```
 
+Each store release raises `version` in `app.config.ts` and `package.json` (the build number is counted up by EAS) and gets its Play "What's new" text in `store/release-notes/<version>.txt`: at most 500 characters, pasted as is (with its `<en-US>` tags) into the release in Play Console, since `eas submit` doesn't send it.
+
 New personal Play accounts must run a **closed test with at least 12 testers for 14 days** before they can publish to everyone. Start that as soon as the first production build is in.
 
 The package name is `app.nislope` (in `app.config.ts`). It can't be changed after the first upload to Play. Development and preview builds set `APP_VARIANT=development` and are `app.nislope.dev` ("Nislope Dev"), so they install next to the Play app.
