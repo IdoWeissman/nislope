@@ -3,14 +3,15 @@ name: Mobile smoke test
 # Builds the phone app in release mode (shrunk by R8, like the Play build), runs it on an Android
 # emulator against a local API with the seed data, and walks through it with Maestro
 # (apps/mobile/.maestro/smoke.yaml) at the default and the largest font size. It catches a
-# release build that doesn't open, a screen that fails to load, and gives screenshots to review.
+# release build that doesn't open, a screen that fails to load, a tab bar or main button pushed off
+# screen, and an expense that can't be saved, and gives screenshots to review.
+#
+# On pull requests the workflow always starts, so its "Mobile smoke test" result can be a required
+# check: the emulator only runs when the app or the API changed (and the 1.6x font run only when
+# the app did); otherwise the result passes in seconds.
 on:
   pull_request:
-    paths:
-      - 'apps/mobile/**'
-      - 'apps/api/**'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/mobile-e2e.yml'
+  # After a merge: keeps the Gradle cache on main warm for the next pull requests.
   push:
     branches: [main]
     paths:
@@ -25,7 +26,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      mobile: ${{ steps.filter.outputs.mobile }}
+      api: ${{ steps.filter.outputs.api }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            mobile:
+              - 'apps/mobile/**'
+              - 'pnpm-lock.yaml'
+              - '.github/workflows/mobile-e2e.yml'
+            api:
+              - 'apps/api/**'
+
   smoke:
+    needs: changes
+    # Pushes to main and manual runs always run; pull requests only when the app or the API changed.
+    if: >-
+      github.event_name != 'pull_request' ||
+      needs.changes.outputs.mobile == 'true' || needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     # Push the screenshots to the ci-screenshots branch and comment them on the PR.
@@ -37,6 +64,8 @@ jobs:
       JWT_SECRET: ci-only-secret-for-the-mobile-smoke-test-0123456789
       STORAGE_DRIVER: memory
       MAESTRO_VERSION: 2.13.0
+      # The 1.6x font run only matters when the app itself changed (read by ci.sh and comment.sh).
+      LARGE_FONT: ${{ github.event_name != 'pull_request' || needs.changes.outputs.mobile == 'true' }}
     services:
       postgres:
         image: pgvector/pgvector:pg17
@@ -163,3 +192,19 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
         run: bash apps/mobile/.maestro/comment.sh
+
+  # The one check to mark as required in the branch rules: passes when the smoke test passed or
+  # wasn't needed, fails when it failed, was cancelled, or the change check itself broke.
+  result:
+    name: Mobile smoke test
+    needs: [changes, smoke]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          SMOKE: ${{ needs.smoke.result }}
+        run: |
+          echo "changes: $CHANGES, smoke: $SMOKE"
+          [ "$CHANGES" = success ] || { echo "Couldn't tell what changed."; exit 1; }
+          [ "$SMOKE" = success ] || [ "$SMOKE" = skipped ] || { echo "The smoke test did not pass."; exit 1; }

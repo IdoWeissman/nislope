@@ -95,15 +95,26 @@ This uses Android App Links. The app declares the link (`intentFilters` in `app.
 
 To open the screen without a verified link: `adb shell am start -a android.intent.action.VIEW -d "nislope://join/<token>"`. To see whether Android verified the link: `adb shell pm get-app-links app.nislope`.
 
+## Tests on pull requests
+
+| Check                                                                               | Where                                | What it catches                                                                                                                           |
+| ----------------------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit tests (`*.test.ts`, Vitest)                                                    | `pnpm test` in CI                    | helpers in `src/lib`, tokens drifting from `styles.css`                                                                                   |
+| Screen tests (`src/__tests__/*.test.tsx`, jest-expo + React Native Testing Library) | `pnpm test` in CI                    | a screen's loading, empty, error and loaded states broken                                                                                 |
+| `pnpm --filter @nislope/mobile check:expo` (expo-doctor)                            | CI, `expo-doctor` job (not required) | packages that don't match the Expo SDK, config errors, duplicate native modules                                                           |
+| Smoke test on an emulator (below)                                                   | Mobile smoke test                    | a release build that doesn't open, a screen that doesn't load, a tab bar or main button pushed off screen, an expense that can't be saved |
+
+Screen tests render one screen at a time with mocked GraphQL responses (`src/__tests__/render.tsx` has the helpers and a sample trip; `setup.tsx` stubs navigation, the session and the map). They import each screen's query from the screen itself (`export const TripExpensesDocument = …`), so a changed query changes the test's types too. A new screen gets a test file with the same four states.
+
 ## Smoke test (CI)
 
-`.github/workflows/mobile-e2e.yml` runs on pull requests that touch `apps/mobile`, `apps/api` or the lockfile, on `main`, and by hand (Actions → Mobile smoke test → Run workflow). It:
+`.github/workflows/mobile-e2e.yml` starts on every pull request, so its **Mobile smoke test** result can be a required check. The emulator only runs when `apps/mobile`, `apps/api`, the lockfile or the workflow changed (otherwise the result passes in seconds), and the 1.6× font run only when the app itself changed: an API-only change can't move the layout. It also runs on `main` after merges that touch those paths (keeping the Gradle cache warm) and by hand (Actions → Mobile smoke test → Run workflow). It:
 
 1. starts Postgres with the seed data and the API on the runner,
 2. builds a **release** APK (shrunk by R8, like the Play build) with `E2E=1` and `EXPO_PUBLIC_API_URL=http://10.0.2.2:4000` (the emulator's address for the runner; `E2E=1` allows plain HTTP, store builds never set it),
-3. runs [`.maestro/smoke.yaml`](.maestro/smoke.yaml) on an Android 14 emulator twice, at the default font size and at 1.6× (`MAX_FONT_SCALE`): sign in with the demo account, open "Lisbon with the crew", and check that Overview, Itinerary, Bookings, Proposals and Expenses load without an error.
+3. runs [`.maestro/smoke.yaml`](.maestro/smoke.yaml) on an Android 14 emulator at the default font size and at 1.6× (`MAX_FONT_SCALE`): sign in with the demo account, open "Lisbon with the crew", check that Overview, Itinerary, Bookings, Proposals and Expenses load without an error with their main button and the whole tab bar on screen ([`.maestro/tab-bar.yaml`](.maestro/tab-bar.yaml)), then add an expense and find it in the list.
 
-It fails when the release build doesn't open or a screen doesn't load. On a pull request it keeps one comment up to date with every screen at both font sizes side by side: look at the 1.6× column when a change touches layout. The images live on the `ci-screenshots` branch (one folder per PR, replaced on every run; `.maestro/comment.sh`). Maestro's logs, the full-size screenshots and the API log are in the run's **mobile-smoke-N** artifact. A run takes about 13 minutes from scratch. Two caches cut that down: Gradle's build cache (written by runs on `main`, read by pull requests), so a PR that only changes JavaScript reuses the compiled native modules, and a saved emulator snapshot, so the emulator doesn't cold-boot. A PR that changes native parts (a new native library, `app.config.ts`) still builds everything.
+It fails when the release build doesn't open, a screen doesn't load, a tab or main button is pushed off screen, or the expense can't be saved. Cut-off or overlapping text doesn't fail it: on a pull request it keeps one comment up to date with every screen at both font sizes side by side, so look at the 1.6× column when a change touches layout. The images live on the `ci-screenshots` branch (one folder per PR, replaced on every run; `.maestro/comment.sh`). Maestro's logs, the full-size screenshots and the API log are in the run's **mobile-smoke-N** artifact. A run takes about 13 minutes from scratch. Two caches cut that down: Gradle's build cache (written by runs on `main`, read by pull requests), so a PR that only changes JavaScript reuses the compiled native modules, and a saved emulator snapshot, so the emulator doesn't cold-boot. A PR that changes native parts (a new native library, `app.config.ts`) still builds everything.
 
 To run the flow on your own phone or emulator, install [Maestro](https://docs.maestro.dev), install a build, and:
 
@@ -111,4 +122,4 @@ To run the flow on your own phone or emulator, install [Maestro](https://docs.ma
 maestro test -e APP_ID=app.nislope.dev -e FONT=1x apps/mobile/.maestro/smoke.yaml
 ```
 
-The flow taps the tabs by `testID` (`tab-overview`, `tab-itinerary`, …, set in `TabBar.tsx`). Keep the texts it waits for ("Waiting on the group", "Add plan", "Add booking", "Ideas need … votes", "Your balance") in step when you change those screens.
+The flow taps the tabs by `testID` (`tab-overview`, `tab-itinerary`, …, set in `TabBar.tsx`) and the expense form's fields by `expense-amount` and `expense-description`. Keep the texts it waits for ("Welcome back", "Explore with the demo account", "Waiting on the group", "Add plan", "Add booking", "Ideas need … votes", "Your balance", "Add expense", "Save expense") in step when you change those screens.

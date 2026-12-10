@@ -35,7 +35,7 @@ import { useTrip } from '../../../../../src/lib/trip';
 import { useNow } from '../../../../../src/lib/useNow';
 import { colors, font, radius, space, text, TOUCH } from '../../../../../src/theme/tokens';
 
-const BookingListDocument = graphql(`
+export const BookingListDocument = graphql(`
   query BookingList($id: ID!) {
     trip(id: $id) {
       id

@@ -1,7 +1,8 @@
-# Smoke test: the release build opens, signs in with the demo account and every trip tab loads.
-# CI runs it against a local API with the seed data (.github/workflows/mobile-e2e.yml), once at the
-# default font size and once at the largest one the app allows. Screenshots are named
-# <screen>-<FONT> so both runs can be compared in the workflow's artifacts.
+# Smoke test: the release build opens, signs in with the demo account, every trip tab loads with
+# its main action and the whole tab bar on screen, and an expense can be added and shows up.
+# CI runs it against a local API with the seed data (.github/workflows/mobile-e2e.yml), at the
+# default font size and (when the app changed) at the largest one the app allows. Screenshots are
+# named <screen>-<FONT> so both runs can be compared in the workflow's artifacts.
 #
 # Run it yourself against a connected phone or emulator with the app installed:
 #   maestro test -e APP_ID=app.nislope.dev -e FONT=1x apps/mobile/.maestro/smoke.yaml
@@ -11,11 +12,16 @@ appId: ${APP_ID}
 - launchApp:
     clearState: true
 
-# Sign in
+# Sign in. At 1.6x the demo button sits on the bottom edge of the screen (the form scrolls), so
+# wait for the heading, then scroll the button fully into view before tapping it.
 - extendedWaitUntil:
-    visible: Explore with the demo account
+    visible: Welcome back.*
     timeout: 60000
 - takeScreenshot: sign-in-${FONT}
+- scrollUntilVisible:
+    element: Explore with the demo account
+    direction: DOWN
+    timeout: 30000
 - tapOn: Explore with the demo account
 
 # Your trips
@@ -34,6 +40,7 @@ appId: ${APP_ID}
       id: tab-overview
     timeout: 30000
 - assertNotVisible: Try again
+- runFlow: tab-bar.yaml
 - takeScreenshot: overview-${FONT}
 - scrollUntilVisible:
     element: Waiting on the group
@@ -47,7 +54,9 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: Add plan
     timeout: 30000
+- assertVisible: Add plan
 - assertNotVisible: Try again
+- runFlow: tab-bar.yaml
 - takeScreenshot: itinerary-${FONT}
 
 # Bookings
@@ -56,7 +65,9 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: Add booking
     timeout: 30000
+- assertVisible: Add booking
 - assertNotVisible: Try again
+- runFlow: tab-bar.yaml
 - takeScreenshot: bookings-${FONT}
 
 # Proposals
@@ -66,6 +77,7 @@ appId: ${APP_ID}
     visible: Ideas need .* votes to land on the itinerary.
     timeout: 30000
 - assertNotVisible: Try again
+- runFlow: tab-bar.yaml
 - takeScreenshot: proposals-${FONT}
 
 # Expenses
@@ -74,5 +86,29 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: Your balance.*
     timeout: 30000
+- assertVisible: Add expense
 - assertNotVisible: Try again
+- runFlow: tab-bar.yaml
 - takeScreenshot: expenses-${FONT}
+
+# Add an expense: the one step that writes. The description carries the font run's name, because
+# both runs share one database.
+- tapOn: Add expense
+- tapOn:
+    id: expense-amount
+- inputText: '12.50'
+- hideKeyboard
+- tapOn:
+    id: expense-description
+- inputText: Smoke test coffee ${FONT}
+- hideKeyboard
+- tapOn: Save expense
+- extendedWaitUntil:
+    visible: Your balance.*
+    timeout: 30000
+- assertNotVisible: Couldn't save the expense.*
+- scrollUntilVisible:
+    element: Smoke test coffee ${FONT}
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: expense-added-${FONT}

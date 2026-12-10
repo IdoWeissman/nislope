@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs inside the Android emulator step of .github/workflows/mobile-e2e.yml: installs the release
-# APK, then runs the smoke flow at the default font size and at the largest one the app allows
-# (MAX_FONT_SCALE in src/lib/textScale.ts). Screenshots and Maestro's logs go to maestro-output/.
+# APK, then runs the smoke flow at the default font size and, unless LARGE_FONT=false, at the
+# largest one the app allows (MAX_FONT_SCALE in src/lib/textScale.ts). The workflow skips the large
+# run when only the API changed: the layout can't have. Screenshots and logs go to maestro-output/.
 set -euo pipefail
 
 ROOT=$(pwd)
@@ -11,8 +12,11 @@ OUT="$ROOT/maestro-output"
 
 adb install -r "$APK"
 
+runs=("1x:1.0")
+[ "${LARGE_FONT:-true}" = "false" ] || runs+=("large:1.6")
+
 status=0
-for run in "1x:1.0" "large:1.6"; do
+for run in "${runs[@]}"; do
   name=${run%%:*}
   scale=${run##*:}
   mkdir -p "$OUT/$name"

@@ -27,7 +27,7 @@ import { isLargeText } from '../../../../src/lib/textScale';
 import { useTrip } from '../../../../src/lib/trip';
 import { colors, font, radius, space } from '../../../../src/theme/tokens';
 
-const ProposalListDocument = graphql(`
+export const ProposalListDocument = graphql(`
   query ProposalList($id: ID!, $status: ActivityStatus!) {
     trip(id: $id) {
       id

@@ -16,7 +16,7 @@ import { daysUntil, formatDateRange } from '../../src/lib/format';
 import { useMe } from '../../src/lib/useMe';
 import { colors, font, radius, space, TOUCH } from '../../src/theme/tokens';
 
-const TripsDocument = graphql(`
+export const TripsDocument = graphql(`
   query Trips {
     trips {
       id
