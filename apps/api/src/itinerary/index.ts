@@ -5,7 +5,7 @@
  */
 import type { Activity, BookingSegment } from '../generated/prisma/client.js';
 import { timedParts } from '../bookings/service.js';
-import type { BookingModel, StayNightModel } from '../graphql/models.js';
+import type { BookingModel, CarRentalDayModel, StayNightModel } from '../graphql/models.js';
 import { daysBetween, localDate, localTime } from '../lib/time.js';
 import { matchBooking } from './match.js';
 
@@ -27,7 +27,7 @@ export interface ItineraryInput<P extends PlanLike = Activity> {
 /** One row of an itinerary day. A booking entry may carry the plan that stands for it. */
 export type Entry<P extends PlanLike = Activity> =
   | {
-      kind: 'BOOKING' | 'CHECK_IN' | 'CHECK_OUT';
+      kind: 'BOOKING' | 'CHECK_IN' | 'CHECK_OUT' | 'PICK_UP' | 'DROP_OFF';
       /** Local "HH:mm" in `zone`. */
       time: string | null;
       /** The zone the entry is placed in: the leg's departure zone, else the booking's, else the trip's. */
@@ -45,6 +45,8 @@ export interface ItineraryDay<P extends PlanLike = Activity> {
   date: string;
   /** Where the group sleeps that night, or the stay checked out of that morning. */
   stay: StayNightModel | null;
+  /** The rental car the group has that day, pick-up and return days included. */
+  carRental: CarRentalDayModel | null;
   /** In the one itinerary order (timed by time, booking first; untimed plans; untimed bookings). */
   entries: Entry<P>[];
 }
@@ -68,10 +70,12 @@ export interface Itinerary<P extends PlanLike = Activity> {
 /** Placed in the zone the booking happens in: the leg's departure zone, the booking's, the trip's. */
 function placedEntries(b: BookingModel, tripZone: string) {
   const zone = b.timeZone ?? tripZone;
-  if (b.type === 'STAY') {
+  if (b.type === 'STAY' || b.type === 'CAR_RENTAL') {
+    // Both ends of a stay or a car rental are on the itinerary: arriving and leaving matter.
+    const stay = b.type === 'STAY';
     const ends = [
-      { kind: 'CHECK_IN' as const, at: b.startsAt },
-      { kind: 'CHECK_OUT' as const, at: b.endsAt },
+      { kind: stay ? ('CHECK_IN' as const) : ('PICK_UP' as const), at: b.startsAt },
+      { kind: stay ? ('CHECK_OUT' as const) : ('DROP_OFF' as const), at: b.endsAt },
     ];
     return ends.flatMap(({ kind, at }) =>
       at
@@ -89,6 +93,28 @@ function placedEntries(b: BookingModel, tripZone: string) {
       segment: p.segment,
     };
   });
+}
+
+function carRentalOn(
+  bookings: BookingModel[],
+  date: string,
+  tripZone: string,
+): CarRentalDayModel | null {
+  for (const b of bookings) {
+    if (b.type !== 'CAR_RENTAL' || b.status === 'CANCELLED' || !b.startsAt || !b.endsAt) continue;
+    const zone = b.timeZone ?? tripZone;
+    const pickUp = localDate(b.startsAt, zone);
+    const dropOff = localDate(b.endsAt, zone);
+    if (date < pickUp || date > dropOff) continue;
+    return {
+      booking: b,
+      day: daysBetween(pickUp, date) + 1,
+      days: daysBetween(pickUp, dropOff) + 1,
+      isPickUp: date === pickUp,
+      isDropOff: date === dropOff,
+    };
+  }
+  return null;
 }
 
 function stayOn(bookings: BookingModel[], date: string, tripZone: string): StayNightModel | null {
@@ -164,7 +190,13 @@ export function composeItinerary<P extends PlanLike>(input: ItineraryInput<P>): 
         }
         entries.push({ kind: 'PLAN', time: plan.startTime, booking: null, segment: null, plan });
       }
-      return { id: d.id, date, stay: stayOn(bookings, date, tz), entries: inOrder(entries) };
+      return {
+        id: d.id,
+        date,
+        stay: stayOn(bookings, date, tz),
+        carRental: carRentalOn(bookings, date, tz),
+        entries: inOrder(entries),
+      };
     });
 
   // Booking days that miss the trip's dates, judged by the farthest one.

@@ -47,6 +47,13 @@ describe('booking cards', () => {
   };
   it('describes when a booking happens', () => {
     expect(bookingWhen(flight)).toBe('17:40 – 00:25 +1 · 4 passengers');
+    const car = { type: 'CAR_RENTAL' as const, travellers: 4, segments: [] };
+    expect(
+      bookingWhen({ ...car, startLocal: '2026-12-11T10:00', endLocal: '2026-12-13T14:00' }),
+    ).toBe('10:00 → return Sun, Dec 13 · 14:00 · 4 people');
+    expect(
+      bookingWhen({ ...car, startLocal: '2026-12-11T10:00', endLocal: '2026-12-11T18:00' }),
+    ).toBe('10:00 – 18:00 · 4 people');
     expect(
       bookingWhen({
         type: 'STAY',

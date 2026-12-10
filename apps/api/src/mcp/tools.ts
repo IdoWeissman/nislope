@@ -35,6 +35,7 @@ const BOOKING_TYPES = [
   'ATTRACTION',
   'TOUR',
   'TRANSPORT',
+  'CAR_RENTAL',
   'DINING',
   'OTHER',
 ] as const;
@@ -335,7 +336,7 @@ export function defineTools(gql: RunGraphQL, viewerId: string): NislopeTool[] {
     {
       title: 'Add a booking',
       description:
-        "Saves a booking the user already made (flight, hotel, ticket, tour, restaurant, transport). Times are local wall-clock times in the booking's zone (defaults to the trip's). Needs editor access.",
+        "Saves a booking the user already made (flight, hotel, ticket, tour, restaurant, transport, car rental). Times are local wall-clock times in the booking's zone (defaults to the trip's). Needs editor access.",
       inputSchema: {
         tripId,
         type: z.enum(BOOKING_TYPES),

@@ -43,6 +43,17 @@ export const ItineraryDocument = graphql(`
             }
           }
         }
+        carRental {
+          day
+          days
+          isPickUp
+          isDropOff
+          booking {
+            id
+            title
+            endLocal
+          }
+        }
         stay {
           night
           nights

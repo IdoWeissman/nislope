@@ -141,8 +141,15 @@ export function toBookingData(input: BookingInputLike, tripZone: string) {
 export function missingFields(b: BookingModel): string[] {
   const missing: string[] = [];
   if (!b.startsAt)
-    missing.push(b.type === 'FLIGHT' || b.type === 'TRANSPORT' ? 'departure time' : 'start time');
+    missing.push(
+      b.type === 'FLIGHT' || b.type === 'TRANSPORT'
+        ? 'departure time'
+        : b.type === 'CAR_RENTAL'
+          ? 'pick-up time'
+          : 'start time',
+    );
   if (b.type === 'STAY' && !b.endsAt) missing.push('check-out');
+  if (b.type === 'CAR_RENTAL' && !b.endsAt) missing.push('drop-off time');
   return missing;
 }
 

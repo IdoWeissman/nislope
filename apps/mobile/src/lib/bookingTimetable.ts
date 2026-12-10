@@ -91,5 +91,10 @@ export function stayingLine(
     const night = Math.min(nights, Math.round((day(today) - day(startDay)) / 86_400_000) + 1);
     return `Staying · night ${night} of ${nights} · check-out ${until}`;
   }
+  if (r.booking.type === 'CAR_RENTAL') {
+    const days = Math.round((day(end.slice(0, 10)) - day(startDay)) / 86_400_000) + 1;
+    const n = Math.min(days, Math.round((day(today) - day(startDay)) / 86_400_000) + 1);
+    return `Car rental · day ${n} of ${days} · return ${until}`;
+  }
   return `In progress · until ${until}`;
 }

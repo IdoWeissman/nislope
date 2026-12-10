@@ -38,9 +38,11 @@ const TYPE_HINTS: [BookingTypeName, RegExp][] = [
     'DINING',
     /\b(restaurant|table for|reservation for \d+ (people|guests)|party of \d+)\b|מסעדה|שולחן ל/i,
   ],
+  ['TRANSPORT', /\b(train|rail|coach|bus|ferry|platform|transfer|shuttle)\b|רכבת|מעבורת|הסעה/i],
   [
-    'TRANSPORT',
-    /\b(train|rail|coach|bus|ferry|car rental|pick-?up|drop-?off|platform)\b|רכבת|השכרת רכב|מעבורת/i,
+    // Car words only: "pick-up" and "drop-off" are on shuttle and transfer bookings too.
+    'CAR_RENTAL',
+    /\b(car rental|rental car|car hire|hire car|rent-?a-?car|vehicle|fuel policy|mileage|car(?=[ \t]*:))\b|השכרת רכב|איסוף הרכב|החזרת הרכב/i,
   ],
   [
     'TOUR',
@@ -191,6 +193,10 @@ export function findTravellers(text: string): number | null {
       text,
     ) ??
     /\b(?:tickets?|adults?|passengers?|guests?)[ \t]*(?:x|:)[ \t]*([1-9]\d?)\b/i.exec(text) ??
+    // A table row with nothing but the label and the number: "Passengers 4".
+    /^[ \t]*(?:adults?|passengers?|guests?|travell?ers?|people)[ \t]+([1-9]\d?)[ \t]*$/im.exec(
+      text,
+    ) ??
     /\b(?:table|party) (?:for|of) ([1-9]\d?)\b/i.exec(text);
   if (counted) return Number(counted[1]);
   // Airline tickets list each passenger with a type code: "Passenger: Levi Dana Ms (ADT)".
@@ -613,15 +619,56 @@ export function routeFromLines(text: string): string | null {
   return null;
 }
 
-/** Date and time after an arrival / drop-off / return label: "Arrival 18/11/2026 10:51". */
-export function findEndLabelled(text: string, fallbackDate?: string): string | null {
-  for (const m of text.matchAll(
-    /(?:^|\s)(?:arrival|arrives|drop-?off|return)\b[ \t]*:?(?![ \t]*(?:policy|by|before|until|early|within))([^\n]*)/gim,
-  )) {
+/** The first date and time on a line after one of these labels, or `fallbackDate` and its time. */
+function labelledDateTime(text: string, labels: RegExp, fallbackDate?: string): string | null {
+  for (const m of text.matchAll(labels)) {
     const time = findTimes(m[1]!)[0];
     if (!time) continue;
     const date = findDates(m[1]!)[0] ?? fallbackDate;
     if (date) return `${date}T${time}`;
+  }
+  return null;
+}
+
+/** Date and time after an arrival / drop-off / return label: "Arrival 18/11/2026 10:51". */
+export function findEndLabelled(text: string, fallbackDate?: string): string | null {
+  return labelledDateTime(
+    text,
+    /(?:^|\s)(?:arrival|arrives|drop-?off|return)\b[ \t]*:?(?![ \t]*(?:policy|by|before|until|early|within))([^\n]*)/gim,
+    fallbackDate,
+  );
+}
+
+/**
+ * When a rental car is collected: "Pick-up: Rome Fiumicino Airport (FCO), Tue 17 Nov 2026 12:00".
+ * Its own line, so a booking date earlier in the text ("Booked on 1 December") isn't the start.
+ */
+export function findPickUpLabelled(text: string): string | null {
+  return labelledDateTime(
+    text,
+    /(?:^|\n)[ \t]*(?:pick-?up|collection)\b(?![ \t]*(?:address|instructions?|and\b))[ \t]*:?([^\n]*)/gi,
+  );
+}
+
+/**
+ * Where a rental car is collected: "Pick-up: Rome Fiumicino Airport (FCO), Tue 17 Nov 2026 12:00"
+ * → "Rome Fiumicino Airport (FCO)". Null when the label holds only a date or time.
+ */
+export function pickUpPlace(text: string): string | null {
+  for (const m of text.matchAll(
+    /(?:^|\n)[ \t]*(?:pick-?up|collection)(?:[ \t]+(?:location|desk|point|station))?[ \t]*(:?)[ \t]*([^\n]+)/gi,
+  )) {
+    const [, colon, value] = m as unknown as [string, string, string];
+    // Without a colon (a PDF table row: "Pick-up Lisbon Airport, 11 December 2026 at 09:30") the
+    // line must also say when, so "Pick-up and drop-off" or "Pick-up is at the desk" isn't a place.
+    if (!colon && !findDates(value).length && !findTimes(value).length) continue;
+    if (!colon && /^(?:address|instructions?)\b/i.test(value)) continue;
+    const place = value
+      .split(/,\s*(?=(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\b|\d)|\s+(?:on|at)\s+(?=\d)/i)[0]!
+      .trim();
+    if (!place || /^\d/.test(place) || findDates(place).length || findTimes(place).length)
+      return null;
+    return place.length <= 80 ? place : null;
   }
   return null;
 }
@@ -782,6 +829,14 @@ export function draftFromText(
       if (address === street.address) location = street.above;
     }
     if (type === 'TRANSPORT') title ??= routeFromLines(text);
+    if (type === 'CAR_RENTAL') {
+      start = findPickUpLabelled(text) ?? start;
+      if (end && start && end <= start) end = null;
+      address = labelValue(text, /(?:pick-?up|collection) address/) ?? address;
+      location ??= pickUpPlace(text);
+      // Same title as the structured path: "Car rental · <company>".
+      title ??= provider ? `Car rental · ${provider}` : 'Car rental';
+    }
   }
   const subject =
     opts.subject && !isNoiseSubject(cleanSubject(opts.subject) ?? '') ? opts.subject : undefined;

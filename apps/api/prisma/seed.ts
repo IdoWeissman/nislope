@@ -352,6 +352,21 @@ async function main() {
   );
   await book(
     {
+      type: 'CAR_RENTAL',
+      title: 'Car rental · Drive Example',
+      provider: 'Drive Example',
+      confirmationCode: 'CR-55120',
+      startLocal: on(3, '10:00'),
+      endLocal: on(5, '14:00'),
+      location: 'Lisbon Oriente Station',
+      price: '146.00',
+      currency: 'EUR',
+      travellers: 4,
+    },
+    ido,
+  );
+  await book(
+    {
       type: 'ATTRACTION',
       title: 'Pena Palace',
       provider: 'Timed entry · 4 adults',

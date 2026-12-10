@@ -30,6 +30,7 @@ const STARTING_SOON_TYPES = new Set([
   'TOUR',
   'DINING',
   'TRANSPORT',
+  'CAR_RENTAL',
   'OTHER',
 ]);
 
@@ -38,7 +39,8 @@ const STARTING_SOON_TYPES = new Set([
  * - Online check-in opens: 24 h before each flight leg
  * - Leave for the airport: 2 h 30 min before a flight that isn't a short connection
  * - Check-out: 08:00 local on check-out day (or 1 h before, if earlier)
- * - Starting soon: 1 h before events, tours, attractions, restaurants and trains
+ * - Return the car: 2 h before a rental car's drop-off, naming a flight that leaves the same day
+ * - Starting soon: 1 h before events, tours, attractions, restaurants, trains and car pick-ups
  */
 export function computeReminders(
   bookings: BookingModel[],
@@ -99,11 +101,32 @@ export function computeReminders(
       });
     }
 
+    if (b.type === 'CAR_RENTAL' && b.endsAt && prefs.checkOut) {
+      const flight = flightAfter(bookings, b.endsAt, tz);
+      out.push({
+        key: `${b.id}:return`,
+        kind: 'RETURN_CAR',
+        title: `Return the car by ${localTime(b.endsAt, tz)}`,
+        body: [
+          [b.title, b.address ?? b.location].filter(Boolean).join(' · '),
+          flight && `Your flight ${flight} the same day.`,
+        ]
+          .filter(Boolean)
+          .join('. '),
+        fireAt: new Date(b.endsAt.getTime() - 2 * HOUR),
+        targetAt: b.endsAt,
+        booking: b,
+      });
+    }
+
     if (STARTING_SOON_TYPES.has(b.type) && b.startsAt && prefs.startingSoon) {
       out.push({
         key: `${b.id}:soon`,
         kind: 'STARTING_SOON',
-        title: `${b.title} starts at ${localTime(b.startsAt, tz)}`,
+        title:
+          b.type === 'CAR_RENTAL'
+            ? `Pick up the car at ${localTime(b.startsAt, tz)}`
+            : `${b.title} starts at ${localTime(b.startsAt, tz)}`,
         body:
           [b.location, b.confirmationCode && `Ref. ${b.confirmationCode}`]
             .filter(Boolean)
@@ -115,6 +138,26 @@ export function computeReminders(
     }
   }
   return out.sort((a, b) => a.fireAt.getTime() - b.fireAt.getTime());
+}
+
+/**
+ * The first flight leg departing after a car is returned, on the same local day:
+ * "TP 1350 departs at 21:05" — so the return reminder says what it is for.
+ */
+function flightAfter(bookings: BookingModel[], returnAt: Date, tz: string): string | null {
+  const day = instantToLocal(returnAt, tz).slice(0, 10);
+  const legs = bookings
+    .filter((x) => x.type === 'FLIGHT' && x.status !== 'CANCELLED')
+    .flatMap((x) => x.segments ?? [])
+    .filter(
+      (s) =>
+        s.departsAt > returnAt &&
+        instantToLocal(s.departsAt, s.departTz ?? tz).slice(0, 10) === day,
+    )
+    .sort((a, b) => a.departsAt.getTime() - b.departsAt.getTime());
+  const s = legs[0];
+  if (!s) return null;
+  return `${s.number ? `${s.number} ` : ''}departs at ${localTime(s.departsAt, s.departTz ?? tz)}`;
 }
 
 /** Reminders that are still relevant (the thing hasn't happened yet). */

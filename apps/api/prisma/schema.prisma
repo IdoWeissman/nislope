@@ -40,6 +40,7 @@ enum BookingType {
   ATTRACTION
   TOUR
   TRANSPORT
+  CAR_RENTAL
   DINING
   OTHER
 }

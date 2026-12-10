@@ -118,6 +118,49 @@ describe('composeItinerary: placement', () => {
     ]);
   });
 
+  it('gives a car rental pick-up and return entries and a rental day for each day in between', () => {
+    const car = booking({
+      type: 'CAR_RENTAL',
+      title: 'Car rental · Hertz',
+      start: `${D1}T12:00`,
+      end: `${D3}T18:00`,
+    });
+    const it = compose([car]);
+    expect(rows(it, D1)).toEqual(['12:00 PICK_UP Car rental · Hertz']);
+    expect(rows(it, D2)).toEqual([]);
+    expect(rows(it, D3)).toEqual(['18:00 DROP_OFF Car rental · Hertz']);
+    expect(
+      it.days.map(
+        (d) =>
+          d.carRental && [
+            d.carRental.day,
+            d.carRental.days,
+            d.carRental.isPickUp,
+            d.carRental.isDropOff,
+          ],
+      ),
+    ).toEqual([
+      [1, 3, true, false],
+      [2, 3, false, false],
+      [3, 3, false, true],
+    ]);
+    expect(it.days.map((d) => d.stay)).toEqual([null, null, null]);
+  });
+
+  it('places the car rental in its own zone, and leaves days without a car empty', () => {
+    // Returned at 23:30 in New York on the 14th: the 15th in Lisbon, but the 14th where it happens.
+    const car = booking({
+      type: 'CAR_RENTAL',
+      title: 'Car',
+      start: `${D1}T09:00`,
+      end: `${D1}T23:30`,
+      timeZone: 'America/New_York',
+    });
+    const it = compose([car]);
+    expect(rows(it, D1)).toEqual(['09:00 PICK_UP Car', '23:30 DROP_OFF Car']);
+    expect(it.days.map((d) => d.carRental?.days ?? null)).toEqual([1, null, null]);
+  });
+
   it('leaves cancelled bookings off the itinerary', () => {
     const it = compose([
       booking({ title: 'Fado', start: `${D1}T20:00`, status: 'CANCELLED' }),

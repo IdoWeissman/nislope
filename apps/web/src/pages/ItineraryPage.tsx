@@ -18,7 +18,7 @@ import { ActivityCard } from './itinerary/ActivityCard';
 import { DayDateContext } from './itinerary/dayDate';
 import { AddActivityDialog } from './itinerary/AddActivityDialog';
 import { Board, type Column } from './itinerary/Board';
-import { BookingCard, StayStrip } from './itinerary/DayBookings';
+import { BookingCard, CarStrip, StayStrip } from './itinerary/DayBookings';
 import { DayCheck } from './itinerary/DayCheck';
 import { DayPlanDialog } from './itinerary/DayPlanDialog';
 import { PlanningSettings } from './itinerary/PlanningSettings';
@@ -487,6 +487,7 @@ function MobileDayList({
         )}
       </div>
       {column.day && <StayStrip day={column.day} />}
+      {column.day && <CarStrip day={column.day} />}
       {column.day && (
         <DayCheck
           plan={plans.get(column.id)}

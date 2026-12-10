@@ -72,7 +72,7 @@ describe.runIf(run)('Bookings API', () => {
     );
     const t = res.data.trip;
     expect(t.timeZone).toBe('Europe/Lisbon');
-    expect(t.bookingStats).toEqual({ total: 7, needsDetails: 1 });
+    expect(t.bookingStats).toEqual({ total: 8, needsDetails: 1 });
     expect(t.upNext.booking.confirmationCode).toBe('K7Q2ZP');
     expect(t.upNext.segment).toEqual({
       number: 'TP 1394',

@@ -55,12 +55,14 @@ export async function freshPlace(
   }
 }
 
-/** Bookings that happen at one place (so they belong on the map): not flights or trains. */
+/** Bookings that happen at one place (so they belong on the map): not flights or trains. A car
+ * rental is placed at its pick-up desk. */
 export const PLACED_BOOKING_TYPES = new Set([
   'STAY',
   'EVENT',
   'ATTRACTION',
   'TOUR',
+  'CAR_RENTAL',
   'DINING',
   'OTHER',
 ]);

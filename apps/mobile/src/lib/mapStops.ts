@@ -31,7 +31,7 @@ type BookingType = keyof typeof BOOKING_TYPES;
 
 /** The parts of an agenda row the map needs (the server's time order is kept). */
 export interface MapAgendaItem {
-  kind: 'BOOKING' | 'CHECK_IN' | 'CHECK_OUT' | 'ACTIVITY';
+  kind: 'BOOKING' | 'CHECK_IN' | 'CHECK_OUT' | 'PICK_UP' | 'DROP_OFF' | 'ACTIVITY';
   time?: string | null;
   title: string;
   booking?: { id: string; type: BookingType; place?: MapPlace | null } | null;
@@ -87,7 +87,9 @@ export function mapStops({
   for (const a of agenda) {
     // Check-in and check-out are the stay, which already has its own plate.
     if (a.kind === 'CHECK_IN' || a.kind === 'CHECK_OUT') continue;
-    if (a.kind === 'BOOKING') {
+    // A rental car's drop-off may be somewhere else than its pick-up desk (the booking's place).
+    if (a.kind === 'DROP_OFF') continue;
+    if (a.kind === 'BOOKING' || a.kind === 'PICK_UP') {
       const b = a.booking;
       if (!b?.place) continue; // flights and trains have no single place
       day.push({

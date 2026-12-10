@@ -23,6 +23,7 @@ enum BookingType {
   ATTRACTION
   TOUR
   TRANSPORT
+  CAR_RENTAL
   DINING
   OTHER
 }
@@ -310,6 +311,10 @@ enum AgendaKind {
   BOOKING
   CHECK_IN
   CHECK_OUT
+  "Collecting a rental car."
+  PICK_UP
+  "Returning a rental car."
+  DROP_OFF
   ACTIVITY
 }
 
@@ -332,10 +337,22 @@ type StayNight {
   isCheckOut: Boolean!
 }
 
+"A day the group has a rental car, from pick-up day to return day."
+type CarRentalDay {
+  booking: Booking!
+  "1-based: the pick-up day is 1, the return day is `days`."
+  day: Int!
+  days: Int!
+  isPickUp: Boolean!
+  isDropOff: Boolean!
+}
+
 enum ReminderKind {
   CHECK_IN_OPENS
   LEAVE_FOR_AIRPORT
   CHECK_OUT
+  "Return the rental car (2 h before drop-off). Follows the checkOut preference."
+  RETURN_CAR
   STARTING_SOON
 }
 
@@ -353,6 +370,7 @@ type Reminder {
 type ReminderPreferences {
   checkIn: Boolean!
   leaveForAirport: Boolean!
+  "Check-out from stays and returning rental cars."
   checkOut: Boolean!
   startingSoon: Boolean!
   email: Boolean!
@@ -458,6 +476,10 @@ enum BookingEntryKind {
   BOOKING
   CHECK_IN
   CHECK_OUT
+  "Collecting a rental car."
+  PICK_UP
+  "Returning a rental car."
+  DROP_OFF
 }
 
 "A booking's place on one day of the itinerary."
@@ -479,11 +501,13 @@ type Day {
   activities: [Activity!]!
   """
   Where bookings sit on this day, in itinerary order (docs/adr/0002): one entry per flight or
-  train leg on its departure day, one for any other booking's start, and a stay's check-in and
-  check-out.
+  train leg on its departure day, one for any other booking's start, a stay's check-in and
+  check-out, and a car rental's pick-up and drop-off.
   """
   bookingEntries: [BookingEntry!]!
   stay: StayNight
+  "The rental car the group has on this day, if any."
+  carRental: CarRentalDay
   "The day laid out in time with travel between stops, and anything that doesn't work."
   plan: DayPlan!
   "The day re-ordered by route from the stay, if that's better. Editors apply it with arrangeDay."

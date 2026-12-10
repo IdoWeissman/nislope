@@ -248,7 +248,7 @@ function single(r: Json, kind: string): Draft | null {
       const start = at(r.pickupTime);
       const end = at(r.dropoffTime);
       return withProvenance({
-        type: 'TRANSPORT',
+        type: 'CAR_RENTAL',
         title: `Car rental${name(f.rentalCompany ?? r.provider) ? ` · ${name(f.rentalCompany ?? r.provider)}` : ''}`,
         ...base,
         startLocal: start?.local ?? null,

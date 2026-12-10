@@ -397,13 +397,81 @@ export const CASES: EvalCase[] = [
     },
     expect: [
       {
-        type: 'TRANSPORT',
-        title: ['Car rental', 'Car rental · Fiat 500 or similar', 'Fiat 500 or similar'],
+        type: 'CAR_RENTAL',
+        title: ['Car rental · Drive Example', 'Car rental'],
         provider: 'Drive Example',
         code: 'CR-7741-ZZ',
         start: '2026-11-17T12:00',
         end: '2026-11-19T18:00',
         price: '84.50',
+        currency: 'EUR',
+        location: 'Rome Fiumicino Airport (FCO)',
+      },
+    ],
+  },
+  {
+    id: 'car-rental-voucher-pdf',
+    group: 'unseen',
+    about: 'Car rental voucher PDF: table labels without colons, a booked-on date before pick-up',
+    input: {
+      kind: 'PDF',
+      fileName: 'car-rental.pdf',
+      file: () =>
+        makePdf([
+          'Car rental confirmation',
+          'Confirmation number LDX-48213',
+          'Booked on 1 December 2026',
+          'Main driver Dana Levi',
+          'Passengers 4',
+          'Pick-up Lisbon Airport (LIS), Terminal 1, Friday, 11 December 2026 at 09:30',
+          'Pick-up address Alameda das Comunidades Portuguesas, 1700-111 Lisbon',
+          'Drop-off Lisbon Airport (LIS), Terminal 1, Sunday, 13 December 2026 at 14:30',
+          'Car Renault Clio or similar',
+          'Fuel policy Full to full',
+          'Total price EUR 158.40',
+        ]),
+    },
+    expect: [
+      {
+        type: 'CAR_RENTAL',
+        title: 'Car rental',
+        code: 'LDX-48213',
+        start: '2026-12-11T09:30',
+        end: '2026-12-13T14:30',
+        travellers: 4,
+        price: '158.40',
+        currency: 'EUR',
+        location: 'Lisbon Airport (LIS), Terminal 1',
+        address: 'Alameda das Comunidades Portuguesas, 1700-111 Lisbon',
+      },
+    ],
+  },
+  {
+    id: 'airport-transfer-email',
+    group: 'unseen',
+    about: 'Airport shuttle with pick-up and drop-off: transport, not a car rental',
+    input: {
+      kind: 'EMAIL',
+      fileName: 'transfer.eml',
+      file: () =>
+        textEmail({
+          from: 'Shuttle Example <bookings@shuttle-example.test>',
+          subject: 'Your airport transfer is booked',
+          lines: [
+            'Booking reference: TR-30918',
+            'Shared shuttle transfer, 2 passengers',
+            'Pick-up: Hotel Example, Lisbon, Fri 20 Nov 2026 06:15',
+            'Drop-off: Lisbon Airport (LIS)',
+            'Total: €32.00',
+          ],
+        }),
+    },
+    expect: [
+      {
+        type: 'TRANSPORT',
+        code: 'TR-30918',
+        start: '2026-11-20T06:15',
+        price: '32.00',
         currency: 'EUR',
       },
     ],

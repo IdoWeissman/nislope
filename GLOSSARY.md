@@ -13,11 +13,15 @@ One date of the trip and the entries on it.
 _Avoid_: Day plan (that is the planner's suggested route for a day)
 
 **Entry**:
-One thing on an itinerary day: a booking leg, a check-in, a check-out or a planned activity. A booking that a planned activity stands for is one entry, not two.
+One thing on an itinerary day: a booking leg, a check-in, a check-out, a car pick-up, a car return or a planned activity. A booking that a planned activity stands for is one entry, not two.
 _Avoid_: Item, row, stop
 
 **Stay night**:
 A night covered by a stay booking ("night 2 of 4"), or its check-out morning.
+
+**Car rental**:
+A booking for a hired car, picked up at one time and place and returned at another. It shows on the itinerary as two entries, the pick-up and the return, and the days between read "Car · day 2 of 4". An airport transfer, taxi or shuttle is transport, not a car rental.
+_Avoid_: Car hire (in product copy), vehicle
 
 **Booking day**:
 The local date a booking shows on, in the time zone where it happens: a leg's departure zone, else the booking's own zone, else the trip's. A flight or train shows once per leg, on the day that leg departs; arriving the next day does not make it an entry there.
