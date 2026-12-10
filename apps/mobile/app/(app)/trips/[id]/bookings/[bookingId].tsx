@@ -73,6 +73,19 @@ const BookingDetailViewDocument = graphql(`
         currency
         travellers
         notes
+        carRental {
+          dropOffLocation
+          dropOffAddress
+          car
+          gearbox
+          drivers {
+            id
+            name
+          }
+          fuelPolicy
+          insurance
+          pickUpInstructions
+        }
         missingFields
         createdAt
         createdBy {
@@ -210,6 +223,8 @@ function Detail({
   const segments = b.segments;
   const seg = segments[Math.min(Number(leg), segments.length - 1)];
   const price = bookingPrice(b.price, b.currency);
+  const isCar = b.type === 'CAR_RENTAL';
+  const car = isCar ? b.carRental : null;
   const route = directions(b, seg);
   const manageLabel =
     b.type === 'FLIGHT'
@@ -421,25 +436,28 @@ function Detail({
       ) : (
         <View style={[styles.card, styles.facts]}>
           <Fact
-            label={b.type === 'STAY' ? 'Check-in' : 'Starts'}
+            label={b.type === 'STAY' ? 'Check-in' : isCar ? 'Pick-up' : 'Starts'}
             value={localDayTime(b.startLocal) ?? 'Not set'}
           />
-          {(b.endLocal || b.type === 'STAY') && (
+          {(b.endLocal || b.type === 'STAY' || isCar) && (
             <Fact
-              label={b.type === 'STAY' ? 'Check-out' : 'Ends'}
+              label={b.type === 'STAY' ? 'Check-out' : isCar ? 'Return' : 'Ends'}
               value={localDayTime(b.endLocal) ?? 'Not set'}
             />
           )}
-          {b.location && <Fact label="Where" value={b.location} />}
+          {b.location && <Fact label={isCar ? 'Pick-up place' : 'Where'} value={b.location} />}
+          {car?.dropOffLocation && <Fact label="Return place" value={car.dropOffLocation} />}
         </View>
       )}
+
+      {car && <CarCard car={car} />}
 
       {(b.address || b.notes) && (
         <View style={[styles.card, { gap: space.s }]}>
           {b.address && (
             <View>
               <Text variant="ui" style={styles.semibold}>
-                Address
+                {isCar ? 'Pick-up address' : 'Address'}
               </Text>
               <Text variant="ui" selectable>
                 {b.address}
@@ -696,6 +714,43 @@ function ActionButton({
   );
 }
 
+type CarDetails = NonNullable<Full['carRental']>;
+
+/** The rental car (rules M1–M4 · App booking detail): what it is, who drives, where the desk is. */
+function CarCard({ car }: { car: CarDetails }) {
+  const rows: [string, string][] = [];
+  if (car.car) rows.push(['Car', car.car]);
+  if (car.gearbox) rows.push(['Gearbox', car.gearbox === 'MANUAL' ? 'Manual' : 'Automatic']);
+  if (car.drivers.length)
+    rows.push([
+      car.drivers.length > 1 ? 'Drivers' : 'Driver',
+      car.drivers.map((d) => d.name).join(', '),
+    ]);
+  if (car.fuelPolicy) rows.push(['Fuel', car.fuelPolicy]);
+  if (car.insurance) rows.push(['Insurance', car.insurance]);
+  if (car.dropOffAddress) rows.push(['Return address', car.dropOffAddress]);
+  return (
+    <View style={[styles.card, { gap: space.xs }]}>
+      <Text variant="title" accessibilityRole="header">
+        Car
+      </Text>
+      {rows.map(([k, v]) => (
+        <DlRow key={k} k={k} v={v} />
+      ))}
+      {car.pickUpInstructions && (
+        <View style={styles.carNote}>
+          <Text variant="ui" style={styles.semibold}>
+            Pick-up instructions
+          </Text>
+          <Text variant="ui" color={colors.inkSecondary} selectable>
+            {car.pickUpInstructions}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.fact}>
@@ -725,6 +780,13 @@ function DlRow({ k, v }: { k: string; v: string }) {
 const styles = StyleSheet.create({
   content: { padding: space.m, paddingTop: space.s, paddingBottom: space.xl, gap: space.m },
   bold: { fontFamily: font.bold },
+  carNote: {
+    gap: space.xs,
+    paddingTop: space.s,
+    marginTop: space.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
   semibold: { fontFamily: font.semibold },
   back: {
     minHeight: TOUCH,

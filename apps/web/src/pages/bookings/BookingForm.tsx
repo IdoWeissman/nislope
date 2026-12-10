@@ -4,7 +4,7 @@ import { CloseIcon, PlusIcon } from '../../components/Icons';
 import { Select } from '../../components/Select';
 import { TimeField } from '../../components/TimeField';
 import { BOOKING_TYPE_ORDER, BOOKING_TYPES } from '../../lib/bookings';
-import type { BookingFormState, LegState } from './formState';
+import type { BookingFormState, CarState, LegState, TripPerson } from './formState';
 
 const inputCls =
   'h-11 w-full rounded-control border border-border-input bg-surface px-3 text-sm text-ink placeholder:text-ink-muted aria-[invalid=true]:border-negative aria-[invalid=true]:bg-tint-orange';
@@ -51,6 +51,14 @@ function Field({
   );
 }
 
+function ProvenanceTag({ value }: { value: 'read' | 'check' | null }) {
+  if (value === 'read')
+    return <span className="text-xs font-semibold text-accent-strong">Read from file</span>;
+  if (value === 'check')
+    return <span className="text-xs font-semibold text-attention-ink">Check this</span>;
+  return null;
+}
+
 const CURRENCIES = ['EUR', 'USD', 'GBP', 'ILS', 'CHF', 'JPY'].map((c) => ({ value: c, label: c }));
 
 interface Props {
@@ -59,9 +67,20 @@ interface Props {
   /** Show "Read from file" / "Not found" badges. */
   showProvenance?: boolean;
   tripTimeZone: string;
+  /** Trip members, the people who can be drivers. */
+  people?: TripPerson[];
 }
 
-export function BookingForm({ value: f, onChange, showProvenance = false, tripTimeZone }: Props) {
+const chipCls = (on: boolean) =>
+  `min-h-11 rounded-full border px-3.5 text-[13px] font-semibold ${on ? 'border-sign bg-sign text-white' : 'border-border-input bg-surface text-ink hover:bg-surface-muted'}`;
+
+export function BookingForm({
+  value: f,
+  onChange,
+  showProvenance = false,
+  tripTimeZone,
+  people = [],
+}: Props) {
   const set = <K extends keyof BookingFormState>(k: K, v: BookingFormState[K]) =>
     onChange({ ...f, [k]: v });
   const badge = (...keys: string[]) =>
@@ -79,6 +98,26 @@ export function BookingForm({ value: f, onChange, showProvenance = false, tripTi
   const isCar = f.type === 'CAR_RENTAL';
   const startLabel = isStay ? 'Check-in' : isCar ? 'Pick-up' : 'Starts';
   const endLabel = isStay ? 'Check-out' : isCar ? 'Drop-off' : 'Ends';
+  const uid = useId();
+  const setCar = (patch: Partial<CarState>) => set('car', { ...f.car, ...patch });
+  const carText = (
+    key: 'car' | 'fuelPolicy' | 'insurance' | 'dropOffLocation' | 'dropOffAddress',
+    label: string,
+    placeholder: string,
+    hint?: string,
+  ) => (
+    <Field label={label} wide badge={badge(`carRental.${key}`)} hint={hint}>
+      {(id) => (
+        <input
+          id={id}
+          className={inputCls}
+          value={f.car[key]}
+          onChange={(e) => setCar({ [key]: e.target.value })}
+          placeholder={placeholder}
+        />
+      )}
+    </Field>
+  );
   const setLeg = (i: number, patch: Partial<LegState>) =>
     set(
       'legs',
@@ -374,6 +413,100 @@ export function BookingForm({ value: f, onChange, showProvenance = false, tripTi
               )
             }
           </Field>
+        )}
+        {isCar && (
+          <section
+            aria-label="Car"
+            className="col-span-2 flex flex-col gap-4 border-t border-border pt-4"
+          >
+            <h3 className="text-[15px] font-bold">Car</h3>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-4">
+              {carText('car', 'Car', 'e.g. Renault Clio or similar')}
+              <div className="col-span-2 flex flex-col gap-1.5">
+                <span className="flex items-center justify-between gap-2">
+                  <span id={`${uid}-gearbox`} className="text-sm font-semibold">
+                    Gearbox
+                  </span>
+                  <ProvenanceTag value={badge('carRental.gearbox')} />
+                </span>
+                <div role="radiogroup" aria-labelledby={`${uid}-gearbox`} className="flex gap-1.5">
+                  {(['MANUAL', 'AUTOMATIC'] as const).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      role="radio"
+                      aria-checked={f.car.gearbox === g}
+                      onClick={() => setCar({ gearbox: f.car.gearbox === g ? '' : g })}
+                      className={chipCls(f.car.gearbox === g)}
+                    >
+                      {g === 'MANUAL' ? 'Manual' : 'Automatic'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="col-span-2 flex flex-col gap-1.5">
+                <span className="flex items-center justify-between gap-2">
+                  <span id={`${uid}-drivers`} className="text-sm font-semibold">
+                    Drivers
+                  </span>
+                  <ProvenanceTag value={badge('carRental.drivers')} />
+                </span>
+                <div
+                  role="group"
+                  aria-labelledby={`${uid}-drivers`}
+                  className="flex flex-wrap gap-1.5"
+                >
+                  {people.map((p) => {
+                    const on = f.car.driverIds.includes(p.id);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() =>
+                          setCar({
+                            driverIds: on
+                              ? f.car.driverIds.filter((id) => id !== p.id)
+                              : [...f.car.driverIds, p.id],
+                          })
+                        }
+                        className={chipCls(on)}
+                      >
+                        <bdi>{p.name}</bdi>
+                      </button>
+                    );
+                  })}
+                </div>
+                <span
+                  className={`text-[13px] ${f.car.unmatchedDrivers.length ? 'text-attention-ink' : 'text-ink-muted'}`}
+                >
+                  {f.car.unmatchedDrivers.length
+                    ? `The file also names ${f.car.unmatchedDrivers.join(', ')}, who isn't on this trip.`
+                    : 'The main driver first. Only people on this trip can be drivers.'}
+                </span>
+              </div>
+              {carText('fuelPolicy', 'Fuel policy', 'e.g. Full to full')}
+              {carText('insurance', 'Insurance', 'e.g. Collision damage waiver, excess €1,200')}
+              {carText('dropOffLocation', 'Drop-off place', 'Only if it isn’t the pick-up place')}
+              {carText('dropOffAddress', 'Drop-off address', 'Street, city')}
+              <Field
+                label="Pick-up instructions"
+                wide
+                badge={badge('carRental.pickUpInstructions')}
+              >
+                {(id) => (
+                  <textarea
+                    id={id}
+                    rows={3}
+                    className={`${inputCls} h-auto resize-y py-2.5`}
+                    value={f.car.pickUpInstructions}
+                    onChange={(e) => setCar({ pickUpInstructions: e.target.value })}
+                    placeholder="Where the desk is, what to bring"
+                  />
+                )}
+              </Field>
+            </div>
+          </section>
         )}
         <Field label="Booking link" wide badge={badge('bookingUrl')}>
           {(id) => (

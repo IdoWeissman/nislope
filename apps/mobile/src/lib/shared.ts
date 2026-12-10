@@ -42,6 +42,7 @@ export {
   formStateFrom,
   toBookingInput,
   type BookingFormState,
+  type CarState,
   type LegState,
 } from '../../../web/src/pages/bookings/formState';
 

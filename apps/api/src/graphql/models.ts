@@ -1,4 +1,5 @@
 /** Shapes resolvers return for non-Prisma GraphQL types (wired up via codegen mappers). */
+import type { CarRentalStored } from '../bookings/carRental.js';
 import type { Expense, ExpenseSplit } from '../generated/prisma/client.js';
 
 export type ExpenseModel = Expense & { splits?: ExpenseSplit[] };
@@ -51,6 +52,10 @@ export interface StayNightModel {
   nights: number;
   isCheckIn: boolean;
   isCheckOut: boolean;
+}
+/** A car rental's stored details plus the trip, so drivers can be checked against its members. */
+export interface CarRentalDetailsModel extends CarRentalStored {
+  tripId: string;
 }
 export interface CarRentalDayModel {
   booking: BookingModel;

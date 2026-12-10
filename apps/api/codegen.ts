@@ -36,6 +36,7 @@ const config: CodegenConfig = {
           AgendaItem: `${models}#AgendaItemModel`,
           StayNight: `${models}#StayNightModel`,
           CarRentalDay: `${models}#CarRentalDayModel`,
+          CarRentalDetails: `${models}#CarRentalDetailsModel`,
           BookingEntry: `${models}#BookingEntryModel`,
           DayPlan: `${models}#DayPlanModel`,
           PlanStop: `${models}#PlanStopModel`,

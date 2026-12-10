@@ -65,6 +65,19 @@ export const BookingDetailDocument = graphql(`
         currency
         travellers
         notes
+        carRental {
+          dropOffLocation
+          dropOffAddress
+          car
+          gearbox
+          drivers {
+            id
+            name
+          }
+          fuelPolicy
+          insurance
+          pickUpInstructions
+        }
         missingFields
         createdAt
         createdBy {
@@ -172,6 +185,16 @@ export const ParseTextDocument = graphql(`
       currency
       travellers
       notes
+      carRental {
+        dropOffLocation
+        dropOffAddress
+        car
+        gearbox
+        drivers
+        fuelPolicy
+        insurance
+        pickUpInstructions
+      }
       fromSource
       toCheck
       source

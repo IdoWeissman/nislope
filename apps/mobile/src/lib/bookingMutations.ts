@@ -61,6 +61,16 @@ export const ReadBookingTextDocument = graphql(`
       currency
       travellers
       notes
+      carRental {
+        dropOffLocation
+        dropOffAddress
+        car
+        gearbox
+        drivers
+        fuelPolicy
+        insurance
+        pickUpInstructions
+      }
       fromSource
       toCheck
       source

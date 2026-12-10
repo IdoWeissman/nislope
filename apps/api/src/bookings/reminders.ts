@@ -1,5 +1,6 @@
 import type { ReminderPreference } from '../generated/prisma/client.js';
 import type { BookingModel, ReminderModel } from '../graphql/models.js';
+import { readCarRental } from './carRental.js';
 import { instantToLocal, localTime, localToInstant } from '../lib/time.js';
 
 const DAY = new Intl.DateTimeFormat('en-US', {
@@ -103,12 +104,15 @@ export function computeReminders(
 
     if (b.type === 'CAR_RENTAL' && b.endsAt && prefs.checkOut) {
       const flight = flightAfter(bookings, b.endsAt, tz);
+      // Where the car goes back: the drop-off when it isn't the pick-up place.
+      const car = readCarRental(b.details);
+      const place = car?.dropOffAddress ?? car?.dropOffLocation ?? b.address ?? b.location;
       out.push({
         key: `${b.id}:return`,
         kind: 'RETURN_CAR',
         title: `Return the car by ${localTime(b.endsAt, tz)}`,
         body: [
-          [b.title, b.address ?? b.location].filter(Boolean).join(' · '),
+          [b.title, place].filter(Boolean).join(' · '),
           flight && `Your flight ${flight} the same day.`,
         ]
           .filter(Boolean)

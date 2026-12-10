@@ -79,6 +79,17 @@ describe('car rental reminders', () => {
     );
   });
 
+  it('sends the car back to the drop-off place when it differs', () => {
+    const away = booking({
+      start: '2027-05-14T12:00',
+      end: '2027-05-16T18:00',
+      details: { carRental: { dropOffLocation: 'Porto Airport', driverIds: [] } },
+    });
+    expect(computeReminders([away], DEFAULT_PREFS, TZ)[0]!.body).toBe(
+      'Car rental · Hertz · Porto Airport',
+    );
+  });
+
   it('follows the check-out setting, and says "pick up" when starting-soon is on', () => {
     expect(computeReminders([car], { ...DEFAULT_PREFS, checkOut: false }, TZ)).toEqual([]);
     const soon = computeReminders([car], { ...DEFAULT_PREFS, startingSoon: true }, TZ);

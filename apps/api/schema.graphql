@@ -262,6 +262,43 @@ type Booking {
   place: Place
   "Other trips the viewer can edit (editor or owner), those whose dates contain this booking's day first. Empty unless the viewer can edit this booking's trip."
   moveTargets: [MoveTarget!]!
+  "The car, drivers, drop-off and terms of a car rental. Null for other types."
+  carRental: CarRentalDetails
+}
+
+enum Gearbox {
+  MANUAL
+  AUTOMATIC
+}
+
+"A rental car's details (stored with the booking). Every field may be empty."
+type CarRentalDetails {
+  "Where the car goes back, when that isn't where it was picked up (the booking's location)."
+  dropOffLocation: String
+  dropOffAddress: String
+  "The car or class booked: \"Renault Clio or similar\"."
+  car: String
+  gearbox: Gearbox
+  "Trip members who may drive, the main driver first. Someone who leaves the trip drops off the list."
+  drivers: [User!]!
+  "\"Full to full\"."
+  fuelPolicy: String
+  "What the cover includes and the excess: \"CDW included, excess EUR 1,200\"."
+  insurance: String
+  "Where to find the desk and what to bring."
+  pickUpInstructions: String
+}
+
+"Car details the importer read. Drivers are names as written; the app matches them to trip members."
+type CarRentalDraft {
+  dropOffLocation: String
+  dropOffAddress: String
+  car: String
+  gearbox: Gearbox
+  drivers: [String!]!
+  fuelPolicy: String
+  insurance: String
+  pickUpInstructions: String
 }
 
 "A trip a booking can be moved to."
@@ -393,7 +430,9 @@ type BookingDraft {
   travellers: Int
   notes: String
   segments: [SegmentDraft!]!
-  "Names of fields that were read from the source."
+  "Car rentals only."
+  carRental: CarRentalDraft
+  "Names of fields that were read from the source (car fields as \"carRental.car\")."
   fromSource: [String!]!
   "Fields the importer couldn't verify against the file (shown as \"Check this\")."
   toCheck: [String!]!
@@ -729,6 +768,20 @@ input BookingInput {
   notes: String
   segments: [SegmentInput!]
   status: BookingStatus
+  "Car rentals only. Leave it out to keep the saved details; ignored for other types."
+  carRental: CarRentalInput
+}
+
+input CarRentalInput {
+  dropOffLocation: String
+  dropOffAddress: String
+  car: String
+  gearbox: Gearbox
+  "Trip members who may drive, the main driver first."
+  driverIds: [ID!]
+  fuelPolicy: String
+  insurance: String
+  pickUpInstructions: String
 }
 
 input ReminderPreferencesInput {

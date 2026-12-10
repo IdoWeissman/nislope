@@ -5,7 +5,13 @@
 import { AIRPORTS } from './airports.js';
 import { eticketLegs } from './eticket.js';
 import { flightTitle } from './title.js';
-import { withProvenance, type BookingTypeName, type Draft, type SegmentDraft } from './types.js';
+import {
+  withProvenance,
+  type BookingTypeName,
+  type CarRentalDraft,
+  type Draft,
+  type SegmentDraft,
+} from './types.js';
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const pad = (n: number | string) => String(n).padStart(2, '0');
@@ -655,8 +661,21 @@ export function findPickUpLabelled(text: string): string | null {
  * → "Rome Fiumicino Airport (FCO)". Null when the label holds only a date or time.
  */
 export function pickUpPlace(text: string): string | null {
+  return placeAfter(text, 'pick-?up|collection');
+}
+
+/** Where a rental car goes back: "Drop-off: Lisbon Airport (LIS), Sun 13 Dec 2026 14:30". */
+export function dropOffPlace(text: string): string | null {
+  return placeAfter(text, 'drop-?off|return');
+}
+
+/** The place on a pick-up or drop-off line, before its date and time. */
+function placeAfter(text: string, labels: string): string | null {
   for (const m of text.matchAll(
-    /(?:^|\n)[ \t]*(?:pick-?up|collection)(?:[ \t]+(?:location|desk|point|station))?[ \t]*(:?)[ \t]*([^\n]+)/gi,
+    new RegExp(
+      `(?:^|\\n)[ \\t]*(?:${labels})(?:[ \\t]+(?:location|desk|point|station))?[ \\t]*(:?)[ \\t]*([^\\n]+)`,
+      'gi',
+    ),
   )) {
     const [, colon, value] = m as unknown as [string, string, string];
     // Without a colon (a PDF table row: "Pick-up Lisbon Airport, 11 December 2026 at 09:30") the
@@ -671,6 +690,100 @@ export function pickUpPlace(text: string): string | null {
     return place.length <= 80 ? place : null;
   }
   return null;
+}
+
+/**
+ * The value on a labelled line ("Fuel policy: Full to full", or a PDF table row "Fuel policy Full
+ * to full"), skipping headings that only start with the label ("Insurance and payment").
+ */
+function labelled(text: string, label: RegExp): string[] {
+  const out: string[] = [];
+  const re = new RegExp(`^[ \\t*•-]*(?:${label.source})\\b[ \\t]*(:?)[ \\t]*([^\\n]*)$`, 'gim');
+  for (const m of text.matchAll(re)) {
+    const [, colon, rest] = m as unknown as [string, string, string];
+    let value = strip(rest);
+    if (/^(?:and|&)\b/i.test(value)) continue;
+    // "Label:" alone on its line: the value is on the next one.
+    if (!value && colon)
+      value = strip(
+        text
+          .slice(m.index! + m[0].length)
+          .split('\n')
+          .find((l) => strip(l)) ?? '',
+      );
+    if (value) out.push(value);
+  }
+  return out;
+}
+
+const INSTRUCTIONS = /(?:pick-?up|collection)[ \t]+instructions|how to find (?:us|the desk)/;
+
+/**
+ * The paragraph under a heading that stands alone on its line ("Pick-up instructions"), its wrapped
+ * lines joined, up to the line that ends a sentence (at most 4 lines).
+ */
+function paragraphAfter(text: string, heading: RegExp): string | null {
+  const m = new RegExp(`^[ \\t]*(?:${heading.source})[ \\t]*$`, 'im').exec(text);
+  if (!m) return null;
+  // The paragraph ends at a blank line, a new label ("Fuel: …") or contact lines ("Questions? Call …").
+  const lines = text
+    .slice(m.index + m[0].length)
+    .replace(/^[ \t]*\n/, '')
+    .split('\n')
+    .map(strip);
+  const out: string[] = [];
+  for (const line of lines.slice(0, 4)) {
+    if (!line || /^[\p{L}][\p{L} '’-]{0,30}[:?](?:\s|$)|@|\+\d/u.test(line)) break;
+    out.push(line);
+  }
+  return out.join(' ').slice(0, 1000) || null;
+}
+
+/** "Dana Levi": one to four words of letters, no digits or punctuation beyond a hyphen. */
+const PERSON = /^[\p{L}][\p{L}'’-]*(?:[ \t]+[\p{L}][\p{L}'’-]*){0,3}$/u;
+
+/**
+ * A rental car's details from a confirmation's labelled lines. The drop-off place counts only when
+ * it isn't the pick-up place.
+ */
+export function carRentalDetails(text: string): CarRentalDraft {
+  const first = (label: RegExp, max: number) => labelled(text, label)[0]?.slice(0, max) ?? null;
+  const car = first(
+    /car(?:[ \t]+(?:model|type|class|group))?(?![ \t]*(?:rental|hire|pick|return|drop|park))|vehicle/,
+    120,
+  );
+  const box = `${first(/gearbox|transmission/, 40) ?? ''} ${/\b(?:manual|automatic) transmission\b/i.exec(text)?.[0] ?? ''}`;
+  const gearbox = /\bauto(?:matic)?\b/i.test(box)
+    ? 'AUTOMATIC'
+    : /\bmanual\b/i.test(box)
+      ? 'MANUAL'
+      : null;
+  const drivers = [
+    ...new Set(
+      labelled(
+        text,
+        /(?:main|lead|primary|additional|second|extra)[ \t]+driver|driver(?:'s)?[ \t]+name|driver/,
+      )
+        .map((v) => v.replace(/\s*\(.*\)$/, '').trim())
+        .filter((v) => PERSON.test(v)),
+    ),
+  ].slice(0, 8);
+  const pickUp = pickUpPlace(text);
+  const dropOff = dropOffPlace(text);
+  const elsewhere = dropOff && dropOff !== pickUp;
+  // A return address counts whenever it differs: the same airport can return cars to a car park.
+  const returnAddress = first(/(?:drop-?off|return)[ \t]+address/, 300);
+  const pickUpAddress = first(/(?:pick-?up|collection)[ \t]+address/, 300);
+  return {
+    car,
+    gearbox,
+    drivers,
+    fuelPolicy: first(/fuel(?:[ \t]+policy)?/, 200),
+    insurance: first(/insurance|cover(?:age)?|protection/, 500),
+    pickUpInstructions: first(INSTRUCTIONS, 1000) ?? paragraphAfter(text, INSTRUCTIONS),
+    dropOffLocation: elsewhere ? dropOff : null,
+    dropOffAddress: returnAddress && returnAddress !== pickUpAddress ? returnAddress : null,
+  };
 }
 
 /** The time labelled as the start of the show, not the doors: "Doors 19:30 · Show 20:30". */
@@ -795,6 +908,7 @@ export function draftFromText(
     provider = stayDetails(text, start, end);
   }
   let location: string | null = null;
+  let carRental: CarRentalDraft | null = null;
   let address =
     findAddress(text) ?? (type === 'STAY' ? (findStreetLine(text)?.address ?? null) : null);
   if (type !== 'STAY' && !segments.length) {
@@ -834,6 +948,7 @@ export function draftFromText(
       if (end && start && end <= start) end = null;
       address = labelValue(text, /(?:pick-?up|collection) address/) ?? address;
       location ??= pickUpPlace(text);
+      carRental = carRentalDetails(text);
       // Same title as the structured path: "Car rental · <company>".
       title ??= provider ? `Car rental · ${provider}` : 'Car rental';
     }
@@ -862,5 +977,6 @@ export function draftFromText(
     currency: money?.currency ?? null,
     notes,
     segments,
+    carRental,
   });
 }

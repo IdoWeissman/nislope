@@ -66,6 +66,7 @@ const nextKey = () => `k${++seq}`;
  */
 export default function AddBookingScreen() {
   const { trip } = useTrip();
+  const people = trip.members.map((m) => m.user);
   const client = useApolloClient();
   const toast = useToast();
   const [step, setStep] = useState<'collect' | 'review'>('collect');
@@ -96,7 +97,7 @@ export default function AddBookingScreen() {
   ) =>
     drafts.map<ReviewItem>((d, i) => ({
       key: nextKey(),
-      form: formStateFrom(d, trip.currency),
+      form: formStateFrom(d, trip.currency, people),
       source,
       sourceName,
       // One file can hold several bookings; the document is attached to the first.

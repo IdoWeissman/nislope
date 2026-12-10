@@ -218,6 +218,17 @@ export interface BookingDraft {
   travellers?: number | null;
   notes?: string | null;
   segments: SegmentDraft[];
+  /** A rental car's details; drivers are names as the file gives them. */
+  carRental?: {
+    car?: string | null;
+    gearbox?: 'MANUAL' | 'AUTOMATIC' | null;
+    drivers: string[];
+    fuelPolicy?: string | null;
+    insurance?: string | null;
+    pickUpInstructions?: string | null;
+    dropOffLocation?: string | null;
+    dropOffAddress?: string | null;
+  } | null;
   fromSource: string[];
   /** Fields the importer couldn't verify against the file. */
   toCheck?: string[];

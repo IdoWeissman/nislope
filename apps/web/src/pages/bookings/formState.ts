@@ -1,4 +1,4 @@
-import type { BookingInput, BookingType } from '../../gql/graphql';
+import type { BookingInput, BookingType, Gearbox } from '../../gql/graphql';
 import { localDate, localTime, type BookingDraft, type SegmentDraft } from '../../lib/bookings';
 
 /** Editable state: dates and times split for the pickers. */
@@ -13,6 +13,77 @@ export interface LegState {
   departTz: string | null;
   arriveTz: string | null;
   carrier: string | null;
+}
+
+/** A rental car's details; drivers are trip members. */
+export interface CarState {
+  car: string;
+  gearbox: Gearbox | '';
+  driverIds: string[];
+  /** Driver names read from a file that match no trip member, shown as a hint. */
+  unmatchedDrivers: string[];
+  fuelPolicy: string;
+  insurance: string;
+  pickUpInstructions: string;
+  dropOffLocation: string;
+  dropOffAddress: string;
+}
+
+export interface TripPerson {
+  id: string;
+  name: string;
+}
+
+/**
+ * Pairs driver names read from a file with trip members: a full name, or a first name that only
+ * one member has. Names that pair with no one, or with someone already paired, are left over.
+ */
+export function matchDrivers(names: string[], members: TripPerson[]) {
+  const norm = (v: string) => v.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
+  const ids: string[] = [];
+  const unmatched: string[] = [];
+  for (const name of names) {
+    const n = norm(name);
+    let hit = members.filter((m) => norm(m.name) === n);
+    if (hit.length === 0) {
+      const firstOf = (v: string) => norm(v).split(' ')[0];
+      hit = members.filter((m) => firstOf(m.name) === firstOf(n));
+    }
+    const id = hit.length === 1 ? hit[0]!.id : null;
+    if (id && !ids.includes(id)) ids.push(id);
+    else unmatched.push(name.trim());
+  }
+  return { ids, unmatched };
+}
+
+/** What a draft or a saved booking carries about the car. */
+export interface CarSource {
+  car?: string | null;
+  gearbox?: Gearbox | null;
+  drivers?: (string | { id: string; name: string })[] | null;
+  fuelPolicy?: string | null;
+  insurance?: string | null;
+  pickUpInstructions?: string | null;
+  dropOffLocation?: string | null;
+  dropOffAddress?: string | null;
+}
+
+export function carStateFrom(c: CarSource | null | undefined, members: TripPerson[]): CarState {
+  const drivers = c?.drivers ?? [];
+  const names = drivers.filter((d): d is string => typeof d === 'string');
+  const { ids, unmatched } = matchDrivers(names, members);
+  const saved = drivers.flatMap((d) => (typeof d === 'string' ? [] : [d.id]));
+  return {
+    car: c?.car ?? '',
+    gearbox: c?.gearbox ?? '',
+    driverIds: [...saved, ...ids.filter((id) => !saved.includes(id))],
+    unmatchedDrivers: unmatched,
+    fuelPolicy: c?.fuelPolicy ?? '',
+    insurance: c?.insurance ?? '',
+    pickUpInstructions: c?.pickUpInstructions ?? '',
+    dropOffLocation: c?.dropOffLocation ?? '',
+    dropOffAddress: c?.dropOffAddress ?? '',
+  };
 }
 
 export interface BookingFormState {
@@ -33,6 +104,8 @@ export interface BookingFormState {
   travellers: string;
   notes: string;
   legs: LegState[];
+  /** Used when the type is a car rental. */
+  car: CarState;
   /** Fields that came from the uploaded file. */
   fromSource: string[];
   /** Fields read from the file that the importer couldn't verify. */
@@ -53,8 +126,13 @@ const legFrom = (s: SegmentDraft): LegState => ({
 });
 
 export function formStateFrom(
-  d: Partial<BookingDraft> & { type: BookingType; title: string },
+  d: Omit<Partial<BookingDraft>, 'carRental'> & {
+    type: BookingType;
+    title: string;
+    carRental?: CarSource | null;
+  },
   currency: string,
+  members: TripPerson[] = [],
 ): BookingFormState {
   return {
     type: d.type,
@@ -74,6 +152,7 @@ export function formStateFrom(
     travellers: d.travellers ? String(d.travellers) : '',
     notes: d.notes ?? '',
     legs: (d.segments ?? []).map(legFrom),
+    car: carStateFrom(d.carRental, members),
     fromSource: d.fromSource ?? [],
     toCheck: d.toCheck ?? [],
   };
@@ -99,6 +178,19 @@ export function toBookingInput(f: BookingFormState): BookingInput {
     currency: f.price ? f.currency : null,
     travellers: f.travellers ? Number(f.travellers) : null,
     notes: f.notes || null,
+    carRental:
+      f.type === 'CAR_RENTAL'
+        ? {
+            car: f.car.car || null,
+            gearbox: f.car.gearbox || null,
+            driverIds: f.car.driverIds,
+            fuelPolicy: f.car.fuelPolicy || null,
+            insurance: f.car.insurance || null,
+            pickUpInstructions: f.car.pickUpInstructions || null,
+            dropOffLocation: f.car.dropOffLocation || null,
+            dropOffAddress: f.car.dropOffAddress || null,
+          }
+        : null,
     segments: hasLegs
       ? f.legs
           .filter((l) => l.departDate)
