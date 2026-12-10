@@ -70,6 +70,7 @@ export function AddBookingDialog({
   returnTo?: string;
 }) {
   const { trip } = useTrip();
+  const people = trip.members.map((m) => m.user);
   const client = useApolloClient();
   const toast = useToast();
   const navigate = useNavigate();
@@ -104,7 +105,7 @@ export function AddBookingDialog({
   ) =>
     drafts.map<ReviewItem>((d, i) => ({
       key: nextKey(),
-      form: formStateFrom(d, trip.currency),
+      form: formStateFrom(d, trip.currency, people),
       source,
       sourceName,
       // One file can hold several bookings; the document is attached to the first.
@@ -502,6 +503,7 @@ export function AddBookingDialog({
                   }
                   showProvenance={cur.source !== 'MANUAL'}
                   tripTimeZone={trip.timeZone}
+                  people={people}
                 />
               </div>
             )}

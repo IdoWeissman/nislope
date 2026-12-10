@@ -4,6 +4,7 @@ import {
   BOOKING_TYPE_ORDER,
   BOOKING_TYPES,
   type BookingFormState,
+  type CarState,
   type LegState,
 } from '../lib/shared';
 import { useTrip } from '../lib/trip';
@@ -75,6 +76,37 @@ export function BookingForm({
   const isCar = f.type === 'CAR_RENTAL';
   const startLabel = isStay ? 'Check-in' : isCar ? 'Pick-up' : 'Starts';
   const endLabel = isStay ? 'Check-out' : isCar ? 'Drop-off' : 'Ends';
+  const setCar = (patch: Partial<CarState>) => set('car', { ...f.car, ...patch });
+  const carText = (
+    key: 'car' | 'fuelPolicy' | 'insurance' | 'dropOffLocation' | 'dropOffAddress',
+    label: string,
+    placeholder: string,
+  ) => (
+    <TextField
+      label={label}
+      aside={<Badge kind={badge(`carRental.${key}`)} />}
+      value={f.car[key]}
+      onChangeText={(v) => setCar({ [key]: v })}
+      placeholder={placeholder}
+    />
+  );
+  const chip = (label: string, on: boolean, onPress: () => void, role: 'radio' | 'button') => (
+    <Pressable
+      key={label}
+      accessibilityRole={role}
+      accessibilityState={role === 'radio' ? { checked: on } : { selected: on }}
+      onPress={onPress}
+      style={[styles.typePill, on && styles.typeOn]}
+    >
+      <Text
+        variant="ui"
+        color={on ? colors.surface : colors.ink}
+        style={{ fontFamily: font.semibold }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
   const setLeg = (i: number, patch: Partial<LegState>) =>
     set(
       'legs',
@@ -359,6 +391,81 @@ export function BookingForm({
           placeholder={isStay ? 'Street, city' : 'Venue, neighbourhood or address'}
         />
       )}
+      {isCar && (
+        <View style={styles.car}>
+          <Text variant="title" accessibilityRole="header">
+            Car
+          </Text>
+          {carText('car', 'Car', 'Renault Clio or similar')}
+          <View style={{ gap: space.s }}>
+            <View style={styles.labelRow}>
+              <Text variant="strong" nativeID="booking-gearbox">
+                Gearbox
+              </Text>
+              <Badge kind={badge('carRental.gearbox')} />
+            </View>
+            <View
+              accessibilityRole="radiogroup"
+              aria-labelledby="booking-gearbox"
+              style={styles.types}
+            >
+              {(['MANUAL', 'AUTOMATIC'] as const).map((g) =>
+                chip(
+                  g === 'MANUAL' ? 'Manual' : 'Automatic',
+                  f.car.gearbox === g,
+                  () => setCar({ gearbox: f.car.gearbox === g ? '' : g }),
+                  'radio',
+                ),
+              )}
+            </View>
+          </View>
+          <View style={{ gap: space.s }}>
+            <View style={styles.labelRow}>
+              <Text variant="strong" nativeID="booking-drivers">
+                Drivers
+              </Text>
+              <Badge kind={badge('carRental.drivers')} />
+            </View>
+            <View aria-labelledby="booking-drivers" style={styles.types}>
+              {trip.members.map(({ user: p }) => {
+                const on = f.car.driverIds.includes(p.id);
+                return chip(
+                  p.name,
+                  on,
+                  () =>
+                    setCar({
+                      driverIds: on
+                        ? f.car.driverIds.filter((id) => id !== p.id)
+                        : [...f.car.driverIds, p.id],
+                    }),
+                  'button',
+                );
+              })}
+            </View>
+            <Text
+              variant="meta"
+              color={f.car.unmatchedDrivers.length ? colors.attentionInk : colors.inkMuted}
+            >
+              {f.car.unmatchedDrivers.length
+                ? `The file also names ${f.car.unmatchedDrivers.join(', ')}, who isn't on this trip.`
+                : 'The main driver first. Only people on this trip can be drivers.'}
+            </Text>
+          </View>
+          {carText('fuelPolicy', 'Fuel policy', 'Full to full')}
+          {carText('insurance', 'Insurance', 'Collision damage waiver, excess €1,200')}
+          {carText('dropOffLocation', 'Drop-off place', 'Only if it isn’t the pick-up place')}
+          {carText('dropOffAddress', 'Drop-off address', 'Street, city')}
+          <TextField
+            label="Pick-up instructions"
+            aside={<Badge kind={badge('carRental.pickUpInstructions')} />}
+            value={f.car.pickUpInstructions}
+            onChangeText={(v) => setCar({ pickUpInstructions: v })}
+            placeholder="Where the desk is, what to bring"
+            multiline
+            style={styles.notes}
+          />
+        </View>
+      )}
       <TextField
         label="Booking link"
         aside={<Badge kind={badge('bookingUrl')} />}
@@ -429,5 +536,11 @@ const styles = StyleSheet.create({
     borderColor: colors.borderInput,
   },
   textBtn: { minHeight: TOUCH, justifyContent: 'center', alignSelf: 'flex-start' },
+  car: {
+    gap: space.l - 4,
+    paddingTop: space.m,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
   notes: { height: 96, paddingTop: 12, textAlignVertical: 'top' },
 });

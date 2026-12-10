@@ -1,5 +1,5 @@
 import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -149,6 +149,9 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
   // Flights and trains: to the departure airport/station of the leg on screen.
   const route = directions(b, seg);
 
+  const isCar = b.type === 'CAR_RENTAL';
+  const car = isCar ? b.carRental : null;
+
   async function copyCode() {
     try {
       await navigator.clipboard.writeText(b.confirmationCode ?? '');
@@ -192,6 +195,7 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
       formStateFrom(
         { ...(b as unknown as Partial<BookingDraft>), type: b.type, title: b.title },
         trip.currency,
+        trip.members.map((m) => m.user),
       ),
     );
 
@@ -343,24 +347,27 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
               className={`${card} grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3 p-5`}
             >
               <Fact
-                label={b.type === 'STAY' ? 'Check-in' : 'Starts'}
+                label={b.type === 'STAY' ? 'Check-in' : isCar ? 'Pick-up' : 'Starts'}
                 value={localDayTime(b.startLocal) ?? 'Not set'}
               />
-              {(b.endLocal || b.type === 'STAY') && (
+              {(b.endLocal || b.type === 'STAY' || isCar) && (
                 <Fact
-                  label={b.type === 'STAY' ? 'Check-out' : 'Ends'}
+                  label={b.type === 'STAY' ? 'Check-out' : isCar ? 'Return' : 'Ends'}
                   value={localDayTime(b.endLocal) ?? 'Not set'}
                 />
               )}
-              {b.location && <Fact label="Where" value={b.location} />}
+              {b.location && <Fact label={isCar ? 'Pick-up place' : 'Where'} value={b.location} />}
+              {car?.dropOffLocation && <Fact label="Return place" value={car.dropOffLocation} />}
             </section>
           )}
+
+          {car && <CarCard car={car} />}
 
           {(b.address || b.notes) && (
             <section aria-label="Notes" className={`${card} flex flex-col gap-3 p-5`}>
               {b.address && (
                 <p className="text-sm">
-                  <span className="font-semibold">Address</span>
+                  <span className="font-semibold">{isCar ? 'Pick-up address' : 'Address'}</span>
                   <br />
                   {b.address}
                   <br />
@@ -550,7 +557,12 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
       <Dialog open={editing !== null} onClose={() => setEditing(null)} title="Edit booking" wide>
         {editing && (
           <div className="flex flex-col">
-            <BookingForm value={editing} onChange={setEditing} tripTimeZone={trip.timeZone} />
+            <BookingForm
+              value={editing}
+              onChange={setEditing}
+              tripTimeZone={trip.timeZone}
+              people={trip.members.map((m) => m.user)}
+            />
             <div className="sticky -bottom-5 -mx-5 -mb-5 mt-6 flex justify-end gap-2 border-t border-border bg-surface px-5 py-4">
               <Button variant="ghost" onClick={() => setEditing(null)}>
                 Cancel
@@ -653,6 +665,48 @@ function ConfirmationCode({
         </Button>
       )}
     </div>
+  );
+}
+
+type CarDetails = NonNullable<DetailProps['booking']['carRental']>;
+
+/** The rental car: what it is, who drives, the rules and where to find the desk. */
+function CarCard({ car }: { car: CarDetails }) {
+  const rows: [string, string][] = [];
+  if (car.car) rows.push(['Car', car.car]);
+  if (car.gearbox) rows.push(['Gearbox', car.gearbox === 'MANUAL' ? 'Manual' : 'Automatic']);
+  if (car.drivers.length)
+    rows.push([
+      car.drivers.length > 1 ? 'Drivers' : 'Driver',
+      car.drivers.map((d) => d.name).join(', '),
+    ]);
+  if (car.fuelPolicy) rows.push(['Fuel', car.fuelPolicy]);
+  if (car.insurance) rows.push(['Insurance', car.insurance]);
+  if (car.dropOffAddress) rows.push(['Return address', car.dropOffAddress]);
+  return (
+    <section aria-labelledby="bk-car" className={`${card} flex flex-col gap-3 p-5`}>
+      <h2 id="bk-car" className="text-[17px] font-bold">
+        Car
+      </h2>
+      {rows.length > 0 && (
+        <dl className="m-0 grid grid-cols-[minmax(96px,auto)_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm">
+          {rows.map(([k, v]) => (
+            <Fragment key={k}>
+              <dt className="text-ink-muted">{k}</dt>
+              <dd className="m-0 font-semibold">
+                <bdi>{v}</bdi>
+              </dd>
+            </Fragment>
+          ))}
+        </dl>
+      )}
+      {car.pickUpInstructions && (
+        <div className="flex flex-col gap-1 border-t border-border pt-3 text-sm">
+          <span className="font-semibold">Pick-up instructions</span>
+          <p className="m-0 whitespace-pre-line text-ink-secondary">{car.pickUpInstructions}</p>
+        </div>
+      )}
+    </section>
   );
 }
 

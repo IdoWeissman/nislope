@@ -47,6 +47,19 @@ const BookingToEditDocument = graphql(`
         currency
         travellers
         notes
+        carRental {
+          dropOffLocation
+          dropOffAddress
+          car
+          gearbox
+          drivers {
+            id
+            name
+          }
+          fuelPolicy
+          insurance
+          pickUpInstructions
+        }
         segments {
           id
           carrier
@@ -89,6 +102,7 @@ export default function EditBookingScreen() {
             title: booking.title,
           },
           trip.currency,
+          trip.members.map((m) => m.user),
         )
       : null);
 
