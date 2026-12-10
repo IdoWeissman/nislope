@@ -1,7 +1,7 @@
 {
   "mode": "rules",
-  "passed": 157,
-  "total": 157,
+  "passed": 164,
+  "total": 164,
   "cases": {
     "flight-jsonld": {
       "passed": 12,
@@ -56,8 +56,12 @@
       "total": 12
     },
     "car-rental-email": {
-      "passed": 9,
-      "total": 9
+      "passed": 10,
+      "total": 10
+    },
+    "airport-transfer-email": {
+      "passed": 6,
+      "total": 6
     },
     "hotel-english-text": {
       "passed": 11,

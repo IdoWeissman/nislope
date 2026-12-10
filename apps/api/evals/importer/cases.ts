@@ -397,13 +397,44 @@ export const CASES: EvalCase[] = [
     },
     expect: [
       {
-        type: 'TRANSPORT',
-        title: ['Car rental', 'Car rental · Fiat 500 or similar', 'Fiat 500 or similar'],
+        type: 'CAR_RENTAL',
+        title: ['Car rental · Drive Example', 'Car rental'],
         provider: 'Drive Example',
         code: 'CR-7741-ZZ',
         start: '2026-11-17T12:00',
         end: '2026-11-19T18:00',
         price: '84.50',
+        currency: 'EUR',
+        location: 'Rome Fiumicino Airport (FCO)',
+      },
+    ],
+  },
+  {
+    id: 'airport-transfer-email',
+    group: 'unseen',
+    about: 'Airport shuttle with pick-up and drop-off: transport, not a car rental',
+    input: {
+      kind: 'EMAIL',
+      fileName: 'transfer.eml',
+      file: () =>
+        textEmail({
+          from: 'Shuttle Example <bookings@shuttle-example.test>',
+          subject: 'Your airport transfer is booked',
+          lines: [
+            'Booking reference: TR-30918',
+            'Shared shuttle transfer, 2 passengers',
+            'Pick-up: Hotel Example, Lisbon, Fri 20 Nov 2026 06:15',
+            'Drop-off: Lisbon Airport (LIS)',
+            'Total: €32.00',
+          ],
+        }),
+    },
+    expect: [
+      {
+        type: 'TRANSPORT',
+        code: 'TR-30918',
+        start: '2026-11-20T06:15',
+        price: '32.00',
         currency: 'EUR',
       },
     ],

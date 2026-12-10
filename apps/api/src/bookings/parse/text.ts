@@ -38,9 +38,11 @@ const TYPE_HINTS: [BookingTypeName, RegExp][] = [
     'DINING',
     /\b(restaurant|table for|reservation for \d+ (people|guests)|party of \d+)\b|מסעדה|שולחן ל/i,
   ],
+  ['TRANSPORT', /\b(train|rail|coach|bus|ferry|platform|transfer|shuttle)\b|רכבת|מעבורת|הסעה/i],
   [
-    'TRANSPORT',
-    /\b(train|rail|coach|bus|ferry|car rental|pick-?up|drop-?off|platform)\b|רכבת|השכרת רכב|מעבורת/i,
+    // Car words only: "pick-up" and "drop-off" are on shuttle and transfer bookings too.
+    'CAR_RENTAL',
+    /\b(car rental|rental car|car hire|hire car|rent-?a-?car|vehicle|fuel policy|mileage|car(?=[ \t]*:))\b|השכרת רכב|איסוף הרכב|החזרת הרכב/i,
   ],
   [
     'TOUR',
@@ -626,6 +628,24 @@ export function findEndLabelled(text: string, fallbackDate?: string): string | n
   return null;
 }
 
+/**
+ * Where a rental car is collected: "Pick-up: Rome Fiumicino Airport (FCO), Tue 17 Nov 2026 12:00"
+ * → "Rome Fiumicino Airport (FCO)". Null when the label holds only a date or time.
+ */
+export function pickUpPlace(text: string): string | null {
+  const m =
+    /(?:^|\n)[ \t]*(?:pick-?up|collection)(?:[ \t]+(?:location|desk|point|station))?[ \t]*:[ \t]*([^\n]+)/i.exec(
+      text,
+    );
+  if (!m) return null;
+  const place = m[1]!
+    .split(/,\s*(?=(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\b|\d)|\s+(?:on|at)\s+(?=\d)/i)[0]!
+    .trim();
+  if (!place || /^\d/.test(place) || findDates(place).length || findTimes(place).length)
+    return null;
+  return place.length <= 80 ? place : null;
+}
+
 /** The time labelled as the start of the show, not the doors: "Doors 19:30 · Show 20:30". */
 export function findShowTime(text: string): string | null {
   const m =
@@ -782,6 +802,11 @@ export function draftFromText(
       if (address === street.address) location = street.above;
     }
     if (type === 'TRANSPORT') title ??= routeFromLines(text);
+    if (type === 'CAR_RENTAL') {
+      location ??= pickUpPlace(text);
+      // Same title as the structured path: "Car rental · <company>".
+      title ??= provider ? `Car rental · ${provider}` : 'Car rental';
+    }
   }
   const subject =
     opts.subject && !isNoiseSubject(cleanSubject(opts.subject) ?? '') ? opts.subject : undefined;

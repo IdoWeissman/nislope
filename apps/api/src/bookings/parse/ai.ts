@@ -51,6 +51,7 @@ const TYPES = [
   'ATTRACTION',
   'TOUR',
   'TRANSPORT',
+  'CAR_RENTAL',
   'DINING',
   'OTHER',
 ] as const;
@@ -62,6 +63,7 @@ Rules:
 - title: short and human, never the email subject. Flights/trains: city names, "Tel Aviv ⇄ Rome" for a round trip, "Tel Aviv → Rome" one way (connections don't count as destinations). Stays: the property name. Events, tours, attractions, restaurants: the name of the show, place or venue.
 - Times are local wall-clock times at that place, formatted "YYYY-MM-DDTHH:mm" (or "YYYY-MM-DD" when there is no time). Never convert to UTC. departTz/arriveTz/timeZone: IANA zone (e.g. "Europe/Rome") when you can tell the city, else null.
 - Stays: startLocal = check-in, endLocal = check-out.
+- Car rentals: type CAR_RENTAL (never TRANSPORT), title "Car rental · <rental company>", startLocal = pick-up, endLocal = drop-off, location = the pick-up place, no segments. Airport transfers, taxis and shuttles are TRANSPORT.
 - price: the total actually paid for the whole booking including taxes and fees, as a decimal string with a dot ("324.97"); currency: ISO 4217 code. Not a per-person fare or a single tax line. Vouchers and package bookings often state no price: then leave it empty. Never use optional fees, deposits, parking, pet or resort fees as the price.
 - travellers: number of people on the booking ("Dana Levi +1 guest" is 2). 0 when not stated.
 - Stays: when check-in/check-out times appear only in the policy text ("Check-in from 4:00 PM", "Check-out by 11:00 AM"), use them.

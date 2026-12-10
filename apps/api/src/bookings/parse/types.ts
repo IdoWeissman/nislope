@@ -1,5 +1,13 @@
 export type BookingTypeName =
-  'FLIGHT' | 'STAY' | 'EVENT' | 'ATTRACTION' | 'TOUR' | 'TRANSPORT' | 'DINING' | 'OTHER';
+  | 'FLIGHT'
+  | 'STAY'
+  | 'EVENT'
+  | 'ATTRACTION'
+  | 'TOUR'
+  | 'TRANSPORT'
+  | 'CAR_RENTAL'
+  | 'DINING'
+  | 'OTHER';
 
 export interface SegmentDraft {
   carrier?: string | null;
