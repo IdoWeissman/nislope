@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { draftsFromJsonLd } from '../src/bookings/parse/schemaOrg.js';
-import { draftFromText, guessType, pickUpPlace } from '../src/bookings/parse/text.js';
+import {
+  draftFromText,
+  findPickUpLabelled,
+  findTravellers,
+  guessType,
+  pickUpPlace,
+} from '../src/bookings/parse/text.js';
 
 const ld = (data: object) =>
   `<html><head><script type="application/ld+json">${JSON.stringify(data)}</script></head></html>`;
@@ -82,5 +88,34 @@ describe('car rentals in the importer', () => {
       endLocal: '2026-11-19T18:00',
       location: 'Rome Fiumicino Airport (FCO)',
     });
+  });
+
+  it('reads a voucher laid out as a table, with labels but no colons', () => {
+    const text = [
+      'Confirmation number LDX-48213',
+      'Booked on 1 December 2026',
+      'Passengers 4',
+      'Pick-up and drop-off',
+      'Pick-up Lisbon Airport (LIS), Terminal 1, Friday, 11 December 2026 at 09:30',
+      'Pick-up address Alameda das Comunidades Portuguesas, 1700-111 Lisbon',
+      'Drop-off Lisbon Airport (LIS), Terminal 1, Sunday, 13 December 2026 at 14:30',
+      'Car rental · Total price EUR 158.40',
+    ].join('\n');
+    // The pick-up line sets the start, not the booking date above it.
+    expect(findPickUpLabelled(text)).toBe('2026-12-11T09:30');
+    expect(pickUpPlace(text)).toBe('Lisbon Airport (LIS), Terminal 1');
+    expect(findTravellers(text)).toBe(4);
+    expect(draftFromText(text)).toMatchObject({
+      type: 'CAR_RENTAL',
+      startLocal: '2026-12-11T09:30',
+      endLocal: '2026-12-13T14:30',
+      location: 'Lisbon Airport (LIS), Terminal 1',
+      address: 'Alameda das Comunidades Portuguesas, 1700-111 Lisbon',
+      travellers: 4,
+    });
+  });
+
+  it('takes no place from a heading or a sentence without a time', () => {
+    expect(pickUpPlace('Pick-up and drop-off\nPick-up is at the desk')).toBeNull();
   });
 });
