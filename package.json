@@ -19,6 +19,7 @@
     "test": "pnpm -r test",
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
     "qa:smoke": "node scripts/qa-smoke.mjs",
+    "pr:screenshots": "node scripts/pr-screenshots.mjs",
     "codegen": "pnpm -r codegen",
     "generate": "pnpm --filter @nislope/api exec prisma generate && pnpm -r codegen",
     "db:up": "docker compose up -d",

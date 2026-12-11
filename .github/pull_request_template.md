@@ -4,9 +4,17 @@
 
 ## Screenshots (UI changes)
 
-| Desktop | Mobile (390px) |
-| ------- | -------------- |
-|         |                |
+<!-- Required for new or changed screens and features: web at desktop and 390px, and the phone app.
+     `pnpm pr:screenshots <folder> --pr <number>` fills this in (see docs/design-rules.md §3).
+     Write "App: no change" (or "Web: no change") when a platform isn't touched. -->
+
+<!-- pr-screenshots:start -->
+
+| Screen | Web · desktop | Web · 390px | App |
+| ------ | ------------- | ----------- | --- |
+|        |               |             |     |
+
+<!-- pr-screenshots:end -->
 
 ## Checklist
 
@@ -15,4 +23,5 @@
 - [ ] Works at 390px width with no horizontal page scroll
 - [ ] Money formatted and signed correctly; tabular numerals
 - [ ] Keyboard accessible
+- [ ] Screenshots above (web desktop + 390px, and app) for new or changed screens
 - [ ] `pnpm lint && pnpm typecheck && pnpm test` pass

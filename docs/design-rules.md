@@ -355,7 +355,11 @@ The visual world is **Platform**: the trip runs like a well-run station. Enamel 
 
 - New screen? Add it to the canvas first, then add a section here before building it.
 - Any new color, size or radius must be added to the token table **before** it is used.
-- PRs touching UI include a screenshot (desktop + mobile) and confirm the checklist below.
+- **PRs that add or change a screen or feature show it in screenshots** in the PR description, for **both web and the phone app** whenever the change reaches both: web at desktop (1440×900) and at 390px, and the app on an Android emulator or phone. Show the new or changed screen in its main state, plus any new dialog, empty or error state worth seeing. If a platform isn't touched, say so in the Screenshots section instead (for example "App: no change").
+  - Name the files `<screen>.web-desktop.png`, `<screen>.web-mobile.png` and `<screen>.app.png` in one folder (for example `qa-output/pr/`), then run `pnpm pr:screenshots qa-output/pr --pr <number>`: it pushes them to the `pr-screenshots` branch and puts the table into the PR description (without `--pr` it prints the table to paste). By hand, dragging the images into the description works too.
+  - Web: a Playwright script using `scripts/qa-lib.mjs` (`launch()`, `signIn()`). App: `adb exec-out screencap -p > qa-output/pr/<screen>.app.png` with the screen open on the emulator, or Maestro's `takeScreenshot`.
+  - Demo or invented data only: no real names, emails, booking codes or links in a screenshot.
+- Confirm the checklist below.
 
 ### PR checklist
 
@@ -365,3 +369,4 @@ The visual world is **Platform**: the trip runs like a well-run station. Enamel 
 - [ ] Works at 390px width with no horizontal page scroll
 - [ ] Money formatted and signed correctly; tabular numerals
 - [ ] Keyboard-accessible (including drag-and-drop alternatives)
+- [ ] Screenshots of the new or changed screens in the PR description: web (desktop + 390px) and app
