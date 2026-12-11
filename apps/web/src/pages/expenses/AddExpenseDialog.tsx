@@ -1,4 +1,4 @@
-import { useMutation } from '@apollo/client/react';
+import { useMutation, useQuery } from '@apollo/client/react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
@@ -7,11 +7,18 @@ import { Dialog } from '../../components/Dialog';
 import { SelectField, TextField } from '../../components/Fields';
 import { Segmented } from '../../components/Segmented';
 import type { SplitMethod } from '../../gql/graphql';
+import { currencyOptions } from '../../lib/currencies';
 import { messageFromError } from '../../lib/errors';
-import { currencySymbol, formatMoney, todayIn } from '../../lib/format';
-import { centsToDecimal, equalShares, parseCents } from '../../lib/money';
+import { currencySymbol, formatDay, formatMoney, todayIn } from '../../lib/format';
+import {
+  centsToDecimal,
+  convertCents,
+  equalShares,
+  isValidRate,
+  parseCents,
+} from '../../lib/money';
 import { useTrip } from '../../lib/trip';
-import { AddExpenseDocument } from './queries';
+import { AddExpenseDocument, ExchangeRateDocument } from './queries';
 
 const CATEGORIES = ['Food', 'Stay', 'Transport', 'Activities', 'Other'];
 const METHODS: { value: SplitMethod; label: string }[] = [
@@ -38,12 +45,25 @@ export function AddExpenseDialog({
   const [included, setIncluded] = useState<Set<string>>(() => new Set(members.map((m) => m.id)));
   const [values, setValues] = useState<Record<string, string>>({});
   const [date, setDate] = useState(() => todayIn(trip.timeZone));
+  /** Paid in: the trip's currency unless someone picks another. */
+  const [currency, setCurrency] = useState(trip.currency);
+  /** A rate typed over the looked-up one (null = use the day's reference rate). */
+  const [typedRate, setTypedRate] = useState<string | null>(null);
+  const foreign = currency !== trip.currency;
+  const rateQuery = useQuery(ExchangeRateDocument, {
+    variables: { tripId: trip.id, currency, date: date || todayIn(trip.timeZone) },
+    skip: !foreign,
+  });
+  const found = foreign ? rateQuery.data?.exchangeRate : null;
+  const rate = typedRate ?? found?.rate ?? '';
+  const rateOk = !foreign || isValidRate(rate);
   /** The split stays a one-line summary until someone wants to change it (most expenses are "everyone, equally"). */
   const [splitOpen, setSplitOpen] = useState(false);
   const [add, { loading, error }] = useMutation(AddExpenseDocument);
 
   const totalCents = parseCents(amount) ?? 0;
-  const fmt = (cents: number) => formatMoney(cents / 100, trip.currency);
+  const fmt = (cents: number) => formatMoney(cents / 100, currency);
+  const tripCents = foreign ? convertCents(totalCents, rate) : totalCents;
 
   const preview = useMemo(() => {
     if (method === 'EQUAL') {
@@ -105,6 +125,9 @@ export function AddExpenseDialog({
             splits,
             // Noon UTC keeps the calendar day the same in every viewer's time zone.
             spentAt: `${date || todayIn(trip.timeZone)}T12:00:00.000Z`,
+            currency,
+            // The rate shown is the rate saved, even if the reference rate moves meanwhile.
+            ...(foreign ? { exchangeRate: rate.trim() } : {}),
           },
         },
       });
@@ -118,10 +141,10 @@ export function AddExpenseDialog({
     <Dialog open onClose={onClose} title="New expense" wide>
       <form onSubmit={submit} className="flex flex-col gap-5">
         <label className="flex flex-col items-center gap-1 py-2">
-          <span className="text-[13px] font-semibold text-ink-muted">Amount ({trip.currency})</span>
+          <span className="text-[13px] font-semibold text-ink-muted">Amount ({currency})</span>
           <span className="flex max-w-full items-baseline justify-center gap-1">
             <span aria-hidden="true" className="text-[28px] font-bold text-ink-muted">
-              {currencySymbol(trip.currency)}
+              {currencySymbol(currency)}
             </span>
             <input
               inputMode="decimal"
@@ -134,6 +157,49 @@ export function AddExpenseDialog({
             />
           </span>
         </label>
+        <SelectField
+          label="Paid in"
+          value={currency}
+          onValueChange={(c) => {
+            setCurrency(c);
+            setTypedRate(null);
+          }}
+          options={currencyOptions(trip.currency)}
+        />
+        {foreign && (
+          <div className="flex flex-col gap-2 rounded-card bg-surface-muted px-3.5 py-3">
+            <label className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="text-sm font-semibold">Exchange rate</span>
+              <span className="ml-auto flex items-center gap-1.5 text-sm figures">
+                1 {currency} =
+                <input
+                  inputMode="decimal"
+                  placeholder={rateQuery.loading ? '…' : '0.00'}
+                  value={rate}
+                  onChange={(e) => setTypedRate(e.target.value.replace(',', '.'))}
+                  aria-invalid={rate !== '' && !isValidRate(rate)}
+                  aria-describedby="expense-rate-hint"
+                  className="h-11 w-28 rounded-control border border-border-input bg-surface px-2 text-right text-sm figures"
+                />
+                {trip.currency}
+              </span>
+            </label>
+            <p id="expense-rate-hint" className="text-[13px] text-ink-secondary">
+              {rateQuery.loading && typedRate === null
+                ? 'Looking up the rate…'
+                : typedRate === null && found
+                  ? `Reference rate for ${formatDay(found.date)}. Change it to match your card statement.`
+                  : typedRate === null
+                    ? `There's no published rate for ${currency}. Enter the rate from your receipt or card statement.`
+                    : 'Your rate is saved with the expense.'}
+              {totalCents > 0 && tripCents !== null && (
+                <span className="block font-semibold text-ink figures">
+                  Counts as {formatMoney(tripCents / 100, trip.currency)} in the trip’s totals.
+                </span>
+              )}
+            </p>
+          </div>
+        )}
         <TextField
           label="Description"
           required
@@ -267,7 +333,7 @@ export function AddExpenseDialog({
           <Button
             type="submit"
             className="h-13 text-base"
-            disabled={loading || !preview.valid || !description.trim()}
+            disabled={loading || !preview.valid || !rateOk || !description.trim()}
           >
             {loading ? 'Saving…' : 'Save expense'}
           </Button>

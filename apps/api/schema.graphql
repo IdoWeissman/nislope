@@ -462,7 +462,7 @@ type ProposalCounts {
 
 type ExpenseSplit {
   user: User!
-  "Decimal string."
+  "Decimal string, in the expense's currency."
   amount: String!
 }
 
@@ -470,20 +470,26 @@ type Expense {
   id: ID!
   description: String!
   category: String!
-  "Decimal string, e.g. \"184.00\"."
+  "Decimal string in `currency`, e.g. \"184.00\"."
   amount: String!
+  "ISO 4217 code the expense was paid in (may differ from the trip's)."
+  currency: String!
+  "Trip-currency units per unit of `currency`, as a decimal string (\"1\" when they're the same)."
+  exchangeRate: String!
+  "`amount` in the trip's currency (decimal string). Totals, balances and settle-up use it."
+  tripAmount: String!
   splitMethod: SplitMethod!
   spentAt: DateTime!
   paidBy: User!
   splits: [ExpenseSplit!]!
-  "The viewer's share of this expense (\"0.00\" if not included)."
+  "The viewer's share of this expense in its currency (\"0.00\" if not included)."
   viewerShare: String!
   "True for 'Mark paid' settlement entries."
   isSettlement: Boolean!
 }
 
 type ExpenseSummary {
-  "Sum of all expenses excluding settlements."
+  "Sum of all expenses excluding settlements, in the trip's currency."
   total: String!
   viewerPaid: String!
   viewerBalance: String!
@@ -824,8 +830,15 @@ input AddExpenseInput {
   tripId: ID!
   description: String!
   category: String
-  "Decimal string, e.g. \"184.00\"."
+  "Decimal string, e.g. \"184.00\", in `currency`."
   amount: String!
+  "ISO 4217 code; defaults to the trip's currency."
+  currency: String
+  """
+  Trip-currency units per unit of `currency` (decimal string, up to 8 decimals). Leave it out to
+  use the day's reference rate (see `Query.exchangeRate`); required for currencies it doesn't cover.
+  """
+  exchangeRate: String
   paidById: ID!
   splitMethod: SplitMethod!
   "Participants. For EQUAL, the amount is divided between them."
@@ -867,6 +880,18 @@ type Query {
   maps: MapsConfig!
   "A place used by this trip (an activity or a stay), with live details. Trip members only."
   place(tripId: ID!, id: ID!): Place
+  """
+  The reference rate from one currency into a trip's currency on a day (European Central Bank,
+  about 30 currencies). Null when there's no published rate for that currency. Trip members only.
+  """
+  exchangeRate(tripId: ID!, currency: String!, date: Date): ExchangeRate
+}
+
+type ExchangeRate {
+  "Trip-currency units per unit of the currency asked for (decimal string)."
+  rate: String!
+  "The day the rate was published (the last working day on or before the day asked for)."
+  date: Date!
 }
 
 type Mutation {

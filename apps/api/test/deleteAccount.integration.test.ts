@@ -94,6 +94,8 @@ describe.runIf(run)('deleteAccount', () => {
           tripId: sharedId,
           description: 'Dinner',
           amount: '20.00',
+          currency: 'EUR',
+          tripAmount: '20.00',
           paidById: leaverId,
           splitMethod: 'EQUAL',
           splits: {
@@ -136,6 +138,8 @@ describe.runIf(run)('deleteAccount', () => {
         description: 'Friend paid Leaver',
         category: 'Settlement',
         amount: '10.00',
+        currency: 'EUR',
+        tripAmount: '10.00',
         paidById: friendId,
         splitMethod: 'EXACT',
         splits: { create: [{ userId: leaverId, amount: '10.00' }] },

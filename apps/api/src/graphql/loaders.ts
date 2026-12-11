@@ -9,6 +9,7 @@ import type {
   User,
 } from '../generated/prisma/client.js';
 import { composeItinerary, type Itinerary } from '../itinerary/index.js';
+import { convertShares } from '../lib/fx.js';
 import { computeBalances, decimalToCents, settleUp, type Transfer } from '../lib/money.js';
 import type { BookingModel, ExpenseModel } from './models.js';
 
@@ -121,12 +122,22 @@ export function createLoaders(db: Db, viewerId: string | null) {
             }),
             db.tripMember.findMany({ where: { tripId }, select: { userId: true } }),
           ]);
-          const ledgerRows = expenses.map((e) => ({
-            paidById: e.paidById,
-            amountCents: decimalToCents(e.amount),
-            shares: e.splits.map((s) => ({ userId: s.userId, cents: decimalToCents(s.amount) })),
-            isSettlement: e.category === SETTLEMENT_CATEGORY,
-          }));
+          // Everything is added up in the trip's currency: each expense's converted amount, shared
+          // out in proportion to its splits (which are in the expense's own currency).
+          const ledgerRows = expenses.map((e) => {
+            const amountCents = decimalToCents(e.tripAmount);
+            const shares = e.splits.map((s) => ({
+              userId: s.userId,
+              cents: decimalToCents(s.amount),
+            }));
+            const sharesTotal = shares.reduce((a, s) => a + s.cents, 0);
+            return {
+              paidById: e.paidById,
+              amountCents,
+              shares: sharesTotal === amountCents ? shares : convertShares(shares, amountCents),
+              isSettlement: e.category === SETTLEMENT_CATEGORY,
+            };
+          });
           const balances = computeBalances(
             ledgerRows,
             members.map((m) => m.userId),

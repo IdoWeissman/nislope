@@ -38,14 +38,19 @@ export function ExpensesPage() {
   const [record, { loading: recording }] = useMutation(AddExpenseDocument);
   const [remove, { loading: removing }] = useMutation(DeleteExpenseDocument);
 
-  const money = (decimal: string, signed = false) =>
-    formatMoney(toNumber(decimal), trip.currency, signed);
+  const money = (decimal: string, signed = false, currency = trip.currency) =>
+    formatMoney(toNumber(decimal), currency, signed);
+  /** An expense's own amount; one paid in another currency also shows what it counts as. */
+  const converted = (e: ExpenseRow) =>
+    e.currency !== trip.currency && (
+      <span className="block text-xs font-normal text-ink-muted">≈ {money(e.tripAmount)}</span>
+    );
   const name = (u: { id: string; name: string }) => (u.id === viewerId ? 'You' : u.name);
 
   const header = (
     <PageHeader
       title="Expenses"
-      subtitle={`All amounts in ${trip.currency} · split equally unless noted`}
+      subtitle={`Totals in ${trip.currency} · split equally unless noted`}
       actions={
         canEdit && (
           <Button onClick={() => setAdding(true)}>
@@ -157,7 +162,10 @@ export function ExpensesPage() {
                         {name(e.paidBy)} paid · {DATE.format(new Date(e.spentAt))}
                       </span>
                     </span>
-                    <span className="text-sm font-bold figures">{money(e.amount)}</span>
+                    <span className="text-right text-sm font-bold figures">
+                      {money(e.amount, false, e.currency)}
+                      {converted(e)}
+                    </span>
                     {canDelete(e) && (
                       <button
                         type="button"
@@ -218,10 +226,11 @@ export function ExpensesPage() {
                           </span>
                         </td>
                         <td className="px-3 py-3.5 text-right font-semibold figures">
-                          {money(e.amount)}
+                          {money(e.amount, false, e.currency)}
+                          {converted(e)}
                         </td>
                         <td className="px-3 py-3.5 text-right text-ink-secondary figures">
-                          {toNumber(e.viewerShare) ? money(e.viewerShare) : '—'}
+                          {toNumber(e.viewerShare) ? money(e.viewerShare, false, e.currency) : '—'}
                         </td>
                         <td className="px-3 py-1.5">
                           {canDelete(e) && (
@@ -348,7 +357,7 @@ export function ExpensesPage() {
       {deleting && (
         <ConfirmDialog
           title="Delete expense?"
-          body={`“${deleting.description}” (${money(deleting.amount)}) will be removed and balances recalculated.`}
+          body={`“${deleting.description}” (${money(deleting.amount, false, deleting.currency)}) will be removed and balances recalculated.`}
           confirmLabel="Delete"
           busy={removing}
           onClose={() => setDeleting(null)}

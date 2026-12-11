@@ -50,4 +50,13 @@ export {
 export { spread } from '../../../web/src/pages/itinerary/mapPins';
 
 /** Cents math for live expense previews, the same as the web's (the server re-validates). */
-export { centsToDecimal, equalShares, parseCents } from '../../../web/src/lib/money';
+export {
+  centsToDecimal,
+  convertCents,
+  equalShares,
+  isValidRate,
+  parseCents,
+} from '../../../web/src/lib/money';
+
+/** Every currency an expense can be paid in, the trip's common ones first. */
+export { currencyOptions } from '../../../web/src/lib/currencies';

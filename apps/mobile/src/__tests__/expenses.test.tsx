@@ -37,6 +37,8 @@ const dinner: Expenses['expenses'][number] = {
   description: 'Dinner at Taberna',
   category: 'FOOD',
   amount: '84.50',
+  currency: 'EUR',
+  tripAmount: '84.50',
   spentAt: '2030-05-02T20:00:00.000Z',
   viewerShare: '84.50',
   isSettlement: false,
@@ -74,6 +76,32 @@ describe('Expenses', () => {
     });
     expect(await screen.findByText('Dinner at Taberna')).toBeTruthy();
     expect(screen.getByText('1 total')).toBeTruthy();
+  });
+
+  test('loaded: an expense in another currency shows its own amount and what it counts as', async () => {
+    await renderScreen(<ExpensesScreen />, {
+      inTrip: true,
+      mocks: [
+        expenses({
+          expenses: [
+            {
+              ...dinner,
+              id: 'expense-2',
+              description: 'Boat in Sintra',
+              amount: '100.00',
+              currency: 'USD',
+              tripAmount: '92.00',
+              viewerShare: '50.00',
+            },
+          ],
+        }),
+      ],
+    });
+    expect(await screen.findByText('Boat in Sintra')).toBeTruthy();
+    expect(screen.getByText('$100.00')).toBeTruthy();
+    expect(screen.getByText('≈ €92.00')).toBeTruthy();
+    expect(screen.getByText(/your share \$50\.00/)).toBeTruthy();
+    expect(screen.getByText(/Totals in EUR/)).toBeTruthy();
   });
 
   test('error: says what failed and offers to try again', async () => {

@@ -1,4 +1,4 @@
-import { useApolloClient, useMutation } from '@apollo/client/react';
+import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
@@ -21,9 +21,15 @@ import { useToast } from '../../../../../src/components/Toast';
 import { graphql } from '../../../../../src/gql';
 import { messageFromError } from '../../../../../src/lib/errors';
 import { splitPreview, splitsFor, type SplitMethod } from '../../../../../src/lib/expenses';
-import { currencySymbol, todayIn } from '../../../../../src/lib/format';
+import { currencySymbol, formatDay, formatMoney, todayIn } from '../../../../../src/lib/format';
 import { dateOptions } from '../../../../../src/lib/pickers';
-import { centsToDecimal, parseCents } from '../../../../../src/lib/shared';
+import {
+  centsToDecimal,
+  convertCents,
+  currencyOptions,
+  isValidRate,
+  parseCents,
+} from '../../../../../src/lib/shared';
 import { useTrip } from '../../../../../src/lib/trip';
 import { colors, font, radius, space, text, TOUCH } from '../../../../../src/theme/tokens';
 
@@ -31,6 +37,16 @@ const NewExpenseDocument = graphql(`
   mutation NewExpense($input: AddExpenseInput!) {
     addExpense(input: $input) {
       id
+    }
+  }
+`);
+
+/** The day's reference rate into the trip's currency (null when none is published). */
+export const ExpenseRateDocument = graphql(`
+  query ExpenseRate($tripId: ID!, $currency: String!, $date: Date) {
+    exchangeRate(tripId: $tripId, currency: $currency, date: $date) {
+      rate
+      date
     }
   }
 `);
@@ -62,6 +78,10 @@ export default function AddExpenseScreen() {
   const [paidById, setPaidById] = useState(viewerId);
   const [category, setCategory] = useState('Food');
   const [date, setDate] = useState(() => todayIn(trip.timeZone));
+  /** Paid in: the trip's currency unless someone picks another. */
+  const [currency, setCurrency] = useState(trip.currency);
+  /** A rate typed over the looked-up one (null = use the day's reference rate). */
+  const [typedRate, setTypedRate] = useState<string | null>(null);
   const [method, setMethod] = useState<SplitMethod>('EQUAL');
   const [included, setIncluded] = useState<Set<string>>(() => new Set(memberIds));
   const [values, setValues] = useState<Record<string, string>>({});
@@ -69,7 +89,18 @@ export default function AddExpenseScreen() {
   const [tried, setTried] = useState(false);
   const [add, { loading }] = useMutation(NewExpenseDocument);
 
+  const foreign = currency !== trip.currency;
+  const rateQuery = useQuery(ExpenseRateDocument, {
+    variables: { tripId: trip.id, currency, date },
+    skip: !foreign,
+  });
+  const found = foreign ? rateQuery.data?.exchangeRate : null;
+  const rate = typedRate ?? found?.rate ?? '';
+  const rateOk = !foreign || isValidRate(rate);
+  const currencies = useMemo(() => currencyOptions(trip.currency), [trip.currency]);
+
   const totalCents = parseCents(amount) ?? 0;
+  const tripCents = foreign ? convertCents(totalCents, rate) : totalCents;
   const amountInvalid = amount !== '' && parseCents(amount) === null;
   const preview = useMemo(
     () =>
@@ -79,11 +110,11 @@ export default function AddExpenseScreen() {
         included,
         values,
         totalCents,
-        currency: trip.currency,
+        currency,
       }),
     // memberIds follows trip.members
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [method, included, values, totalCents, trip.currency, trip.members],
+    [method, included, values, totalCents, currency, trip.members],
   );
   const nameOf = (m: { id: string; name: string }) => (m.id === viewerId ? 'You' : m.name);
   const back = () =>
@@ -91,7 +122,7 @@ export default function AddExpenseScreen() {
 
   async function save() {
     setTried(true);
-    if (!preview.valid || !description.trim()) return;
+    if (!preview.valid || !rateOk || !description.trim()) return;
     try {
       await add({
         variables: {
@@ -105,6 +136,9 @@ export default function AddExpenseScreen() {
             splits: splitsFor(method, memberIds, included, values),
             // Noon UTC keeps the calendar day the same in every viewer's time zone (as the web).
             spentAt: `${date}T12:00:00.000Z`,
+            currency,
+            // The rate shown is the rate saved, even if the reference rate moves meanwhile.
+            ...(foreign ? { exchangeRate: rate.trim() } : {}),
           },
         },
       });
@@ -137,15 +171,15 @@ export default function AddExpenseScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.amountWrap}>
           <Text variant="meta" color={colors.inkMuted} style={styles.semibold} nativeID="amount">
-            Amount ({trip.currency})
+            Amount ({currency})
           </Text>
           <View style={styles.amountRow}>
             <Text color={colors.inkMuted} style={styles.symbol}>
-              {currencySymbol(trip.currency)}
+              {currencySymbol(currency)}
             </Text>
             <TextInput
               testID="expense-amount"
-              accessibilityLabel={`Amount in ${trip.currency}`}
+              accessibilityLabel={`Amount in ${currency}`}
               aria-labelledby="amount"
               aria-invalid={amountInvalid}
               value={amount}
@@ -169,6 +203,61 @@ export default function AddExpenseScreen() {
             </Text>
           )}
         </View>
+
+        <PickerField
+          label="Paid in"
+          value={currency}
+          options={currencies}
+          onChange={(c) => {
+            setCurrency(c);
+            setTypedRate(null);
+          }}
+        />
+        {foreign && (
+          <View style={styles.rate}>
+            <View style={styles.rateRow}>
+              <Text variant="ui" style={[styles.semibold, { flexShrink: 1 }]} nativeID="rate">
+                Exchange rate
+              </Text>
+              <View style={styles.rateField}>
+                <Text numberOfLines={1}>1 {currency} =</Text>
+                <TextInput
+                  testID="expense-rate"
+                  accessibilityLabel={`Exchange rate, ${trip.currency} for 1 ${currency}`}
+                  aria-labelledby="rate"
+                  aria-invalid={rate !== '' && !isValidRate(rate)}
+                  value={rate}
+                  onChangeText={(v) => setTypedRate(v.replace(',', '.'))}
+                  keyboardType="decimal-pad"
+                  placeholder={rateQuery.loading ? '…' : '0.00'}
+                  placeholderTextColor={colors.inkMuted}
+                  selectionColor={colors.accent}
+                  style={[styles.value, { backgroundColor: colors.surface }]}
+                />
+                <Text numberOfLines={1}>{trip.currency}</Text>
+              </View>
+            </View>
+            <Text variant="meta" color={colors.inkSecondary} accessibilityLiveRegion="polite">
+              {rateQuery.loading && typedRate === null
+                ? 'Looking up the rate…'
+                : typedRate === null && found
+                  ? `Reference rate for ${formatDay(found.date)}. Change it to match your card statement.`
+                  : typedRate === null
+                    ? `There's no published rate for ${currency}. Enter the rate from your receipt or card statement.`
+                    : 'Your rate is saved with the expense.'}
+            </Text>
+            {totalCents > 0 && tripCents !== null && (
+              <Text variant="meta" style={styles.semibold}>
+                Counts as {formatMoney(tripCents / 100, trip.currency)} in the trip’s totals.
+              </Text>
+            )}
+            {tried && !rateOk && (
+              <Text variant="meta" color={colors.negativeInk}>
+                Enter a rate like 0.92.
+              </Text>
+            )}
+          </View>
+        )}
 
         <TextField
           testID="expense-description"
@@ -304,7 +393,7 @@ export default function AddExpenseScreen() {
         <Button
           label={loading ? 'Saving…' : 'Save expense'}
           busy={loading}
-          disabled={tried && (!preview.valid || !description.trim())}
+          disabled={tried && (!preview.valid || !rateOk || !description.trim())}
           onPress={() => void save()}
         />
       </View>
@@ -337,6 +426,21 @@ const styles = StyleSheet.create({
     padding: 0,
   },
   pair: { flexDirection: 'row', gap: space.s + 4 },
+  rate: {
+    gap: space.xs,
+    padding: space.m - 2,
+    borderRadius: radius.card,
+    backgroundColor: colors.surfaceMuted,
+  },
+  // Wraps under the label when large text doesn't leave room beside it (rules §1.6).
+  rateRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.s,
+  },
+  rateField: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
   half: { flex: 1, minWidth: 0 },
   summary: {
     minHeight: 56,
