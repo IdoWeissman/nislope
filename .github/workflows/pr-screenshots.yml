@@ -133,6 +133,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
+          # Plain Node: no pnpm here, so no pnpm cache (setup-node turns it on from packageManager).
+          package-manager-cache: false
       - name: Check the description shows the UI change
         env:
           GH_TOKEN: ${{ github.token }}
