@@ -198,12 +198,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          if ! ls maestro-output/pr/*.png > /dev/null 2>&1; then
+          # Maestro saves takeScreenshot images in its report: report/<time>/<flow>/takeScreenshot/.
+          shots=$(find maestro-output/pr -path '*/takeScreenshot/*.png' 2>/dev/null || true)
+          if [ -z "$shots" ]; then
             echo "No app screens for this change."; exit 0
           fi
           mkdir -p qa-output/pr
           # Emulator screenshots are ~1080px wide; 540px is plenty and keeps the branch small.
-          for f in maestro-output/pr/*.png; do
+          for f in $shots; do
             out="qa-output/pr/$(basename "$f" .png).app.png"
             if command -v convert > /dev/null; then convert "$f" -resize 540x "$out"; else cp "$f" "$out"; fi
           done
