@@ -1,0 +1,167 @@
+/**
+ * Shared rules for PR screenshots (docs/design-rules.md §3): which changed files are UI, which web
+ * screens a change shows, and whether a PR description has the screenshots it needs. Used by
+ * scripts/pr-screenshots-web.mjs and scripts/check-pr-screenshots.mjs; tested in
+ * pr-screenshots-lib.test.mjs (`pnpm test:scripts`).
+ */
+
+/** The main signed-in screens, shown when a change touches shared web UI (components, styles). */
+export const MAIN_SCREENS = [
+  '/',
+  '/trips/:trip/overview',
+  '/trips/:trip/itinerary',
+  '/trips/:trip/bookings',
+  '/trips/:trip/bookings/:booking',
+  '/trips/:trip/proposals',
+  '/trips/:trip/expenses',
+  '/trips/:trip/members',
+];
+
+/** Screens that are shown signed out (the public routes in apps/web/src/App.tsx). */
+const PUBLIC =
+  /^\/(sign-in|sign-up|forgot-password|reset-password|join|privacy|delete-account|no-such-page)(\/|\?|$)/;
+
+/**
+ * A changed page file (under apps/web/src/pages/) → the screens it shows; every matching line
+ * counts. Dialogs that open from the URL (`?add`, `?calendar`) are screens too.
+ */
+const PAGE_SCREENS = [
+  [/^(TripsPage|CreateTripDialog)\.tsx$|^trips\//, ['/']],
+  [/^(OverviewPage\.tsx|overview\/)/, ['/trips/:trip/overview']],
+  [/^(ItineraryPage\.tsx|itinerary\/)/, ['/trips/:trip/itinerary']],
+  [/^(BookingsPage\.tsx|bookings\/)/, ['/trips/:trip/bookings']],
+  [/^BookingDetailPage\.tsx$/, ['/trips/:trip/bookings/:booking']],
+  [/^ProposalsPage\.tsx$/, ['/trips/:trip/proposals']],
+  [/^(ExpensesPage\.tsx|expenses\/)/, ['/trips/:trip/expenses']],
+  [/^MembersPage\.tsx$/, ['/trips/:trip/members']],
+  [/^WelcomePage\.tsx$/, ['/welcome']],
+  [/^AiAssistantsPage\.tsx$/, ['/settings/ai']],
+  [/^SignInPage\.tsx$/, ['/sign-in', '/sign-up']],
+  [/^ForgotPasswordPage\.tsx$/, ['/forgot-password']],
+  [/^ResetPasswordPage\.tsx$/, ['/reset-password/example-token']],
+  [/^PrivacyPage\.tsx$/, ['/privacy']],
+  [/^DeleteAccountPage\.tsx$/, ['/delete-account']],
+  [/^NotFoundPage\.tsx$/, ['/no-such-page']],
+  [/^expenses\/AddExpenseDialog\.tsx$/, ['/trips/:trip/expenses?add']],
+  [/^bookings\/(AddBookingDialog|BookingForm)\.tsx$/, ['/trips/:trip/bookings?add']],
+  [/^bookings\/CalendarDialog\.tsx$/, ['/trips/:trip/bookings?calendar']],
+];
+
+const isTest = (f) => /(\.test\.|\/__tests__\/|\/test-setup\.)/.test(f);
+
+/** A file whose change can alter how the website looks. */
+export const isWebUi = (f) =>
+  /^apps\/web\/src\/.+\.(tsx|css)$/.test(f) && !isTest(f) && !f.startsWith('apps/web/src/gql/');
+
+/** A file whose change can alter how the phone app looks. */
+export const isAppUi = (f) =>
+  /^apps\/mobile\/(app|src\/components|src\/theme)\/.+\.tsx?$/.test(f) && !isTest(f);
+
+export const isPublicScreen = (route) => PUBLIC.test(route);
+
+/** HTML comments hide the template's hints; they never count. */
+const stripComments = (body) => (body ?? '').replace(/<!--[\s\S]*?-->/g, '');
+
+/** Routes named in the PR description: `Screens: /trips/:trip/expenses, /settings/ai`. */
+export function screensFromBody(body) {
+  const out = [];
+  for (const [, list] of stripComments(body).matchAll(/^[ \t>*-]*Screens?:[ \t]*(.+)$/gim)) {
+    for (const item of list.split(/[\s,]+/)) {
+      const route = item.replace(/^`|`$/g, '');
+      if (route.startsWith('/')) out.push(route);
+    }
+  }
+  return out;
+}
+
+/** The web screens to take for a change: its pages, or the main screens for a shared change. */
+export function webScreens(files, body) {
+  const screens = new Set();
+  let shared = false;
+  for (const file of files.filter(isWebUi)) {
+    const page = /^apps\/web\/src\/pages\/(.+)$/.exec(file)?.[1];
+    const matches = page ? PAGE_SCREENS.filter(([pattern]) => pattern.test(page)) : [];
+    if (matches.length === 0) shared = true;
+    for (const [, routes] of matches) routes.forEach((s) => screens.add(s));
+  }
+  if (shared && screens.size === 0) MAIN_SCREENS.forEach((s) => screens.add(s));
+  screensFromBody(body).forEach((s) => screens.add(s));
+  return [...screens];
+}
+
+/** A file-name-safe name for a screen: `/trips/:trip/expenses?add=1` → `expenses-add-1`. */
+export function screenName(route) {
+  if (route === '/') return 'trips';
+  return (
+    route
+      .replace(/^\/trips\/:trip\/?/, '')
+      .replace(/:booking/g, 'detail')
+      .replace(/[^a-z0-9]+/gi, '-')
+      .replace(/^-+|-+$/g, '')
+      .toLowerCase() || 'trip'
+  );
+}
+
+/** The "## Screenshots" section of a PR description, comments removed. */
+function screenshotSection(body) {
+  const text = stripComments(body);
+  const start = text.search(/^##\s+Screenshots.*$/m);
+  if (start < 0) return '';
+  const rest = text.slice(start).replace(/^.*\n?/, '');
+  const end = rest.search(/^##\s/m);
+  return end < 0 ? rest : rest.slice(0, end);
+}
+
+const hasImage = (cell) =>
+  /<img\s|!\[[^\]]*\]\([^)]+\)|github\.com\/user-attachments\//i.test(cell);
+const cells = (row) =>
+  row
+    .trim()
+    .replace(/^\||\|$/g, '')
+    .split('|')
+    .map((c) => c.trim());
+
+/** Which platforms have at least one screenshot in their column of a table in the section. */
+function platformsWithImages(section) {
+  const found = { web: false, app: false };
+  const lines = section.split('\n');
+  for (let i = 0; i + 1 < lines.length; i++) {
+    if (!lines[i].trim().startsWith('|') || !/^\s*\|?\s*:?-{3,}/.test(lines[i + 1])) continue;
+    const header = cells(lines[i]);
+    const columns = header.map((h) =>
+      /web/i.test(h) ? 'web' : /\bapp\b|phone/i.test(h) ? 'app' : null,
+    );
+    for (let j = i + 2; j < lines.length && lines[j].trim().startsWith('|'); j++) {
+      cells(lines[j]).forEach((cell, k) => {
+        if (columns[k] && hasImage(cell)) found[columns[k]] = true;
+      });
+    }
+  }
+  return found;
+}
+
+/**
+ * Whether a PR's description shows the screenshots its change needs: for each platform whose UI
+ * changed, an image in that platform's column, or "Web: no change" / "App: no change" (or "No UI
+ * change") in the Screenshots section. Returns the problems; [] when it's fine.
+ */
+export function checkScreenshots({ files, body }) {
+  const needs = { web: files.some(isWebUi), app: files.some(isAppUi) };
+  const section = screenshotSection(body);
+  if (/\bno (ui|visual) changes?\b/i.test(section)) return [];
+  const images = platformsWithImages(section);
+  const noChange = {
+    web: /\bweb\s*:\s*no changes?\b/i.test(section),
+    app: /\b(app|phone app|mobile)\s*:\s*no changes?\b/i.test(section),
+  };
+  const problems = [];
+  if (needs.web && !images.web && !noChange.web)
+    problems.push(
+      'The website changed but the Screenshots section has no web screenshot. The PR screenshots workflow adds them for the screens it can reach (name others in a `Screens: /route` line), or run `pnpm pr:screenshots`, or write "Web: no change" if nothing visible changed.',
+    );
+  if (needs.app && !images.app && !noChange.app)
+    problems.push(
+      'The phone app changed but the Screenshots section has no app screenshot. Take them on an emulator (`adb exec-out screencap -p > qa-output/pr/<screen>.app.png`) and run `pnpm pr:screenshots qa-output/pr --pr <number>`, or write "App: no change" if nothing visible changed.',
+    );
+  return problems;
+}

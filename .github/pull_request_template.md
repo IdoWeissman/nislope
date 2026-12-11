@@ -5,8 +5,10 @@
 ## Screenshots (UI changes)
 
 <!-- Required for new or changed screens and features: web at desktop and 390px, and the phone app.
-     `pnpm pr:screenshots <folder> --pr <number>` fills this in (see docs/design-rules.md §3).
-     Write "App: no change" (or "Web: no change") when a platform isn't touched. -->
+     Web screenshots are added here automatically; add more screens with a line like
+     Screens: /trips/:trip/expenses?add, /settings/ai
+     App screenshots: `pnpm pr:screenshots qa-output/pr --pr <number>` (see docs/design-rules.md §3).
+     Write "App: no change" (or "Web: no change") outside the markers when a platform isn't touched. -->
 
 <!-- pr-screenshots:start -->
 

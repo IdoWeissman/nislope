@@ -8,7 +8,7 @@ Read this before making any change.
 - Use only the design tokens defined in `apps/web/src/styles.css` (they mirror §1.1 of the rules). Never introduce stray hex values, font sizes or radii. If a new token is truly needed, add it to **both** the rules file and `styles.css` first.
 - New screen? Add a section for it under "2. Screen rules" in `docs/design-rules.md` in the same change.
 - Every screen ships with loading, empty and error states, works at 390px width, keeps touch targets ≥ 44px and text contrast ≥ 4.5:1.
-- A PR that adds or changes a screen or feature carries screenshots of it in its description — **web (desktop and 390px) and the phone app** — via `pnpm pr:screenshots <folder> --pr <number>` (see `docs/design-rules.md` §3).
+- A PR that adds or changes a screen or feature carries screenshots of it in its description — **web (desktop and 390px) and the phone app**. The PR screenshots workflow adds the web ones and fails the PR when a platform's screenshots are missing; add app ones with `pnpm pr:screenshots <folder> --pr <number>`, or write "App: no change" (see `docs/design-rules.md` §3).
 - The visual reference is the **Platform** world in `docs/design-rules.md` §1 and `DESIGN.md` (the older teal design canvas is retired). Match it.
 
 ## Architecture
