@@ -5,11 +5,12 @@ name: PR screenshots
 # - web: when the website changed, starts the app with the seed data, screenshots the screens the
 #   change shows at 1440×900 and 390×844 (scripts/pr-screenshots-web.mjs) and puts them into the
 #   description's Screenshots table (scripts/pr-screenshots.mjs, images on the pr-screenshots
-#   branch). App screenshots are added by people with `pnpm pr:screenshots`; both stay in the table.
+#   branch). The Mobile smoke test adds the app ones the same way (scripts/pr-screenshots-app.mjs).
 # - check: fails when the website or the phone app changed and the Screenshots section shows
 #   neither a screenshot nor "Web: no change" / "App: no change". Make "PR screenshots / check" a
-#   required check. It runs again when the description is edited (edits made by this workflow's
-#   own token don't trigger runs, so it also runs right after the web job).
+#   required check. When the app changed and its screenshots aren't in yet, it waits for the Mobile
+#   smoke test on the same commit. It runs again when the description is edited (edits made by the
+#   workflows' own token don't trigger runs, so it also runs right after the web job).
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited, ready_for_review]
@@ -123,7 +124,13 @@ jobs:
     # Runs when the web job is skipped too; reads the description as it is now.
     if: ${{ always() && !cancelled() }}
     runs-on: ubuntu-latest
+    # Waits for the Mobile smoke test when the app changed (it adds the app screenshots).
+    timeout-minutes: 50
+    concurrency:
+      group: pr-screenshots-check-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     permissions:
+      actions: read # the Mobile smoke test's progress
       contents: read
       pull-requests: read
     steps:
@@ -138,4 +145,6 @@ jobs:
       - name: Check the description shows the UI change
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/check-pr-screenshots.mjs "${{ github.event.pull_request.number }}"
+        run: >-
+          node scripts/check-pr-screenshots.mjs "${{ github.event.pull_request.number }}"
+          --wait-for-app "${{ github.event.pull_request.head.sha }}"

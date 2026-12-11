@@ -1,0 +1,132 @@
+#!/usr/bin/env node
+/**
+ * Writes a Maestro flow that screenshots the phone app screens a pull request changed, for the
+ * Mobile smoke test (apps/mobile/.maestro/ci.sh runs it on the emulator after the smoke flow).
+ *
+ *   node scripts/pr-screenshots-app.mjs --pr 85 --flow pr-screens.yaml
+ *
+ * Which screens: each changed Expo Router screen (apps/mobile/app/…), the main screens for a change
+ * to shared app UI (components, theme), and any route in an `App screens: /route` line in the PR
+ * description. The flow signs in with the demo account and opens each screen by its link
+ * (nislope://trips/<id>/expenses/add); `:trip` and `:booking` become the demo trip and a booking,
+ * looked up from the API (API_URL, default http://localhost:4000). Screenshots are named for the
+ * screen (`expenses-add.png`), the same names the web ones get, so both land in one table row.
+ * Writes no flow when the change shows no app screen.
+ */
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { appScreens, screenName } from './pr-screenshots-lib.mjs';
+
+const args = process.argv.slice(2);
+const value = (name) => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+const pr = value('pr');
+const flow = value('flow');
+if (!pr || !flow) {
+  console.error('Usage: node scripts/pr-screenshots-app.mjs --pr <number> --flow <file.yaml>');
+  process.exit(1);
+}
+const API = (process.env.API_URL ?? 'http://localhost:4000').replace(/\/$/, '');
+
+const gh = (ghArgs) =>
+  execFileSync('gh', ghArgs, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim();
+const repo =
+  process.env.GITHUB_REPOSITORY ||
+  gh(['repo', 'view', '--json', 'nameWithOwner', '-q', '.nameWithOwner']);
+const files = gh(['api', '--paginate', `repos/${repo}/pulls/${pr}/files`, '-q', '.[].filename'])
+  .split('\n')
+  .filter(Boolean);
+const body = gh(['api', `repos/${repo}/pulls/${pr}`, '-q', '.body // ""']);
+
+const screens = appScreens(files, body);
+if (screens.length === 0) {
+  console.log('No app screens to take: the change has no app UI and names no App screens.');
+  process.exit(0);
+}
+
+/** The demo trip and one of its bookings, as the app's own sign-in sees them. */
+async function discover() {
+  const q = async (query, variables, token) => {
+    const res = await fetch(`${API}/graphql`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ query, variables }),
+    });
+    const json = await res.json();
+    if (json.errors?.length) throw new Error(json.errors[0].message);
+    return json.data;
+  };
+  const { createMobileSession } = await q(
+    'mutation($input: SignInInput!) { createMobileSession(input: $input) { token } }',
+    { input: { email: 'demo@nislope.app', password: 'nislope-demo' } },
+  );
+  const token = createMobileSession.token;
+  const { trips } = await q('{ trips { id name } }', {}, token);
+  const trip = (trips.find((t) => t.name === 'Lisbon with the crew') ?? trips[0])?.id ?? null;
+  const booking = trip
+    ? ((await q('query($id: ID!) { trip(id: $id) { bookings { id } } }', { id: trip }, token)).trip
+        ?.bookings[0]?.id ?? null)
+    : null;
+  return { trip, booking };
+}
+
+const ids = await discover();
+const signedOut = screens.filter((s) => /^\/(sign-in|sign-up)$/.test(s));
+const signedIn = screens.filter((s) => !signedOut.includes(s));
+
+// Lets the screen load and settle before the screenshot (Maestro has no plain sleep).
+const settle = [
+  '- waitForAnimationToEnd:',
+  '    timeout: 5000',
+  '- extendedWaitUntil:',
+  '    visible: __never_on_screen__',
+  '    timeout: 3000',
+  '    optional: true',
+];
+const lines = [
+  '# Written by scripts/pr-screenshots-app.mjs for this pull request: do not edit.',
+  'appId: ${APP_ID}',
+  '---',
+  '- launchApp:',
+  '    clearState: true',
+  '- extendedWaitUntil:',
+  '    visible: Welcome back.*',
+  '    timeout: 60000',
+];
+for (const route of signedOut) {
+  lines.push(`- openLink: nislope:/${route}`, ...settle, `- takeScreenshot: ${screenName(route)}`);
+}
+if (signedOut.length > 0) {
+  lines.push(
+    '- openLink: nislope://sign-in',
+    '- extendedWaitUntil:',
+    '    visible: Welcome back.*',
+  );
+  lines.push('    timeout: 30000');
+}
+lines.push(
+  '- scrollUntilVisible:',
+  '    element: Explore with the demo account',
+  '    direction: DOWN',
+  '    timeout: 30000',
+  '- tapOn: Explore with the demo account',
+  '- extendedWaitUntil:',
+  '    visible: Your trips',
+  '    timeout: 30000',
+);
+for (const route of signedIn) {
+  if ((route.includes(':trip') && !ids.trip) || (route.includes(':booking') && !ids.booking)) {
+    console.log(`– ${route}: the demo data has no trip or booking for it`);
+    continue;
+  }
+  const path = route.replace(/:trip/g, ids.trip ?? '').replace(/:booking/g, ids.booking ?? '');
+  // Opening a screen by link can fail (a route that doesn't exist); the others still run.
+  lines.push(`- openLink: nislope:/${path}`, ...settle, `- takeScreenshot: ${screenName(route)}`);
+}
+writeFileSync(flow, `${lines.join('\n')}\n`);
+console.log(`Flow for ${screens.length} app screens: ${screens.join(', ')} → ${flow}`);

@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  MAIN_APP_SCREENS,
   MAIN_SCREENS,
+  appRoute,
+  appScreens,
   checkScreenshots,
   isAppUi,
   isPublicScreen,
@@ -128,4 +131,36 @@ test('"No UI change" covers both', () => {
     checkScreenshots({ files, body: '## Screenshots (UI changes)\n\nNo UI change (refactor).\n' }),
     [],
   );
+});
+
+test('maps app files to their screens', () => {
+  assert.equal(
+    appRoute('apps/mobile/app/(app)/trips/[id]/expenses/add.tsx'),
+    '/trips/:trip/expenses/add',
+  );
+  assert.equal(
+    appRoute('apps/mobile/app/(app)/trips/[id]/expenses/index.tsx'),
+    '/trips/:trip/expenses',
+  );
+  assert.equal(appRoute('apps/mobile/app/(app)/index.tsx'), '/');
+  assert.equal(
+    appRoute('apps/mobile/app/(app)/trips/[id]/bookings/[bookingId].tsx'),
+    '/trips/:trip/bookings/:booking',
+  );
+  assert.equal(appRoute('apps/mobile/app/sign-in.tsx'), '/sign-in');
+  assert.equal(appRoute('apps/mobile/app/(app)/trips/[id]/_layout.tsx'), null);
+  assert.equal(appRoute('apps/mobile/app/join/[token].tsx'), null);
+  assert.equal(screenName('/trips/:trip/expenses/add'), screenName('/trips/:trip/expenses?add'));
+  assert.deepEqual(
+    appScreens(
+      ['apps/mobile/app/(app)/trips/[id]/expenses/add.tsx', 'apps/web/src/styles.css'],
+      '',
+    ),
+    ['/trips/:trip/expenses/add'],
+  );
+  assert.deepEqual(appScreens(['apps/mobile/src/components/Button.tsx'], ''), MAIN_APP_SCREENS);
+  assert.deepEqual(appScreens([], 'Screens: /privacy\nApp screens: /trips/:trip/members'), [
+    '/trips/:trip/members',
+  ]);
+  assert.deepEqual(screensFromBody('App screens: /trips/:trip/members'), []);
 });
