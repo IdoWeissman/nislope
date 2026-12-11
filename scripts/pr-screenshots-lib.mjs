@@ -62,10 +62,14 @@ export const isPublicScreen = (route) => PUBLIC.test(route);
 /** HTML comments hide the template's hints; they never count. */
 const stripComments = (body) => (body ?? '').replace(/<!--[\s\S]*?-->/g, '');
 
-/** Routes named in the PR description: `Screens: /trips/:trip/expenses, /settings/ai`. */
-export function screensFromBody(body) {
+/**
+ * Routes named in the PR description: `Screens: /trips/:trip/expenses, /settings/ai` for the
+ * website, `App screens: /trips/:trip/expenses/add` for the phone app.
+ */
+export function screensFromBody(body, label = 'Screens') {
   const out = [];
-  for (const [, list] of stripComments(body).matchAll(/^[ \t>*-]*Screens?:[ \t]*(.+)$/gim)) {
+  const line = new RegExp(`^[ \\t>*-]*${label}?:[ \\t]*(.+)$`, 'gim');
+  for (const [, list] of stripComments(body).matchAll(line)) {
     for (const item of list.split(/[\s,]+/)) {
       const route = item.replace(/^`|`$/g, '');
       if (route.startsWith('/')) out.push(route);
@@ -86,6 +90,49 @@ export function webScreens(files, body) {
   }
   if (shared && screens.size === 0) MAIN_SCREENS.forEach((s) => screens.add(s));
   screensFromBody(body).forEach((s) => screens.add(s));
+  return [...screens];
+}
+
+/** The phone app's main signed-in screens, shown when a change touches shared app UI. */
+export const MAIN_APP_SCREENS = [
+  '/',
+  '/trips/:trip/overview',
+  '/trips/:trip/itinerary',
+  '/trips/:trip/bookings',
+  '/trips/:trip/proposals',
+  '/trips/:trip/expenses',
+];
+
+/**
+ * The app screen an Expo Router file shows: `apps/mobile/app/(app)/trips/[id]/expenses/add.tsx` →
+ * `/trips/:trip/expenses/add`. Groups like `(app)` aren't in the URL; `index` is its folder. A
+ * layout returns null (it frames several screens), and so does a screen that needs a token.
+ */
+export function appRoute(file) {
+  const path = /^apps\/mobile\/app\/(.+)\.tsx$/.exec(file)?.[1];
+  if (!path) return null;
+  const parts = path.split('/').filter((p) => !/^\(.+\)$/.test(p));
+  const last = parts.at(-1);
+  if (last.startsWith('_') || last.startsWith('+')) return null;
+  if (last === 'index') parts.pop();
+  const route = parts.map((p) => (p === '[id]' ? ':trip' : p === '[bookingId]' ? ':booking' : p));
+  if (route.some((p) => /^\[.+\]$/.test(p))) return null;
+  return `/${route.join('/')}`;
+}
+
+/** The app screens to take for a change: its screens, or the main screens for a shared change. */
+export function appScreens(files, body) {
+  const screens = new Set();
+  let shared = false;
+  const routes = [];
+  for (const file of files.filter(isAppUi)) {
+    const route = appRoute(file);
+    if (route) routes.push(route);
+    else shared = true;
+  }
+  routes.sort().forEach((s) => screens.add(s));
+  if (shared && screens.size === 0) MAIN_APP_SCREENS.forEach((s) => screens.add(s));
+  screensFromBody(body, 'App screens').forEach((s) => screens.add(s));
   return [...screens];
 }
 
@@ -143,7 +190,7 @@ function platformsWithImages(section) {
 /**
  * Whether a PR's description shows the screenshots its change needs: for each platform whose UI
  * changed, an image in that platform's column, or "Web: no change" / "App: no change" (or "No UI
- * change") in the Screenshots section. Returns the problems; [] when it's fine.
+ * change") in the Screenshots section. Returns the problems ({ platform, message }); [] when fine.
  */
 export function checkScreenshots({ files, body }) {
   const needs = { web: files.some(isWebUi), app: files.some(isAppUi) };
@@ -156,12 +203,16 @@ export function checkScreenshots({ files, body }) {
   };
   const problems = [];
   if (needs.web && !images.web && !noChange.web)
-    problems.push(
-      'The website changed but the Screenshots section has no web screenshot. The PR screenshots workflow adds them for the screens it can reach (name others in a `Screens: /route` line), or run `pnpm pr:screenshots`, or write "Web: no change" if nothing visible changed.',
-    );
+    problems.push({
+      platform: 'web',
+      message:
+        'The website changed but the Screenshots section has no web screenshot. The PR screenshots workflow adds them for the screens it can reach (name others in a `Screens: /route` line), or run `pnpm pr:screenshots`, or write "Web: no change" if nothing visible changed.',
+    });
   if (needs.app && !images.app && !noChange.app)
-    problems.push(
-      'The phone app changed but the Screenshots section has no app screenshot. Take them on an emulator (`adb exec-out screencap -p > qa-output/pr/<screen>.app.png`) and run `pnpm pr:screenshots qa-output/pr --pr <number>`, or write "App: no change" if nothing visible changed.',
-    );
+    problems.push({
+      platform: 'app',
+      message:
+        'The phone app changed but the Screenshots section has no app screenshot. The Mobile smoke test adds them for the changed screens when it passes (name others in an `App screens: /route` line); otherwise take them on an emulator and run `pnpm pr:screenshots qa-output/pr --pr <number>`, or write "App: no change" if nothing visible changed.',
+    });
   return problems;
 }

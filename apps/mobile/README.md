@@ -118,6 +118,8 @@ Screen tests render one screen at a time with mocked GraphQL responses (`src/__t
 
 It fails when the release build doesn't open, a screen doesn't load, a tab or main button is pushed off screen, or the expense can't be saved. Cut-off or overlapping text doesn't fail it: on a pull request it keeps one comment up to date with every screen at both font sizes side by side, so look at the 1.6× column when a change touches layout. The images live on the `ci-screenshots` branch (one folder per PR, replaced on every run; `.maestro/comment.sh`). Maestro's logs, the full-size screenshots and the API log are in the run's **mobile-smoke-N** artifact. A run takes about 13 minutes from scratch. Two caches cut that down: Gradle's build cache (written by runs on `main`, read by pull requests), so a PR that only changes JavaScript reuses the compiled native modules, and a saved emulator snapshot, so the emulator doesn't cold-boot. A PR that changes native parts (a new native library, `app.config.ts`) still builds everything.
 
+On a pull request it then takes the PR's own screens: `scripts/pr-screenshots-app.mjs` writes a flow that opens each changed screen by its link (plus any in an `App screens: /route` line of the description), and the images go into the description's Screenshots table next to the web ones (see `docs/design-rules.md` §3).
+
 To run the flow on your own phone or emulator, install [Maestro](https://docs.maestro.dev), install a build, and:
 
 ```bash
