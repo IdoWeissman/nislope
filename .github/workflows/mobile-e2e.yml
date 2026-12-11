@@ -44,6 +44,7 @@ jobs:
               - 'apps/mobile/**'
               - 'pnpm-lock.yaml'
               - '.github/workflows/mobile-e2e.yml'
+              - 'scripts/pr-screenshots*.mjs'
             api:
               - 'apps/api/**'
 
@@ -158,6 +159,14 @@ jobs:
           disable-animations: false
           script: echo "Emulator snapshot saved for the cache."
 
+      # The PR's own app screens, for its Screenshots table (docs/design-rules.md §3). Not for forks:
+      # their token can't push the images.
+      - name: Write the flow for the PR's own app screens
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/pr-screenshots-app.mjs --pr "${{ github.event.pull_request.number }}" --flow "$GITHUB_WORKSPACE/pr-screens.yaml"
+
       - name: Run the smoke test on an emulator
         id: smoke
         uses: reactivecircus/android-emulator-runner@v2
@@ -169,6 +178,8 @@ jobs:
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash apps/mobile/.maestro/ci.sh
+        env:
+          PR_FLOW: ${{ github.workspace }}/pr-screens.yaml
 
       - name: Keep the screenshots and logs (14 days)
         id: artifact
@@ -180,6 +191,25 @@ jobs:
             maestro-output/
             api.log
           retention-days: 14
+
+      - name: Put the PR's app screenshots into its description
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if ! ls maestro-output/pr/*.png > /dev/null 2>&1; then
+            echo "No app screens for this change."; exit 0
+          fi
+          mkdir -p qa-output/pr
+          # Emulator screenshots are ~1080px wide; 540px is plenty and keeps the branch small.
+          for f in maestro-output/pr/*.png; do
+            out="qa-output/pr/$(basename "$f" .png).app.png"
+            if command -v convert > /dev/null; then convert "$f" -resize 540x "$out"; else cp "$f" "$out"; fi
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node scripts/pr-screenshots.mjs qa-output/pr --pr "$PR"
 
       - name: Show the screenshots on the pull request
         # Not for PRs from forks: their token can't push or comment.

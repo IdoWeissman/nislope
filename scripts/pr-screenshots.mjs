@@ -130,6 +130,14 @@ if (!dryRun) {
   }
 }
 
+// The branch as it is now: the website's and the app's workflows can upload at the same time, and
+// the table should show both.
+if (!dryRun) {
+  git(['fetch', '-q', '--depth', '1', 'origin', BRANCH]);
+  const latest = git(['rev-parse', 'FETCH_HEAD']);
+  built = { commit: latest, tree: git(['rev-parse', `${latest}^{tree}`]) };
+}
+
 // Every screenshot of this branch, the earlier uploads included.
 const uploaded = git(['ls-tree', '--name-only', built.tree, `${folder}/`])
   .split('\n')
