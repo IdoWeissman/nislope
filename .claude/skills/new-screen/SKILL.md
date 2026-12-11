@@ -41,3 +41,11 @@ Add a section for the screen under "2. Screen rules" in `docs/design-rules.md` (
 ## 6. Commit and report
 
 Small conventional commits — API (`feat(api): …`), screen (`feat(web): …`), rules (`docs: …`). Report what was built, the QA verdict with a screenshot path, and anything deferred.
+
+## 7. Screenshots on the PR
+
+When you open the PR (or the user asks for one), show the screen in its description, per `docs/design-rules.md` §3:
+
+- Web: the PR screenshots workflow screenshots the changed pages (and URL-opened dialogs) and fills the table. If the new screen or state isn't reached that way, add a `Screens: /route` line to the PR description.
+- App, when the change reaches `apps/mobile`: open the screen on an emulator, save `qa-output/pr/<screen>.app.png` (`adb exec-out screencap -p`), look at it, then `pnpm pr:screenshots qa-output/pr --pr <number>`.
+- A platform the change doesn't touch gets "Web: no change" or "App: no change" in the Screenshots section, outside the markers. The **PR screenshots / check** job fails otherwise."no change" there instead.

@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  MAIN_SCREENS,
+  checkScreenshots,
+  isAppUi,
+  isPublicScreen,
+  isWebUi,
+  screenName,
+  screensFromBody,
+  webScreens,
+} from './pr-screenshots-lib.mjs';
+
+const img = '<img src="https://raw.githubusercontent.com/o/r/abc/b/x.png" width="240" alt="x">';
+const template = (row) => `## What & why
+
+Something.
+
+## Screenshots (UI changes)
+
+<!-- Name routes in a Screens: /route line. -->
+
+<!-- pr-screenshots:start -->
+
+| Screen | Web · desktop | Web · 390px | App |
+| ------ | ------------- | ----------- | --- |
+${row}
+
+<!-- pr-screenshots:end -->
+
+## Checklist
+
+- [ ] App: no change (the checklist doesn't count)
+`;
+
+test('tells UI files from the rest', () => {
+  assert.ok(isWebUi('apps/web/src/pages/ExpensesPage.tsx'));
+  assert.ok(isWebUi('apps/web/src/styles.css'));
+  assert.ok(!isWebUi('apps/web/src/pages/SignInPage.test.tsx'));
+  assert.ok(!isWebUi('apps/web/src/lib/money.ts'));
+  assert.ok(!isWebUi('apps/web/src/gql/graphql.tsx'));
+  assert.ok(isAppUi('apps/mobile/app/(app)/trips/[id]/expenses.tsx'));
+  assert.ok(isAppUi('apps/mobile/src/theme/tokens.ts'));
+  assert.ok(!isAppUi('apps/mobile/src/__tests__/tokens.test.ts'));
+  assert.ok(!isAppUi('apps/mobile/src/lib/apollo.ts'));
+});
+
+test('picks the screens a change shows', () => {
+  assert.deepEqual(webScreens(['apps/web/src/pages/expenses/AddExpenseDialog.tsx'], ''), [
+    '/trips/:trip/expenses',
+    '/trips/:trip/expenses?add',
+  ]);
+  assert.deepEqual(webScreens(['apps/web/src/pages/bookings/CalendarDialog.tsx'], ''), [
+    '/trips/:trip/bookings',
+    '/trips/:trip/bookings?calendar',
+  ]);
+  assert.deepEqual(webScreens(['apps/web/src/components/Button.tsx'], ''), MAIN_SCREENS);
+  assert.deepEqual(
+    webScreens(
+      ['apps/web/src/components/Button.tsx', 'apps/web/src/pages/MembersPage.tsx'],
+      'Screens: /settings/ai',
+    ),
+    ['/trips/:trip/members', '/settings/ai'],
+  );
+  assert.deepEqual(webScreens(['apps/api/src/index.ts', 'README.md'], ''), []);
+});
+
+test('reads Screens lines, but not from comments', () => {
+  assert.deepEqual(screensFromBody('Screens: `/trips/:trip/expenses?add=1`, /privacy\n'), [
+    '/trips/:trip/expenses?add=1',
+    '/privacy',
+  ]);
+  assert.deepEqual(screensFromBody('<!-- Screens: /privacy -->'), []);
+});
+
+test('names screens and knows the public ones', () => {
+  assert.equal(screenName('/'), 'trips');
+  assert.equal(screenName('/trips/:trip/expenses?add=1'), 'expenses-add-1');
+  assert.equal(screenName('/trips/:trip/bookings/:booking'), 'bookings-detail');
+  assert.equal(screenName('/settings/ai'), 'settings-ai');
+  assert.ok(isPublicScreen('/sign-in'));
+  assert.ok(isPublicScreen('/reset-password/example-token'));
+  assert.ok(!isPublicScreen('/settings/ai'));
+});
+
+test('passes when the change has no UI', () => {
+  assert.deepEqual(checkScreenshots({ files: ['apps/api/src/index.ts'], body: '' }), []);
+});
+
+test('asks for web screenshots when the website changed', () => {
+  const files = ['apps/web/src/pages/ExpensesPage.tsx'];
+  assert.equal(checkScreenshots({ files, body: template('| | | | |') }).length, 1);
+  assert.equal(checkScreenshots({ files, body: '' }).length, 1);
+  assert.deepEqual(
+    checkScreenshots({ files, body: template(`| expenses | ${img} | — | — |`) }),
+    [],
+  );
+  assert.deepEqual(
+    checkScreenshots({
+      files,
+      body: template('| | | | |').replace('<!-- pr-screenshots:start -->', 'Web: no change'),
+    }),
+    [],
+  );
+});
+
+test('asks for app screenshots when the app changed, in the App column', () => {
+  const files = ['apps/web/src/pages/ExpensesPage.tsx', 'apps/mobile/app/(app)/index.tsx'];
+  // A web image doesn't stand in for the app; "App: no change" in the checklist doesn't count.
+  assert.equal(
+    checkScreenshots({ files, body: template(`| expenses | ${img} | ${img} | — |`) }).length,
+    1,
+  );
+  assert.deepEqual(
+    checkScreenshots({ files, body: template(`| expenses | ${img} | — | ${img} |`) }),
+    [],
+  );
+  const dragged = '![Screenshot](https://github.com/user-attachments/assets/1234)';
+  assert.deepEqual(
+    checkScreenshots({ files, body: template(`| expenses | ${dragged} | | ${dragged} |`) }),
+    [],
+  );
+});
+
+test('"No UI change" covers both', () => {
+  const files = ['apps/web/src/styles.css', 'apps/mobile/src/theme/tokens.ts'];
+  assert.deepEqual(
+    checkScreenshots({ files, body: '## Screenshots (UI changes)\n\nNo UI change (refactor).\n' }),
+    [],
+  );
+});

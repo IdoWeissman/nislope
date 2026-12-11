@@ -13,7 +13,7 @@
  * report.json go to qa-output/.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { BASE, launch, scrollGlitches, signIn } from './qa-lib.mjs';
+import { BASE, discover, launch, scrollGlitches, signIn } from './qa-lib.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.flatMap((a, i) => (a === `--${name}` ? [args[i + 1]] : []));
@@ -32,26 +32,6 @@ const DEFAULT_PATHS = [
   '/trips/:trip/expenses',
   '/trips/:trip/members',
 ];
-
-/** First trip id and one booking id, so paths can use :trip and :booking. */
-async function discover(page) {
-  return page.evaluate(async () => {
-    const q = (query, variables) =>
-      fetch('/graphql', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ query, variables }),
-      }).then((r) => r.json());
-    const trips = (await q('{ trips { id } }')).data?.trips ?? [];
-    const trip = trips[0]?.id ?? null;
-    const booking = trip
-      ? ((await q('query($id: ID!) { trip(id: $id) { bookings { id } } }', { id: trip })).data?.trip
-          ?.bookings[0]?.id ?? null)
-      : null;
-    return { trip, booking };
-  });
-}
 
 async function check(page, path, vpName) {
   const problems = [];

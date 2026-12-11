@@ -1,0 +1,141 @@
+name: PR screenshots
+
+# Shows a pull request's UI change in its description (docs/design-rules.md §3).
+#
+# - web: when the website changed, starts the app with the seed data, screenshots the screens the
+#   change shows at 1440×900 and 390×844 (scripts/pr-screenshots-web.mjs) and puts them into the
+#   description's Screenshots table (scripts/pr-screenshots.mjs, images on the pr-screenshots
+#   branch). App screenshots are added by people with `pnpm pr:screenshots`; both stay in the table.
+# - check: fails when the website or the phone app changed and the Screenshots section shows
+#   neither a screenshot nor "Web: no change" / "App: no change". Make "PR screenshots / check" a
+#   required check. It runs again when the description is edited (edits made by this workflow's
+#   own token don't trigger runs, so it also runs right after the web job).
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions: {}
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      web: ${{ steps.filter.outputs.web }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            web:
+              - 'apps/web/src/**'
+              - 'scripts/pr-screenshots*.mjs'
+              - '.github/workflows/pr-screenshots.yml'
+
+  web:
+    needs: changes
+    # Not on description edits (only the check reruns), and not for forks: their token can't push.
+    if: >-
+      github.event.action != 'edited' && needs.changes.outputs.web == 'true' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: pr-screenshots-web-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: write # push to the pr-screenshots branch
+      pull-requests: write # update the description
+    env:
+      DATABASE_URL: postgresql://nislope:nislope@localhost:5432/nislope
+      JWT_SECRET: ci-only-secret-for-pr-screenshots-0123456789abcdef
+      STORAGE_DRIVER: memory
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: nislope
+          POSTGRES_PASSWORD: nislope
+          POSTGRES_DB: nislope
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U nislope" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install dependencies, then generate the Prisma client and GraphQL types
+        run: pnpm install --frozen-lockfile && pnpm generate
+      - name: Migrate and seed the database
+        run: |
+          pnpm --filter @nislope/api db:deploy
+          pnpm db:seed
+      - name: Install the Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Start the API and the website
+        run: |
+          (cd apps/api && nohup node --import tsx src/index.ts > "$GITHUB_WORKSPACE/api.log" 2>&1 &)
+          nohup pnpm --filter @nislope/web exec vite --port 5173 --strictPort > "$GITHUB_WORKSPACE/web.log" 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf -X POST -H 'content-type: application/json' \
+              --data '{"query":"{ __typename }"}' http://localhost:5173/graphql > /dev/null; then
+              echo "App is up"; exit 0
+            fi
+            sleep 2
+          done
+          cat "$GITHUB_WORKSPACE/api.log" "$GITHUB_WORKSPACE/web.log"; exit 1
+
+      - name: Take the screenshots
+        run: node scripts/pr-screenshots-web.mjs --pr "$PR"
+
+      - name: Put them into the description
+        run: |
+          if ! ls qa-output/pr/*.png > /dev/null 2>&1; then
+            echo "No web screens for this change."; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node scripts/pr-screenshots.mjs qa-output/pr --pr "$PR"
+
+      - name: Keep the logs and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-screenshots-${{ github.event.pull_request.number }}
+          path: |
+            qa-output/pr/
+            api.log
+            web.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  check:
+    needs: [changes, web]
+    # Runs when the web job is skipped too; reads the description as it is now.
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          # Plain Node: no pnpm here, so no pnpm cache (setup-node turns it on from packageManager).
+          package-manager-cache: false
+      - name: Check the description shows the UI change
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/check-pr-screenshots.mjs "${{ github.event.pull_request.number }}"

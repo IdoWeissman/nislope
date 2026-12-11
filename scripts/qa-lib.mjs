@@ -69,3 +69,23 @@ export function scrollGlitches(page, maxPx = 6) {
     return out;
   }, maxPx);
 }
+
+/** First trip id and one booking id, so paths can use :trip and :booking. */
+export async function discover(page) {
+  return page.evaluate(async () => {
+    const q = (query, variables) =>
+      fetch('/graphql', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ query, variables }),
+      }).then((r) => r.json());
+    const trips = (await q('{ trips { id } }')).data?.trips ?? [];
+    const trip = trips[0]?.id ?? null;
+    const booking = trip
+      ? ((await q('query($id: ID!) { trip(id: $id) { bookings { id } } }', { id: trip })).data?.trip
+          ?.bookings[0]?.id ?? null)
+      : null;
+    return { trip, booking };
+  });
+}
