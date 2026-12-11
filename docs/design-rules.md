@@ -355,7 +355,12 @@ The visual world is **Platform**: the trip runs like a well-run station. Enamel 
 
 - New screen? Add it to the canvas first, then add a section here before building it.
 - Any new color, size or radius must be added to the token table **before** it is used.
-- PRs touching UI include a screenshot (desktop + mobile) and confirm the checklist below.
+- **PRs that add or change a screen or feature show it in screenshots** in the PR description, for **both web and the phone app** whenever the change reaches both: web at desktop (1440×900) and at 390px, and the app on an Android emulator or phone. Show the new or changed screen in its main state, plus any new dialog, empty or error state worth seeing. If a platform isn't touched, say so in the Screenshots section instead (for example "App: no change").
+  - **Web is automatic.** The **PR screenshots** workflow (`.github/workflows/pr-screenshots.yml`) starts the app with the seed data on every PR that changes `apps/web/src`, screenshots the screens the change shows at both sizes and fills the PR's Screenshots table. A changed page shows its screen; a changed dialog that opens from the URL (`?add`, `?calendar`) shows that too; a change to shared UI (components, styles) shows the main screens. Add any other route with a `Screens: /trips/:trip/expenses?add, /settings/ai` line in the PR description (`:trip` and `:booking` become the demo trip and booking). Run it locally with `pnpm pr:screenshots:web`.
+  - **The app is by hand.** Open the screen on an emulator, run `adb exec-out screencap -p > qa-output/pr/<screen>.app.png` (or Maestro's `takeScreenshot`), then `pnpm pr:screenshots qa-output/pr --pr <number>`. It pushes the images to the `pr-screenshots` branch and adds them to the PR's table next to the web ones (`--replace` drops the branch's earlier screenshots; without `--pr` it prints the table to paste). Name files `<screen>.web-desktop.png`, `<screen>.web-mobile.png` or `<screen>.app.png` so they land in the right column. Dragging images into the table's cells by hand works too.
+  - **It's checked.** The workflow's **check** job fails when the website or the app changed and the Screenshots section has neither an image in that platform's column nor "Web: no change" / "App: no change" (or "No UI change"). Write those outside the `pr-screenshots` markers: the table between them is rewritten. It reruns when the description is edited. Make "PR screenshots / check" a required check in the branch rules.
+  - Demo or invented data only: no real names, emails, booking codes or links in a screenshot.
+- Confirm the checklist below.
 
 ### PR checklist
 
@@ -365,3 +370,4 @@ The visual world is **Platform**: the trip runs like a well-run station. Enamel 
 - [ ] Works at 390px width with no horizontal page scroll
 - [ ] Money formatted and signed correctly; tabular numerals
 - [ ] Keyboard-accessible (including drag-and-drop alternatives)
+- [ ] Screenshots of the new or changed screens in the PR description: web (desktop + 390px) and app

@@ -24,6 +24,7 @@ Run `pnpm qa:smoke`. It signs in with the demo account, visits the main screens 
 - For each changed flow, write a short Playwright script in `qa-output/` that does the happy path and at least one edge case: empty input, a long value, a viewer (read-only) user, the mobile layout, keyboard-only use. Import the helpers from `scripts/qa-lib.mjs` — `launch()` (Chromium **with scrollbars visible**; plain headless Chromium hides them), `signIn(page)` and `scrollGlitches(page)`.
 - **Measure, don't just look.** For layout, scrolling or overflow bugs, check numbers in the page: `scrollGlitches(page)` (containers that scroll by only a few pixels — double scrollbars), `scrollHeight` vs `clientHeight`, bounding boxes, computed styles. Open the dialog or state the bug is about before measuring. A clean-looking screenshot is not proof.
 - Prefer role and label selectors (`getByRole`, `getByLabel`) — if a control can't be found that way, that's an accessibility finding.
+- When the change adds or changes a screen, also save one clean screenshot per changed screen for the PR in `qa-output/pr/`, named `<screen>.web-desktop.png` (1440×900) and `<screen>.web-mobile.png` (390×844), and list them in the report (see `docs/design-rules.md` §3).
 - Take screenshots at both sizes and **look at them** with the Read tool: check alignment, cut-off text, overlapping elements, empty space, contrast, and that the screen matches the existing screens' style.
 - Clean up data you created (for example delete test trips) so the demo data stays as it was.
 
