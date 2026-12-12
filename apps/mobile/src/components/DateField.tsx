@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.control,
     backgroundColor: colors.surface,
   },
-  invalid: { borderColor: colors.negative, backgroundColor: colors.tintOrange },
+  invalid: { borderColor: colors.negative },
   monthRow: {
     flexDirection: 'row',
     alignItems: 'center',
