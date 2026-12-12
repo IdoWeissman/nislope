@@ -53,7 +53,9 @@ describe('Your trips', () => {
 
   test('empty: says how to plan a trip', async () => {
     await renderScreen(<TripsScreen />, { mocks: [me, trips([])] });
-    expect(await screen.findByText(/Plan a new trip on Nislope for the web/)).toBeTruthy();
+    expect(await screen.findByText(/No trips yet\. Plan one and invite the group/)).toBeTruthy();
+    expect(screen.getByText('Plan a new trip')).toBeTruthy();
+    expect(screen.getByText('New trip')).toBeTruthy();
   });
 
   test('error: says what failed and offers to try again', async () => {
