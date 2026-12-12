@@ -1,0 +1,129 @@
+import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Button } from '../../../../../src/components/Button';
+import { Text } from '../../../../../src/components/Text';
+import { TextField } from '../../../../../src/components/TextField';
+import { useToast } from '../../../../../src/components/Toast';
+import { graphql } from '../../../../../src/gql';
+import { messageFromError } from '../../../../../src/lib/errors';
+import { centsToDecimal, parseCents } from '../../../../../src/lib/shared';
+import { useTrip } from '../../../../../src/lib/trip';
+import { colors, font, space, TOUCH } from '../../../../../src/theme/tokens';
+import { TripExpensesDocument } from './index';
+
+const SaveBudgetDocument = graphql(`
+  mutation SaveBudget($tripId: ID!, $budget: String) {
+    setTripBudget(tripId: $tripId, budget: $budget) {
+      id
+      budget
+    }
+  }
+`);
+
+/**
+ * Set a budget (rules M1–M4 · Budget): one amount in the trip's currency for the whole group, with
+ * **Remove budget** once there is one. Saving returns to Expenses with a toast.
+ */
+export default function BudgetScreen() {
+  const { trip } = useTrip();
+  const client = useApolloClient();
+  const toast = useToast();
+  const { data } = useQuery(TripExpensesDocument, { variables: { id: trip.id } });
+  const current = data?.trip?.budget ?? null;
+  const [value, setValue] = useState<string | null>(null);
+  const shown = value ?? (current ? current.replace(/\.00$/, '') : '');
+  const [tried, setTried] = useState(false);
+  const [save, { loading }] = useMutation(SaveBudgetDocument);
+  const cents = parseCents(shown);
+  const invalid = cents === null || cents <= 0;
+  const back = () =>
+    router.dismissTo({ pathname: '/trips/[id]/expenses', params: { id: trip.id } });
+
+  async function run(budget: string | null, message: string) {
+    try {
+      await save({ variables: { tripId: trip.id, budget } });
+      await client.refetchQueries({ include: 'active' });
+      toast(message);
+      back();
+    } catch (err) {
+      toast(messageFromError(err, "Couldn't save the budget. Please try again."), 'error');
+    }
+  }
+
+  return (
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <View style={styles.head}>
+        <Pressable accessibilityRole="button" onPress={back} style={styles.headBtn}>
+          <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
+            Cancel
+          </Text>
+        </Pressable>
+        <Text variant="title" accessibilityRole="header" style={{ flex: 1, textAlign: 'center' }}>
+          {current ? 'Change the budget' : 'Set a budget'}
+        </Text>
+        <View style={styles.headBtn} />
+      </View>
+      <View style={styles.content}>
+        <TextField
+          testID="budget-amount"
+          label={`Budget (${trip.currency})`}
+          value={shown}
+          onChangeText={(v) => setValue(v.replace(',', '.'))}
+          keyboardType="decimal-pad"
+          placeholder="2500"
+          autoFocus
+          error={tried && invalid ? 'Enter an amount like 2500.' : null}
+        />
+        <Text variant="meta" color={colors.inkSecondary}>
+          For the whole group, in {trip.currency}. Expenses in other currencies count at their
+          converted amount.
+        </Text>
+        {current && (
+          <Button
+            variant="secondary"
+            label="Remove budget"
+            disabled={loading}
+            onPress={() => void run(null, 'Budget removed.')}
+            style={{ alignSelf: 'flex-start' }}
+          />
+        )}
+      </View>
+      <View style={styles.footer}>
+        <Button
+          label={loading ? 'Saving…' : 'Save budget'}
+          busy={loading}
+          onPress={() => {
+            setTried(true);
+            if (!invalid)
+              void run(centsToDecimal(cents), current ? 'Budget updated.' : 'Budget set.');
+          }}
+        />
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  bold: { fontFamily: font.bold },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: space.s,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  headBtn: { minWidth: 72, minHeight: TOUCH, justifyContent: 'center', paddingHorizontal: space.s },
+  content: { flex: 1, padding: space.m, gap: space.m },
+  footer: {
+    padding: space.m,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+});

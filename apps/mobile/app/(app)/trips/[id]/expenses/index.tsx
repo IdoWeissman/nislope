@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { Avatar } from '../../../../../src/components/Avatar';
 import { Button } from '../../../../../src/components/Button';
-import { ChevronRightIcon, TrashIcon } from '../../../../../src/components/Icons';
+import { ChevronRightIcon, PencilIcon, TrashIcon } from '../../../../../src/components/Icons';
 import { ConfirmSheet } from '../../../../../src/components/Sheet';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../../src/components/States';
 import { Text } from '../../../../../src/components/Text';
@@ -30,11 +30,20 @@ export const TripExpensesDocument = graphql(`
     trip(id: $id) {
       id
       currency
+      budget
       expenseSummary {
         total
         viewerPaid
         viewerBalance
         expenseCount
+        budget {
+          total
+          spent
+          remaining
+          daysLeft
+          perDay
+          leftToday
+        }
       }
       expenses {
         id
@@ -42,13 +51,22 @@ export const TripExpensesDocument = graphql(`
         category
         amount
         currency
+        exchangeRate
         tripAmount
+        splitMethod
         spentAt
         viewerShare
         isSettlement
         paidBy {
           id
           name
+        }
+        splits {
+          amount
+          percent
+          user {
+            id
+          }
         }
       }
       balances {
@@ -120,6 +138,13 @@ export default function ExpensesScreen() {
     formatMoney(toNumber(decimal), currency, signed);
   const nameOf = (u: { id: string; name: string }) => (u.id === viewerId ? 'You' : u.name);
   const add = () => router.push({ pathname: '/trips/[id]/expenses/add', params: { id: trip.id } });
+  const edit = (e: Expense) =>
+    router.push({
+      pathname: '/trips/[id]/expenses/[expenseId]',
+      params: { id: trip.id, expenseId: e.id },
+    });
+  const setBudget = () =>
+    router.push({ pathname: '/trips/[id]/expenses/budget', params: { id: trip.id } });
 
   const refresh = async () => {
     setRefreshing(true);
@@ -192,6 +217,9 @@ export default function ExpensesScreen() {
     const owe = balance < 0;
     const maxAbs = Math.max(1, ...t.balances.map((b) => Math.abs(toNumber(b.amount))));
     const canDelete = (e: Expense) => canEdit && (isOwner || e.paidBy.id === viewerId);
+    // A recorded payment is deleted and recorded again rather than edited.
+    const canChange = (e: Expense) => canDelete(e) && !e.isSettlement;
+    const budget = t.expenseSummary.budget;
 
     body = (
       <>
@@ -214,6 +242,33 @@ export default function ExpensesScreen() {
             <Stat label="You paid" value={money(t.expenseSummary.viewerPaid)} />
           </View>
         </View>
+
+        {budget ? (
+          <BudgetCard
+            budget={budget}
+            currency={trip.currency}
+            onEdit={canEdit ? setBudget : undefined}
+          />
+        ) : (
+          canEdit && (
+            <View style={styles.card}>
+              <View style={{ gap: 2 }}>
+                <Text variant="title" accessibilityRole="header">
+                  Budget
+                </Text>
+                <Text variant="meta" color={colors.inkMuted}>
+                  Set what the group plans to spend, and see what’s left each day.
+                </Text>
+              </View>
+              <Button
+                variant="secondary"
+                label="Set a budget"
+                onPress={setBudget}
+                style={{ alignSelf: 'flex-start' }}
+              />
+            </View>
+          )
+        )}
 
         <View style={styles.card}>
           <View style={{ gap: 2 }}>
@@ -316,34 +371,46 @@ export default function ExpensesScreen() {
           ) : (
             t.expenses.map((e) => (
               <View key={e.id} style={styles.row}>
-                {avatar(e.paidBy)}
-                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                  <Text
-                    variant="ui"
-                    color={e.isSettlement ? colors.inkSecondary : colors.ink}
-                    style={styles.semibold}
-                  >
-                    {e.description}
-                  </Text>
-                  <Text variant="meta" color={colors.inkMuted}>
-                    {nameOf(e.paidBy)} paid · {DATE.format(new Date(e.spentAt))}
-                    {e.isSettlement ? '' : ` · ${e.category}`}
-                    {!e.isSettlement && toNumber(e.viewerShare)
-                      ? ` · your share ${money(e.viewerShare, false, e.currency)}`
-                      : ''}
-                  </Text>
-                </View>
-                <View style={{ alignItems: 'flex-end' }}>
-                  <Text variant="strong" numberOfLines={1}>
-                    {money(e.amount, false, e.currency)}
-                  </Text>
-                  {e.currency !== trip.currency && (
-                    // What an expense in another currency counts as in the trip's totals.
-                    <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
-                      ≈ {money(e.tripAmount)}
+                <Pressable
+                  disabled={!canChange(e)}
+                  accessibilityRole={canChange(e) ? 'button' : undefined}
+                  accessibilityLabel={
+                    canChange(e)
+                      ? `Edit ${e.description}, ${money(e.amount, false, e.currency)}`
+                      : undefined
+                  }
+                  onPress={() => edit(e)}
+                  style={({ pressed }) => [styles.rowMain, pressed && styles.rowPressed]}
+                >
+                  {avatar(e.paidBy)}
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                    <Text
+                      variant="ui"
+                      color={e.isSettlement ? colors.inkSecondary : colors.ink}
+                      style={styles.semibold}
+                    >
+                      {e.description}
                     </Text>
-                  )}
-                </View>
+                    <Text variant="meta" color={colors.inkMuted}>
+                      {nameOf(e.paidBy)} paid · {DATE.format(new Date(e.spentAt))}
+                      {e.isSettlement ? '' : ` · ${e.category}`}
+                      {!e.isSettlement && toNumber(e.viewerShare)
+                        ? ` · your share ${money(e.viewerShare, false, e.currency)}`
+                        : ''}
+                    </Text>
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text variant="strong" numberOfLines={1}>
+                      {money(e.amount, false, e.currency)}
+                    </Text>
+                    {e.currency !== trip.currency && (
+                      // What an expense in another currency counts as in the trip's totals.
+                      <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
+                        ≈ {money(e.tripAmount)}
+                      </Text>
+                    )}
+                  </View>
+                </Pressable>
                 {canDelete(e) && (
                   <Pressable
                     accessibilityRole="button"
@@ -380,6 +447,119 @@ export default function ExpensesScreen() {
           onConfirm={() => void confirmDelete()}
           onClose={() => setDeleting(null)}
         />
+      )}
+    </View>
+  );
+}
+
+type Budget = NonNullable<Trip['expenseSummary']['budget']>;
+
+/**
+ * The budget card (rules M1–M4 · Budget, §2 · 05 · Budget): what's left (or how far over), what's
+ * been spent of the budget as a bar, then today's share while the trip is on, or the daily share
+ * before it. Editors get **Edit**.
+ */
+function BudgetCard({
+  budget,
+  currency,
+  onEdit,
+}: {
+  budget: Budget;
+  currency: string;
+  onEdit?: () => void;
+}) {
+  const money = (decimal: string, signed = false) =>
+    formatMoney(toNumber(decimal), currency, signed);
+  const total = toNumber(budget.total);
+  const spent = toNumber(budget.spent);
+  const over = toNumber(budget.remaining) < 0;
+  const leftToday = budget.leftToday === null ? null : toNumber(budget.leftToday);
+  const filled = `${Math.min(100, total ? Math.round((spent / total) * 100) : 100)}%` as const;
+  const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+  return (
+    <View style={styles.card}>
+      <View style={styles.cardHead}>
+        <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>
+          Budget
+        </Text>
+        {onEdit && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Change the budget"
+            onPress={onEdit}
+            style={styles.editBtn}
+          >
+            <PencilIcon size={16} color={colors.accentStrong} />
+            <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
+              Edit
+            </Text>
+          </Pressable>
+        )}
+      </View>
+      <View style={{ gap: 2 }}>
+        <Text variant="headline" color={over ? colors.negativeInk : colors.ink} numberOfLines={1}>
+          {over
+            ? `${formatMoney(Math.abs(toNumber(budget.remaining)), currency)} over budget`
+            : `${money(budget.remaining)} left`}
+        </Text>
+        <Text variant="meta" color={colors.inkSecondary}>
+          {money(budget.spent)} spent of {money(budget.total)}
+        </Text>
+      </View>
+      <View
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityLabel="Budget spent"
+        accessibilityValue={{
+          min: 0,
+          max: total,
+          now: Math.min(spent, total),
+          text: `${money(budget.spent)} of ${money(budget.total)}`,
+        }}
+        style={styles.track}
+      >
+        <View
+          style={[
+            styles.fill,
+            { width: filled, backgroundColor: over ? colors.negative : colors.money },
+          ]}
+        />
+      </View>
+      {budget.perDay !== null &&
+        (leftToday !== null ? (
+          <View
+            accessible
+            accessibilityLabel={`Left today, ${formatMoney(leftToday, currency, leftToday < 0)}. ${money(budget.perDay)} a day, ${days(budget.daysLeft)} left`}
+            style={[
+              styles.today,
+              { backgroundColor: leftToday < 0 ? colors.bg : colors.moneyTint },
+            ]}
+          >
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text variant="ui" style={styles.semibold}>
+                Left today
+              </Text>
+              <Text variant="meta" color={colors.inkSecondary}>
+                {money(budget.perDay)} a day · {days(budget.daysLeft)} left
+              </Text>
+            </View>
+            <Text
+              variant="strong"
+              numberOfLines={1}
+              color={leftToday < 0 ? colors.negativeInk : colors.money}
+            >
+              {formatMoney(leftToday, currency, leftToday < 0)}
+            </Text>
+          </View>
+        ) : (
+          <Text variant="ui" color={colors.inkSecondary}>
+            {money(budget.perDay)} a day for the {days(budget.daysLeft)} of the trip
+          </Text>
+        ))}
+      {budget.daysLeft === 0 && (
+        <Text variant="meta" color={colors.inkMuted}>
+          The trip has ended.
+        </Text>
       )}
     </View>
   );
@@ -455,4 +635,37 @@ const styles = StyleSheet.create({
     borderTopColor: colors.surfaceMuted,
   },
   iconBtn: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
+  rowMain: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: TOUCH,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m - 4,
+  },
+  rowPressed: { opacity: 0.6 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  editBtn: {
+    minHeight: TOUCH,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    paddingHorizontal: space.s,
+    marginVertical: -space.s,
+    marginRight: -space.s,
+  },
+  track: {
+    height: 10,
+    borderRadius: 999,
+    overflow: 'hidden',
+    backgroundColor: colors.surfaceMuted,
+  },
+  fill: { height: 10, borderRadius: 999 },
+  today: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s + 4,
+    padding: space.m - 4,
+    borderRadius: radius.card,
+  },
 });

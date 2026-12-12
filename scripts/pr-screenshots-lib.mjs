@@ -115,7 +115,8 @@ export function appRoute(file) {
   const last = parts.at(-1);
   if (last.startsWith('_') || last.startsWith('+')) return null;
   if (last === 'index') parts.pop();
-  const route = parts.map((p) => (p === '[id]' ? ':trip' : p === '[bookingId]' ? ':booking' : p));
+  const params = { '[id]': ':trip', '[bookingId]': ':booking', '[expenseId]': ':expense' };
+  const route = parts.map((p) => params[p] ?? p);
   if (route.some((p) => /^\[.+\]$/.test(p))) return null;
   return `/${route.join('/')}`;
 }
@@ -136,6 +137,21 @@ export function appScreens(files, body) {
   return [...screens];
 }
 
+/**
+ * A route with the demo data's ids filled in (`:trip`, `:booking`, `:expense`), or null when the
+ * demo data has nothing for one of them.
+ */
+export function fillRoute(route, ids) {
+  const keys = { ':trip': 'trip', ':booking': 'booking', ':expense': 'expense' };
+  let missing = false;
+  const path = route.replace(/:(trip|booking|expense)\b/g, (m) => {
+    const id = ids[keys[m]];
+    if (!id) missing = true;
+    return id ?? '';
+  });
+  return missing ? null : path;
+}
+
 /** A file-name-safe name for a screen: `/trips/:trip/expenses?add=1` → `expenses-add-1`. */
 export function screenName(route) {
   if (route === '/') return 'trips';
@@ -143,6 +159,7 @@ export function screenName(route) {
     route
       .replace(/^\/trips\/:trip\/?/, '')
       .replace(/:booking/g, 'detail')
+      .replace(/:expense/g, 'edit')
       .replace(/[^a-z0-9]+/gi, '-')
       .replace(/^-+|-+$/g, '')
       .toLowerCase() || 'trip'

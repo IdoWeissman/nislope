@@ -82,10 +82,18 @@ export async function discover(page) {
       }).then((r) => r.json());
     const trips = (await q('{ trips { id } }')).data?.trips ?? [];
     const trip = trips[0]?.id ?? null;
-    const booking = trip
-      ? ((await q('query($id: ID!) { trip(id: $id) { bookings { id } } }', { id: trip })).data?.trip
-          ?.bookings[0]?.id ?? null)
+    const found = trip
+      ? (
+          await q(
+            'query($id: ID!) { trip(id: $id) { bookings { id } expenses { id isSettlement } } }',
+            {
+              id: trip,
+            },
+          )
+        ).data?.trip
       : null;
-    return { trip, booking };
+    const booking = found?.bookings[0]?.id ?? null;
+    const expense = found?.expenses.find((e) => !e.isSettlement)?.id ?? null;
+    return { trip, booking, expense };
   });
 }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from '@jest/globals';
 import { fireEvent, screen } from '@testing-library/react-native';
-import AddExpenseScreen, { ExpenseRateDocument } from '../../app/(app)/trips/[id]/expenses/add';
+import AddExpenseScreen from '../../app/(app)/trips/[id]/expenses/add';
+import { ExpenseRateDocument } from '../components/ExpenseForm';
 import { renderScreen } from './render';
 
 const rate = (result: { rate: string; date: string } | null) => ({
