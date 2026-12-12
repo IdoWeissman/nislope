@@ -6,6 +6,7 @@ import {
   appRoute,
   appScreens,
   checkScreenshots,
+  fillRoute,
   isAppUi,
   isPublicScreen,
   isWebUi,
@@ -81,6 +82,7 @@ test('names screens and knows the public ones', () => {
   assert.equal(screenName('/trips/:trip/expenses?add=1'), 'expenses-add-1');
   assert.equal(screenName('/trips/:trip/bookings/:booking'), 'bookings-detail');
   assert.equal(screenName('/settings/ai'), 'settings-ai');
+  assert.equal(screenName('/trips/:trip/expenses/:expense'), 'expenses-edit');
   assert.ok(isPublicScreen('/sign-in'));
   assert.ok(isPublicScreen('/reset-password/example-token'));
   assert.ok(!isPublicScreen('/settings/ai'));
@@ -147,6 +149,10 @@ test('maps app files to their screens', () => {
     appRoute('apps/mobile/app/(app)/trips/[id]/bookings/[bookingId].tsx'),
     '/trips/:trip/bookings/:booking',
   );
+  assert.equal(
+    appRoute('apps/mobile/app/(app)/trips/[id]/expenses/[expenseId].tsx'),
+    '/trips/:trip/expenses/:expense',
+  );
   assert.equal(appRoute('apps/mobile/app/sign-in.tsx'), '/sign-in');
   assert.equal(appRoute('apps/mobile/app/(app)/trips/[id]/_layout.tsx'), null);
   assert.equal(appRoute('apps/mobile/app/join/[token].tsx'), null);
@@ -163,4 +169,12 @@ test('maps app files to their screens', () => {
     '/trips/:trip/members',
   ]);
   assert.deepEqual(screensFromBody('App screens: /trips/:trip/members'), []);
+});
+
+test('fills the demo ids into a route, or gives null when one is missing', () => {
+  const ids = { trip: 't1', booking: 'b1', expense: 'e1' };
+  assert.equal(fillRoute('/trips/:trip/expenses?edit=:expense', ids), '/trips/t1/expenses?edit=e1');
+  assert.equal(fillRoute('/trips/:trip/bookings/:booking', ids), '/trips/t1/bookings/b1');
+  assert.equal(fillRoute('/settings/ai', {}), '/settings/ai');
+  assert.equal(fillRoute('/trips/:trip/expenses/:expense', { trip: 't1', expense: null }), null);
 });
