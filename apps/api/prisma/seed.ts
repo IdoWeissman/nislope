@@ -15,7 +15,8 @@ const DAY = 24 * 60 * 60 * 1000;
 async function main() {
   const passwordHash = await hashPassword('nislope-demo');
   const people = [
-    { email: 'demo@nislope.app', name: 'Ido' },
+    // Ido also sees amounts in shekels (his home currency), so the demo shows that feature.
+    { email: 'demo@nislope.app', name: 'Ido', homeCurrency: 'ILS' },
     { email: 'maya@nislope.app', name: 'Maya' },
     { email: 'noa@nislope.app', name: 'Noa' },
     { email: 'daniel@nislope.app', name: 'Daniel' },
@@ -38,7 +39,8 @@ async function main() {
     people.map((p) =>
       db.user.upsert({
         where: { email: p.email },
-        update: { passwordHash }, // the demo password changed with the name
+        // the demo password changed with the name; the home currency is reset with the demo
+        update: { passwordHash, homeCurrency: p.homeCurrency ?? null },
         create: { ...p, passwordHash },
       }),
     ),

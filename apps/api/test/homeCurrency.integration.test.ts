@@ -19,6 +19,7 @@ describe.runIf(run)('Amounts in the home currency', () => {
   let owner: ReturnType<typeof request.agent>;
   let tripId = '';
   let viewerId = '';
+  let seeded: string | null = null;
 
   /** EUR → ILS at 4 (any day); EUR → VND isn't published. */
   const fakeFetch = (async (input: string | URL | Request) => {
@@ -53,11 +54,12 @@ describe.runIf(run)('Amounts in the home currency', () => {
       variables: { i: { email: 'demo@nislope.app', password: 'nislope-demo' } },
     });
     viewerId = me.body.data.signIn.user.id;
+    seeded = (await db.user.findUniqueOrThrow({ where: { id: viewerId } })).homeCurrency;
     tripId = (await db.trip.findFirstOrThrow({ where: { name: 'Lisbon with the crew' } })).id;
   });
 
   afterAll(async () => {
-    await db.user.update({ where: { id: viewerId }, data: { homeCurrency: null } });
+    await db.user.update({ where: { id: viewerId }, data: { homeCurrency: seeded } });
     await server.stop();
     await db.$disconnect();
   });
