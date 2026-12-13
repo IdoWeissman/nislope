@@ -48,12 +48,17 @@ export function ExpenseFilters({
         </View>
         <TextInput
           value={filter.query}
-          onChangeText={(query) => set({ query })}
+          onChangeText={(query) => set({ query: query.replace(/\n/g, ' ') })}
           placeholder="Search expenses"
           accessibilityLabel="Search expenses"
           placeholderTextColor={colors.inkMuted}
           selectionColor={colors.accent}
           returnKeyType="search"
+          // Multiline so it wraps instead of scrolling sideways: on Android a text field that can
+          // scroll keeps a swipe that starts on it, and the screen wouldn't scroll (a long query,
+          // or the placeholder at large text). Enter still searches instead of adding a line.
+          multiline
+          submitBehavior="blurAndSubmit"
           autoCorrect={false}
           style={styles.search}
         />
@@ -145,7 +150,9 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   search: {
-    height: 48,
+    minHeight: 48,
+    paddingVertical: space.s + 4,
+    textAlignVertical: 'center',
     borderWidth: 1,
     borderColor: colors.borderInput,
     borderRadius: radius.control,
@@ -159,9 +166,9 @@ const styles = StyleSheet.create({
   clear: {
     position: 'absolute',
     right: 2,
-    top: 2,
+    top: 0,
+    bottom: 0,
     width: TOUCH,
-    height: TOUCH,
     alignItems: 'center',
     justifyContent: 'center',
   },
