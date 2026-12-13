@@ -130,6 +130,36 @@ describe('Expenses', () => {
     });
   });
 
+  test('filters: search, category pills and clear', async () => {
+    const taxi = {
+      ...dinner,
+      id: 'expense-3',
+      description: 'Taxi to Belém',
+      category: 'Transport',
+      amount: '18.00',
+      tripAmount: '18.00',
+    };
+    await renderScreen(<ExpensesScreen />, {
+      inTrip: true,
+      mocks: [expenses({ expenses: [{ ...dinner, category: 'Food' }, taxi] })],
+    });
+    await fireEvent.changeText(await screen.findByLabelText('Search expenses'), 'belem');
+    expect(screen.queryByText('Dinner at Taberna')).toBeNull();
+    expect(screen.getByText('Taxi to Belém')).toBeTruthy();
+    expect(screen.getByText('1 of 2 · €18.00')).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Clear filters'));
+    await fireEvent.press(screen.getByLabelText('Food, 1 expense'));
+    expect(screen.getByText('Dinner at Taberna')).toBeTruthy();
+    expect(screen.queryByText('Taxi to Belém')).toBeNull();
+
+    await fireEvent.changeText(screen.getByLabelText('Search expenses'), 'museum');
+    expect(screen.getByText(/No expenses match/)).toBeTruthy();
+    await fireEvent.press(screen.getAllByText('Clear filters')[0]!);
+    expect(screen.getByText('Dinner at Taberna')).toBeTruthy();
+    expect(screen.getByText('Taxi to Belém')).toBeTruthy();
+  });
+
   test('budget: offers editors a budget when there is none', async () => {
     await renderScreen(<ExpensesScreen />, { inTrip: true, mocks: [expenses()] });
     expect(await screen.findByText('Set a budget')).toBeTruthy();

@@ -1,0 +1,190 @@
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import {
+  categoryOptions,
+  filterSummary,
+  isFiltered,
+  NO_FILTER,
+  whoseOptions,
+  type ExpenseFilter,
+  type FilterableExpense,
+} from '../lib/shared';
+import { colors, font, radius, space, text, TOUCH } from '../theme/tokens';
+import { CloseIcon, SearchIcon } from './Icons';
+import { PickerField } from './PickerField';
+import { Text } from './Text';
+
+/**
+ * The expense list's filters on the phone (rules §2 · 05 · Filters, App Expenses): a search field,
+ * the category pills in one row that scrolls sideways, **Show** (everyone's, the ones you're in, or
+ * by who paid), then while anything is filtered what the list adds up to and **Clear filters**.
+ * The same rules as the web's (apps/web/src/lib/expenseFilters.ts).
+ */
+export function ExpenseFilters({
+  expenses,
+  shown,
+  filter,
+  onChange,
+  viewerId,
+  currency,
+}: {
+  expenses: readonly FilterableExpense[];
+  shown: readonly FilterableExpense[];
+  filter: ExpenseFilter;
+  onChange: (next: ExpenseFilter) => void;
+  viewerId: string;
+  currency: string;
+}) {
+  const set = (patch: Partial<ExpenseFilter>) => onChange({ ...filter, ...patch });
+  const categories = categoryOptions(expenses, filter, viewerId);
+  // One category alone is nothing to choose between; the chosen one always stays.
+  const showPills =
+    categories.filter((c) => c.value && c.count > 0).length > 1 || filter.category !== '';
+
+  return (
+    <View style={styles.wrap}>
+      <View>
+        <View style={styles.searchIcon} pointerEvents="none">
+          <SearchIcon size={16} color={colors.inkMuted} />
+        </View>
+        <TextInput
+          value={filter.query}
+          onChangeText={(query) => set({ query })}
+          placeholder="Search expenses"
+          accessibilityLabel="Search expenses"
+          placeholderTextColor={colors.inkMuted}
+          selectionColor={colors.accent}
+          returnKeyType="search"
+          autoCorrect={false}
+          style={styles.search}
+        />
+        {filter.query !== '' && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Clear search"
+            onPress={() => set({ query: '' })}
+            style={styles.clear}
+          >
+            <CloseIcon size={16} color={colors.inkMuted} />
+          </Pressable>
+        )}
+      </View>
+
+      {showPills && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          accessibilityLabel="Filter by category"
+          style={styles.pillTrack}
+          contentContainerStyle={styles.pills}
+        >
+          {categories.map((c) => {
+            const on = c.value === filter.category;
+            if (c.value && c.count === 0 && !on) return null;
+            return (
+              <Pressable
+                key={c.value || 'all'}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`${c.label}, ${c.count} ${c.count === 1 ? 'expense' : 'expenses'}`}
+                onPress={() => set({ category: c.value })}
+                style={[styles.pill, on && styles.pillOn]}
+              >
+                <Text variant="ui" color={on ? colors.surface : colors.ink} style={styles.bold}>
+                  {c.label}
+                </Text>
+                <Text variant="meta" color={on ? colors.signInkSoft : colors.inkMuted}>
+                  {c.count}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      )}
+
+      <PickerField
+        label="Show"
+        value={filter.whose}
+        options={whoseOptions(expenses, viewerId)}
+        onChange={(whose) => set({ whose })}
+      />
+
+      {isFiltered(filter) && (
+        <View style={styles.summary} accessibilityLiveRegion="polite">
+          <Text
+            variant="meta"
+            color={colors.inkSecondary}
+            style={{ flex: 1 }}
+            accessibilityLabel={`${shown.length} of ${expenses.length} expenses shown`}
+          >
+            {filterSummary(shown, expenses.length, currency)}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onChange(NO_FILTER)}
+            style={styles.clearAll}
+          >
+            <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
+              Clear filters
+            </Text>
+          </Pressable>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: space.m - 4, paddingHorizontal: space.m, paddingBottom: space.m - 4 },
+  bold: { fontFamily: font.bold },
+  searchIcon: {
+    position: 'absolute',
+    left: 14,
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    zIndex: 1,
+  },
+  search: {
+    height: 48,
+    borderWidth: 1,
+    borderColor: colors.borderInput,
+    borderRadius: radius.control,
+    backgroundColor: colors.surface,
+    paddingLeft: 38,
+    paddingRight: 48,
+    fontFamily: font.regular,
+    fontSize: text.body,
+    color: colors.ink,
+  },
+  clear: {
+    position: 'absolute',
+    right: 2,
+    top: 2,
+    width: TOUCH,
+    height: TOUCH,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pillTrack: { marginHorizontal: -space.m, flexGrow: 0 },
+  pills: { gap: space.s, paddingHorizontal: space.m },
+  pill: {
+    minHeight: TOUCH,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s,
+    paddingHorizontal: space.m,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.borderInput,
+    backgroundColor: colors.surface,
+  },
+  pillOn: { backgroundColor: colors.sign, borderColor: colors.sign },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  clearAll: {
+    minHeight: TOUCH,
+    justifyContent: 'center',
+    paddingHorizontal: space.s,
+    marginVertical: -space.s,
+    marginRight: -space.s,
+  },
+});

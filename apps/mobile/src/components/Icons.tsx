@@ -183,3 +183,9 @@ export const ChevronRightIcon = (p: IconProps) => (
     <Path d="M9 6l6 6-6 6" />
   </Icon>
 );
+export const SearchIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Circle cx="11" cy="11" r="7" />
+    <Path d="M20 20l-4-4" />
+  </Icon>
+);

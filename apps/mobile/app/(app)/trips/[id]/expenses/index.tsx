@@ -12,6 +12,7 @@ import {
 import { Avatar } from '../../../../../src/components/Avatar';
 import { Button } from '../../../../../src/components/Button';
 import { ChevronRightIcon, PencilIcon, TrashIcon } from '../../../../../src/components/Icons';
+import { ExpenseFilters } from '../../../../../src/components/ExpenseFilters';
 import { ConfirmSheet } from '../../../../../src/components/Sheet';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../../src/components/States';
 import { Text } from '../../../../../src/components/Text';
@@ -20,6 +21,7 @@ import { graphql } from '../../../../../src/gql';
 import type { TripExpensesQuery } from '../../../../../src/gql/graphql';
 import { messageFromError } from '../../../../../src/lib/errors';
 import { settlementLine } from '../../../../../src/lib/expenses';
+import { filterExpenses, NO_FILTER } from '../../../../../src/lib/shared';
 import { formatMoney, toNumber } from '../../../../../src/lib/format';
 import { isLargeText } from '../../../../../src/lib/textScale';
 import { useTrip } from '../../../../../src/lib/trip';
@@ -127,6 +129,7 @@ export default function ExpensesScreen() {
   const [remove, { loading: removing }] = useMutation(RemoveExpenseDocument);
   const [deleting, setDeleting] = useState<Expense | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [filter, setFilter] = useState(NO_FILTER);
   const indexOf = useMemo(
     () => new Map(trip.members.map((m, i) => [m.user.id, i])),
     [trip.members],
@@ -220,6 +223,7 @@ export default function ExpensesScreen() {
     // A recorded payment is deleted and recorded again rather than edited.
     const canChange = (e: Expense) => canDelete(e) && !e.isSettlement;
     const budget = t.expenseSummary.budget;
+    const shown = filterExpenses(t.expenses, filter, viewerId);
 
     body = (
       <>
@@ -369,7 +373,27 @@ export default function ExpensesScreen() {
               />
             </View>
           ) : (
-            t.expenses.map((e) => (
+            <>
+              <ExpenseFilters
+                expenses={t.expenses}
+                shown={shown}
+                filter={filter}
+                onChange={setFilter}
+                viewerId={viewerId}
+                currency={trip.currency}
+              />
+              {shown.length === 0 && (
+                <View style={{ padding: space.m, paddingTop: 0 }}>
+                  <EmptyBlock
+                    message="No expenses match. Try another word, or clear the filters."
+                    action={{ label: 'Clear filters', onPress: () => setFilter(NO_FILTER) }}
+                  />
+                </View>
+              )}
+            </>
+          )}
+          {t.expenses.length > 0 &&
+            shown.map((e) => (
               <View key={e.id} style={styles.row}>
                 <Pressable
                   disabled={!canChange(e)}
@@ -422,8 +446,7 @@ export default function ExpensesScreen() {
                   </Pressable>
                 )}
               </View>
-            ))
-          )}
+            ))}
         </View>
       </>
     );

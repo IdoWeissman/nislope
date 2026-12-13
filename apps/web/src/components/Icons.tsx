@@ -209,3 +209,10 @@ export const SlidersIcon = (p: IconProps) => (
     <circle cx="10" cy="17" r="2" />
   </Icon>
 );
+/** Search fields (the expense list). */
+export const SearchIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-4-4" />
+  </Icon>
+);

@@ -1,0 +1,145 @@
+import { useId } from 'react';
+import { CloseIcon, SearchIcon } from '../../components/Icons';
+import { Select } from '../../components/Select';
+import {
+  categoryOptions,
+  filterSummary,
+  isFiltered,
+  NO_FILTER,
+  whoseOptions,
+  type ExpenseFilter,
+  type FilterableExpense,
+} from '../../lib/expenseFilters';
+
+/**
+ * The expense list's toolbar (rules §2 · 05 · Filters): search, "Show" (everyone's, the ones
+ * you're in, or by who paid) and the category pills, then — while anything is filtered — what the
+ * list adds up to, with **Clear filters**. The live line tells screen readers how many match.
+ */
+export function ExpenseFilters({
+  expenses,
+  shown,
+  filter,
+  onChange,
+  viewerId,
+  currency,
+}: {
+  expenses: readonly FilterableExpense[];
+  shown: readonly FilterableExpense[];
+  filter: ExpenseFilter;
+  onChange: (next: ExpenseFilter) => void;
+  viewerId: string;
+  currency: string;
+}) {
+  const searchId = useId();
+  const set = (patch: Partial<ExpenseFilter>) => onChange({ ...filter, ...patch });
+  const categories = categoryOptions(expenses, filter, viewerId);
+  // One category alone is nothing to choose between; the chosen one always stays.
+  const withAny = categories.filter((c) => c.value && c.count > 0);
+  const showPills = withAny.length > 1 || filter.category !== '';
+  const filtered = isFiltered(filter);
+
+  return (
+    <div className="flex flex-col gap-3 px-5 pb-3">
+      <div className="flex flex-wrap gap-2">
+        <div className="relative min-w-0 flex-[1_1_220px]">
+          <label htmlFor={searchId} className="sr-only">
+            Search expenses
+          </label>
+          <SearchIcon
+            size={16}
+            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-muted"
+          />
+          <input
+            id={searchId}
+            type="search"
+            value={filter.query}
+            onChange={(e) => set({ query: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && filter.query) {
+                e.preventDefault();
+                set({ query: '' });
+              }
+            }}
+            placeholder="Search expenses"
+            autoComplete="off"
+            className="h-11 w-full rounded-control border border-border-input bg-surface pr-11 pl-9 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+          />
+          {filter.query && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => set({ query: '' })}
+              className="absolute top-0 right-0 flex size-11 items-center justify-center rounded-control text-ink-muted hover:text-ink"
+            >
+              <CloseIcon size={16} />
+            </button>
+          )}
+        </div>
+        <Select
+          aria-label="Show"
+          value={filter.whose}
+          options={whoseOptions(expenses, viewerId)}
+          onValueChange={(whose) => set({ whose })}
+          className="flex-[1_1_180px] sm:max-w-60"
+        />
+      </div>
+
+      {showPills && (
+        // phones: a fade at the right edge says the pill row scrolls (as on Bookings)
+        <div className="relative after:pointer-events-none after:absolute after:inset-y-0 after:-right-5 after:w-10 after:bg-linear-to-l after:from-surface after:to-transparent sm:after:hidden">
+          <div
+            role="group"
+            aria-label="Filter by category"
+            className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
+          >
+            {categories.map((c) => {
+              const on = c.value === filter.category;
+              if (c.value && c.count === 0 && !on) return null;
+              return (
+                <button
+                  key={c.value || 'all'}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => set({ category: c.value })}
+                  className={`flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-bold ${
+                    on
+                      ? 'border-sign bg-sign text-white'
+                      : 'border-border-input bg-surface text-ink hover:bg-surface-muted'
+                  }`}
+                >
+                  {c.label}
+                  <span aria-hidden="true" className="figures text-xs opacity-80">
+                    {c.count}
+                  </span>
+                  <span className="sr-only">
+                    , {c.count} {c.count === 1 ? 'expense' : 'expenses'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {filtered && (
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[13px] text-ink-secondary figures">
+            {filterSummary(shown, expenses.length, currency)}
+          </p>
+          <button
+            type="button"
+            onClick={() => onChange(NO_FILTER)}
+            className="-my-2 flex min-h-11 items-center rounded-control px-2 text-sm font-bold text-accent-strong hover:bg-surface-muted"
+          >
+            Clear filters
+          </button>
+        </div>
+      )}
+      <p aria-live="polite" className="sr-only">
+        {filtered &&
+          `${shown.length} of ${expenses.length} ${expenses.length === 1 ? 'expense' : 'expenses'} shown`}
+      </p>
+    </div>
+  );
+}
