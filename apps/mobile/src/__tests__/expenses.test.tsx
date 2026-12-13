@@ -1,5 +1,6 @@
-import { describe, expect, test } from '@jest/globals';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { describe, expect, jest, test } from '@jest/globals';
+import { fireEvent, screen, within } from '@testing-library/react-native';
+import * as ReactNative from 'react-native';
 import { router } from 'expo-router';
 import ExpensesScreen, { TripExpensesDocument } from '../../app/(app)/trips/[id]/expenses/index';
 import type { TripExpensesQuery } from '../gql/graphql';
@@ -93,6 +94,25 @@ describe('Expenses', () => {
     });
     expect(await screen.findByText('Dinner at Taberna')).toBeTruthy();
     expect(screen.getByText('1 total')).toBeTruthy();
+  });
+
+  test('large text: the amount goes under the title, so a long title never breaks mid-word', async () => {
+    const dims = jest
+      .spyOn(ReactNative.Dimensions, 'get')
+      .mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 1.6 });
+    try {
+      await renderScreen(<ExpensesScreen />, {
+        inTrip: true,
+        mocks: [expenses({ expenses: [dinner] })],
+      });
+      const title = await screen.findByText('Dinner at Taberna');
+      // The title's column (the View around it) also holds the amount.
+      let column = title.parent;
+      while (column && column.type !== 'View') column = column.parent;
+      expect(within(column!).getByText('€84.50')).toBeTruthy();
+    } finally {
+      dims.mockRestore();
+    }
   });
 
   test('loaded: an expense in another currency shows its own amount and what it counts as', async () => {
