@@ -49,6 +49,18 @@ export {
 /** Pins at the same spot fan out on a small circle, as on the web map. */
 export { spread } from '../../../web/src/pages/itinerary/mapPins';
 
+/** The expense list's filters and search, the same as the web's. */
+export {
+  categoryOptions,
+  filterExpenses,
+  filterSummary,
+  isFiltered,
+  NO_FILTER,
+  whoseOptions,
+  type ExpenseFilter,
+  type FilterableExpense,
+} from '../../../web/src/lib/expenseFilters';
+
 /** Cents math for live expense previews, the same as the web's (the server re-validates). */
 export {
   centsToDecimal,

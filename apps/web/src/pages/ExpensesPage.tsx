@@ -5,6 +5,8 @@ import { Avatar } from '../components/Avatar';
 import { PageHeader, StatTile } from '../components/Bits';
 import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { filterExpenses, NO_FILTER } from '../lib/expenseFilters';
+import { ExpenseFilters } from './expenses/ExpenseFilters';
 import { ArrowRightIcon, CheckIcon, PencilIcon, PlusIcon, TrashIcon } from '../components/Icons';
 import { EmptyState, ErrorState, Skeleton } from '../components/States';
 import { useToast } from '../components/Toast';
@@ -41,6 +43,8 @@ export function ExpensesPage() {
   const navigate = useNavigate();
   const setAdding = (open: boolean) => setParams(open ? { add: '' } : {}, { replace: !open });
   const [deleting, setDeleting] = useState<ExpenseRow | null>(null);
+  // Kept on the page, not the URL, so opening and closing a dialog keeps the list as it was.
+  const [filter, setFilter] = useState(NO_FILTER);
   const { data, loading, error, refetch } = useQuery(ExpensesDocument, {
     variables: { id: trip.id },
   });
@@ -109,6 +113,7 @@ export function ExpensesPage() {
     return <ErrorState message="We couldn't load expenses." onRetry={() => void refetch()} />;
 
   const t = data.trip;
+  const shown = filterExpenses(t.expenses, filter, viewerId);
   const balance = toNumber(t.expenseSummary.viewerBalance);
   const maxAbs = Math.max(1, ...t.balances.map((b) => Math.abs(toNumber(b.amount))));
   const canDelete = (e: ExpenseRow) => canEdit && (isOwner || e.paidBy.id === viewerId);
@@ -204,8 +209,29 @@ export function ExpensesPage() {
             </div>
           ) : (
             <>
+              <ExpenseFilters
+                expenses={t.expenses}
+                shown={shown}
+                filter={filter}
+                onChange={setFilter}
+                viewerId={viewerId}
+                currency={trip.currency}
+              />
+              {shown.length === 0 && (
+                <div className="px-5 pb-4">
+                  <EmptyState
+                    title="No expenses match"
+                    body="Try another word, or clear the filters to see every expense."
+                    action={
+                      <Button variant="secondary" onClick={() => setFilter(NO_FILTER)}>
+                        Clear filters
+                      </Button>
+                    }
+                  />
+                </div>
+              )}
               <ul className="flex flex-col md:hidden">
-                {t.expenses.map((e) => (
+                {shown.map((e) => (
                   <li
                     key={e.id}
                     className="flex items-center gap-3 border-t border-surface-muted px-4 py-3"
@@ -241,7 +267,7 @@ export function ExpensesPage() {
                   </li>
                 ))}
               </ul>
-              <div className="relative hidden overflow-x-auto md:block">
+              <div className={`relative hidden overflow-x-auto ${shown.length ? 'md:block' : ''}`}>
                 <table className="w-full min-w-[540px] border-collapse text-sm">
                   <thead>
                     <tr className="text-left text-xs font-semibold text-ink-muted">
@@ -263,7 +289,7 @@ export function ExpensesPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {t.expenses.map((e) => (
+                    {shown.map((e) => (
                       <tr key={e.id} className="border-t border-surface-muted">
                         <td className="px-5 py-3.5">
                           <span className="flex flex-col gap-0.5">
