@@ -107,8 +107,10 @@ appId: ${APP_ID}
     visible: Your balance.*
     timeout: 30000
 - assertNotVisible: Couldn't save the expense.*
+# At 1.6x on the emulator's small screen the list sits well below the fold (balance, budget,
+# settle up, balances, then the list's filters), so give the scroll a minute.
 - scrollUntilVisible:
     element: Smoke test coffee ${FONT}
     direction: DOWN
-    timeout: 30000
+    timeout: 60000
 - takeScreenshot: expense-added-${FONT}
