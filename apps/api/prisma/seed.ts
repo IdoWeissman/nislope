@@ -39,8 +39,9 @@ async function main() {
     people.map((p) =>
       db.user.upsert({
         where: { email: p.email },
-        // the demo password changed with the name; the home currency is reset with the demo
-        update: { passwordHash, homeCurrency: p.homeCurrency ?? null },
+        // the demo password changed with the name; the name and home currency (both on Settings)
+        // are reset with the demo
+        update: { passwordHash, name: p.name, homeCurrency: p.homeCurrency ?? null },
         create: { ...p, passwordHash },
       }),
     ),
