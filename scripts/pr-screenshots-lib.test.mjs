@@ -83,6 +83,8 @@ test('names screens and knows the public ones', () => {
   assert.equal(screenName('/trips/:trip/bookings/:booking'), 'bookings-detail');
   assert.equal(screenName('/settings/ai'), 'settings-ai');
   assert.equal(screenName('/trips/:trip/expenses/:expense'), 'expenses-edit');
+  assert.equal(screenName('/trips/:trip/expenses?edit=:expense'), 'expenses-edit');
+  assert.equal(screenName('/trips/:trip/expenses?budget'), 'expenses-budget');
   assert.ok(isPublicScreen('/sign-in'));
   assert.ok(isPublicScreen('/reset-password/example-token'));
   assert.ok(!isPublicScreen('/settings/ai'));

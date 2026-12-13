@@ -152,11 +152,16 @@ export function fillRoute(route, ids) {
   return missing ? null : path;
 }
 
-/** A file-name-safe name for a screen: `/trips/:trip/expenses?add=1` → `expenses-add-1`. */
+/**
+ * A file-name-safe name for a screen: `/trips/:trip/expenses?add=1` → `expenses-add-1`. A
+ * placeholder given as a query value is left out, so the web's `expenses?edit=:expense` and the
+ * app's `expenses/:expense` share the name `expenses-edit` (one row in the table).
+ */
 export function screenName(route) {
   if (route === '/') return 'trips';
   return (
     route
+      .replace(/=:(trip|booking|expense)\b/g, '')
       .replace(/^\/trips\/:trip\/?/, '')
       .replace(/:booking/g, 'detail')
       .replace(/:expense/g, 'edit')
