@@ -7,6 +7,7 @@ import { PencilIcon } from '../../components/Icons';
 import { messageFromError } from '../../lib/errors';
 import { formatMoney, toNumber } from '../../lib/format';
 import { centsToDecimal, parseCents } from '../../lib/money';
+import { inHome, type HomeRate } from '../../lib/home';
 import { SetTripBudgetDocument, type ExpensesTrip } from './queries';
 
 type BudgetStatus = NonNullable<ExpensesTrip['expenseSummary']['budget']>;
@@ -19,11 +20,14 @@ type BudgetStatus = NonNullable<ExpensesTrip['expenseSummary']['budget']>;
 export function BudgetCard({
   budget,
   currency,
+  home,
   canEdit,
   onEdit,
 }: {
   budget: BudgetStatus | null | undefined;
   currency: string;
+  /** Also show what's left in the viewer's home currency (at today's rate). */
+  home?: HomeRate | null;
   canEdit: boolean;
   onEdit: () => void;
 }) {
@@ -82,6 +86,8 @@ export function BudgetCard({
         </p>
         <p className="text-[13px] text-ink-secondary figures">
           {money(budget.spent)} spent of {money(budget.total)}
+          {inHome(budget.remaining.replace(/^-/, ''), home) &&
+            ` · ${inHome(budget.remaining.replace(/^-/, ''), home)} ${over ? 'over' : 'left'}`}
         </p>
       </div>
       <div
@@ -107,6 +113,9 @@ export function BudgetCard({
               <span className="text-sm font-semibold">Left today</span>
               <span className="text-[13px] text-ink-secondary figures">
                 {money(budget.perDay)} a day · {days(budget.daysLeft)} left
+                {budget.leftToday !== null && inHome(budget.leftToday, home)
+                  ? ` · ${inHome(budget.leftToday, home, leftToday! < 0)} today`
+                  : ''}
               </span>
             </span>
             <span

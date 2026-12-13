@@ -38,3 +38,16 @@ export function convertCents(cents: number, rate: string): number | null {
   const scaled = BigInt(whole) * 100_000_000n + BigInt(frac.padEnd(8, '0'));
   return Number((BigInt(cents) * scaled + 50_000_000n) / 100_000_000n);
 }
+
+/**
+ * A signed decimal string ("-12.50") converted at `rate` into another currency, for showing
+ * amounts in someone's home currency. Display only; null for anything that doesn't parse.
+ */
+export function convertDecimal(decimal: string, rate: string): string | null {
+  const v = decimal.trim();
+  const negative = /^[-−]/.test(v);
+  const cents = parseCents(v.replace(/^[-−+]/, ''));
+  if (cents === null) return null;
+  const converted = convertCents(cents, rate);
+  return converted === null ? null : centsToDecimal(negative ? -converted : converted);
+}
