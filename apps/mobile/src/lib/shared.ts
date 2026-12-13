@@ -61,5 +61,8 @@ export {
 /** An expense's saved values as the expense form's starting state, the same as the web's edit. */
 export { formFromExpense, type EditableExpense } from '../../../web/src/pages/expenses/editing';
 
+/** Amounts in the viewer's home currency ("≈ ₪730.00"), the same as the web's. */
+export { inHome, type HomeRate } from '../../../web/src/lib/home';
+
 /** Every currency an expense can be paid in, the trip's common ones first. */
 export { currencyOptions } from '../../../web/src/lib/currencies';

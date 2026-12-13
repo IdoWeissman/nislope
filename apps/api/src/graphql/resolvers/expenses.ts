@@ -5,7 +5,7 @@ import { computeShares, decimalToCents, fromCents, MoneyError, toCents } from '.
 import { dateKey, localDate } from '../../lib/time.js';
 import type { AddExpenseInput, Resolvers } from '../__generated__/resolvers-types.js';
 import type { Context } from '../context.js';
-import { badInput, forbidden, requireTripRole } from '../errors.js';
+import { badInput, forbidden, requireTripRole, requireViewer } from '../errors.js';
 import { SETTLEMENT_CATEGORY } from '../loaders.js';
 import { publishTripEvent } from '../pubsub.js';
 
@@ -121,6 +121,23 @@ async function requireExpenseEditor(ctx: Context, id: string) {
   return expense;
 }
 
+/** The viewer's home currency, when it differs from the trip's (null otherwise). */
+async function homeCurrencyFor(ctx: Context, tripCurrency: string): Promise<string | null> {
+  if (!ctx.viewerId) return null;
+  const home = (await ctx.loaders.userById.load(ctx.viewerId))?.homeCurrency ?? null;
+  return home && home !== tripCurrency ? home : null;
+}
+
+/** A trip-currency → home-currency rate for a day; null when there's none (or the lookup fails). */
+async function homeRateOn(ctx: Context, from: string, to: string, day: string) {
+  try {
+    return await ctx.rates.rate(from, to, day);
+  } catch (err) {
+    console.warn('Home currency rate lookup failed:', err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
 export const expenseResolvers: Resolvers = {
   Query: {
     exchangeRate: async (_p, { tripId, currency, date }, ctx) => {
@@ -145,8 +162,25 @@ export const expenseResolvers: Resolvers = {
     },
   },
 
+  User: {
+    homeCurrency: (u, _a, ctx) => (u.id === ctx.viewerId ? u.homeCurrency : null),
+  },
+
   Trip: {
     budget: (trip) => trip.budget?.toFixed(2) ?? null,
+    homeRate: async (trip, _a, ctx) => {
+      const home = await homeCurrencyFor(ctx, trip.currency);
+      if (!home) return null;
+      const found = await homeRateOn(
+        ctx,
+        trip.currency,
+        home,
+        localDate(new Date(), trip.timeZone),
+      );
+      return found
+        ? { currency: home, rate: found.rate, date: new Date(`${found.date}T00:00:00Z`) }
+        : null;
+    },
     expenses: async (trip, _a, ctx) => (await ctx.loaders.ledgerByTrip.load(trip.id)).expenses,
     expenseSummary: async (trip, _a, ctx) => {
       const ledger = await ctx.loaders.ledgerByTrip.load(trip.id);
@@ -181,6 +215,15 @@ export const expenseResolvers: Resolvers = {
     amount: (e) => e.amount.toFixed(2),
     exchangeRate: (e) => formatRate(parseRate(e.exchangeRate.toFixed(8))),
     tripAmount: (e) => e.tripAmount.toFixed(2),
+    homeAmount: async (e, _a, ctx) => {
+      const trip = await ctx.loaders.tripById.load(e.tripId);
+      if (!trip) return null;
+      const home = await homeCurrencyFor(ctx, trip.currency);
+      if (!home) return null;
+      // Rates are cached per day, so a list of expenses asks once per day it covers.
+      const found = await homeRateOn(ctx, trip.currency, home, isoDay(e.spentAt));
+      return found ? fromCents(convertCents(decimalToCents(e.tripAmount), found.rate)) : null;
+    },
     paidBy: (e, _a, ctx) => user(ctx, e.paidById),
     splits: (e, _a, ctx) => e.splits ?? ctx.loaders.splitsByExpense.load(e.id),
     viewerShare: async (e, _a, ctx) => {
@@ -255,6 +298,25 @@ export const expenseResolvers: Resolvers = {
       await ctx.db.expense.delete({ where: { id } });
       await publishTripEvent(expense.tripId, 'EXPENSE_CHANGED', { actorId: ctx.viewerId });
       return true;
+    },
+
+    setHomeCurrency: async (_p, { currency }, ctx) => {
+      const userId = requireViewer(ctx);
+      let code: string | null = null;
+      if (currency?.trim()) {
+        try {
+          code = normaliseCurrency(currency);
+        } catch (err) {
+          if (err instanceof MoneyError) throw badInput(err.message);
+          throw err;
+        }
+      }
+      const user = await ctx.db.user.update({
+        where: { id: userId },
+        data: { homeCurrency: code },
+      });
+      ctx.loaders.userById.clear(userId);
+      return user;
     },
 
     setTripBudget: async (_p, { tripId, budget }, ctx) => {

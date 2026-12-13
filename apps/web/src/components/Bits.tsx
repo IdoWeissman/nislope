@@ -80,11 +80,14 @@ export function StatTile({
   label,
   value,
   tone = 'default',
+  note,
   children,
 }: {
   label: string;
   value: string;
   tone?: 'default' | 'positive' | 'negative';
+  /** A quiet line under the value, e.g. the amount in the viewer's home currency. */
+  note?: string | null;
   children?: ReactNode;
 }) {
   const styles = {
@@ -107,6 +110,13 @@ export function StatTile({
       <span className={`figures text-2xl font-extrabold md:text-[32px] ${valueColor}`}>
         {value} {children}
       </span>
+      {note && (
+        <span
+          className={`figures text-[13px] font-semibold ${tone === 'default' ? 'text-ink-secondary' : 'text-white/90'}`}
+        >
+          {note}
+        </span>
+      )}
     </div>
   );
 }
