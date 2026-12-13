@@ -61,6 +61,9 @@ export {
 /** An expense's saved values as the expense form's starting state, the same as the web's edit. */
 export { formFromExpense, type EditableExpense } from '../../../web/src/pages/expenses/editing';
 
+/** The budget in one line ("Left today · €27.80") for the Overview, the same as the web's. */
+export { budgetLine } from '../../../web/src/lib/budget';
+
 /** Amounts in the viewer's home currency ("≈ ₪730.00"), the same as the web's. */
 export { inHome, type HomeRate } from '../../../web/src/lib/home';
 
