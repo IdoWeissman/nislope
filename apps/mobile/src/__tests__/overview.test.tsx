@@ -9,7 +9,9 @@ import { failing, renderScreen, trip, tripDatesFit } from './render';
 
 const day = { __typename: 'Day' as const, id: 'day-1', date: '2030-05-01', position: 0 };
 
-const overview = {
+const overviewWith = (
+  budget: NonNullable<TripOverviewQuery['trip']>['expenseSummary']['budget'],
+) => ({
   request: { query: TripOverviewDocument, variables: { id: trip.id } },
   result: {
     data: {
@@ -26,11 +28,13 @@ const overview = {
           viewerBalance: '0.00',
           viewerPaid: '0.00',
           expenseCount: 0,
+          budget,
         },
       },
     } satisfies TripOverviewQuery,
   },
-};
+});
+const overview = overviewWith(null);
 
 const emptyAgenda = {
   request: { query: DayAgendaDocument, variables: { id: trip.id, dayId: day.id } },
@@ -58,6 +62,24 @@ describe('Overview', () => {
       mocks: [overview, emptyAgenda, tripDatesFit],
     });
     expect(await screen.findByText('Nothing planned for this day yet.')).toBeTruthy();
+  });
+
+  test("budget: today's share sits in the balance panel", async () => {
+    await renderScreen(<OverviewScreen />, {
+      inTrip: true,
+      mocks: [
+        overviewWith({
+          __typename: 'BudgetStatus',
+          remaining: '900.00',
+          perDay: '300.00',
+          leftToday: '27.80',
+        }),
+        emptyAgenda,
+        tripDatesFit,
+      ],
+    });
+    expect(await screen.findByText('Left today')).toBeTruthy();
+    expect(screen.getByText('€27.80')).toBeTruthy();
   });
 
   test('error: says what failed and offers to try again', async () => {
