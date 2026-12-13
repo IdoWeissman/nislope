@@ -108,7 +108,7 @@ export function categoryOptions(
 }
 
 /**
- * The "Show" choices: everyone's, the ones you're in, then by who paid — you first, then everyone
+ * The "Whose expenses" choices: everyone's, the ones you're in, then by who paid — you first, then everyone
  * else who paid something, by name.
  */
 export function whoseOptions(

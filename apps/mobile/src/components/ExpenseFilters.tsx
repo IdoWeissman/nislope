@@ -15,7 +15,7 @@ import { Text } from './Text';
 
 /**
  * The expense list's filters on the phone (rules §2 · 05 · Filters, App Expenses): a search field,
- * the category pills in one row that scrolls sideways, **Show** (everyone's, the ones you're in, or
+ * the category pills in one row that scrolls sideways, **Whose expenses** (everyone's, the ones you're in, or
  * by who paid), then while anything is filtered what the list adds up to and **Clear filters**.
  * The same rules as the web's (apps/web/src/lib/expenseFilters.ts).
  */
@@ -107,7 +107,7 @@ export function ExpenseFilters({
       )}
 
       <PickerField
-        label="Show"
+        label="Whose expenses"
         value={filter.whose}
         options={whoseOptions(expenses, viewerId)}
         onChange={(whose) => set({ whose })}

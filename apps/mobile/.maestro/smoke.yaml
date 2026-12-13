@@ -127,3 +127,11 @@ appId: ${APP_ID}
 - assertVisible: Smoke test coffee ${FONT}
 - assertVisible: Clear filters
 - takeScreenshot: expense-search-${FONT}
+
+# Then a category instead: clear the search and pick Food from the pills.
+- tapOn: Clear filters
+- tapOn: Food, .* expenses?
+- extendedWaitUntil:
+    visible: \d+ of .*
+    timeout: 10000
+- takeScreenshot: expense-category-${FONT}

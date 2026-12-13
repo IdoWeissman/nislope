@@ -12,7 +12,7 @@ import {
 } from '../../lib/expenseFilters';
 
 /**
- * The expense list's toolbar (rules §2 · 05 · Filters): search, "Show" (everyone's, the ones
+ * The expense list's toolbar (rules §2 · 05 · Filters): search, "Whose expenses" (everyone's, the ones
  * you're in, or by who paid) and the category pills, then — while anything is filtered — what the
  * list adds up to, with **Clear filters**. The live line tells screen readers how many match.
  */
@@ -77,7 +77,7 @@ export function ExpenseFilters({
           )}
         </div>
         <Select
-          aria-label="Show"
+          aria-label="Whose expenses"
           value={filter.whose}
           options={whoseOptions(expenses, viewerId)}
           onValueChange={(whose) => set({ whose })}
