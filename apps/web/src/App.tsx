@@ -15,6 +15,7 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { ProposalsPage } from './pages/ProposalsPage';
+import { SettingsPage } from './pages/settings/SettingsPage';
 import { SignInPage } from './pages/SignInPage';
 import { TripsPage } from './pages/TripsPage';
 import { WelcomePage } from './pages/WelcomePage';
@@ -36,6 +37,7 @@ const router = createBrowserRouter([
         element: <AppLayout />,
         children: [
           { index: true, element: <TripsPage /> },
+          { path: '/settings', element: <SettingsPage /> },
           { path: '/settings/ai', element: <AiAssistantsPage /> },
         ],
       },
