@@ -1,0 +1,9 @@
+<en-US>
+• Plan a new trip right in the app.
+• Add expenses in any currency and see amounts in your own currency too.
+• Edit expenses, set a trip budget and see what's left to spend today.
+• Filter and search expenses.
+• Subscribe to your trip in your calendar and choose booking reminders.
+• Forgot your password? Reset it in the app.
+• New Settings screen for your name and currency.
+</en-US>
