@@ -102,7 +102,11 @@ appId: ${APP_ID}
     visible: Subscribe in your calendar
     timeout: 30000
 - assertNotVisible: Try again
-- assertVisible: webcal://.*
+# At 1.6x the link sits below the fold.
+- scrollUntilVisible:
+    element: webcal://.*
+    direction: DOWN
+    timeout: 30000
 - scrollUntilVisible:
     element:
       id: reminder-startingSoon
