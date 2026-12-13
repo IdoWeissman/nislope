@@ -1,8 +1,18 @@
 import { CombinedGraphQLErrors } from '@apollo/client/errors';
 import { API_URL } from './config';
 
-/** Error codes whose server message is written for people (wrong password, email taken, …). */
-const USER_CODES = new Set(['BAD_USER_INPUT', 'ACCOUNT_EXISTS']);
+/**
+ * Error codes whose server message is written for people (wrong password, email taken, no account
+ * for a reset, too many reset emails, a spent reset link, …).
+ */
+const USER_CODES = new Set([
+  'BAD_USER_INPUT',
+  'ACCOUNT_EXISTS',
+  'ACCOUNT_NOT_FOUND',
+  'RATE_LIMITED',
+  'EMAIL_UNAVAILABLE',
+  'INVALID_RESET_LINK',
+]);
 
 /**
  * The server's own message for a user error (wrong password, an email that already has an account,

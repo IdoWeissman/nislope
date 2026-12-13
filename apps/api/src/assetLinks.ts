@@ -1,8 +1,9 @@
 /**
  * Android App Links: /.well-known/assetlinks.json tells Android which apps may open this site's
- * links themselves (the phone app opens invite links, /join/:token). Each app is listed with the
- * SHA-256 fingerprints of the certificates its installs are signed with. Fingerprints are public,
- * not secrets: anyone can read them from an installed app.
+ * links themselves (the phone app opens invite links, /join/:token, and reset links,
+ * /reset-password/:token). Each app is listed with the SHA-256 fingerprints of the certificates
+ * its installs are signed with. Fingerprints are public, not secrets: anyone can read them from an
+ * installed app.
  *
  * - app.nislope: Play Console → Test and release → App integrity → App signing → "App signing key
  *   certificate" SHA-256 (what Play-installed copies are signed with).

@@ -37,6 +37,17 @@ describe('messageFromError', () => {
     expect(codeFromError(new TypeError('Network request failed'))).toBeNull();
   });
 
+  it("shows the server's message for password reset errors", () => {
+    for (const [code, message] of [
+      ['ACCOUNT_NOT_FOUND', 'No account found for that email.'],
+      ['RATE_LIMITED', "We've already sent a reset link to this address."],
+      ['EMAIL_UNAVAILABLE', "Password reset isn't available right now. Please try again later."],
+      ['INVALID_RESET_LINK', 'This link has expired or was already used.'],
+    ]) {
+      expect(messageFromError(serverError(code!, message!))).toBe(message);
+    }
+  });
+
   it('falls back for other server errors and for network errors', () => {
     const fallback = "Couldn't reach Nislope. Check your connection and try again.";
     expect(messageFromError(serverError('INTERNAL_SERVER_ERROR', 'stack trace'))).toBe(fallback);

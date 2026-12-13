@@ -115,6 +115,35 @@ describe.runIf(run)('Password reset', () => {
     ).toBeUndefined();
   });
 
+  it('resets from the phone app with a session token and no cookie', async () => {
+    const email = `reset-phone-${Date.now()}@example.com`;
+    const laptop = request.agent(server.app);
+    await signUp(laptop, email, 'old-password-1');
+    await gql(request.agent(server.app), REQUEST, { e: email });
+    const token = linkFor(email);
+
+    const res = await request(server.app)
+      .post('/graphql')
+      .send({
+        query:
+          'mutation($t: String!, $p: String!) { resetMobilePassword(token: $t, password: $p) { token user { id } } }',
+        variables: { t: token, p: 'new-password-1' },
+      });
+    expect(res.body.errors).toBeUndefined();
+    // No cookie: the phone's own jar would keep it after the app signs out.
+    expect(res.headers['set-cookie']).toBeUndefined();
+    const session = res.body.data.resetMobilePassword as { token: string; user: { id: string } };
+    const me = await request(server.app)
+      .post('/graphql')
+      .set('authorization', `Bearer ${session.token}`)
+      .send({ query: ME });
+    expect(me.body.data.me.id).toBe(session.user.id);
+    // Like the web's reset: older sessions are signed out and the link is spent.
+    expect((await gql(laptop, ME)).data.me).toBeNull();
+    const again = await gql(request.agent(server.app), RESET, { t: token, p: 'another-pass-1' });
+    expect(again.errors?.[0]?.extensions?.code).toBe('INVALID_RESET_LINK');
+  });
+
   it('refuses a too-short new password and keeps the link usable', async () => {
     const email = `reset-short-${Date.now()}@example.com`;
     await signUp(request.agent(server.app), email, 'old-password-1');

@@ -79,11 +79,33 @@ async function discover() {
     : null;
   const booking = found?.bookings[0]?.id ?? null;
   const expense = found?.expenses.find((e) => !e.isSettlement)?.id ?? null;
-  return { trip, booking, expense };
+  return { trip, booking, expense, reset: resetLink() };
+}
+
+/**
+ * A working reset link token for a seeded friend (never the demo account, whose password is never
+ * reset), so App reset password shows its form rather than "expired". Minted with the API's own
+ * secret and database (apps/api/scripts/reset-link.ts); null when that isn't possible here.
+ */
+function resetLink() {
+  try {
+    const out = execFileSync(
+      'pnpm',
+      ['--silent', '--filter', '@nislope/api', 'reset:link', 'maya@nislope.app'],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] },
+    );
+    return out.trim().split('\n').at(-1) || null;
+  } catch {
+    return null;
+  }
 }
 
 const ids = await discover();
-const signedOut = screens.filter((s) => /^\/(sign-in|sign-up)$/.test(s));
+// Shown signed out, before the demo sign-in: a reset link opens in either state, but signed out
+// is how it's usually met.
+const signedOut = screens.filter((s) =>
+  /^\/(sign-in|sign-up|forgot-password|reset-password\/:reset)$/.test(s),
+);
 const signedIn = screens.filter((s) => !signedOut.includes(s));
 
 // Lets the screen load and settle before the screenshot (Maestro has no plain sleep).
@@ -106,7 +128,12 @@ const lines = [
   '    timeout: 60000',
 ];
 for (const route of signedOut) {
-  lines.push(`- openLink: nislope:/${route}`, ...settle, `- takeScreenshot: ${screenName(route)}`);
+  const path = fillRoute(route, ids);
+  if (path === null) {
+    console.log(`– ${route}: the demo data has nothing to show it with`);
+    continue;
+  }
+  lines.push(`- openLink: nislope:/${path}`, ...settle, `- takeScreenshot: ${screenName(route)}`);
 }
 if (signedOut.length > 0) {
   lines.push(

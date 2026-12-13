@@ -73,6 +73,30 @@ async function createAccount(
   });
 }
 
+/**
+ * Sets the new password from a reset link, web and phone alike. Changing the hash spends the link;
+ * the timestamp signs out every older session (ADR 0001).
+ */
+async function resetFromLink(ctx: Context, token: string, password: string) {
+  const parsed = NewPassword.safeParse(password);
+  if (!parsed.success) throw badInput(parsed.error.issues[0]?.message ?? 'Invalid password');
+  const account = await resetLinkAccount(ctx, token);
+  if (!account) throw spentLink();
+
+  // Conditional on the hash the link was checked against, so two simultaneous uses can't both win.
+  const changed = await ctx.db.user.updateMany({
+    where: { id: account.id, passwordHash: account.passwordHash },
+    data: { passwordHash: await hashPassword(parsed.data), passwordChangedAt: new Date() },
+  });
+  if (changed.count !== 1) throw spentLink();
+  const user = await ctx.db.user.findUniqueOrThrow({ where: { id: account.id } });
+  // Best effort: the reset already happened, a mail hiccup mustn't undo the sign-in.
+  await ctx.mailer
+    ?.send(passwordChangedEmail(user.email, `${ctx.env.WEB_ORIGIN}/forgot-password`))
+    .catch((err: unknown) => console.error('[password reset] notice failed', err));
+  return user;
+}
+
 function startSession(ctx: Context, userId: string) {
   const token = signSession(userId, ctx.env.JWT_SECRET);
   ctx.res?.cookie(AUTH_COOKIE, token, sessionCookieOptions(ctx.env.NODE_ENV === 'production'));
@@ -183,25 +207,16 @@ export const authResolvers: Resolvers = {
     },
 
     resetPassword: async (_p, { token, password }, ctx) => {
-      const parsed = NewPassword.safeParse(password);
-      if (!parsed.success) throw badInput(parsed.error.issues[0]?.message ?? 'Invalid password');
-      const account = await resetLinkAccount(ctx, token);
-      if (!account) throw spentLink();
-
-      // Changing the hash spends the link; the timestamp signs out every older session (ADR 0001).
-      // Conditional on the hash the link was checked against, so two simultaneous uses can't both win.
-      const changed = await ctx.db.user.updateMany({
-        where: { id: account.id, passwordHash: account.passwordHash },
-        data: { passwordHash: await hashPassword(parsed.data), passwordChangedAt: new Date() },
-      });
-      if (changed.count !== 1) throw spentLink();
-      const user = await ctx.db.user.findUniqueOrThrow({ where: { id: account.id } });
+      const user = await resetFromLink(ctx, token, password);
       startSession(ctx, user.id);
-      // Best effort: the reset already happened, a mail hiccup mustn't undo the sign-in.
-      await ctx.mailer
-        ?.send(passwordChangedEmail(user.email, `${ctx.env.WEB_ORIGIN}/forgot-password`))
-        .catch((err: unknown) => console.error('[password reset] notice failed', err));
       return { user };
+    },
+
+    // The phone's reset: the same, but signed in with a session token instead of a cookie (a
+    // cookie in the phone's own jar would outlive the app's sign-out).
+    resetMobilePassword: async (_p, { token, password }, ctx) => {
+      const user = await resetFromLink(ctx, token, password);
+      return { token: signMobileSession(user.id, ctx.env.JWT_SECRET), user };
     },
 
     signOut: (_p, _a, ctx) => {

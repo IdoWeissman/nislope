@@ -13,22 +13,27 @@ const DEV = process.env.APP_VARIANT === 'development';
 const E2E = process.env.E2E === '1';
 const APP_ID = DEV ? 'app.nislope.dev' : 'app.nislope';
 /**
- * Where invite links point (src/lib/config.ts → WEB_URL). Android opens its https /join links in
- * the app once the site vouches for this build's signing key (/.well-known/assetlinks.json, served
- * by the API from apps/api/src/assetLinks.ts). Local http addresses can't be verified: skipped.
+ * Where invite and reset links point (src/lib/config.ts → WEB_URL; the API's WEB_ORIGIN). Android
+ * opens its https /join and /reset-password links in the app once the site vouches for this
+ * build's signing key (/.well-known/assetlinks.json, served by the API from
+ * apps/api/src/assetLinks.ts). Local http addresses can't be verified: skipped.
  */
 const WEB_URL = new URL(
   process.env.EXPO_PUBLIC_WEB_URL ??
     process.env.EXPO_PUBLIC_API_URL ??
     'https://tripwise-v289.onrender.com',
 );
-const inviteLinks =
+const appLinks =
   WEB_URL.protocol === 'https:'
     ? [
         {
           action: 'VIEW',
           autoVerify: true,
-          data: [{ scheme: 'https', host: WEB_URL.hostname, pathPrefix: '/join/' }],
+          data: ['/join/', '/reset-password/'].map((pathPrefix) => ({
+            scheme: 'https',
+            host: WEB_URL.hostname,
+            pathPrefix,
+          })),
           category: ['BROWSABLE', 'DEFAULT'],
         },
       ]
@@ -53,7 +58,7 @@ const config: ExpoConfig = {
       monochromeImage: './assets/monochrome-icon.png',
       backgroundColor: '#0b2a6f',
     },
-    intentFilters: inviteLinks,
+    intentFilters: appLinks,
   },
   ios: { bundleIdentifier: APP_ID, supportsTablet: false },
   web: { bundler: 'metro', output: 'single' },

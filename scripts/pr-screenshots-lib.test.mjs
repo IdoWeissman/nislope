@@ -158,6 +158,9 @@ test('maps app files to their screens', () => {
   assert.equal(appRoute('apps/mobile/app/sign-in.tsx'), '/sign-in');
   assert.equal(appRoute('apps/mobile/app/(app)/trips/[id]/_layout.tsx'), null);
   assert.equal(appRoute('apps/mobile/app/join/[token].tsx'), null);
+  assert.equal(appRoute('apps/mobile/app/reset-password/[token].tsx'), '/reset-password/:reset');
+  assert.equal(appRoute('apps/mobile/app/forgot-password.tsx'), '/forgot-password');
+  assert.equal(screenName('/reset-password/:reset'), 'reset-password');
   assert.equal(screenName('/trips/:trip/expenses/add'), screenName('/trips/:trip/expenses?add'));
   assert.deepEqual(
     appScreens(
@@ -178,5 +181,7 @@ test('fills the demo ids into a route, or gives null when one is missing', () =>
   assert.equal(fillRoute('/trips/:trip/expenses?edit=:expense', ids), '/trips/t1/expenses?edit=e1');
   assert.equal(fillRoute('/trips/:trip/bookings/:booking', ids), '/trips/t1/bookings/b1');
   assert.equal(fillRoute('/settings/ai', {}), '/settings/ai');
+  assert.equal(fillRoute('/reset-password/:reset', { reset: 'tok' }), '/reset-password/tok');
+  assert.equal(fillRoute('/reset-password/:reset', {}), null);
   assert.equal(fillRoute('/trips/:trip/expenses/:expense', { trip: 't1', expense: null }), null);
 });

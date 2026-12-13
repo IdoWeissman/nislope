@@ -18,6 +18,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "verify:neon": "node --import tsx scripts/verify-neon.ts",
     "import:inspect": "node --import tsx scripts/inspect-import.ts",
+    "reset:link": "node --import tsx scripts/reset-link.ts",
     "eval:import": "node --import tsx evals/importer/run.ts",
     "eval:assistant": "node --import tsx evals/assistant/run.ts"
   },

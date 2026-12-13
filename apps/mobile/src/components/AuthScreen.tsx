@@ -1,5 +1,4 @@
 import { useMutation } from '@apollo/client/react';
-import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useRef, useState, type ComponentRef } from 'react';
@@ -15,7 +14,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { graphql } from '../gql';
 import { useAuth } from '../lib/auth';
-import { API_URL } from '../lib/config';
 import { codeFromError, logRequestError, messageFromError } from '../lib/errors';
 import { useGoogleSignIn } from '../lib/google';
 import { googleErrorMessage } from '../lib/googleErrors';
@@ -110,11 +108,10 @@ export function AuthScreen({ mode }: { mode: 'signIn' | 'signUp' }) {
       params: typed ? { email: typed } : {},
     });
   };
+  /** Forgot password (app/forgot-password.tsx), keeping the typed email. */
   const forgotPassword = () => {
     const typed = email.trim();
-    void Linking.openURL(
-      `${API_URL}/forgot-password${typed ? `?email=${encodeURIComponent(typed)}` : ''}`,
-    );
+    router.push({ pathname: '/forgot-password', params: typed ? { email: typed } : {} });
   };
 
   const continueWithGoogle = async () => {
