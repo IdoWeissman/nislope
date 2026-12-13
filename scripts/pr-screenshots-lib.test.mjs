@@ -5,6 +5,7 @@ import {
   MAIN_SCREENS,
   appRoute,
   appScreens,
+  checkDemoState,
   checkScreenshots,
   fillRoute,
   isAppUi,
@@ -179,4 +180,32 @@ test('fills the demo ids into a route, or gives null when one is missing', () =>
   assert.equal(fillRoute('/trips/:trip/bookings/:booking', ids), '/trips/t1/bookings/b1');
   assert.equal(fillRoute('/settings/ai', {}), '/settings/ai');
   assert.equal(fillRoute('/trips/:trip/expenses/:expense', { trip: 't1', expense: null }), null);
+});
+
+test('asks how the screenshots show the feature in use', () => {
+  const files = ['apps/web/src/pages/TripOverviewPage.tsx'];
+  const body = template(`| overview | ${img} | ${img} | — |`);
+  assert.equal(checkDemoState({ files, body }).length, 1);
+  // Setting up the state in the seed or a Maestro flow answers it.
+  assert.deepEqual(checkDemoState({ files: [...files, 'apps/api/prisma/seed.ts'], body }), []);
+  assert.deepEqual(
+    checkDemoState({ files: [...files, 'apps/mobile/.maestro/budget.yaml'], body }),
+    [],
+  );
+  // So does a Demo data line that says what shows it; a bare "no change" or a hidden one doesn't.
+  const line = (text) => body.replace('<!-- pr-screenshots:start -->', text);
+  assert.deepEqual(
+    checkDemoState({ files, body: line('Demo data: the Lisbon trip already has a budget') }),
+    [],
+  );
+  assert.deepEqual(
+    checkDemoState({ files, body: line('- **Demo data:** seeded expenses show it') }),
+    [],
+  );
+  assert.equal(checkDemoState({ files, body: line('Demo data: no change') }).length, 1);
+  assert.equal(checkDemoState({ files, body: line('<!-- Demo data: a b c d -->') }).length, 1);
+  // Nothing to show: no UI change, or every changed platform says "no change".
+  assert.deepEqual(checkDemoState({ files: ['apps/api/src/index.ts'], body: '' }), []);
+  assert.deepEqual(checkDemoState({ files, body: line('Web: no change') }), []);
+  assert.deepEqual(checkDemoState({ files, body: line('No UI change') }), []);
 });

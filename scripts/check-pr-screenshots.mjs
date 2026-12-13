@@ -2,7 +2,9 @@
 /**
  * Fails when a pull request changes UI but its description doesn't show it (docs/design-rules.md
  * §3): for the website and for the phone app, each needs a screenshot in its column of the
- * Screenshots table, or "Web: no change" / "App: no change" (or "No UI change") there.
+ * Screenshots table, or "Web: no change" / "App: no change" (or "No UI change") there. The
+ * screenshots must also show the feature in use: a UI change either sets up its state in the demo
+ * seed or a Maestro flow, or says in a `Demo data:` line what in the existing demo data shows it.
  *
  *   pnpm pr:screenshots:check 86
  *   pnpm pr:screenshots:check 86 --wait-for-app <head sha>
@@ -15,7 +17,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { checkScreenshots, isAppUi, isWebUi } from './pr-screenshots-lib.mjs';
+import { checkDemoState, checkScreenshots, isAppUi, isWebUi } from './pr-screenshots-lib.mjs';
 
 const args = process.argv.slice(2);
 const waitIndex = args.indexOf('--wait-for-app');
@@ -57,14 +59,15 @@ if (headSha && problems.some((p) => p.platform === 'app')) {
   }
   problems = checkScreenshots({ files, body: readBody() });
 }
+problems.push(...checkDemoState({ files, body: readBody() }));
 
 const changed = [files.some(isWebUi) && 'website', files.some(isAppUi) && 'phone app'].filter(
   Boolean,
 );
 const summary = problems.length
-  ? `### ❌ Screenshots missing\n\n${problems.map((p) => `- ${p.message}`).join('\n')}\n\nSee docs/design-rules.md §3.`
+  ? `### ❌ Screenshots missing or not showing the feature\n\n${problems.map((p) => `- ${p.message}`).join('\n')}\n\nSee docs/design-rules.md §3.`
   : changed.length
-    ? `### ✅ Screenshots (or "no change") given for the ${changed.join(' and ')}`
+    ? `### ✅ Screenshots (or "no change") and the demo state given for the ${changed.join(' and ')}`
     : '### ✅ No UI change: no screenshots needed';
 console.log(summary);
 if (process.env.GITHUB_STEP_SUMMARY)
