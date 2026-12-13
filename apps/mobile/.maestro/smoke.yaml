@@ -137,3 +137,26 @@ appId: ${APP_ID}
     direction: DOWN
     timeout: 30000
 - takeScreenshot: expense-added-${FONT}
+
+# Search the list for it: the filters narrow it to that one expense and say what it adds up to.
+- scrollUntilVisible:
+    element: Search expenses
+    direction: UP
+    timeout: 30000
+- tapOn: Search expenses
+- inputText: coffee ${FONT}
+- hideKeyboard
+- extendedWaitUntil:
+    visible: 1 of .*
+    timeout: 10000
+- assertVisible: Smoke test coffee ${FONT}
+- assertVisible: Clear filters
+- takeScreenshot: expense-search-${FONT}
+
+# Then a category instead: clear the search and pick Food from the pills.
+- tapOn: Clear filters
+- tapOn: Food, .* expenses?
+- extendedWaitUntil:
+    visible: \d+ of .*
+    timeout: 10000
+- takeScreenshot: expense-category-${FONT}
