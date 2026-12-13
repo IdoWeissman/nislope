@@ -2,7 +2,8 @@
 # Shows the smoke test's screenshots on the pull request (.github/workflows/mobile-e2e.yml).
 # GitHub can't attach images to a comment from a workflow, so the screenshots go to the
 # ci-screenshots branch (one folder per PR, replaced on every run, shrunk to 540px wide), and one
-# comment on the PR, found by its marker, is kept up to date with a 1× / 1.6× table of them.
+# comment on the PR, found by its marker, is kept up to date with a table of the 1× ones and, folded
+# under it (open when that run failed), the 1.6× ones.
 #
 # Needs: GH_TOKEN, REPO, PR, OUTCOME (the smoke step's outcome), RUN_URL, ARTIFACT_URL, and
 # LARGE_FONT=false when the workflow skipped the 1.6× run.
@@ -63,6 +64,18 @@ if [ -n "$(ls -A "$work/$DIR")" ]; then
   sha=$(git -C "$work" rev-parse HEAD)
 fi
 
+# A "Screen | <size>" table of the screenshots one font run took, in SCREENS order.
+table() {
+  local font=$1 label=$2 i file
+  echo "| Screen | $label |"
+  echo "|---|---|"
+  for i in "${!SCREENS[@]}"; do
+    file="$DIR/${SCREENS[$i]}-$font.png"
+    [ -f "$work/$file" ] || continue
+    echo "| ${NAMES[$i]} | <img src=\"https://raw.githubusercontent.com/$REPO/$sha/$file\" width=\"240\" alt=\"${NAMES[$i]} at $label\"> |"
+  done
+}
+
 if [ "$OUTCOME" = "success" ]; then status="passed ✅"; else status="failed ❌"; fi
 body=$(mktemp)
 {
@@ -79,24 +92,18 @@ body=$(mktemp)
   if [ -z "$sha" ]; then
     echo "No screenshots: the run stopped before the app opened. See the run log."
   else
-    echo "| Screen | 1× | 1.6× |"
-    echo "|---|---|---|"
-    for i in "${!SCREENS[@]}"; do
-      # Leave out the failure row when no run failed at a step.
-      if [ "${SCREENS[$i]}" = failure ] && ! ls "$work/$DIR"/failure-*.png > /dev/null 2>&1; then
-        continue
-      fi
-      row="| ${NAMES[$i]} |"
-      for font in "${FONTS[@]}"; do
-        file="$DIR/${SCREENS[$i]}-$font.png"
-        if [ -f "$work/$file" ]; then
-          row="$row <img src=\"https://raw.githubusercontent.com/$REPO/$sha/$file\" width=\"240\" alt=\"${NAMES[$i]} at $font\"> |"
-        else
-          row="$row — |"
-        fi
-      done
-      echo "$row"
-    done
+    table 1x "1×"
+    if ls "$work/$DIR"/*-large.png > /dev/null 2>&1; then
+      # The 1.6× run is a layout check: its screenshots are folded away unless it failed.
+      open=""
+      [ -f "$work/$DIR/failure-large.png" ] && open=" open"
+      echo
+      echo "<details$open><summary>1.6× screenshots (the largest font size the app allows)</summary>"
+      echo
+      table large "1.6×"
+      echo
+      echo "</details>"
+    fi
   fi
 } > "$body"
 
