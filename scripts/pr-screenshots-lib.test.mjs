@@ -62,6 +62,13 @@ test('picks the screens a change shows', () => {
   assert.deepEqual(webScreens(['apps/web/src/components/Button.tsx'], ''), MAIN_SCREENS);
   assert.deepEqual(
     webScreens(
+      ['apps/web/src/components/AppLayout.tsx', 'apps/web/src/pages/settings/SettingsPage.tsx'],
+      '',
+    ),
+    ['/settings'],
+  );
+  assert.deepEqual(
+    webScreens(
       ['apps/web/src/components/Button.tsx', 'apps/web/src/pages/MembersPage.tsx'],
       'Screens: /settings/ai',
     ),

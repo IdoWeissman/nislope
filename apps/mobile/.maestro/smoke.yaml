@@ -67,6 +67,25 @@ appId: ${APP_ID}
     visible: Lisbon with the crew.*
     timeout: 30000
 - takeScreenshot: trips-${FONT}
+
+# Settings: the demo account's name (shared, so it can't change) and its home currency (ILS, from
+# the seed), then back to Your trips.
+- tapOn:
+    id: open-settings
+- extendedWaitUntil:
+    visible: Your name, your currency and your account\.
+    timeout: 30000
+# The currency picker sits below the fold, and reads "Your currency: ILS · …. Change".
+- scrollUntilVisible:
+    element: .*ILS.*
+    direction: DOWN
+    timeout: 30000
+- assertNotVisible: Try again
+- takeScreenshot: settings-${FONT}
+- tapOn: Back to your trips
+- extendedWaitUntil:
+    visible: Lisbon with the crew.*
+    timeout: 30000
 - tapOn: Lisbon with the crew.*
 
 # Overview ("Waiting on the group" sits below the fold on a phone)

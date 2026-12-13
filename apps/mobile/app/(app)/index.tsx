@@ -6,7 +6,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '../../src/components/Avatar';
 import { Button } from '../../src/components/Button';
-import { PlusIcon } from '../../src/components/Icons';
+import { PlusIcon, SettingsIcon } from '../../src/components/Icons';
 import { Logo } from '../../src/components/Logo';
 import { Segmented } from '../../src/components/Segmented';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../src/components/States';
@@ -101,17 +101,28 @@ export default function TripsScreen() {
     <View style={styles.fill}>
       <View style={[styles.header, { paddingTop: insets.top + space.s }]}>
         <Logo />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={name ? `Sign out ${name}` : 'Sign out'}
-          onPress={() => void signOut()}
-          style={styles.signOut}
-        >
-          <Text variant="ui" color={colors.surface} style={{ fontFamily: font.bold }}>
-            Sign out
-          </Text>
-          {name ? <Avatar name={name} index={0} size={28} /> : null}
-        </Pressable>
+        <View style={styles.headerActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+            testID="open-settings"
+            onPress={() => router.push('/settings')}
+            style={styles.settings}
+          >
+            <SettingsIcon size={22} color={colors.surface} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={name ? `Sign out ${name}` : 'Sign out'}
+            onPress={() => void signOut()}
+            style={styles.signOut}
+          >
+            <Text variant="ui" color={colors.surface} style={{ fontFamily: font.bold }}>
+              Sign out
+            </Text>
+            {name ? <Avatar name={name} index={0} size={28} /> : null}
+          </Pressable>
+        </View>
       </View>
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}
@@ -282,6 +293,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  settings: { minHeight: TOUCH, minWidth: TOUCH, alignItems: 'center', justifyContent: 'center' },
   legal: { flexDirection: 'row', justifyContent: 'center', gap: space.m },
   legalLink: { minHeight: TOUCH, justifyContent: 'center', paddingHorizontal: space.s },
   signOut: {
