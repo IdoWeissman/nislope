@@ -3,9 +3,9 @@
 # expense can be added, shows up and can be found with search and the category pills.
 # CI runs it against a local API with the seed data (.github/workflows/mobile-e2e.yml), at the
 # default font size and (when the app changed) at the largest one the app allows. The large run
-# (FONT=large) checks only what the font size can break: sign-in, every tab with its tab bar, and
-# adding an expense. Forgot password, search and the pills run at 1x only. Screenshots are named
-# <screen>-<FONT> so both runs can be compared in the workflow's artifacts.
+# (FONT=large) checks only what the font size can break: sign-in, every tab with its tab bar, the
+# calendar screen, and adding an expense. Forgot password, search and the pills run at 1x only.
+# Screenshots are named <screen>-<FONT> so both runs can be compared in the workflow's artifacts.
 #
 # Run it yourself against a connected phone or emulator with the app installed:
 #   maestro test -e APP_ID=app.nislope.dev -e FONT=1x apps/mobile/.maestro/smoke.yaml
