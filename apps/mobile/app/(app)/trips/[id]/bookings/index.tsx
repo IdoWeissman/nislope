@@ -11,7 +11,12 @@ import {
   View,
 } from 'react-native';
 import { CodePlate } from '../../../../../src/components/CodePlate';
-import { AlertIcon, ChevronDownIcon, ExternalIcon } from '../../../../../src/components/Icons';
+import {
+  AlertIcon,
+  BellIcon,
+  ChevronDownIcon,
+  ExternalIcon,
+} from '../../../../../src/components/Icons';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../../src/components/States';
 import { Button } from '../../../../../src/components/Button';
 import { Text } from '../../../../../src/components/Text';
@@ -101,6 +106,8 @@ export default function BookingsScreen() {
     setRefreshing(false);
   };
   const add = () => router.push({ pathname: '/trips/[id]/bookings/add', params: { id: trip.id } });
+  const calendar = () =>
+    router.push({ pathname: '/trips/[id]/bookings/calendar', params: { id: trip.id } });
   // A leg's row opens the booking on that leg.
   const open = (b: Booking, leg = 0) =>
     router.push({
@@ -113,7 +120,17 @@ export default function BookingsScreen() {
       <Text variant="headline" accessibilityRole="header" style={styles.heading}>
         Bookings
       </Text>
-      {canEdit && <Button label="Add booking" onPress={add} />}
+      <View style={styles.headActions}>
+        {canEdit && <Button label="Add booking" onPress={add} />}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Calendar & reminders"
+          onPress={calendar}
+          style={({ pressed }) => [styles.iconButton, pressed && styles.iconButtonPressed]}
+        >
+          <BellIcon size={20} color={colors.ink} />
+        </Pressable>
+      </View>
     </View>
   );
 
@@ -457,6 +474,19 @@ const styles = StyleSheet.create({
   },
   // never squeezed: when the button doesn't fit beside it, the row wraps (§1.6)
   heading: { flexGrow: 1, flexShrink: 0 },
+  headActions: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  iconButton: {
+    // the height of the Add booking button beside it (48px on phones)
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.control,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  iconButtonPressed: { borderColor: colors.borderInput },
   pillTrack: { marginHorizontal: -space.m, flexGrow: 0 },
   pills: { gap: space.s, paddingHorizontal: space.m },
   pill: {
