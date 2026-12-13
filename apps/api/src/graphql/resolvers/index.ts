@@ -9,11 +9,13 @@ import { authResolvers } from './auth.js';
 import { bookingResolvers } from './bookings.js';
 import { expenseResolvers } from './expenses.js';
 import { memberResolvers } from './members.js';
+import { profileResolvers } from './profile.js';
 import { tripResolvers } from './trips.js';
 
 const parts: Resolvers[] = [
   authResolvers,
   accountResolvers,
+  profileResolvers,
   tripResolvers,
   activityResolvers,
   expenseResolvers,

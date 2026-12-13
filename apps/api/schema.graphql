@@ -735,6 +735,17 @@ type MobileSession {
   user: User!
 }
 
+"""
+The signed-in person's own settings (Settings). A field left out stays as it is, so new settings
+can be added here without changing older apps.
+"""
+input UpdateProfileInput {
+  "1 to 60 characters, shown to everyone on your trips. The Demo account's name can't change."
+  name: String
+  "ISO 4217 code, like ILS; null stops showing amounts in another currency."
+  homeCurrency: String
+}
+
 input SignUpInput {
   email: String!
   name: String!
@@ -1043,6 +1054,12 @@ type Mutation {
   setTripBudget(tripId: ID!, budget: String): Trip!
   "The signed-in person's home currency (ISO 4217); null stops showing amounts in it."
   setHomeCurrency(currency: String): User!
+  """
+  Saves the signed-in person's settings (Settings). Fields left out are kept. Members of their
+  trips are told (MEMBER_CHANGED) when the name changes.
+  Error codes: BAD_USER_INPUT (empty or too long name, unknown currency, the Demo account's name).
+  """
+  updateProfile(input: UpdateProfileInput!): User!
   "Hides the setup checklist for the viewer on this trip."
   hideTripSetup(tripId: ID!): Trip!
   "Owner only. Returns a signed invite token (valid 7 days)."
