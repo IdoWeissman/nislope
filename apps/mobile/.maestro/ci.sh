@@ -14,13 +14,16 @@ OUT="$ROOT/maestro-output"
 
 adb install -r "$APK"
 
-# Open the app once and let it load before the flows start: the first launch after an install
-# (Android compiling the app, the JS bundle loading cold) is the slow one, and inside the flow's
-# first wait it now and then ran out the clock before the sign-in screen appeared.
+# Opens the app and lets it load, then closes it. Before each font run: the first launch after an
+# install (Android compiling the app, the JS bundle loading cold), and the first after a font size
+# change, are the slow ones, and inside the flow's first wait they now and then ran out the clock
+# before the sign-in screen appeared (seen on the 1.6x run).
 activity=$(adb shell cmd package resolve-activity --brief app.nislope | tail -1 | tr -d '\r')
-adb shell am start -W -n "$activity" || true
-sleep 15
-adb shell am force-stop app.nislope
+warm_up() {
+  adb shell am start -W -n "$activity" || true
+  sleep 10
+  adb shell am force-stop app.nislope
+}
 
 runs=("1x:1.0")
 [ "${LARGE_FONT:-true}" = "false" ] || runs+=("large:1.6")
@@ -31,6 +34,7 @@ for run in "${runs[@]}"; do
   scale=${run##*:}
   mkdir -p "$OUT/$name"
   adb shell settings put system font_scale "$scale"
+  warm_up
   # takeScreenshot writes to the working directory, so each run gets its own.
   (cd "$OUT/$name" && maestro test -e APP_ID=app.nislope -e FONT="$name" \
     --test-output-dir "$OUT/$name/report" --debug-output "$OUT/$name/debug" "$FLOW") || status=1

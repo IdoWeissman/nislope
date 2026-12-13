@@ -14,7 +14,8 @@ appId: ${APP_ID}
 ---
 # Sign in. At 1.6x the demo button sits on the bottom edge of the screen (the form scrolls), so
 # wait for the heading, then scroll the button fully into view before tapping it. A cold start on
-# the CI emulator now and then never gets to the sign-in screen: launch once more before failing.
+# the CI emulator now and then never gets to the sign-in screen (ci.sh warms the app up first, so
+# it normally shows in seconds): launch once more before failing.
 - retry:
     maxRetries: 1
     commands:
@@ -22,7 +23,7 @@ appId: ${APP_ID}
           clearState: true
       - extendedWaitUntil:
           visible: Welcome back.*
-          timeout: 60000
+          timeout: 30000
 - takeScreenshot: sign-in-${FONT}
 
 # Forgot password, in the app: ask for a reset link for the demo account (answered like any other,
