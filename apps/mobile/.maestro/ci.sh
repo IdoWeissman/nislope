@@ -46,6 +46,7 @@ adb shell settings put system font_scale 1.0
 # font size, for its Screenshots table. A screen that won't open doesn't fail the smoke test.
 if [ -n "${PR_FLOW:-}" ] && [ -f "$PR_FLOW" ]; then
   mkdir -p "$OUT/pr"
+  warm_up
   (cd "$OUT/pr" && maestro test -e APP_ID=app.nislope \
     --test-output-dir "$OUT/pr/report" --debug-output "$OUT/pr/debug" "$PR_FLOW") ||
     echo "Some of the PR's app screens couldn't be taken; see maestro-output/pr/."

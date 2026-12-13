@@ -117,15 +117,23 @@ const settle = [
   '    timeout: 3000',
   '    optional: true',
 ];
+// Opens the app at the sign-in screen. Like the smoke flow, a cold start on the CI emulator now
+// and then never gets there, so it launches once more before giving up.
+const launch = (option) => [
+  '- retry:',
+  '    maxRetries: 1',
+  '    commands:',
+  '      - launchApp:',
+  `          ${option}: true`,
+  '      - extendedWaitUntil:',
+  '          visible: Welcome back.*',
+  '          timeout: 30000',
+];
 const lines = [
   '# Written by scripts/pr-screenshots-app.mjs for this pull request: do not edit.',
   'appId: ${APP_ID}',
   '---',
-  '- launchApp:',
-  '    clearState: true',
-  '- extendedWaitUntil:',
-  '    visible: Welcome back.*',
-  '    timeout: 60000',
+  ...launch('clearState'),
 ];
 for (const route of signedOut) {
   const path = fillRoute(route, ids);
@@ -145,13 +153,7 @@ for (const route of signedOut) {
 // Back to a fresh sign-in: a reset link's screen opens in either state, so a link to sign-in would
 // leave it under the sign-in screen, and signing in would land on it instead of Your trips.
 if (signedOut.length > 0) {
-  lines.push(
-    '- launchApp:',
-    '    stopApp: true',
-    '- extendedWaitUntil:',
-    '    visible: Welcome back.*',
-    '    timeout: 60000',
-  );
+  lines.push(...launch('stopApp'));
 }
 lines.push(
   '- scrollUntilVisible:',
