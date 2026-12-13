@@ -366,6 +366,7 @@ The visual world is **Platform**: the trip runs like a well-run station. Enamel 
   - **By hand when needed.** For a state no link reaches, save `<screen>.app.png` (`adb exec-out screencap -p`) or `<screen>.web-desktop.png` / `<screen>.web-mobile.png` in one folder and run `pnpm pr:screenshots <folder> --pr <number>`: it adds them to the table next to the automatic ones (`--replace` drops the branch's earlier screenshots; without `--pr` it prints the table). Dragging images into the table's cells works too.
   - **It's checked.** The workflow's **check** job fails when the website or the app changed and the Screenshots section has neither an image in that platform's column nor "Web: no change" / "App: no change" (or "No UI change"). When the app changed and its screenshots aren't in yet, it waits for the Mobile smoke test on the same commit before deciding. Write those outside the `pr-screenshots` markers: the table between them is rewritten. It reruns when the description is edited. Make "PR screenshots / check" a required check in the branch rules.
   - Demo or invented data only: no real names, emails, booking codes or links in a screenshot.
+  - **The check asks how the screenshots show the feature.** A UI change (a platform not marked "no change") must either set up its state, by changing `apps/api/prisma/seed.ts` or a Maestro flow under `apps/mobile/.maestro/`, or carry a `Demo data:` line in the Screenshots section that says what in the existing demo data shows it ("Demo data: the Lisbon trip's budget makes Left today show"). A bare "Demo data: no change" doesn't count. Without either, **PR screenshots / check** fails (`checkDemoState` in `scripts/pr-screenshots-lib.mjs`).
 - Confirm the checklist below.
 
 ### PR checklist
@@ -377,3 +378,4 @@ The visual world is **Platform**: the trip runs like a well-run station. Enamel 
 - [ ] Money formatted and signed correctly; tabular numerals
 - [ ] Keyboard-accessible (including drag-and-drop alternatives)
 - [ ] Screenshots of the new or changed screens in the PR description: web (desktop + 390px) and app
+- [ ] The screenshots show the feature in use: its state is seeded or scripted first (or a `Demo data:` line says what shows it), and I checked it's in them
