@@ -257,6 +257,23 @@ export default function ExpensesScreen() {
       ]
         .filter(Boolean)
         .join(' · ');
+    /**
+     * The amount, and under it what it comes to. Beside the title at normal text sizes; under it
+     * above 1.3× (`isLargeText`), where beside it they'd squeeze the title until it broke mid-word.
+     */
+    const amounts = (e: Expense, align: 'flex-start' | 'flex-end') => (
+      <View style={{ alignItems: align }}>
+        <Text variant="strong" numberOfLines={1}>
+          {money(e.amount, false, e.currency)}
+        </Text>
+        {secondLine(e) && (
+          // What it counts as in the trip's totals, and in your own currency.
+          <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
+            ≈ {secondLine(e)}
+          </Text>
+        )}
+      </View>
+    );
 
     body = (
       <>
@@ -484,18 +501,9 @@ export default function ExpensesScreen() {
                         ? ` · your share ${money(e.viewerShare, false, e.currency)}`
                         : ''}
                     </Text>
+                    {stacked && amounts(e, 'flex-start')}
                   </View>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Text variant="strong" numberOfLines={1}>
-                      {money(e.amount, false, e.currency)}
-                    </Text>
-                    {secondLine(e) && (
-                      // What it counts as in the trip's totals, and in your own currency.
-                      <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
-                        ≈ {secondLine(e)}
-                      </Text>
-                    )}
-                  </View>
+                  {!stacked && amounts(e, 'flex-end')}
                 </Pressable>
                 {canDelete(e) && (
                   <Pressable
