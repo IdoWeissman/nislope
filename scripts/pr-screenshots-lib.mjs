@@ -36,6 +36,7 @@ const PAGE_SCREENS = [
   [/^MembersPage\.tsx$/, ['/trips/:trip/members']],
   [/^WelcomePage\.tsx$/, ['/welcome']],
   [/^AiAssistantsPage\.tsx$/, ['/settings/ai']],
+  [/^settings\//, ['/settings']],
   [/^SignInPage\.tsx$/, ['/sign-in', '/sign-up']],
   [/^ForgotPasswordPage\.tsx$/, ['/forgot-password']],
   [/^ResetPasswordPage\.tsx$/, ['/reset-password/example-token']],
