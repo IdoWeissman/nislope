@@ -133,7 +133,14 @@ for (const route of signedOut) {
     console.log(`– ${route}: the demo data has nothing to show it with`);
     continue;
   }
-  lines.push(`- openLink: nislope:/${path}`, ...settle, `- takeScreenshot: ${screenName(route)}`);
+  // These forms focus their first field, so the keyboard would cover half the form: hide it.
+  lines.push(
+    `- openLink: nislope:/${path}`,
+    ...settle,
+    '- hideKeyboard:',
+    '    optional: true',
+    `- takeScreenshot: ${screenName(route)}`,
+  );
 }
 if (signedOut.length > 0) {
   lines.push(
