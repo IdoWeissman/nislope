@@ -6,6 +6,9 @@ name: Mobile smoke test
 # release build that doesn't open, a screen that fails to load, a tab bar or main button pushed off
 # screen, and an expense that can't be saved, and gives screenshots to review.
 #
+# The release APK is cached by the files it is built from, and its C++ builds by ccache, so a PR
+# that only changes the API (or the Maestro flows) skips the build.
+#
 # On pull requests the workflow always starts, so its "Mobile smoke test" result can be a required
 # check: the emulator only runs when the app or the API changed (and the 1.6x font run only when
 # the app did); otherwise the result passes in seconds.
@@ -105,25 +108,72 @@ jobs:
           done
           cat "$GITHUB_WORKSPACE/api.log"; exit 1
 
+      # The APK only depends on the app's own files, the lockfile and the API schema (the app's
+      # generated GraphQL types). When none of them changed (a PR that only touches the API, or the
+      # Maestro flows), the last APK built from them is reused and the 4-7 minute build is skipped.
+      # Bump the v1 when the build step itself changes in a way that changes the APK.
+      - name: Work out the APK cache key
+        id: apk-key
+        run: |
+          hash=$(git ls-files -s apps/mobile pnpm-lock.yaml apps/api/schema.graphql .nvmrc \
+            ':!apps/mobile/.maestro' ':!apps/mobile/src/__tests__' ':(exclude,glob)apps/mobile/**/*.md' | sha256sum | cut -c1-40)
+          echo "key=apk-release-e2e-v1-$hash" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the APK built from the same files
+        id: apk-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          key: ${{ steps.apk-key.outputs.key }}
+
       - uses: actions/setup-java@v5
+        if: steps.apk-cache.outputs.cache-hit != 'true'
         with:
           distribution: temurin
           java-version: '17'
 
-      # Caches Gradle's downloads and its build cache (compiled native modules), so a PR that only
+      # Caches Gradle's downloads and its build cache (compiled Java and Kotlin), so a PR that only
       # changes JavaScript reuses them and just re-bundles the app. Runs on main write the cache;
       # pull requests read it.
       - uses: gradle/actions/setup-gradle@v6
+        if: steps.apk-cache.outputs.cache-hit != 'true'
+
+      # Gradle can't cache the native modules' C++ builds (react-native-worklets, -screens,
+      # expo-modules-core, ...), which are most of what still runs; ccache caches each compiled file.
+      # Content hashes, not timestamps: every run checks the files out afresh.
+      - name: Cache the C++ builds (ccache)
+        if: steps.apk-cache.outputs.cache-hit != 'true'
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: android-x86_64-release
+          max-size: 1G
 
       - name: Build the release APK for the emulator
+        if: steps.apk-cache.outputs.cache-hit != 'true'
         working-directory: apps/mobile
         env:
           E2E: '1'
           EXPO_PUBLIC_API_URL: http://10.0.2.2:4000
+          # Every CMake build (CMake reads these) compiles through ccache.
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          CCACHE_COMPILERCHECK: content
+          CCACHE_NOHASHDIR: 'true'
+          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
         run: |
+          ccache --zero-stats
           npx expo prebuild --platform android --no-install
           cd android
           ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --build-cache
+          ccache --show-stats
+
+      - name: Keep the APK for the next run with the same files
+        if: steps.apk-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          key: ${{ steps.apk-key.outputs.key }}
 
       - name: Install Maestro
         run: |
