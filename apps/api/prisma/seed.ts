@@ -69,6 +69,9 @@ async function main() {
       timeZone: 'Europe/Lisbon',
       startDate: start,
       endDate: new Date(start.getTime() + 5 * DAY),
+      // A budget, so the demo (and PR screenshots) show the Budget card and "Left today" on the
+      // Overview: with the expenses below, today's share is €27.80 still to spend.
+      budget: '2500.00',
       members: {
         create: [
           // The demo trip is fully set up, so its first-run checklist starts hidden.
