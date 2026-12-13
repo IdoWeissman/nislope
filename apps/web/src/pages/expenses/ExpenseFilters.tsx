@@ -102,7 +102,7 @@ export function ExpenseFilters({
                   type="button"
                   aria-pressed={on}
                   onClick={() => set({ category: c.value })}
-                  className={`flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-bold ${
+                  className={`relative flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-bold ${
                     on
                       ? 'border-sign bg-sign text-white'
                       : 'border-border-input bg-surface text-ink hover:bg-surface-muted'
