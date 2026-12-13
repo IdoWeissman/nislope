@@ -9,7 +9,6 @@ Read this before making any change.
 - New screen? Add a section for it under "2. Screen rules" in `docs/design-rules.md` in the same change.
 - Every screen ships with loading, empty and error states, works at 390px width, keeps touch targets ≥ 44px and text contrast ≥ 4.5:1.
 - A PR that adds or changes a screen or feature carries screenshots of it in its description — **web (desktop and 390px) and the phone app**. The PR screenshots workflow and the Mobile smoke test take them for the changed screens and fill the table; the **PR screenshots / check** job fails the PR when a changed platform has neither screenshots nor "Web: no change" / "App: no change". Name screens they can't infer in `Screens:` / `App screens:` lines (see `docs/design-rules.md` §3).
-- **Screenshots must show the feature in use, not just its screen.** They're taken in the demo account as soon as the screen loads, so a feature that needs state (a budget, a home currency, a settlement) must have that state set up first: add it to `apps/api/prisma/seed.ts` in the same PR (or script it in a Maestro flow under `apps/mobile/.maestro/`), or, when the existing demo data already shows it, add a `Demo data: <what shows it>` line to the Screenshots section. The **PR screenshots / check** job fails a UI change with neither. Open the screenshots and confirm the feature is visible before asking for review.
 - The visual reference is the **Platform** world in `docs/design-rules.md` §1 and `DESIGN.md` (the older teal design canvas is retired). Match it.
 
 ## Architecture
@@ -23,7 +22,7 @@ Read this before making any change.
 
 ## Before you finish
 
-Run `pnpm lint && pnpm typecheck && pnpm test` (or `pnpm verify`). If you touched the booking importer (`apps/api/src/bookings/parse/`), also run `pnpm --filter @nislope/api eval:import --check`, and `--update` the baseline when scores improved. Keep commits small and conventional (`feat:`, `fix:`, `docs:`, `chore:`).
+Run `pnpm lint && pnpm typecheck && pnpm test` (or `pnpm verify`). For a UI change, the PR also changes the demo seed (`apps/api/prisma/seed.ts`) or a Maestro flow so its screenshots show the feature, or says what already shows it in a `Demo data:` line; the **PR screenshots / check** job fails otherwise (`docs/design-rules.md` §3). If you touched the booking importer (`apps/api/src/bookings/parse/`), also run `pnpm --filter @nislope/api eval:import --check`, and `--update` the baseline when scores improved. Keep commits small and conventional (`feat:`, `fix:`, `docs:`, `chore:`).
 
 ## graphify
 
