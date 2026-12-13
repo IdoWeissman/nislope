@@ -67,6 +67,8 @@ model User {
   passwordHash      String?
   /// Sessions issued before this are rejected (ADR 0001: sign out everywhere on password change).
   passwordChangedAt DateTime?
+  /// ISO 4217 code this person wants amounts also shown in (their own money); null for none.
+  homeCurrency      String?   @db.Char(3)
   createdAt         DateTime  @default(now())
 
   memberships         TripMember[]

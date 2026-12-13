@@ -54,6 +54,11 @@ type User {
   name: String!
   "How this account can sign in. Only for the signed-in account itself (empty for anyone else)."
   signInMethods: [SignInMethod!]!
+  """
+  The currency this person wants amounts also shown in (ISO 4217), or null. Only for the signed-in
+  account itself (null for anyone else).
+  """
+  homeCurrency: String
 }
 
 enum SignInMethod {
@@ -186,6 +191,12 @@ type Trip {
   datesToFit: DateRange
   expenses: [Expense!]!
   expenseSummary: ExpenseSummary!
+  """
+  Today's rate from the trip's currency into the viewer's home currency, for showing totals,
+  balances and the budget in it too. Null when the viewer has no home currency, it's the trip's
+  own, or no rate is published for it.
+  """
+  homeRate: HomeRate
   "Net balance per member. Positive = the group owes them. Always sums to zero."
   balances: [Balance!]!
   "Suggested payments that clear every balance."
@@ -482,6 +493,11 @@ type Expense {
   exchangeRate: String!
   "`amount` in the trip's currency (decimal string). Totals, balances and settle-up use it."
   tripAmount: String!
+  """
+  `tripAmount` in the viewer's home currency at the rate of the day it was spent (decimal string).
+  Null when the viewer has no home currency, it's the trip's own, or no rate is published.
+  """
+  homeAmount: String
   splitMethod: SplitMethod!
   spentAt: DateTime!
   paidBy: User!
@@ -934,6 +950,16 @@ type Query {
   exchangeRate(tripId: ID!, currency: String!, date: Date): ExchangeRate
 }
 
+"A rate from a trip's currency into the viewer's home currency."
+type HomeRate {
+  "The viewer's home currency (ISO 4217)."
+  currency: String!
+  "Home-currency units per unit of the trip's currency (decimal string)."
+  rate: String!
+  "The day the rate was published."
+  date: Date!
+}
+
 type ExchangeRate {
   "Trip-currency units per unit of the currency asked for (decimal string)."
   rate: String!
@@ -1010,6 +1036,8 @@ type Mutation {
   deleteExpense(id: ID!): Boolean!
   "Editors and owners. Sets the trip's budget (decimal string in its currency); null removes it."
   setTripBudget(tripId: ID!, budget: String): Trip!
+  "The signed-in person's home currency (ISO 4217); null stops showing amounts in it."
+  setHomeCurrency(currency: String): User!
   "Hides the setup checklist for the viewer on this trip."
   hideTripSetup(tripId: ID!): Trip!
   "Owner only. Returns a signed invite token (valid 7 days)."
