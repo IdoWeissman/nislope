@@ -1,7 +1,9 @@
 import { GraphQLError } from 'graphql';
 import { convertCents, formatRate, normaliseCurrency, parseRate } from '../../lib/fx.js';
-import { computeShares, fromCents, MoneyError, toCents } from '../../lib/money.js';
-import type { Resolvers } from '../__generated__/resolvers-types.js';
+import { budgetStatus } from '../../lib/budget.js';
+import { computeShares, decimalToCents, fromCents, MoneyError, toCents } from '../../lib/money.js';
+import { dateKey, localDate } from '../../lib/time.js';
+import type { AddExpenseInput, Resolvers } from '../__generated__/resolvers-types.js';
 import type { Context } from '../context.js';
 import { badInput, forbidden, requireTripRole } from '../errors.js';
 import { SETTLEMENT_CATEGORY } from '../loaders.js';
@@ -38,6 +40,87 @@ async function rateFor(
   return found.rate;
 }
 
+type ExpenseFields = Omit<AddExpenseInput, 'tripId'>;
+
+/**
+ * Checks an added or edited expense and works out what's stored: the shares, the rate and the
+ * amount in the trip's currency. `kept` is the saved rate, used when an edit leaves the currency
+ * and the day alone and gives no rate.
+ */
+async function prepareExpense(
+  ctx: Context,
+  tripId: string,
+  input: ExpenseFields,
+  kept?: { currency: string; day: string; rate: string },
+) {
+  const description = input.description.trim();
+  if (!description) throw badInput('Description is required.');
+
+  const memberIds = new Set(
+    (await ctx.db.tripMember.findMany({ where: { tripId }, select: { userId: true } })).map(
+      (m) => m.userId,
+    ),
+  );
+  if (!memberIds.has(input.paidById)) throw badInput('The payer must be a trip member.');
+  if (input.splits.some((s) => !memberIds.has(s.userId))) {
+    throw badInput('Everyone in the split must be a trip member.');
+  }
+
+  const trip = await ctx.loaders.tripById.load(tripId);
+  if (!trip) throw new GraphQLError('Trip not found', { extensions: { code: 'NOT_FOUND' } });
+  const spentAt = input.spentAt ?? new Date();
+
+  try {
+    const totalCents = toCents(input.amount);
+    const shares = computeShares(totalCents, input.splitMethod, input.splits);
+    const currency = input.currency?.trim() ? normaliseCurrency(input.currency) : trip.currency;
+    const keepRate =
+      kept &&
+      !input.exchangeRate?.trim() &&
+      kept.currency === currency &&
+      kept.day === isoDay(spentAt);
+    const rate = keepRate
+      ? kept.rate
+      : await rateFor(ctx, currency, trip.currency, input.exchangeRate, spentAt);
+    const tripCents = convertCents(totalCents, rate);
+    if (tripCents <= 0) throw new MoneyError(`That's less than 0.01 ${trip.currency}.`);
+    const percentOf = new Map(input.splits.map((s) => [s.userId, s.value ?? '0']));
+    return {
+      description,
+      paidById: input.paidById,
+      category: input.category?.trim() || 'Other',
+      amount: fromCents(totalCents),
+      currency,
+      exchangeRate: rate,
+      tripAmount: fromCents(tripCents),
+      splitMethod: input.splitMethod,
+      spentAt,
+      splits: shares
+        .filter((s) => s.cents > 0)
+        .map((s) => ({
+          userId: s.userId,
+          amount: fromCents(s.cents),
+          percent:
+            input.splitMethod === 'PERCENT' ? fromCents(toCents(percentOf.get(s.userId)!)) : null,
+        })),
+    };
+  } catch (err) {
+    if (err instanceof MoneyError) throw badInput(err.message);
+    throw err;
+  }
+}
+
+/** Only the payer or the trip's owner may change or delete an expense. */
+async function requireExpenseEditor(ctx: Context, id: string) {
+  const expense = await ctx.db.expense.findUnique({ where: { id } });
+  if (!expense) throw new GraphQLError('Expense not found', { extensions: { code: 'NOT_FOUND' } });
+  const role = await requireTripRole(ctx, expense.tripId, 'EDITOR');
+  if (role !== 'OWNER' && expense.paidById !== ctx.viewerId) {
+    throw forbidden('Only the payer or the trip owner can change this expense.');
+  }
+  return expense;
+}
+
 export const expenseResolvers: Resolvers = {
   Query: {
     exchangeRate: async (_p, { tripId, currency, date }, ctx) => {
@@ -63,6 +146,7 @@ export const expenseResolvers: Resolvers = {
   },
 
   Trip: {
+    budget: (trip) => trip.budget?.toFixed(2) ?? null,
     expenses: async (trip, _a, ctx) => (await ctx.loaders.ledgerByTrip.load(trip.id)).expenses,
     expenseSummary: async (trip, _a, ctx) => {
       const ledger = await ctx.loaders.ledgerByTrip.load(trip.id);
@@ -72,6 +156,17 @@ export const expenseResolvers: Resolvers = {
         viewerPaidCents: ledger.paidCentsByUser.get(viewer) ?? 0,
         viewerBalanceCents: ledger.balances.get(viewer) ?? 0,
         expenseCount: ledger.expenses.filter((e) => e.category !== SETTLEMENT_CATEGORY).length,
+        budget: trip.budget
+          ? budgetStatus({
+              budgetCents: decimalToCents(trip.budget),
+              spending: ledger.expenses
+                .filter((e) => e.category !== SETTLEMENT_CATEGORY)
+                .map((e) => ({ day: isoDay(e.spentAt), cents: decimalToCents(e.tripAmount) })),
+              startDate: dateKey(trip.startDate),
+              endDate: dateKey(trip.endDate),
+              today: localDate(new Date(), trip.timeZone),
+            })
+          : null,
       };
     },
     balances: async (trip, _a, ctx) => {
@@ -98,6 +193,14 @@ export const expenseResolvers: Resolvers = {
   ExpenseSplit: {
     user: (s, _a, ctx) => user(ctx, s.userId),
     amount: (s) => s.amount.toFixed(2),
+    percent: (s) => (s.percent ? s.percent.toFixed(2).replace(/\.?0+$/, '') : null),
+  },
+  BudgetStatus: {
+    total: (b) => fromCents(b.totalCents),
+    spent: (b) => fromCents(b.spentCents),
+    remaining: (b) => fromCents(b.remainingCents),
+    perDay: (b) => (b.perDayCents === null ? null : fromCents(b.perDayCents)),
+    leftToday: (b) => (b.leftTodayCents === null ? null : fromCents(b.leftTodayCents)),
   },
   ExpenseSummary: {
     total: (s) => fromCents(s.totalCents),
@@ -117,79 +220,62 @@ export const expenseResolvers: Resolvers = {
   Mutation: {
     addExpense: async (_p, { input }, ctx) => {
       await requireTripRole(ctx, input.tripId, 'EDITOR');
-      const description = input.description.trim();
-      if (!description) throw badInput('Description is required.');
-
-      const memberIds = new Set(
-        (
-          await ctx.db.tripMember.findMany({
-            where: { tripId: input.tripId },
-            select: { userId: true },
-          })
-        ).map((m) => m.userId),
-      );
-      if (!memberIds.has(input.paidById)) throw badInput('The payer must be a trip member.');
-      if (input.splits.some((s) => !memberIds.has(s.userId))) {
-        throw badInput('Everyone in the split must be a trip member.');
-      }
-
-      const trip = await ctx.loaders.tripById.load(input.tripId);
-      if (!trip) throw new GraphQLError('Trip not found', { extensions: { code: 'NOT_FOUND' } });
-      const spentAt = input.spentAt ?? new Date();
-
-      let totalCents: number;
-      let shares;
-      let currency: string;
-      let rate: string;
-      let tripCents: number;
-      try {
-        totalCents = toCents(input.amount);
-        shares = computeShares(totalCents, input.splitMethod, input.splits);
-        currency = input.currency?.trim() ? normaliseCurrency(input.currency) : trip.currency;
-        rate = await rateFor(ctx, currency, trip.currency, input.exchangeRate, spentAt);
-        tripCents = convertCents(totalCents, rate);
-        if (tripCents <= 0) throw new MoneyError(`That's less than 0.01 ${trip.currency}.`);
-      } catch (err) {
-        if (err instanceof MoneyError) throw badInput(err.message);
-        throw err;
-      }
-
+      const { splits, ...fields } = await prepareExpense(ctx, input.tripId, input);
       // Expense + splits are written atomically.
       const expense = await ctx.db.expense.create({
-        data: {
-          tripId: input.tripId,
-          paidById: input.paidById,
-          description,
-          category: input.category?.trim() || 'Other',
-          amount: fromCents(totalCents),
-          currency,
-          exchangeRate: rate,
-          tripAmount: fromCents(tripCents),
-          splitMethod: input.splitMethod,
-          spentAt,
-          splits: {
-            create: shares
-              .filter((s) => s.cents > 0)
-              .map((s) => ({ userId: s.userId, amount: fromCents(s.cents) })),
-          },
-        },
+        data: { tripId: input.tripId, ...fields, splits: { create: splits } },
         include: { splits: true },
       });
       await publishTripEvent(input.tripId, 'EXPENSE_CHANGED', { actorId: ctx.viewerId });
       return expense;
     },
 
-    deleteExpense: async (_p, { id }, ctx) => {
-      const expense = await ctx.db.expense.findUnique({ where: { id } });
-      if (!expense)
-        throw new GraphQLError('Expense not found', { extensions: { code: 'NOT_FOUND' } });
-      const role = await requireTripRole(ctx, expense.tripId, 'EDITOR');
-      if (role !== 'OWNER' && expense.paidById !== ctx.viewerId) {
-        throw forbidden('Only the payer or the trip owner can delete this expense.');
+    updateExpense: async (_p, { input: { id, ...input } }, ctx) => {
+      const existing = await requireExpenseEditor(ctx, id);
+      if (existing.category === SETTLEMENT_CATEGORY) {
+        throw badInput("A recorded payment can't be edited. Delete it and record it again.");
       }
+      const { splits, ...fields } = await prepareExpense(ctx, existing.tripId, input, {
+        currency: existing.currency,
+        day: isoDay(existing.spentAt),
+        rate: formatRate(parseRate(existing.exchangeRate.toFixed(8))),
+      });
+      // The expense and its new split replace the old ones in one write.
+      const expense = await ctx.db.expense.update({
+        where: { id },
+        data: { ...fields, splits: { deleteMany: {}, create: splits } },
+        include: { splits: true },
+      });
+      await publishTripEvent(existing.tripId, 'EXPENSE_CHANGED', { actorId: ctx.viewerId });
+      return expense;
+    },
+
+    deleteExpense: async (_p, { id }, ctx) => {
+      const expense = await requireExpenseEditor(ctx, id);
       await ctx.db.expense.delete({ where: { id } });
       await publishTripEvent(expense.tripId, 'EXPENSE_CHANGED', { actorId: ctx.viewerId });
       return true;
+    },
+
+    setTripBudget: async (_p, { tripId, budget }, ctx) => {
+      await requireTripRole(ctx, tripId, 'EDITOR');
+      let cents: number | null = null;
+      if (budget?.trim()) {
+        try {
+          cents = toCents(budget.trim());
+        } catch (err) {
+          if (err instanceof MoneyError) throw badInput('Enter the budget as a number, like 1500.');
+          throw err;
+        }
+        if (cents <= 0) throw badInput('The budget must be more than zero.');
+      }
+      const trip = await ctx.db.trip.update({
+        where: { id: tripId },
+        data: { budget: cents === null ? null : fromCents(cents) },
+      });
+      ctx.loaders.tripById.clear(tripId);
+      await publishTripEvent(tripId, 'EXPENSE_CHANGED', { actorId: ctx.viewerId });
+      return trip;
     },
   },
 };

@@ -58,5 +58,8 @@ export {
   parseCents,
 } from '../../../web/src/lib/money';
 
+/** An expense's saved values as the expense form's starting state, the same as the web's edit. */
+export { formFromExpense, type EditableExpense } from '../../../web/src/pages/expenses/editing';
+
 /** Every currency an expense can be paid in, the trip's common ones first. */
 export { currencyOptions } from '../../../web/src/lib/currencies';

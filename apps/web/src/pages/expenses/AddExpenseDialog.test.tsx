@@ -5,7 +5,8 @@ import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { TripContext } from '../../lib/trip';
 import { AddExpenseDialog } from './AddExpenseDialog';
-import { AddExpenseDocument, ExchangeRateDocument } from './queries';
+import type { EditableExpense } from './editing';
+import { AddExpenseDocument, ExchangeRateDocument, UpdateExpenseDocument } from './queries';
 
 // The native dialog and Radix Select need these, which jsdom lacks.
 beforeAll(() => {
@@ -41,14 +42,20 @@ const context: TripContext = {
   isOwner: true,
 };
 
-function renderDialog(mocks: MockLink.MockedResponse[]) {
+function renderDialog(
+  mocks: MockLink.MockedResponse[],
+  expense?: EditableExpense & { id: string },
+) {
   const onSaved = vi.fn();
   render(
     <MockedProvider mocks={mocks}>
       <MemoryRouter>
         <Routes>
           <Route element={<Outlet context={context} />}>
-            <Route index element={<AddExpenseDialog onClose={() => {}} onSaved={onSaved} />} />
+            <Route
+              index
+              element={<AddExpenseDialog expense={expense} onClose={() => {}} onSaved={onSaved} />}
+            />
           </Route>
         </Routes>
       </MemoryRouter>
@@ -145,5 +152,62 @@ describe('AddExpenseDialog', () => {
     });
     expect(screen.getByText(/Counts as €3\.60/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save expense' })).toBeEnabled();
+  });
+
+  it('edits a saved expense from what was entered, keeping its rate', async () => {
+    let sent: Record<string, unknown> | null = null;
+    const { onSaved } = renderDialog(
+      [
+        {
+          request: {
+            query: UpdateExpenseDocument,
+            variables: (v: { input: Record<string, unknown> }) => ((sent = v.input), true),
+          },
+          result: { data: { updateExpense: { __typename: 'Expense', id: 'e9' } } },
+        },
+      ],
+      {
+        id: 'e9',
+        description: 'Boat',
+        category: 'Activities',
+        amount: '100.00',
+        currency: 'USD',
+        exchangeRate: '0.95',
+        splitMethod: 'PERCENT',
+        spentAt: '2026-12-10T12:00:00.000Z',
+        paidBy: { id: 'u2' },
+        splits: [
+          { amount: '62.50', percent: '62.5', user: { id: 'u1' } },
+          // Saved before percentages were kept: worked out from the amount.
+          { amount: '37.50', percent: null, user: { id: 'u2' } },
+        ],
+      },
+    );
+    expect(screen.getByRole('heading', { name: 'Edit expense' })).toBeInTheDocument();
+    expect(screen.getByDisplayValue('100.00')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Boat')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('0.95')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Percent for Ido/)).toHaveValue('62.5');
+    expect(screen.getByLabelText(/Percent for Maya/)).toHaveValue('37.5');
+    expect(screen.getByText('Percentages add up to 100%')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByDisplayValue('Boat'), { target: { value: 'Boat tour' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(sent).toEqual({
+      id: 'e9',
+      description: 'Boat tour',
+      category: 'Activities',
+      amount: '100.00',
+      paidById: 'u2',
+      splitMethod: 'PERCENT',
+      splits: [
+        { userId: 'u1', value: '62.5' },
+        { userId: 'u2', value: '37.5' },
+      ],
+      spentAt: '2026-12-10T12:00:00.000Z',
+      currency: 'USD',
+      exchangeRate: '0.95',
+    });
   });
 });

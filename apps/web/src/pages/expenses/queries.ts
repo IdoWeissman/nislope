@@ -6,11 +6,20 @@ export const ExpensesDocument = graphql(`
     trip(id: $id) {
       id
       currency
+      budget
       expenseSummary {
         total
         viewerPaid
         viewerBalance
         expenseCount
+        budget {
+          total
+          spent
+          remaining
+          daysLeft
+          perDay
+          leftToday
+        }
       }
       expenses {
         id
@@ -18,7 +27,9 @@ export const ExpensesDocument = graphql(`
         category
         amount
         currency
+        exchangeRate
         tripAmount
+        splitMethod
         spentAt
         viewerShare
         isSettlement
@@ -28,6 +39,7 @@ export const ExpensesDocument = graphql(`
         }
         splits {
           amount
+          percent
           user {
             id
             name
@@ -60,6 +72,23 @@ export const AddExpenseDocument = graphql(`
   mutation AddExpense($input: AddExpenseInput!) {
     addExpense(input: $input) {
       id
+    }
+  }
+`);
+
+export const UpdateExpenseDocument = graphql(`
+  mutation UpdateExpense($input: UpdateExpenseInput!) {
+    updateExpense(input: $input) {
+      id
+    }
+  }
+`);
+
+export const SetTripBudgetDocument = graphql(`
+  mutation SetTripBudget($tripId: ID!, $budget: String) {
+    setTripBudget(tripId: $tripId, budget: $budget) {
+      id
+      budget
     }
   }
 `);

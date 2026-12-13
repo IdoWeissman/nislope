@@ -18,7 +18,8 @@ import {
   parseCents,
 } from '../../lib/money';
 import { useTrip } from '../../lib/trip';
-import { AddExpenseDocument, ExchangeRateDocument } from './queries';
+import { formFromExpense, type EditableExpense } from './editing';
+import { AddExpenseDocument, ExchangeRateDocument, UpdateExpenseDocument } from './queries';
 
 const CATEGORIES = ['Food', 'Stay', 'Transport', 'Activities', 'Other'];
 const METHODS: { value: SplitMethod; label: string }[] = [
@@ -27,28 +28,44 @@ const METHODS: { value: SplitMethod; label: string }[] = [
   { value: 'EXACT', label: 'Exact' },
 ];
 
-/** M4 · Add expense — big amount, split method, live per-person shares and validation hint. */
+/**
+ * M4 · Add expense — big amount, split method, live per-person shares and validation hint. Given
+ * an `expense`, the same form edits it (§2 · 05 · Edit expense), starting from what was saved.
+ */
 export function AddExpenseDialog({
+  expense,
   onClose,
   onSaved,
 }: {
+  expense?: (EditableExpense & { id: string }) | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const { trip, viewerId } = useTrip();
   const members = trip.members.map((m, index) => ({ ...m.user, index }));
-  const [amount, setAmount] = useState('');
-  const [description, setDescription] = useState('');
-  const [paidById, setPaidById] = useState(viewerId);
-  const [category, setCategory] = useState('Food');
-  const [method, setMethod] = useState<SplitMethod>('EQUAL');
-  const [included, setIncluded] = useState<Set<string>>(() => new Set(members.map((m) => m.id)));
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [date, setDate] = useState(() => todayIn(trip.timeZone));
+  const [start] = useState(() =>
+    expense
+      ? formFromExpense(
+          expense,
+          members.map((m) => m.id),
+          trip.currency,
+        )
+      : null,
+  );
+  const [amount, setAmount] = useState(start?.amount ?? '');
+  const [description, setDescription] = useState(start?.description ?? '');
+  const [paidById, setPaidById] = useState(start?.paidById ?? viewerId);
+  const [category, setCategory] = useState(start?.category ?? 'Food');
+  const [method, setMethod] = useState<SplitMethod>(start?.method ?? 'EQUAL');
+  const [included, setIncluded] = useState<Set<string>>(
+    () => start?.included ?? new Set(members.map((m) => m.id)),
+  );
+  const [values, setValues] = useState<Record<string, string>>(start?.values ?? {});
+  const [date, setDate] = useState(() => start?.date ?? todayIn(trip.timeZone));
   /** Paid in: the trip's currency unless someone picks another. */
-  const [currency, setCurrency] = useState(trip.currency);
-  /** A rate typed over the looked-up one (null = use the day's reference rate). */
-  const [typedRate, setTypedRate] = useState<string | null>(null);
+  const [currency, setCurrency] = useState(start?.currency ?? trip.currency);
+  /** A rate typed over the looked-up one (null = use the day's reference rate); an edit starts from the saved one. */
+  const [typedRate, setTypedRate] = useState<string | null>(start?.typedRate ?? null);
   const foreign = currency !== trip.currency;
   const rateQuery = useQuery(ExchangeRateDocument, {
     variables: { tripId: trip.id, currency, date: date || todayIn(trip.timeZone) },
@@ -58,8 +75,12 @@ export function AddExpenseDialog({
   const rate = typedRate ?? found?.rate ?? '';
   const rateOk = !foreign || isValidRate(rate);
   /** The split stays a one-line summary until someone wants to change it (most expenses are "everyone, equally"). */
-  const [splitOpen, setSplitOpen] = useState(false);
-  const [add, { loading, error }] = useMutation(AddExpenseDocument);
+  const [splitOpen, setSplitOpen] = useState(start?.splitOpen ?? false);
+  const [add, addState] = useMutation(AddExpenseDocument);
+  const [update, updateState] = useMutation(UpdateExpenseDocument);
+  const { loading, error } = expense ? updateState : addState;
+  /** A category outside the usual five (an older expense's) stays choosable. */
+  const categories = CATEGORIES.includes(category) ? CATEGORIES : [...CATEGORIES, category];
 
   const totalCents = parseCents(amount) ?? 0;
   const fmt = (cents: number) => formatMoney(cents / 100, currency);
@@ -112,25 +133,22 @@ export function AddExpenseDialog({
         : members
             .filter((m) => (parseCents(values[m.id] || '0') ?? 0) > 0)
             .map((m) => ({ userId: m.id, value: values[m.id] }));
+    const fields = {
+      description,
+      category,
+      amount: centsToDecimal(totalCents),
+      paidById,
+      splitMethod: method,
+      splits,
+      // Noon UTC keeps the calendar day the same in every viewer's time zone.
+      spentAt: `${date || todayIn(trip.timeZone)}T12:00:00.000Z`,
+      currency,
+      // The rate shown is the rate saved, even if the reference rate moves meanwhile.
+      ...(foreign ? { exchangeRate: rate.trim() } : {}),
+    };
     try {
-      await add({
-        variables: {
-          input: {
-            tripId: trip.id,
-            description,
-            category,
-            amount: centsToDecimal(totalCents),
-            paidById,
-            splitMethod: method,
-            splits,
-            // Noon UTC keeps the calendar day the same in every viewer's time zone.
-            spentAt: `${date || todayIn(trip.timeZone)}T12:00:00.000Z`,
-            currency,
-            // The rate shown is the rate saved, even if the reference rate moves meanwhile.
-            ...(foreign ? { exchangeRate: rate.trim() } : {}),
-          },
-        },
-      });
+      if (expense) await update({ variables: { input: { id: expense.id, ...fields } } });
+      else await add({ variables: { input: { tripId: trip.id, ...fields } } });
       onSaved();
     } catch {
       /* rendered below */
@@ -138,7 +156,7 @@ export function AddExpenseDialog({
   };
 
   return (
-    <Dialog open onClose={onClose} title="New expense" wide>
+    <Dialog open onClose={onClose} title={expense ? 'Edit expense' : 'New expense'} wide>
       <form onSubmit={submit} className="flex flex-col gap-5">
         <label className="flex flex-col items-center gap-1 py-2">
           <span className="text-[13px] font-semibold text-ink-muted">Amount ({currency})</span>
@@ -153,7 +171,7 @@ export function AddExpenseDialog({
               onChange={(e) => setAmount(e.target.value.replace(',', '.'))}
               className="field-sizing-content max-w-full min-w-[4ch] bg-transparent text-center text-[44px] font-bold tracking-[-0.02em] figures outline-none placeholder:text-ink-muted"
               aria-invalid={amount !== '' && parseCents(amount) === null}
-              autoFocus
+              autoFocus={!expense}
             />
           </span>
         </label>
@@ -221,7 +239,7 @@ export function AddExpenseDialog({
             label="Category"
             value={category}
             onValueChange={setCategory}
-            options={CATEGORIES.map((c) => ({ value: c, label: c }))}
+            options={categories.map((c) => ({ value: c, label: c }))}
           />
         </div>
         <div className="flex flex-col gap-1.5">
@@ -335,7 +353,7 @@ export function AddExpenseDialog({
             className="h-13 text-base"
             disabled={loading || !preview.valid || !rateOk || !description.trim()}
           >
-            {loading ? 'Saving…' : 'Save expense'}
+            {loading ? 'Saving…' : expense ? 'Save changes' : 'Save expense'}
           </Button>
         </div>
       </form>

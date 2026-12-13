@@ -1,5 +1,6 @@
 import { describe, expect, test } from '@jest/globals';
-import { screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import ExpensesScreen, { TripExpensesDocument } from '../../app/(app)/trips/[id]/expenses/index';
 import type { TripExpensesQuery } from '../gql/graphql';
 import { failing, renderScreen, trip } from './render';
@@ -15,12 +16,14 @@ const expenses = (overrides: Partial<Expenses> = {}) => ({
         __typename: 'Trip',
         id: trip.id,
         currency: 'EUR',
+        budget: null,
         expenseSummary: {
           __typename: 'ExpenseSummary',
           total: '0.00',
           viewerPaid: '0.00',
           viewerBalance: '0.00',
           expenseCount: 0,
+          budget: null,
         },
         expenses: [],
         balances: [],
@@ -38,11 +41,21 @@ const dinner: Expenses['expenses'][number] = {
   category: 'FOOD',
   amount: '84.50',
   currency: 'EUR',
+  exchangeRate: '1',
   tripAmount: '84.50',
+  splitMethod: 'EQUAL',
   spentAt: '2030-05-02T20:00:00.000Z',
   viewerShare: '84.50',
   isSettlement: false,
   paidBy: { __typename: 'User', id: 'user-1', name: 'Maya Cohen' },
+  splits: [
+    {
+      __typename: 'ExpenseSplit',
+      amount: '84.50',
+      percent: null,
+      user: { __typename: 'User', id: 'user-1' },
+    },
+  ],
 };
 
 describe('Expenses', () => {
@@ -70,6 +83,7 @@ describe('Expenses', () => {
             viewerPaid: '84.50',
             viewerBalance: '0.00',
             expenseCount: 1,
+            budget: null,
           },
         }),
       ],
@@ -102,6 +116,55 @@ describe('Expenses', () => {
     expect(screen.getByText('≈ €92.00')).toBeTruthy();
     expect(screen.getByText(/your share \$50\.00/)).toBeTruthy();
     expect(screen.getByText(/Totals in EUR/)).toBeTruthy();
+  });
+
+  test('a tap on an expense opens it to edit', async () => {
+    await renderScreen(<ExpensesScreen />, {
+      inTrip: true,
+      mocks: [expenses({ expenses: [dinner] })],
+    });
+    fireEvent.press(await screen.findByLabelText('Edit Dinner at Taberna, €84.50'));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/trips/[id]/expenses/[expenseId]',
+      params: { id: trip.id, expenseId: 'expense-1' },
+    });
+  });
+
+  test('budget: offers editors a budget when there is none', async () => {
+    await renderScreen(<ExpensesScreen />, { inTrip: true, mocks: [expenses()] });
+    expect(await screen.findByText('Set a budget')).toBeTruthy();
+  });
+
+  test('budget: what is left, the bar and today’s share', async () => {
+    await renderScreen(<ExpensesScreen />, {
+      inTrip: true,
+      mocks: [
+        expenses({
+          budget: '2500.00',
+          expenseSummary: {
+            __typename: 'ExpenseSummary',
+            total: '1000.00',
+            viewerPaid: '0.00',
+            viewerBalance: '0.00',
+            expenseCount: 0,
+            budget: {
+              __typename: 'BudgetStatus',
+              total: '2500.00',
+              spent: '1000.00',
+              remaining: '1500.00',
+              daysLeft: 3,
+              perDay: '500.00',
+              leftToday: '-20.00',
+            },
+          },
+        }),
+      ],
+    });
+    expect(await screen.findByText('€1,500.00 left')).toBeTruthy();
+    expect(screen.getByText('€1,000.00 spent of €2,500.00')).toBeTruthy();
+    expect(screen.getByText('€500.00 a day · 3 days left')).toBeTruthy();
+    expect(screen.getByText('−€20.00')).toBeTruthy();
+    expect(screen.getByLabelText('Change the budget')).toBeTruthy();
   });
 
   test('error: says what failed and offers to try again', async () => {

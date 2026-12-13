@@ -161,6 +161,8 @@ type Trip {
   startDate: Date!
   endDate: Date!
   currency: String!
+  "What the group means to spend, as a decimal string in `currency`; null when there's no budget."
+  budget: String
   voteThreshold: Int!
   members: [TripMember!]!
   days: [Day!]!
@@ -464,6 +466,8 @@ type ExpenseSplit {
   user: User!
   "Decimal string, in the expense's currency."
   amount: String!
+  "The percentage given (\"12.5\") when the expense is split by percent; null otherwise."
+  percent: String
 }
 
 type Expense {
@@ -494,6 +498,30 @@ type ExpenseSummary {
   viewerPaid: String!
   viewerBalance: String!
   expenseCount: Int!
+  "How the spending compares with the trip's budget; null when there's no budget."
+  budget: BudgetStatus
+}
+
+"""
+The trip's budget against what's been spent (settlements left out), in the trip's currency. "Today"
+is the date in the trip's time zone; an expense counts on the date it was spent.
+"""
+type BudgetStatus {
+  "The budget (decimal string)."
+  total: String!
+  "Same as ExpenseSummary.total."
+  spent: String!
+  "Budget minus spent; negative when over budget (signed decimal string)."
+  remaining: String!
+  "Days from today to the trip's last day, today included (all of them before the trip starts, 0 after it)."
+  daysLeft: Int!
+  """
+  What can be spent each remaining day: what's left before today's spending, shared out over
+  `daysLeft`. Null after the trip and when nothing is left.
+  """
+  perDay: String
+  "Today's `perDay` minus today's spending (signed); null when today isn't a trip day or nothing is left."
+  leftToday: String
 }
 
 type Balance {
@@ -826,6 +854,25 @@ input SplitInput {
   value: String
 }
 
+input UpdateExpenseInput {
+  id: ID!
+  description: String!
+  category: String
+  "Decimal string, e.g. \"184.00\", in `currency`."
+  amount: String!
+  "ISO 4217 code; defaults to the trip's currency."
+  currency: String
+  """
+  Trip-currency units per unit of `currency`. Leave it out to keep the saved rate when the currency
+  and day stay the same, or to use the day's reference rate when either changes.
+  """
+  exchangeRate: String
+  paidById: ID!
+  splitMethod: SplitMethod!
+  splits: [SplitInput!]!
+  spentAt: DateTime
+}
+
 input AddExpenseInput {
   tripId: ID!
   description: String!
@@ -957,8 +1004,12 @@ type Mutation {
   declineActivity(activityId: ID!): Activity!
   moveActivity(input: MoveActivityInput!): Activity!
   addExpense(input: AddExpenseInput!): Expense!
+  "Payer or owner. Replaces every field and the split; settlements can't be edited."
+  updateExpense(input: UpdateExpenseInput!): Expense!
   "Payer or owner."
   deleteExpense(id: ID!): Boolean!
+  "Editors and owners. Sets the trip's budget (decimal string in its currency); null removes it."
+  setTripBudget(tripId: ID!, budget: String): Trip!
   "Hides the setup checklist for the viewer on this trip."
   hideTripSetup(tripId: ID!): Trip!
   "Owner only. Returns a signed invite token (valid 7 days)."

@@ -5,13 +5,14 @@ import { Avatar } from '../components/Avatar';
 import { PageHeader, StatTile } from '../components/Bits';
 import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { ArrowRightIcon, CheckIcon, PlusIcon, TrashIcon } from '../components/Icons';
+import { ArrowRightIcon, CheckIcon, PencilIcon, PlusIcon, TrashIcon } from '../components/Icons';
 import { EmptyState, ErrorState, Skeleton } from '../components/States';
 import { useToast } from '../components/Toast';
 import { messageFromError } from '../lib/errors';
 import { formatMoney, toNumber } from '../lib/format';
 import { useMemberIndexOf, useTrip } from '../lib/trip';
 import { AddExpenseDialog } from './expenses/AddExpenseDialog';
+import { BudgetCard, BudgetDialog } from './expenses/Budget';
 import {
   AddExpenseDocument,
   DeleteExpenseDocument,
@@ -25,9 +26,14 @@ export function ExpensesPage() {
   const { trip, viewerId, canEdit, isOwner } = useTrip();
   const avatarIndex = useMemberIndexOf();
   const toast = useToast();
-  // ?add opens the dialog, so Today (and others) can link straight to it.
+  // ?add opens the dialog, so Today (and others) can link straight to it; ?edit=<id> edits an
+  // expense and ?budget sets the budget, so Back closes them too.
   const [params, setParams] = useSearchParams();
   const adding = params.has('add');
+  const editingId = params.get('edit');
+  const budgeting = params.has('budget');
+  const open = (key: 'edit' | 'budget', value = '') => setParams({ [key]: value });
+  const closeDialog = () => setParams({}, { replace: true });
   const fromSetup = params.get('from') === 'setup';
   const navigate = useNavigate();
   const setAdding = (open: boolean) => setParams(open ? { add: '' } : {}, { replace: !open });
@@ -82,6 +88,20 @@ export function ExpensesPage() {
   const balance = toNumber(t.expenseSummary.viewerBalance);
   const maxAbs = Math.max(1, ...t.balances.map((b) => Math.abs(toNumber(b.amount))));
   const canDelete = (e: ExpenseRow) => canEdit && (isOwner || e.paidBy.id === viewerId);
+  // A recorded payment is deleted and recorded again rather than edited.
+  const canChange = (e: ExpenseRow) => canDelete(e) && !e.isSettlement;
+  const editing = editingId ? t.expenses.find((e) => e.id === editingId && canChange(e)) : null;
+  const editButton = (e: ExpenseRow, className: string) =>
+    canChange(e) && (
+      <button
+        type="button"
+        aria-label={`Edit ${e.description}`}
+        onClick={() => open('edit', e.id)}
+        className={`flex size-11 items-center justify-center rounded-control text-ink-muted hover:text-ink ${className}`}
+      >
+        <PencilIcon size={16} />
+      </button>
+    );
 
   const markPaid = async (s: (typeof t.settlements)[number]) => {
     try {
@@ -166,16 +186,19 @@ export function ExpensesPage() {
                       {money(e.amount, false, e.currency)}
                       {converted(e)}
                     </span>
-                    {canDelete(e) && (
-                      <button
-                        type="button"
-                        aria-label={`Delete ${e.description}`}
-                        onClick={() => setDeleting(e)}
-                        className="-mr-2 flex size-11 items-center justify-center rounded-control text-ink-muted hover:text-negative-ink"
-                      >
-                        <TrashIcon size={16} />
-                      </button>
-                    )}
+                    <span className="-mr-2 flex">
+                      {editButton(e, '')}
+                      {canDelete(e) && (
+                        <button
+                          type="button"
+                          aria-label={`Delete ${e.description}`}
+                          onClick={() => setDeleting(e)}
+                          className="flex size-11 items-center justify-center rounded-control text-ink-muted hover:text-negative-ink"
+                        >
+                          <TrashIcon size={16} />
+                        </button>
+                      )}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -195,7 +218,7 @@ export function ExpensesPage() {
                       <th scope="col" className="px-3 py-2.5 text-right font-semibold">
                         Your share
                       </th>
-                      <th scope="col" className="w-14 px-3 py-2.5">
+                      <th scope="col" className="w-28 px-3 py-2.5">
                         <span className="sr-only">Actions</span>
                       </th>
                     </tr>
@@ -233,16 +256,19 @@ export function ExpensesPage() {
                           {toNumber(e.viewerShare) ? money(e.viewerShare, false, e.currency) : '—'}
                         </td>
                         <td className="px-3 py-1.5">
-                          {canDelete(e) && (
-                            <button
-                              type="button"
-                              aria-label={`Delete ${e.description}`}
-                              onClick={() => setDeleting(e)}
-                              className="flex size-11 items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted hover:text-negative-ink"
-                            >
-                              <TrashIcon size={16} />
-                            </button>
-                          )}
+                          <span className="flex justify-end">
+                            {editButton(e, 'hover:bg-surface-muted')}
+                            {canDelete(e) && (
+                              <button
+                                type="button"
+                                aria-label={`Delete ${e.description}`}
+                                onClick={() => setDeleting(e)}
+                                className="flex size-11 items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted hover:text-negative-ink"
+                              >
+                                <TrashIcon size={16} />
+                              </button>
+                            )}
+                          </span>
                         </td>
                       </tr>
                     ))}
@@ -254,6 +280,12 @@ export function ExpensesPage() {
         </section>
 
         <div className="order-first flex flex-[1_1_320px] flex-col gap-6 md:order-none">
+          <BudgetCard
+            budget={t.expenseSummary.budget}
+            currency={trip.currency}
+            canEdit={canEdit}
+            onEdit={() => open('budget')}
+          />
           <section
             aria-label="Settle up"
             className="flex flex-col gap-3.5 rounded-card border border-border bg-surface p-5"
@@ -351,6 +383,31 @@ export function ExpensesPage() {
             void refetch();
             toast('Expense added.');
             if (fromSetup) void navigate(`/trips/${trip.id}/overview`);
+          }}
+        />
+      )}
+      {editing && (
+        <AddExpenseDialog
+          key={editing.id}
+          expense={editing}
+          onClose={closeDialog}
+          onSaved={() => {
+            closeDialog();
+            void refetch();
+            toast('Expense updated.');
+          }}
+        />
+      )}
+      {budgeting && canEdit && (
+        <BudgetDialog
+          tripId={trip.id}
+          currency={trip.currency}
+          current={t.budget}
+          onClose={closeDialog}
+          onSaved={(message) => {
+            closeDialog();
+            void refetch();
+            toast(message);
           }}
         />
       )}

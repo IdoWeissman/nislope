@@ -16,7 +16,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { BASE, discover, launch, signIn } from './qa-lib.mjs';
-import { isPublicScreen, screenName, webScreens } from './pr-screenshots-lib.mjs';
+import { fillRoute, isPublicScreen, screenName, webScreens } from './pr-screenshots-lib.mjs';
 
 const args = process.argv.slice(2);
 const values = (name) => args.flatMap((a, i) => (a === `--${name}` ? [args[i + 1]] : []));
@@ -60,12 +60,12 @@ try {
     await signIn(signedIn);
     const ids = await discover(signedIn);
     for (const route of screens) {
-      if ((route.includes(':trip') && !ids.trip) || (route.includes(':booking') && !ids.booking)) {
-        console.log(`– ${route}: the demo data has no trip or booking for it`);
+      const path = fillRoute(route, ids);
+      if (path === null) {
+        console.log(`– ${route}: the demo data has nothing to show it with`);
         continue;
       }
       const page = isPublicScreen(route) ? signedOut : signedIn;
-      const path = route.replace(/:trip/g, ids.trip ?? '').replace(/:booking/g, ids.booking ?? '');
       await page.goto(BASE + path);
       await page.waitForLoadState('networkidle').catch(() => undefined);
       await page.waitForTimeout(500);

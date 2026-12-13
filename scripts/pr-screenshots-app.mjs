@@ -15,7 +15,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-import { appScreens, screenName } from './pr-screenshots-lib.mjs';
+import { appScreens, fillRoute, screenName } from './pr-screenshots-lib.mjs';
 
 const args = process.argv.slice(2);
 const value = (name) => {
@@ -68,11 +68,18 @@ async function discover() {
   const token = createMobileSession.token;
   const { trips } = await q('{ trips { id name } }', {}, token);
   const trip = (trips.find((t) => t.name === 'Lisbon with the crew') ?? trips[0])?.id ?? null;
-  const booking = trip
-    ? ((await q('query($id: ID!) { trip(id: $id) { bookings { id } } }', { id: trip }, token)).trip
-        ?.bookings[0]?.id ?? null)
+  const found = trip
+    ? (
+        await q(
+          'query($id: ID!) { trip(id: $id) { bookings { id } expenses { id isSettlement } } }',
+          { id: trip },
+          token,
+        )
+      ).trip
     : null;
-  return { trip, booking };
+  const booking = found?.bookings[0]?.id ?? null;
+  const expense = found?.expenses.find((e) => !e.isSettlement)?.id ?? null;
+  return { trip, booking, expense };
 }
 
 const ids = await discover();
@@ -120,11 +127,11 @@ lines.push(
   '    timeout: 30000',
 );
 for (const route of signedIn) {
-  if ((route.includes(':trip') && !ids.trip) || (route.includes(':booking') && !ids.booking)) {
-    console.log(`– ${route}: the demo data has no trip or booking for it`);
+  const path = fillRoute(route, ids);
+  if (path === null) {
+    console.log(`– ${route}: the demo data has nothing to show it with`);
     continue;
   }
-  const path = route.replace(/:trip/g, ids.trip ?? '').replace(/:booking/g, ids.booking ?? '');
   // Opening a screen by link can fail (a route that doesn't exist); the others still run.
   lines.push(`- openLink: nislope:/${path}`, ...settle, `- takeScreenshot: ${screenName(route)}`);
 }
