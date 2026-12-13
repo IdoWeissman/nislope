@@ -583,6 +583,17 @@ function Detail({
             </View>
           ))
         )}
+        <Pressable
+          accessibilityRole="link"
+          onPress={() =>
+            router.push({ pathname: '/trips/[id]/bookings/calendar', params: { id: trip.id } })
+          }
+          style={styles.reminderLink}
+        >
+          <Text variant="ui" color={colors.accentStrong} style={styles.semibold}>
+            Reminder settings
+          </Text>
+        </Pressable>
       </View>
 
       {canMoveBooking(canEdit) && (
@@ -893,5 +904,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.attention,
   },
   reminder: { paddingVertical: space.s + 2, gap: 2 },
+  reminderLink: { minHeight: TOUCH, justifyContent: 'center', alignSelf: 'flex-start' },
   rule: { borderTopWidth: 1, borderTopColor: colors.surfaceMuted },
 });

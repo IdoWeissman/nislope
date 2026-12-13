@@ -95,6 +95,35 @@ appId: ${APP_ID}
 - runFlow: tab-bar.yaml
 - takeScreenshot: bookings-${FONT}
 
+# Calendar & reminders, from the bell beside Add booking: the calendar link is there, and a
+# reminder switch flips (both font runs share one database, so each run turns it the other way).
+- tapOn: Calendar & reminders
+- extendedWaitUntil:
+    visible: Subscribe in your calendar
+    timeout: 30000
+- assertNotVisible: Try again
+# At 1.6x the link sits below the fold.
+- scrollUntilVisible:
+    element: webcal://.*
+    direction: DOWN
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: reminder-startingSoon
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: reminder-startingSoon
+- takeScreenshot: calendar-reminders-${FONT}
+- scrollUntilVisible:
+    element: All bookings
+    direction: UP
+    timeout: 30000
+- tapOn: All bookings
+- extendedWaitUntil:
+    visible: Add booking
+    timeout: 30000
+
 # Proposals
 - tapOn:
     id: tab-proposals
