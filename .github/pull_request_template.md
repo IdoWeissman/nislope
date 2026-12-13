@@ -9,7 +9,10 @@
      Screens: /trips/:trip/expenses?add, /settings/ai
      App screens: /trips/:trip/members
      or by hand with `pnpm pr:screenshots <folder> --pr <number>` (see docs/design-rules.md §3).
-     Write "App: no change" (or "Web: no change") outside the markers when a platform isn't touched. -->
+     Write "App: no change" (or "Web: no change") outside the markers when a platform isn't touched.
+     The screenshots must show the feature in use: set up the state it needs (budget, home currency…)
+     in apps/api/prisma/seed.ts or a Maestro flow, or say what in the demo data already shows it:
+     Demo data: the Lisbon trip's budget makes Left today show -->
 
 <!-- pr-screenshots:start -->
 
@@ -27,4 +30,5 @@
 - [ ] Money formatted and signed correctly; tabular numerals
 - [ ] Keyboard accessible
 - [ ] Screenshots above (web desktop + 390px, and app) for new or changed screens
+- [ ] The screenshots show the feature in use (its state is seeded or scripted first, or a `Demo data:` line says what shows it), and I checked
 - [ ] `pnpm lint && pnpm typecheck && pnpm test` pass
