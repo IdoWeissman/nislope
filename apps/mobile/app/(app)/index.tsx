@@ -5,13 +5,15 @@ import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '../../src/components/Avatar';
+import { Button } from '../../src/components/Button';
+import { PlusIcon } from '../../src/components/Icons';
 import { Logo } from '../../src/components/Logo';
 import { Segmented } from '../../src/components/Segmented';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../src/components/States';
 import { Text } from '../../src/components/Text';
 import { graphql } from '../../src/gql';
 import { useAuth } from '../../src/lib/auth';
-import { API_URL, WEB_URL } from '../../src/lib/config';
+import { WEB_URL } from '../../src/lib/config';
 import { daysUntil, formatDateRange } from '../../src/lib/format';
 import { useMe } from '../../src/lib/useMe';
 import { colors, font, radius, space, TOUCH } from '../../src/theme/tokens';
@@ -115,15 +117,23 @@ export default function TripsScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >
-        <View style={{ gap: space.xs }}>
-          <Text variant="headline" accessibilityRole="header">
-            Your trips
-          </Text>
-          {!initialLoading && !error && (
-            <Text color={colors.inkMuted}>
-              {upcoming} upcoming · {all.length - upcoming} past
+        <View style={styles.titleRow}>
+          <View style={{ gap: space.xs, flex: 1 }}>
+            <Text variant="headline" accessibilityRole="header">
+              Your trips
             </Text>
-          )}
+            {!initialLoading && !error && (
+              <Text color={colors.inkMuted}>
+                {upcoming} upcoming · {all.length - upcoming} past
+              </Text>
+            )}
+          </View>
+          <Button
+            label="New trip"
+            icon={<PlusIcon size={18} color={colors.surface} />}
+            onPress={() => router.push('/new-trip')}
+            style={styles.newTrip}
+          />
         </View>
         <Segmented
           label="Trip filter"
@@ -227,11 +237,12 @@ export default function TripsScreen() {
         )}
         {!initialLoading && filter === 'upcoming' && (
           <EmptyBlock
-            message="Plan a new trip on Nislope for the web — it shows up here right away."
-            action={{
-              label: 'Plan a new trip',
-              onPress: () => void Linking.openURL(API_URL),
-            }}
+            message={
+              trips.length === 0
+                ? 'No trips yet. Plan one and invite the group — bookings, plans and costs in one place.'
+                : 'Where to next? Plan another trip.'
+            }
+            action={{ label: 'Plan a new trip', onPress: () => router.push('/new-trip') }}
           />
         )}
         <View style={styles.legal}>
@@ -260,6 +271,8 @@ export default function TripsScreen() {
 }
 
 const styles = StyleSheet.create({
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.m },
+  newTrip: { paddingHorizontal: space.m },
   fill: { flex: 1, backgroundColor: colors.bg },
   header: {
     backgroundColor: colors.sign,

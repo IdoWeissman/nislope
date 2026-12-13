@@ -3,10 +3,19 @@ import type { ExpensesQuery } from '../../gql/graphql';
 
 export const ExpensesDocument = graphql(`
   query Expenses($id: ID!) {
+    me {
+      id
+      homeCurrency
+    }
     trip(id: $id) {
       id
       currency
       budget
+      homeRate {
+        currency
+        rate
+        date
+      }
       expenseSummary {
         total
         viewerPaid
@@ -29,6 +38,7 @@ export const ExpensesDocument = graphql(`
         currency
         exchangeRate
         tripAmount
+        homeAmount
         splitMethod
         spentAt
         viewerShare
@@ -80,6 +90,15 @@ export const UpdateExpenseDocument = graphql(`
   mutation UpdateExpense($input: UpdateExpenseInput!) {
     updateExpense(input: $input) {
       id
+    }
+  }
+`);
+
+export const SetHomeCurrencyDocument = graphql(`
+  mutation SetHomeCurrency($currency: String) {
+    setHomeCurrency(currency: $currency) {
+      id
+      homeCurrency
     }
   }
 `);

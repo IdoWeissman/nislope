@@ -21,16 +21,26 @@ import type { TripExpensesQuery } from '../../../../../src/gql/graphql';
 import { messageFromError } from '../../../../../src/lib/errors';
 import { settlementLine } from '../../../../../src/lib/expenses';
 import { formatMoney, toNumber } from '../../../../../src/lib/format';
+import { inHome, type HomeRate } from '../../../../../src/lib/shared';
 import { isLargeText } from '../../../../../src/lib/textScale';
 import { useTrip } from '../../../../../src/lib/trip';
 import { colors, font, radius, space, TOUCH } from '../../../../../src/theme/tokens';
 
 export const TripExpensesDocument = graphql(`
   query TripExpenses($id: ID!) {
+    me {
+      id
+      homeCurrency
+    }
     trip(id: $id) {
       id
       currency
       budget
+      homeRate {
+        currency
+        rate
+        date
+      }
       expenseSummary {
         total
         viewerPaid
@@ -53,6 +63,7 @@ export const TripExpensesDocument = graphql(`
         currency
         exchangeRate
         tripAmount
+        homeAmount
         splitMethod
         spentAt
         viewerShare
@@ -143,6 +154,10 @@ export default function ExpensesScreen() {
       pathname: '/trips/[id]/expenses/[expenseId]',
       params: { id: trip.id, expenseId: e.id },
     });
+  const homeCurrency = data?.me?.homeCurrency ?? null;
+  const home = data?.trip?.homeRate ?? null;
+  const chooseCurrency = () =>
+    router.push({ pathname: '/trips/[id]/expenses/currency', params: { id: trip.id } });
   const setBudget = () =>
     router.push({ pathname: '/trips/[id]/expenses/budget', params: { id: trip.id } });
 
@@ -193,8 +208,16 @@ export default function ExpensesScreen() {
           Expenses
         </Text>
         <Text variant="meta" color={colors.inkMuted}>
-          Totals in {trip.currency} · split equally unless noted
+          Totals in {trip.currency}
+          {home ? ` · ≈ ${home.currency} at today’s rate` : ''} · split equally unless noted
         </Text>
+        <Pressable accessibilityRole="button" onPress={chooseCurrency} style={styles.currencyLink}>
+          <Text variant="meta" color={colors.accentStrong} style={styles.bold}>
+            {homeCurrency && homeCurrency !== trip.currency
+              ? `Also in ${homeCurrency} · Change`
+              : 'Show amounts in your currency'}
+          </Text>
+        </Pressable>
       </View>
       {canEdit && <Button label="+ Expense" accessibilityLabel="Add expense" onPress={add} />}
     </View>
@@ -220,6 +243,16 @@ export default function ExpensesScreen() {
     // A recorded payment is deleted and recorded again rather than edited.
     const canChange = (e: Expense) => canDelete(e) && !e.isSettlement;
     const budget = t.expenseSummary.budget;
+    /** Under an amount: the trip-currency amount (when paid in another) and the home amount. */
+    const secondLine = (e: Expense) =>
+      [
+        e.currency !== trip.currency ? money(e.tripAmount) : null,
+        home && e.homeAmount && e.currency !== home.currency
+          ? money(e.homeAmount, false, home.currency)
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' · ');
 
     body = (
       <>
@@ -234,19 +267,39 @@ export default function ExpensesScreen() {
           <Text variant="count" color={colors.surface}>
             {money(t.expenseSummary.viewerBalance, true)}
           </Text>
+          {balance !== 0 && inHome(t.expenseSummary.viewerBalance, home, true) && (
+            <Text variant="ui" color={colors.surface} style={styles.semibold}>
+              {inHome(t.expenseSummary.viewerBalance, home, true)}
+            </Text>
+          )}
           <Text variant="ui" color={colors.surface}>
             {owe ? 'You owe the group' : balance > 0 ? 'The group owes you' : "You're all square"}
           </Text>
           <View style={styles.statRow}>
-            <Stat label="Trip total" value={money(t.expenseSummary.total)} />
-            <Stat label="You paid" value={money(t.expenseSummary.viewerPaid)} />
+            <Stat
+              label="Trip total"
+              value={money(t.expenseSummary.total)}
+              note={inHome(t.expenseSummary.total, home)}
+            />
+            <Stat
+              label="You paid"
+              value={money(t.expenseSummary.viewerPaid)}
+              note={inHome(t.expenseSummary.viewerPaid, home)}
+            />
           </View>
         </View>
+        {homeCurrency && homeCurrency !== trip.currency && !home && (
+          <Text variant="meta" color={colors.inkMuted}>
+            There’s no published rate from {trip.currency} to {homeCurrency} today, so amounts
+            aren’t shown in {homeCurrency}.
+          </Text>
+        )}
 
         {budget ? (
           <BudgetCard
             budget={budget}
             currency={trip.currency}
+            home={home}
             onEdit={canEdit ? setBudget : undefined}
           />
         ) : (
@@ -297,7 +350,16 @@ export default function ExpensesScreen() {
                   <Text variant="ui" style={{ flex: 1 }}>
                     {settlementLine(s, viewerId)}
                   </Text>
-                  <Text variant="strong">{money(s.amount)}</Text>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text variant="strong" numberOfLines={1}>
+                      {money(s.amount)}
+                    </Text>
+                    {inHome(s.amount, home) && (
+                      <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
+                        {inHome(s.amount, home)}
+                      </Text>
+                    )}
+                  </View>
                 </View>
                 {canEdit && (mine || isOwner) && (
                   <Button
@@ -403,10 +465,10 @@ export default function ExpensesScreen() {
                     <Text variant="strong" numberOfLines={1}>
                       {money(e.amount, false, e.currency)}
                     </Text>
-                    {e.currency !== trip.currency && (
-                      // What an expense in another currency counts as in the trip's totals.
+                    {secondLine(e) && (
+                      // What it counts as in the trip's totals, and in your own currency.
                       <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
-                        ≈ {money(e.tripAmount)}
+                        ≈ {secondLine(e)}
                       </Text>
                     )}
                   </View>
@@ -462,10 +524,12 @@ type Budget = NonNullable<Trip['expenseSummary']['budget']>;
 function BudgetCard({
   budget,
   currency,
+  home,
   onEdit,
 }: {
   budget: Budget;
   currency: string;
+  home: HomeRate | null;
   onEdit?: () => void;
 }) {
   const money = (decimal: string, signed = false) =>
@@ -504,6 +568,9 @@ function BudgetCard({
         </Text>
         <Text variant="meta" color={colors.inkSecondary}>
           {money(budget.spent)} spent of {money(budget.total)}
+          {inHome(budget.remaining.replace(/^-/, ''), home)
+            ? ` · ${inHome(budget.remaining.replace(/^-/, ''), home)} ${over ? 'over' : 'left'}`
+            : ''}
         </Text>
       </View>
       <View
@@ -541,6 +608,9 @@ function BudgetCard({
               </Text>
               <Text variant="meta" color={colors.inkSecondary}>
                 {money(budget.perDay)} a day · {days(budget.daysLeft)} left
+                {budget.leftToday !== null && inHome(budget.leftToday, home)
+                  ? ` · ${inHome(budget.leftToday, home, leftToday! < 0)} today`
+                  : ''}
               </Text>
             </View>
             <Text
@@ -565,7 +635,7 @@ function BudgetCard({
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, note }: { label: string; value: string; note?: string | null }) {
   return (
     <View style={{ flex: 1 }}>
       <Text variant="meta" color={colors.surface}>
@@ -574,6 +644,11 @@ function Stat({ label, value }: { label: string; value: string }) {
       <Text variant="strong" color={colors.surface}>
         {value}
       </Text>
+      {note && (
+        <Text variant="meta" color={colors.surface}>
+          {note}
+        </Text>
+      )}
     </View>
   );
 }
@@ -586,6 +661,7 @@ const styles = StyleSheet.create({
   headText: { flex: 1 },
   // large text (§1.6): the text gets the full width and the button drops under it
   headStack: { alignItems: 'flex-start', gap: space.s + 4 },
+  currencyLink: { minHeight: TOUCH, justifyContent: 'center', alignSelf: 'flex-start' },
   headTextStacked: { alignSelf: 'stretch' },
   balance: { borderRadius: radius.card, padding: space.m + 4, gap: space.xs },
   statRow: { flexDirection: 'row', gap: space.m, marginTop: space.s + 4 },
