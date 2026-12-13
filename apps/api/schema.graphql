@@ -1004,6 +1004,11 @@ type Mutation {
   """
   resetPassword(token: String!, password: String!): AuthPayload!
   """
+  The phone app's reset: like resetPassword, but returns a 60-day session token (no cookie).
+  Error codes: INVALID_RESET_LINK, BAD_USER_INPUT (too short).
+  """
+  resetMobilePassword(token: String!, password: String!): MobileSession!
+  """
   Deletes the signed-in account after checking its password, or a fresh Continue with Google
   (an ID token Google issued within the last 10 minutes; on the web that is the popup the
   person just completed) from the Google account linked to it, and signs out

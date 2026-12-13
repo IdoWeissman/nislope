@@ -106,7 +106,8 @@ export const MAIN_APP_SCREENS = [
 /**
  * The app screen an Expo Router file shows: `apps/mobile/app/(app)/trips/[id]/expenses/add.tsx` →
  * `/trips/:trip/expenses/add`. Groups like `(app)` aren't in the URL; `index` is its folder. A
- * layout returns null (it frames several screens), and so does a screen that needs a token.
+ * layout returns null (it frames several screens), and so does a screen that needs a token, except
+ * a reset link's (`reset-password/[token]` → `/reset-password/:reset`, minted for the screenshot).
  */
 export function appRoute(file) {
   const path = /^apps\/mobile\/app\/(.+)\.tsx$/.exec(file)?.[1];
@@ -116,6 +117,7 @@ export function appRoute(file) {
   if (last.startsWith('_') || last.startsWith('+')) return null;
   if (last === 'index') parts.pop();
   const params = { '[id]': ':trip', '[bookingId]': ':booking', '[expenseId]': ':expense' };
+  if (parts[0] === 'reset-password') params['[token]'] = ':reset';
   const route = parts.map((p) => params[p] ?? p);
   if (route.some((p) => /^\[.+\]$/.test(p))) return null;
   return `/${route.join('/')}`;
@@ -138,13 +140,13 @@ export function appScreens(files, body) {
 }
 
 /**
- * A route with the demo data's ids filled in (`:trip`, `:booking`, `:expense`), or null when the
- * demo data has nothing for one of them.
+ * A route with the demo data's ids filled in (`:trip`, `:booking`, `:expense`, and `:reset`, a
+ * reset link token), or null when the demo data has nothing for one of them.
  */
 export function fillRoute(route, ids) {
-  const keys = { ':trip': 'trip', ':booking': 'booking', ':expense': 'expense' };
+  const keys = { ':trip': 'trip', ':booking': 'booking', ':expense': 'expense', ':reset': 'reset' };
   let missing = false;
-  const path = route.replace(/:(trip|booking|expense)\b/g, (m) => {
+  const path = route.replace(/:(trip|booking|expense|reset)\b/g, (m) => {
     const id = ids[keys[m]];
     if (!id) missing = true;
     return id ?? '';
@@ -163,6 +165,7 @@ export function screenName(route) {
     route
       .replace(/=:(trip|booking|expense)\b/g, '')
       .replace(/^\/trips\/:trip\/?/, '')
+      .replace(/\/:reset\b/g, '')
       .replace(/:booking/g, 'detail')
       .replace(/:expense/g, 'edit')
       .replace(/[^a-z0-9]+/gi, '-')
