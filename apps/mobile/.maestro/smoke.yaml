@@ -65,8 +65,10 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: Your name, your currency and your account\.
     timeout: 30000
-- extendedWaitUntil:
-    visible: ILS.*
+# The currency picker sits below the fold, and reads "Your currency: ILS · …. Change".
+- scrollUntilVisible:
+    element: .*ILS.*
+    direction: DOWN
     timeout: 30000
 - assertNotVisible: Try again
 - takeScreenshot: settings-${FONT}
