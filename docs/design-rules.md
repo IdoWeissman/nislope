@@ -367,6 +367,7 @@ The visual world is **Platform**: the trip runs like a well-run station. Enamel 
   - **It's checked.** The workflow's **check** job fails when the website or the app changed and the Screenshots section has neither an image in that platform's column nor "Web: no change" / "App: no change" (or "No UI change"). When the app changed and its screenshots aren't in yet, it waits for the Mobile smoke test on the same commit before deciding. Write those outside the `pr-screenshots` markers: the table between them is rewritten. It reruns when the description is edited. Make "PR screenshots / check" a required check in the branch rules.
   - **The screenshots must show the change itself.** They're taken from the seed data, so a feature that needs data or a setting to appear (a budget, a home currency, a proposal with votes) needs it in `apps/api/prisma/seed.ts` in the same PR, or a `Screens:` route that opens the state (`?budget`), or a by-hand screenshot taken after doing the steps. The automatic screenshots show only the first screenful, so a change further down (often at 390px) needs a by-hand screenshot scrolled to it. Before asking for review, open each screenshot and check the new feature is visible in it; a screenshot of the screen without the feature doesn't count, so fix the data and let the workflows take them again.
   - Demo or invented data only: no real names, emails, booking codes or links in a screenshot.
+  - **The check asks how the screenshots show the feature.** A UI change (a platform not marked "no change") must either set up its state, by changing `apps/api/prisma/seed.ts` or a Maestro flow under `apps/mobile/.maestro/`, or carry a `Demo data:` line in the Screenshots section that says what in the existing demo data shows it ("Demo data: the Lisbon trip's budget makes Left today show"). A bare "Demo data: no change" doesn't count. Without either, **PR screenshots / check** fails (`checkDemoState` in `scripts/pr-screenshots-lib.mjs`).
 - Confirm the checklist below.
 
 ### PR checklist
@@ -378,3 +379,4 @@ The visual world is **Platform**: the trip runs like a well-run station. Enamel 
 - [ ] Money formatted and signed correctly; tabular numerals
 - [ ] Keyboard-accessible (including drag-and-drop alternatives)
 - [ ] Screenshots of the new or changed screens in the PR description: web (desktop + 390px) and app
+- [ ] The screenshots show the feature in use: its state is seeded or scripted first (or a `Demo data:` line says what shows it), and I checked it's in them
