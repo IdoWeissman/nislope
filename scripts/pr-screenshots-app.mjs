@@ -142,13 +142,16 @@ for (const route of signedOut) {
     `- takeScreenshot: ${screenName(route)}`,
   );
 }
+// Back to a fresh sign-in: a reset link's screen opens in either state, so a link to sign-in would
+// leave it under the sign-in screen, and signing in would land on it instead of Your trips.
 if (signedOut.length > 0) {
   lines.push(
-    '- openLink: nislope://sign-in',
+    '- launchApp:',
+    '    stopApp: true',
     '- extendedWaitUntil:',
     '    visible: Welcome back.*',
+    '    timeout: 60000',
   );
-  lines.push('    timeout: 30000');
 }
 lines.push(
   '- scrollUntilVisible:',
