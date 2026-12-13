@@ -243,7 +243,7 @@ jobs:
           retention-days: 14
 
       - name: Put the PR's app screenshots into its description
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
@@ -264,8 +264,9 @@ jobs:
           node scripts/pr-screenshots.mjs qa-output/pr --pr "$PR"
 
       - name: Show the screenshots on the pull request
-        # Not for PRs from forks: their token can't push or comment.
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        # Not for PRs from forks: their token can't push or comment. Not for a run that a newer push
+        # cancelled either: it would mark the comment failed until the new run finishes.
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
