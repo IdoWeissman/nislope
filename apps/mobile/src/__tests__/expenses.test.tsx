@@ -7,16 +7,18 @@ import { failing, renderScreen, trip } from './render';
 
 type Expenses = NonNullable<TripExpensesQuery['trip']>;
 
-const expenses = (overrides: Partial<Expenses> = {}) => ({
+const expenses = (overrides: Partial<Expenses> = {}, homeCurrency: string | null = null) => ({
   request: { query: TripExpensesDocument, variables: { id: trip.id } },
   result: {
     data: {
       __typename: 'Query',
+      me: { __typename: 'User', id: 'user-1', homeCurrency },
       trip: {
         __typename: 'Trip',
         id: trip.id,
         currency: 'EUR',
         budget: null,
+        homeRate: null,
         expenseSummary: {
           __typename: 'ExpenseSummary',
           total: '0.00',
@@ -43,6 +45,7 @@ const dinner: Expenses['expenses'][number] = {
   currency: 'EUR',
   exchangeRate: '1',
   tripAmount: '84.50',
+  homeAmount: null,
   splitMethod: 'EQUAL',
   spentAt: '2030-05-02T20:00:00.000Z',
   viewerShare: '84.50',
@@ -195,6 +198,51 @@ describe('Expenses', () => {
     expect(screen.getByText('€500.00 a day · 3 days left')).toBeTruthy();
     expect(screen.getByText('−€20.00')).toBeTruthy();
     expect(screen.getByLabelText('Change the budget')).toBeTruthy();
+  });
+
+  test('home currency: amounts also in it, and a way to change it', async () => {
+    await renderScreen(<ExpensesScreen />, {
+      inTrip: true,
+      mocks: [
+        expenses(
+          {
+            homeRate: { __typename: 'HomeRate', currency: 'ILS', rate: '4', date: '2030-05-02' },
+            expenses: [{ ...dinner, homeAmount: '338.00' }],
+            settlements: [
+              {
+                __typename: 'Settlement',
+                amount: '10.00',
+                from: { __typename: 'User', id: 'user-2', name: 'Noa' },
+                to: { __typename: 'User', id: 'user-1', name: 'Maya Cohen' },
+              },
+            ],
+            expenseSummary: {
+              __typename: 'ExpenseSummary',
+              total: '84.50',
+              viewerPaid: '84.50',
+              viewerBalance: '10.00',
+              expenseCount: 1,
+              budget: null,
+            },
+          },
+          'ILS',
+        ),
+      ],
+    });
+    expect(await screen.findAllByText('≈ ₪338.00')).toHaveLength(3); // trip total, you paid, the expense
+    expect(screen.getByText('≈ ₪40.00')).toBeTruthy(); // the settlement
+    expect(screen.getByText('≈ +₪40.00')).toBeTruthy(); // your balance, signed
+    expect(screen.getByText('Also in ILS · Change')).toBeTruthy();
+    expect(screen.getByText(/≈ ILS at today’s rate/)).toBeTruthy();
+  });
+
+  test('home currency: offers to show amounts in yours when none is set', async () => {
+    await renderScreen(<ExpensesScreen />, { inTrip: true, mocks: [expenses()] });
+    fireEvent.press(await screen.findByText('Show amounts in your currency'));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/trips/[id]/expenses/currency',
+      params: { id: trip.id },
+    });
   });
 
   test('error: says what failed and offers to try again', async () => {

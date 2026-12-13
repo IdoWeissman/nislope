@@ -15,6 +15,8 @@ import { formatMoney, toNumber } from '../lib/format';
 import { useMemberIndexOf, useTrip } from '../lib/trip';
 import { AddExpenseDialog } from './expenses/AddExpenseDialog';
 import { BudgetCard, BudgetDialog } from './expenses/Budget';
+import { inHome } from '../lib/home';
+import { HomeCurrencyDialog } from './expenses/HomeCurrency';
 import {
   AddExpenseDocument,
   DeleteExpenseDocument,
@@ -34,7 +36,8 @@ export function ExpensesPage() {
   const adding = params.has('add');
   const editingId = params.get('edit');
   const budgeting = params.has('budget');
-  const open = (key: 'edit' | 'budget', value = '') => setParams({ [key]: value });
+  const choosingHome = params.has('currency');
+  const open = (key: 'edit' | 'budget' | 'currency', value = '') => setParams({ [key]: value });
   const closeDialog = () => setParams({}, { replace: true });
   const fromSetup = params.get('from') === 'setup';
   const navigate = useNavigate();
@@ -50,24 +53,45 @@ export function ExpensesPage() {
 
   const money = (decimal: string, signed = false, currency = trip.currency) =>
     formatMoney(toNumber(decimal), currency, signed);
-  /** An expense's own amount; one paid in another currency also shows what it counts as. */
-  const converted = (e: ExpenseRow) =>
-    e.currency !== trip.currency && (
-      <span className="block text-xs font-normal text-ink-muted">≈ {money(e.tripAmount)}</span>
+  const homeCurrency = data?.me?.homeCurrency ?? null;
+  const home = data?.trip?.homeRate ?? null;
+  /**
+   * An expense's own amount; under it what it counts as in the trip's currency (when paid in
+   * another) and in the viewer's home currency (at the rate of the day it was spent).
+   */
+  const converted = (e: ExpenseRow) => {
+    const parts = [
+      e.currency !== trip.currency ? money(e.tripAmount) : null,
+      home && e.homeAmount && e.currency !== home.currency
+        ? money(e.homeAmount, false, home.currency)
+        : null,
+    ].filter(Boolean);
+    return (
+      parts.length > 0 && (
+        <span className="block text-xs font-normal text-ink-muted">≈ {parts.join(' · ')}</span>
+      )
     );
+  };
   const name = (u: { id: string; name: string }) => (u.id === viewerId ? 'You' : u.name);
 
   const header = (
     <PageHeader
       title="Expenses"
-      subtitle={`Totals in ${trip.currency} · split equally unless noted`}
+      subtitle={`Totals in ${trip.currency}${home ? ` · ≈ ${home.currency} at today’s rate` : ''} · split equally unless noted`}
       actions={
-        canEdit && (
-          <Button onClick={() => setAdding(true)}>
-            <PlusIcon />
-            Add expense
+        <>
+          <Button variant="secondary" onClick={() => open('currency')}>
+            {homeCurrency && homeCurrency !== trip.currency
+              ? `Also in ${homeCurrency}`
+              : 'Your currency'}
           </Button>
-        )
+          {canEdit && (
+            <Button onClick={() => setAdding(true)}>
+              <PlusIcon />
+              Add expense
+            </Button>
+          )}
+        </>
       }
     />
   );
@@ -135,13 +159,22 @@ export function ExpensesPage() {
       {header}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
-        <StatTile label="Trip total" value={money(t.expenseSummary.total)} />
-        <StatTile label="You paid" value={money(t.expenseSummary.viewerPaid)} />
+        <StatTile
+          label="Trip total"
+          value={money(t.expenseSummary.total)}
+          note={inHome(t.expenseSummary.total, home)}
+        />
+        <StatTile
+          label="You paid"
+          value={money(t.expenseSummary.viewerPaid)}
+          note={inHome(t.expenseSummary.viewerPaid, home)}
+        />
         <div className="order-first col-span-2 md:order-none md:col-span-1">
           <StatTile
             label="Your balance"
             value={money(t.expenseSummary.viewerBalance, true)}
             tone={balance > 0 ? 'positive' : balance < 0 ? 'negative' : 'default'}
+            note={balance ? inHome(t.expenseSummary.viewerBalance, home, true) : null}
           >
             <span className="text-sm font-semibold">
               {balance > 0 ? 'owed to you' : balance < 0 ? 'you owe' : 'all square'}
@@ -149,6 +182,12 @@ export function ExpensesPage() {
           </StatTile>
         </div>
       </div>
+      {homeCurrency && homeCurrency !== trip.currency && !home && (
+        <p className="-mt-3 text-[13px] text-ink-muted">
+          There’s no published rate from {trip.currency} to {homeCurrency} today, so amounts aren’t
+          shown in {homeCurrency}.
+        </p>
+      )}
 
       <div className="flex flex-wrap items-start gap-6">
         <section
@@ -309,6 +348,7 @@ export function ExpensesPage() {
           <BudgetCard
             budget={t.expenseSummary.budget}
             currency={trip.currency}
+            home={home}
             canEdit={canEdit}
             onEdit={() => open('budget')}
           />
@@ -341,7 +381,14 @@ export function ExpensesPage() {
                       {name(s.from)} {s.from.id === viewerId ? 'pay' : 'pays'}{' '}
                       {s.to.id === viewerId ? 'you' : s.to.name}
                     </span>
-                    <span className="text-[15px] font-bold figures">{money(s.amount)}</span>
+                    <span className="text-right text-[15px] font-bold figures">
+                      {money(s.amount)}
+                      {inHome(s.amount, home) && (
+                        <span className="block text-xs font-normal text-ink-muted">
+                          {inHome(s.amount, home)}
+                        </span>
+                      )}
+                    </span>
                   </div>
                   {canEdit && (involvesMe || isOwner) && (
                     <Button
@@ -421,6 +468,18 @@ export function ExpensesPage() {
             closeDialog();
             void refetch();
             toast('Expense updated.');
+          }}
+        />
+      )}
+      {choosingHome && (
+        <HomeCurrencyDialog
+          current={homeCurrency}
+          tripCurrency={trip.currency}
+          onClose={closeDialog}
+          onSaved={(message) => {
+            closeDialog();
+            void refetch();
+            toast(message);
           }}
         />
       )}
