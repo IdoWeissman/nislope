@@ -10,7 +10,6 @@ import { afterAuthPath, safeNext } from '../lib/authRedirect';
 import { codeFromError, messageFromError } from '../lib/errors';
 import { GoogleCancelled, useGoogleSignIn } from '../lib/google';
 import { MeDocument } from '../lib/session';
-import { DEMO } from '../lib/demo';
 
 const SignInMutation = graphql(`
   mutation SignIn($input: SignInInput!) {
@@ -51,6 +50,8 @@ const GoogleSignInMutation = graphql(`
     }
   }
 `);
+
+const DEMO = { email: 'demo@nislope.app', password: 'nislope-demo' };
 
 export function SignInPage({ mode = 'signIn' }: { mode?: 'signIn' | 'signUp' }) {
   const navigate = useNavigate();
