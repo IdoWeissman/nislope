@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs inside the Android emulator step of .github/workflows/mobile-e2e.yml: installs the release
 # APK, then runs the smoke flow at the default font size and, unless LARGE_FONT=false, at the
-# largest one the app allows (MAX_FONT_SCALE in src/lib/textScale.ts). The workflow skips the large
+# largest one the app allows (MAX_FONT_SCALE in src/lib/textScale.ts), where the flow checks only
+# what a font size can break. The workflow skips the large
 # run when only the API changed: the layout can't have. Then, when PR_FLOW names a flow, it takes the
 # pull request's own screens with it. Screenshots and logs go to maestro-output/.
 set -euo pipefail
@@ -12,6 +13,14 @@ FLOW="$ROOT/apps/mobile/.maestro/smoke.yaml"
 OUT="$ROOT/maestro-output"
 
 adb install -r "$APK"
+
+# Open the app once and let it load before the flows start: the first launch after an install
+# (Android compiling the app, the JS bundle loading cold) is the slow one, and inside the flow's
+# first wait it now and then ran out the clock before the sign-in screen appeared.
+activity=$(adb shell cmd package resolve-activity --brief app.nislope | tail -1 | tr -d '\r')
+adb shell am start -W -n "$activity" || true
+sleep 15
+adb shell am force-stop app.nislope
 
 runs=("1x:1.0")
 [ "${LARGE_FONT:-true}" = "false" ] || runs+=("large:1.6")
