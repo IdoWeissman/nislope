@@ -77,7 +77,7 @@ export { formFromExpense, type EditableExpense } from '../../../web/src/pages/ex
 export { budgetLine, myBudgetLine } from '../../../web/src/lib/budget';
 
 /** Amounts in the viewer's home currency ("≈ ₪730.00"), the same as the web's. */
-export { inHome, type HomeRate } from '../../../web/src/lib/home';
+export { inHome, shareInHome, type HomeRate } from '../../../web/src/lib/home';
 
 /** Every currency an expense can be paid in, the trip's common ones first. */
 export { currencyOptions } from '../../../web/src/lib/currencies';

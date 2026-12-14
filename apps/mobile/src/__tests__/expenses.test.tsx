@@ -100,6 +100,25 @@ describe('Expenses · Group | Mine', () => {
     expect(screen.queryByLabelText(/^Whose expenses/)).toBeNull();
   });
 
+  test('Mine shows my share of a shared expense in my home currency too', async () => {
+    await renderScreen(<ExpensesScreen />, {
+      inTrip: true,
+      mocks: [
+        expenses(
+          {
+            homeRate: { __typename: 'HomeRate', currency: 'ILS', rate: '4', date: '2030-05-02' },
+            expenses: [{ ...shared, homeAmount: '338.00' }],
+            myExpenses: [{ ...shared, homeAmount: '338.00' }],
+          },
+          'ILS',
+        ),
+      ],
+    });
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Mine' }));
+    expect(await screen.findByText('of €84.50')).toBeTruthy();
+    expect(screen.getByText('≈ ₪84.52')).toBeTruthy();
+  });
+
   test('Mine empty: invites a first personal expense, and + Expense opens the form on Personal', async () => {
     await renderScreen(<ExpensesScreen />, { inTrip: true, mocks: [expenses()] });
     await fireEvent.press(await screen.findByRole('tab', { name: 'Mine' }));

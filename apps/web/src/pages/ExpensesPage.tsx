@@ -330,6 +330,7 @@ export function ExpensesPage() {
               viewerId={viewerId}
               currency={trip.currency}
               avatarIndex={avatarIndex}
+              home={home}
               converted={converted}
               actions={(e) => (
                 <>

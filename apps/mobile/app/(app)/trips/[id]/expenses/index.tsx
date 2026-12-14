@@ -24,7 +24,7 @@ import { messageFromError } from '../../../../../src/lib/errors';
 import { settlementLine } from '../../../../../src/lib/expenses';
 import { filterExpenses, NO_FILTER } from '../../../../../src/lib/shared';
 import { formatMoney, toNumber } from '../../../../../src/lib/format';
-import { inHome, type HomeRate } from '../../../../../src/lib/shared';
+import { inHome, shareInHome, type HomeRate } from '../../../../../src/lib/shared';
 import { isLargeText } from '../../../../../src/lib/textScale';
 import { useTrip } from '../../../../../src/lib/trip';
 import { colors, font, radius, space, TOUCH } from '../../../../../src/theme/tokens';
@@ -320,6 +320,11 @@ export default function ExpensesScreen() {
             <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
               of {money(e.amount, false, e.currency)}
             </Text>
+            {shareInHome(e, home) && (
+              <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
+                {shareInHome(e, home)}
+              </Text>
+            )}
           </>
         ) : (
           <Text variant="strong" numberOfLines={1}>

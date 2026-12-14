@@ -5,6 +5,7 @@ import { PlusIcon } from '../../components/Icons';
 import { EmptyState } from '../../components/States';
 import { filterExpenses, NO_FILTER, type ExpenseFilter } from '../../lib/expenseFilters';
 import { formatMoney, toNumber } from '../../lib/format';
+import { shareInHome, type HomeRate } from '../../lib/home';
 import { ExpenseFilters } from './ExpenseFilters';
 import { NotInBudget } from './OutOfBudget';
 import type { ExpenseRow } from './queries';
@@ -14,7 +15,8 @@ const DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }
 /**
  * The Mine tab's list (rules §2 · 05 · Mine tab): the viewer's personal expenses and the shared
  * ones they have a share in, newest first. A row shows what it cost the viewer — all of a personal
- * expense, their share of a shared one with the full amount in small text under it.
+ * expense, their share of a shared one with the full amount in small text under it, and either in the
+ * viewer's home currency too.
  */
 export function MineList({
   expenses,
@@ -22,6 +24,7 @@ export function MineList({
   onFilter,
   viewerId,
   currency,
+  home,
   avatarIndex,
   converted,
   actions,
@@ -32,6 +35,8 @@ export function MineList({
   onFilter: (next: ExpenseFilter) => void;
   viewerId: string;
   currency: string;
+  /** Today's rate into the viewer's home currency, if they chose one. */
+  home: HomeRate | null;
   avatarIndex: (userId: string) => number;
   /** What the full amount counts as in the trip's and the viewer's home currency. */
   converted: (e: ExpenseRow) => ReactNode;
@@ -124,6 +129,11 @@ export function MineList({
                       <span className="block text-xs font-normal text-ink-muted">
                         of {money(e.amount, e.currency)}
                       </span>
+                      {shareInHome(e, home) && (
+                        <span className="block text-xs font-normal text-ink-muted">
+                          {shareInHome(e, home)}
+                        </span>
+                      )}
                     </>
                   )}
                 </span>
