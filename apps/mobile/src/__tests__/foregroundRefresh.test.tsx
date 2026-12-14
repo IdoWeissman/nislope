@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, jest, test } from '@jest/globals';
 import { render } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
-import { UpdateBanner } from '../components/UpdateBanner';
+import { UpdateDialog } from '../components/UpdateDialog';
 import { AppVersionsDocument, useRefreshOnForeground } from '../lib/appUpdate';
 import { renderScreen } from './render';
 
@@ -60,9 +60,9 @@ describe('Coming back to the app', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
-  test('the update banner adds no listener of its own', async () => {
+  test('the update dialog adds no listener of its own', async () => {
     const { handlers } = listenToAppState();
-    await renderScreen(<UpdateBanner />, {
+    await renderScreen(<UpdateDialog />, {
       mocks: [
         {
           request: { query: AppVersionsDocument },

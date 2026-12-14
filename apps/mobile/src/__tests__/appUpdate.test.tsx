@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Platform } from 'react-native';
-import { UpdateBanner } from '../components/UpdateBanner';
+import { UpdateDialog } from '../components/UpdateDialog';
 import { UpdateRequired } from '../components/UpdateRequired';
 import { AppVersionsDocument } from '../lib/appUpdate';
 import { networkError, renderScreen } from './render';
@@ -34,35 +34,35 @@ const versions = (latest: string | null, minimum: string | null = null) => ({
   },
 });
 
-describe('Update banner', () => {
-  test('offers a newer release and closes', async () => {
-    await renderScreen(<UpdateBanner />, { mocks: [versions('0.5.0')] });
-    expect(await screen.findByText('Nislope 0.5.0 is on Google Play')).toBeTruthy();
-    expect(screen.getByText('You have 0.4.0')).toBeTruthy();
-    expect(screen.getByLabelText('Update on Google Play')).toBeTruthy();
-    fireEvent.press(screen.getByLabelText('Dismiss the update'));
-    await waitFor(() => expect(screen.queryByTestId('update-banner')).toBeNull());
+describe('Update dialog', () => {
+  test('offers a newer release and Not now closes it', async () => {
+    await renderScreen(<UpdateDialog />, { mocks: [versions('0.5.0')] });
+    expect(await screen.findByText('A new version of Nislope is available')).toBeTruthy();
+    expect(screen.getByText('Version 0.5.0 is on Google Play. You have 0.4.0.')).toBeTruthy();
+    expect(screen.getByText('Update')).toBeTruthy();
+    fireEvent.press(screen.getByText('Not now'));
+    await waitFor(() => expect(screen.queryByTestId('update-dialog')).toBeNull());
   });
 
   test('says nothing on iOS, which has no store listing yet', async () => {
     onPlatform('ios');
-    await renderScreen(<UpdateBanner />, { mocks: [versions('0.5.0')] });
+    await renderScreen(<UpdateDialog />, { mocks: [versions('0.5.0')] });
     await new Promise((r) => setTimeout(r, 0));
-    expect(screen.queryByTestId('update-banner')).toBeNull();
+    expect(screen.queryByTestId('update-dialog')).toBeNull();
   });
 
   test('says nothing when this app is the latest', async () => {
-    await renderScreen(<UpdateBanner />, { mocks: [versions('0.4.0')] });
+    await renderScreen(<UpdateDialog />, { mocks: [versions('0.4.0')] });
     await new Promise((r) => setTimeout(r, 0));
-    expect(screen.queryByTestId('update-banner')).toBeNull();
+    expect(screen.queryByTestId('update-dialog')).toBeNull();
   });
 
   test('says nothing when the versions cannot be loaded', async () => {
-    await renderScreen(<UpdateBanner />, {
+    await renderScreen(<UpdateDialog />, {
       mocks: [{ request: { query: AppVersionsDocument }, error: networkError }],
     });
     await new Promise((r) => setTimeout(r, 0));
-    expect(screen.queryByTestId('update-banner')).toBeNull();
+    expect(screen.queryByTestId('update-dialog')).toBeNull();
   });
 });
 

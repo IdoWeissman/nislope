@@ -11,7 +11,7 @@ import { Logo } from '../../src/components/Logo';
 import { Segmented } from '../../src/components/Segmented';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../src/components/States';
 import { Text } from '../../src/components/Text';
-import { UpdateBanner } from '../../src/components/UpdateBanner';
+import { UpdateDialog } from '../../src/components/UpdateDialog';
 import { graphql } from '../../src/gql';
 import { useAuth } from '../../src/lib/auth';
 import { WEB_URL } from '../../src/lib/config';
@@ -125,7 +125,7 @@ export default function TripsScreen() {
           </Pressable>
         </View>
       </View>
-      <UpdateBanner />
+      <UpdateDialog />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}

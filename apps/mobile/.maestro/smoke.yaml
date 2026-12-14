@@ -62,17 +62,17 @@ appId: ${APP_ID}
 
 # Your trips
 - extendedWaitUntil:
-    visible: Your trips
-    timeout: 30000
-- extendedWaitUntil:
     visible:
-      id: update-banner
+      id: update-dialog
     timeout: 30000
 - takeScreenshot: update-available-${FONT}
 - tapOn:
     id: dismiss-update
 - assertNotVisible:
-    id: update-banner
+    id: update-dialog
+- extendedWaitUntil:
+    visible: Your trips
+    timeout: 30000
 - extendedWaitUntil:
     visible: Lisbon with the crew.*
     timeout: 30000
