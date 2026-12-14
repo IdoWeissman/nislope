@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { colors, radius, text } from './tokens';
+import { colors, motion, radius, text } from './tokens';
 
 const css = readFileSync(
   fileURLToPath(new URL('../../../web/src/styles.css', import.meta.url)),
@@ -23,5 +23,11 @@ describe('mobile design tokens', () => {
   it('match the web text sizes and radii', () => {
     expect(text).toEqual(tokens('text', 'px'));
     expect(radius).toEqual(tokens('radius', 'px'));
+  });
+  it('match the web motion tokens', () => {
+    const duration = /--duration-slide:\s*(\d+)ms;/.exec(css)?.[1];
+    const ease = /--ease-slide:\s*cubic-bezier\(([^)]+)\);/.exec(css)?.[1];
+    expect(motion.slide.duration).toBe(Number(duration));
+    expect(motion.slide.easing).toEqual(ease?.split(',').map(Number));
   });
 });

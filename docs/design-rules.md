@@ -79,7 +79,7 @@ The visual world is **Platform**: the trip runs like a well-run station. Enamel 
 - **Timetable rows**: big `figures` time (22px) · type chip · title + meta, separated by hairlines inside one white panel. The next timed row lifts (time in `accent-strong` + a yellow **Next** pill); done rows are muted. Never a stack of separate cards.
 - **Booking rows** (Bookings): the same timetable logic — see §2 · 08.
 - **Type chips** (`BOOKING_TYPES`): every booked thing wears the same solid Plan-blue chip (`accent-tint` / `accent-strong`) and its 3–5 letter code (FLT, STAY, CAR, SHOW, SIGHT, TOUR, RAIL, FOOD, MISC) names the type; a plan nobody has booked is a dashed outline "PLAN". Section hues (Vote violet, Money green) never colour a booking.
-- **Segmented control / tabs**: muted track, 44px segments, selected segment white with `shadow-segment`; correct `tablist`/`radiogroup` roles. One tab stop (the selected segment); arrow keys, Home and End move the choice.
+- **Segmented control / tabs**: muted track, 44px segments, selected segment white with `shadow-segment`; correct `tablist`/`radiogroup` roles. One tab stop (the selected segment); arrow keys, Home and End move the choice. The selected highlight is one element that slides to the chosen segment (`slide` motion token), on the web and in the app.
 - **Filter pills**: active pill is `sign` with white text.
 - **Avatar**: circle, initial, member palette, 2px ring in the colour behind the stack (`ringClassName`, e.g. `border-sign` on the rail). Title with full name.
 - **Live indicator**: lives on the sign only — `live` dot + white "Live"; `sign-ink-soft` dot + "Reconnecting…" otherwise. Never an "N online" count.
@@ -123,7 +123,7 @@ The visual world is **Platform**: the trip runs like a well-run station. Enamel 
 - **Error**: inline message near the failed element + retry; never lose user input.
 - **Optimistic updates**: votes, reorders and new expenses appear instantly and roll back with a toast on failure.
 - **Live updates** (GraphQL subscriptions): incoming changes animate in subtly (≤200ms fade/slide); never move the item the user is currently interacting with.
-- **Motion tokens**: `animate-seat-in` (200ms, scale 0.6 → 1 with fade) — a voter's face settling into its seat; `animate-flap-in` (320ms, a short split-flap turn) — the departure board row changing. Motion is short and mechanical, never bouncy. Always behind `motion-safe:`; the base layer also collapses all motion under `prefers-reduced-motion`.
+- **Motion tokens**: `animate-seat-in` (200ms, scale 0.6 → 1 with fade) — a voter's face settling into its seat; `animate-flap-in` (320ms, a short split-flap turn) — the departure board row changing. `slide` (`--duration-slide` 200ms with `--ease-slide` `cubic-bezier(0.2, 0.8, 0.2, 1)`, an ease-out with no overshoot or stretch; `motion.slide` in the app) — a segmented control's highlight moving to the chosen segment. Motion is short and mechanical, never bouncy. Always behind `motion-safe:`; the base layer also collapses all motion under `prefers-reduced-motion`. The app follows the phone's reduce-motion setting (`AccessibilityInfo`) and then moves instantly.
 - **Browser surfaces**: text selection is `signal` with `sign` text; the caret is `accent`; scrollbars use `border-input` on transparent. Trip screens start with a "Skip to content" link (visible on focus) that jumps to `main`.
 
 ---
