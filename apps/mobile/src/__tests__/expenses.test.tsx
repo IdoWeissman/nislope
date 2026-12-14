@@ -30,6 +30,13 @@ const expenses = (overrides: Partial<Expenses> = {}, homeCurrency: string | null
         },
         expenses: [],
         myExpenses: [],
+        mySpending: {
+          __typename: 'MySpending',
+          personal: '0.00',
+          groupShare: '0.00',
+          total: '0.00',
+          budget: null,
+        },
         balances: [],
         settlements: [],
         ...overrides,
@@ -101,6 +108,62 @@ describe('Expenses · Group | Mine', () => {
     expect(router.push).toHaveBeenLastCalledWith(
       expect.objectContaining({ params: { id: trip.id, personal: '1' } }),
     );
+  });
+
+  test('Mine adds up what the trip costs me, and offers my own budget', async () => {
+    await renderScreen(<ExpensesScreen />, {
+      inTrip: true,
+      mocks: [
+        expenses({
+          myExpenses: [nata],
+          mySpending: {
+            __typename: 'MySpending',
+            personal: '7.40',
+            groupShare: '21.13',
+            total: '28.53',
+            budget: null,
+          },
+        }),
+      ],
+    });
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Mine' }));
+    expect(await screen.findByText('My trip')).toBeTruthy();
+    expect(screen.getByText('€28.53')).toBeTruthy();
+    expect(screen.getByText('My share of group')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Set my budget'));
+    expect(router.push).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pathname: '/trips/[id]/expenses/my-budget' }),
+    );
+  });
+
+  test('Mine shows my budget card with what is left today', async () => {
+    await renderScreen(<ExpensesScreen />, {
+      inTrip: true,
+      mocks: [
+        expenses({
+          mySpending: {
+            __typename: 'MySpending',
+            personal: '7.40',
+            groupShare: '21.13',
+            total: '28.53',
+            budget: {
+              __typename: 'BudgetStatus',
+              total: '800.00',
+              spent: '28.53',
+              remaining: '771.47',
+              daysLeft: 4,
+              perDay: '192.86',
+              leftToday: '185.46',
+            },
+          },
+        }),
+      ],
+    });
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Mine' }));
+    expect(await screen.findByText('My budget')).toBeTruthy();
+    expect(screen.getByText('€771.47 left')).toBeTruthy();
+    expect(screen.getByText('€185.46')).toBeTruthy();
+    expect(screen.getByLabelText('Change my budget')).toBeTruthy();
   });
 
   test('Group never shows a personal expense of mine in its list', async () => {

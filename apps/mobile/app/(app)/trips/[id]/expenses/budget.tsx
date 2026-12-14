@@ -22,24 +22,63 @@ const SaveBudgetDocument = graphql(`
   }
 `);
 
+const SaveMyBudgetDocument = graphql(`
+  mutation SaveMyBudget($tripId: ID!, $budget: String) {
+    setMyBudget(tripId: $tripId, budget: $budget) {
+      id
+    }
+  }
+`);
+
+const COPY = {
+  group: {
+    set: 'Set a budget',
+    change: 'Change the budget',
+    hint: (c: string) =>
+      `For the whole group, in ${c}. Expenses in other currencies count at their converted amount.`,
+    remove: 'Remove budget',
+    saved: ['Budget set.', 'Budget updated.', 'Budget removed.'],
+  },
+  personal: {
+    set: 'Set my budget',
+    change: 'Change my budget',
+    hint: (c: string) =>
+      `Just for you, in ${c}. Your personal expenses and your share of shared ones count against it; nobody else sees it.`,
+    remove: 'Remove my budget',
+    saved: ['Your budget is set.', 'Your budget is updated.', 'Your budget is removed.'],
+  },
+};
+
+/** The group budget screen; `my-budget` is the same screen for the viewer's own budget. */
+export default function BudgetScreen() {
+  return <BudgetForm />;
+}
+
 /**
  * Set a budget (rules M1–M4 · Budget): one amount in the trip's currency for the whole group, with
- * **Remove budget** once there is one. Saving returns to Expenses with a toast.
+ * **Remove budget** once there is one. With `personal`, the viewer's own budget for the trip (rules
+ * §2 · 05 · Personal budget). Saving returns to Expenses with a toast.
  */
-export default function BudgetScreen() {
+export function BudgetForm({ personal = false }: { personal?: boolean }) {
+  const copy = COPY[personal ? 'personal' : 'group'];
   const { trip } = useTrip();
   const client = useApolloClient();
   const toast = useToast();
   const { data } = useQuery(TripExpensesDocument, { variables: { id: trip.id } });
-  const current = data?.trip?.budget ?? null;
+  const current = (personal ? data?.trip?.mySpending.budget?.total : data?.trip?.budget) ?? null;
   const [value, setValue] = useState<string | null>(null);
   const shown = value ?? (current ? current.replace(/\.00$/, '') : '');
   const [tried, setTried] = useState(false);
-  const [save, { loading }] = useMutation(SaveBudgetDocument);
+  const group = useMutation(SaveBudgetDocument);
+  const mine = useMutation(SaveMyBudgetDocument);
+  const [save, { loading }] = personal ? mine : group;
   const cents = parseCents(shown);
   const invalid = cents === null || cents <= 0;
   const back = () =>
-    router.dismissTo({ pathname: '/trips/[id]/expenses', params: { id: trip.id } });
+    router.dismissTo({
+      pathname: '/trips/[id]/expenses',
+      params: personal ? { id: trip.id, tab: 'mine' } : { id: trip.id },
+    });
 
   async function run(budget: string | null, message: string) {
     try {
@@ -64,7 +103,7 @@ export default function BudgetScreen() {
           </Text>
         </Pressable>
         <Text variant="title" accessibilityRole="header" style={{ flex: 1, textAlign: 'center' }}>
-          {current ? 'Change the budget' : 'Set a budget'}
+          {current ? copy.change : copy.set}
         </Text>
         <View style={styles.headBtn} />
       </View>
@@ -80,15 +119,14 @@ export default function BudgetScreen() {
           error={tried && invalid ? 'Enter an amount like 2500.' : null}
         />
         <Text variant="meta" color={colors.inkSecondary}>
-          For the whole group, in {trip.currency}. Expenses in other currencies count at their
-          converted amount.
+          {copy.hint(trip.currency)}
         </Text>
         {current && (
           <Button
             variant="secondary"
-            label="Remove budget"
+            label={copy.remove}
             disabled={loading}
-            onPress={() => void run(null, 'Budget removed.')}
+            onPress={() => void run(null, copy.saved[2]!)}
             style={{ alignSelf: 'flex-start' }}
           />
         )}
@@ -100,7 +138,7 @@ export default function BudgetScreen() {
           onPress={() => {
             setTried(true);
             if (!invalid)
-              void run(centsToDecimal(cents), current ? 'Budget updated.' : 'Budget set.');
+              void run(centsToDecimal(cents), current ? copy.saved[1]! : copy.saved[0]!);
           }}
         />
       </View>

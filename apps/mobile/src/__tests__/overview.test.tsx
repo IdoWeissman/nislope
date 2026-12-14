@@ -9,9 +9,8 @@ import { failing, renderScreen, trip, tripDatesFit } from './render';
 
 const day = { __typename: 'Day' as const, id: 'day-1', date: '2030-05-01', position: 0 };
 
-const overviewWith = (
-  budget: NonNullable<TripOverviewQuery['trip']>['expenseSummary']['budget'],
-) => ({
+type OverviewBudget = NonNullable<TripOverviewQuery['trip']>['expenseSummary']['budget'];
+const overviewWith = (budget: OverviewBudget, myBudget: OverviewBudget = null) => ({
   request: { query: TripOverviewDocument, variables: { id: trip.id } },
   result: {
     data: {
@@ -30,6 +29,7 @@ const overviewWith = (
           expenseCount: 0,
           budget,
         },
+        mySpending: { __typename: 'MySpending', budget: myBudget },
       },
     } satisfies TripOverviewQuery,
   },
@@ -80,6 +80,22 @@ describe('Overview', () => {
     });
     expect(await screen.findByText('Left today')).toBeTruthy();
     expect(screen.getByText('€27.80')).toBeTruthy();
+  });
+
+  test('personal budget: "Your budget" under the group\'s, or alone without one', async () => {
+    const mine = {
+      __typename: 'BudgetStatus' as const,
+      remaining: '400.00',
+      perDay: '130.00',
+      leftToday: '16.20',
+    };
+    await renderScreen(<OverviewScreen />, {
+      inTrip: true,
+      mocks: [overviewWith(null, mine), emptyAgenda, tripDatesFit],
+    });
+    expect(await screen.findByText('Your budget')).toBeTruthy();
+    expect(screen.getByText('€16.20 left today')).toBeTruthy();
+    expect(screen.queryByText('Left today')).toBeNull();
   });
 
   test('error: says what failed and offers to try again', async () => {
