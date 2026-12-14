@@ -9,7 +9,7 @@
     "web": "pnpm codegen && expo start --web",
     "codegen": "graphql-codegen --config codegen.ts",
     "eas-build-post-install": "pnpm codegen",
-    "fingerprint": "node scripts/fingerprint.mjs",
+    "fingerprint:print": "node scripts/fingerprint.mjs",
     "update:production": "pnpm codegen && eas update --channel production --environment production",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",

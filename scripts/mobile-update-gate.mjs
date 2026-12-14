@@ -88,7 +88,7 @@ if (decision.kind === 'skip') skip(decision.detail);
 
 // A native change (another fingerprint) can't run on any phone that has a store build: those
 // need the next store release instead.
-const fingerprint = run('pnpm', ['--silent', '--filter', '@nislope/mobile', 'fingerprint']);
+const fingerprint = run('pnpm', ['--silent', '--filter', '@nislope/mobile', 'fingerprint:print']);
 const builds = eas(
   'build:list',
   '--platform',
