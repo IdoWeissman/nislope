@@ -21,7 +21,7 @@ const COPY = {
     change: 'Change the budget',
     hint: (c: string) =>
       `For the whole group, in ${c}. Expenses in other currencies count at their converted amount.`,
-    saved: ['Budget set.', 'Budget updated.', 'Budget removed.'],
+    saved: { set: 'Budget set.', updated: 'Budget updated.', removed: 'Budget removed.' },
     remove: 'Remove budget',
   },
   personal: {
@@ -32,7 +32,11 @@ const COPY = {
     change: 'Change my budget',
     hint: (c: string) =>
       `Just for you, in ${c}. Your personal expenses and your share of shared ones count against it; nobody else sees it.`,
-    saved: ['Your budget is set.', 'Your budget is updated.', 'Your budget is removed.'],
+    saved: {
+      set: 'Your budget is set.',
+      updated: 'Your budget is updated.',
+      removed: 'Your budget is removed.',
+    },
     remove: 'Remove budget',
   },
 };
@@ -201,7 +205,7 @@ export function BudgetDialog({
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (!invalid) void run(centsToDecimal(cents), current ? copy.saved[1]! : copy.saved[0]!);
+    if (!invalid) void run(centsToDecimal(cents), current ? copy.saved.updated : copy.saved.set);
   };
 
   return (
@@ -228,7 +232,7 @@ export function BudgetDialog({
               variant="ghost"
               className="text-negative-ink sm:mr-auto"
               disabled={loading}
-              onClick={() => void run(null, copy.saved[2]!)}
+              onClick={() => void run(null, copy.saved.removed)}
             >
               {copy.remove}
             </Button>

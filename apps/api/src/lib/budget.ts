@@ -67,7 +67,7 @@ export interface MyExpense {
   shares: { userId: string; cents: number }[];
 }
 
-export interface MySpending {
+export interface MyCosts {
   /** The viewer's personal expenses, in the trip's currency. */
   personalCents: number;
   /** The viewer's share of shared expenses, in the trip's currency. */
@@ -77,11 +77,11 @@ export interface MySpending {
 }
 
 /**
- * What a trip costs one member: their personal expenses whole plus their share of shared ones,
- * converted into the trip's currency the same way as balances. Feeds `budgetStatus` for the
+ * What a trip costs one member (the API's `MySpending`): their personal expenses whole plus their
+ * share of shared ones, converted into the trip's currency the same way as balances. Feeds `budgetStatus` for the
  * personal budget. Settlements must already be left out.
  */
-export function mySpending(expenses: MyExpense[], viewerId: string): MySpending {
+export function tallyMyCosts(expenses: MyExpense[], viewerId: string): MyCosts {
   let personalCents = 0;
   let groupShareCents = 0;
   const spending: { day: string; cents: number }[] = [];

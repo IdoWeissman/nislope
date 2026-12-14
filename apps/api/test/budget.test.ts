@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { budgetStatus, mySpending } from '../src/lib/budget.js';
+import { budgetStatus, tallyMyCosts } from '../src/lib/budget.js';
 
 const trip = { startDate: '2027-03-01', endDate: '2027-03-10' };
 
@@ -66,12 +66,12 @@ describe('budgetStatus', () => {
   });
 });
 
-describe('mySpending', () => {
+describe('tallyMyCosts', () => {
   const me = 'me';
   const other = 'other';
 
   it('adds personal expenses whole and only my share of shared ones', () => {
-    const s = mySpending(
+    const s = tallyMyCosts(
       [
         {
           day: '2027-03-01',
@@ -103,7 +103,7 @@ describe('mySpending', () => {
 
   it('converts my share into the trip currency when the expense was paid in another', () => {
     // 100.00 USD split 50/50, worth €92.00: my share is €46.00.
-    const s = mySpending(
+    const s = tallyMyCosts(
       [
         {
           day: '2027-03-02',
@@ -123,7 +123,7 @@ describe('mySpending', () => {
   });
 
   it('keeps expenses left out of the budget in the totals but not in the budget spending', () => {
-    const s = mySpending(
+    const s = tallyMyCosts(
       [
         {
           day: '2027-02-01',
@@ -143,7 +143,7 @@ describe('mySpending', () => {
   });
 
   it("skips expenses I'm not in", () => {
-    const s = mySpending(
+    const s = tallyMyCosts(
       [
         {
           day: '2027-03-02',

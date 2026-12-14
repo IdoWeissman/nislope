@@ -37,7 +37,7 @@ const COPY = {
     hint: (c: string) =>
       `For the whole group, in ${c}. Expenses in other currencies count at their converted amount.`,
     remove: 'Remove budget',
-    saved: ['Budget set.', 'Budget updated.', 'Budget removed.'],
+    saved: { set: 'Budget set.', updated: 'Budget updated.', removed: 'Budget removed.' },
   },
   personal: {
     set: 'Set my budget',
@@ -45,7 +45,11 @@ const COPY = {
     hint: (c: string) =>
       `Just for you, in ${c}. Your personal expenses and your share of shared ones count against it; nobody else sees it.`,
     remove: 'Remove budget',
-    saved: ['Your budget is set.', 'Your budget is updated.', 'Your budget is removed.'],
+    saved: {
+      set: 'Your budget is set.',
+      updated: 'Your budget is updated.',
+      removed: 'Your budget is removed.',
+    },
   },
 };
 
@@ -126,7 +130,7 @@ export function BudgetForm({ personal = false }: { personal?: boolean }) {
             variant="secondary"
             label={copy.remove}
             disabled={loading}
-            onPress={() => void run(null, copy.saved[2]!)}
+            onPress={() => void run(null, copy.saved.removed)}
             style={{ alignSelf: 'flex-start' }}
           />
         )}
@@ -138,7 +142,7 @@ export function BudgetForm({ personal = false }: { personal?: boolean }) {
           onPress={() => {
             setTried(true);
             if (!invalid)
-              void run(centsToDecimal(cents), current ? copy.saved[1]! : copy.saved[0]!);
+              void run(centsToDecimal(cents), current ? copy.saved.updated : copy.saved.set);
           }}
         />
       </View>

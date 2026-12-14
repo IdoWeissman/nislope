@@ -1,6 +1,6 @@
 import { GraphQLError } from 'graphql';
 import { convertCents, formatRate, normaliseCurrency, parseRate } from '../../lib/fx.js';
-import { budgetStatus, mySpending } from '../../lib/budget.js';
+import { budgetStatus, tallyMyCosts } from '../../lib/budget.js';
 import { computeShares, decimalToCents, fromCents, MoneyError, toCents } from '../../lib/money.js';
 import { dateKey, localDate } from '../../lib/time.js';
 import type { AddExpenseInput, Resolvers } from '../__generated__/resolvers-types.js';
@@ -154,17 +154,21 @@ const expenseNotFound = () =>
   new GraphQLError('Expense not found', { extensions: { code: 'NOT_FOUND' } });
 
 /**
- * Whether an expense is left out of the group budget. Recorded payments never are, and a personal
- * expense is never in the group budget to begin with, so it can't be either.
+ * Refuses an expense left out of the group budget that can't be: recorded payments never are,
+ * and a personal expense is never in the group budget to begin with.
  */
-function budgetExclusion(category: string, personal: boolean, flag: boolean): boolean {
-  if (flag && category === SETTLEMENT_CATEGORY) {
+function assertBudgetExclusionAllowed(e: {
+  category: string;
+  personal: boolean;
+  excludeFromBudget: boolean;
+}): void {
+  if (!e.excludeFromBudget) return;
+  if (e.category === SETTLEMENT_CATEGORY) {
     throw badInput("A recorded payment can't be left out of the budget.");
   }
-  if (flag && personal) {
+  if (e.personal) {
     throw badInput("A personal expense can't be left out of the budget.");
   }
-  return flag;
 }
 
 /**
@@ -268,7 +272,7 @@ export const expenseResolvers: Resolvers = {
         ctx.loaders.myExpensesByTrip.load(trip.id),
         ctx.loaders.myBudgetByTrip.load(trip.id),
       ]);
-      const mine = mySpending(
+      const mine = tallyMyCosts(
         expenses.map((e) => ({
           day: isoDay(e.spentAt),
           tripCents: decimalToCents(e.tripAmount),
@@ -379,22 +383,15 @@ export const expenseResolvers: Resolvers = {
   },
 
   Mutation: {
-    addExpense: async (
-      _p,
-      { input: { tripId, personal, excludeFromBudget: leaveOut, ...input } },
-      ctx,
-    ) => {
+    addExpense: async (_p, { input: { tripId, personal, excludeFromBudget, ...input } }, ctx) => {
       // Any member keeps their own personal expenses; shared ones need an editor.
       await requireTripRole(ctx, tripId, personal ? undefined : 'EDITOR');
-      const { splits, ...fields } = await prepareExpense(ctx, tripId, input, !!personal);
-      const excludeFromBudget = budgetExclusion(
-        fields.category,
-        fields.personal,
-        leaveOut ?? false,
-      );
+      const { splits, ...prepared } = await prepareExpense(ctx, tripId, input, !!personal);
+      const fields = { ...prepared, excludeFromBudget: excludeFromBudget ?? false };
+      assertBudgetExclusionAllowed(fields);
       // Expense + splits are written atomically.
       const expense = await ctx.db.expense.create({
-        data: { tripId, ...fields, excludeFromBudget, splits: { create: splits } },
+        data: { tripId, ...fields, splits: { create: splits } },
         include: { splits: true },
       });
       // A personal expense changes nothing the group sees, so the group isn't told.
@@ -404,11 +401,7 @@ export const expenseResolvers: Resolvers = {
       return expense;
     },
 
-    updateExpense: async (
-      _p,
-      { input: { id, personal, excludeFromBudget: leaveOut, ...input } },
-      ctx,
-    ) => {
+    updateExpense: async (_p, { input: { id, personal, excludeFromBudget, ...input } }, ctx) => {
       const existing = await requireExpenseEditor(ctx, id);
       if (existing.category === SETTLEMENT_CATEGORY) {
         throw badInput("A recorded payment can't be edited. Delete it and record it again.");
@@ -416,7 +409,7 @@ export const expenseResolvers: Resolvers = {
       const becomesPersonal = personal ?? existing.personal;
       const switching = becomesPersonal !== existing.personal;
       if (switching) await requireSwitch(ctx, existing);
-      const { splits, ...fields } = await prepareExpense(
+      const { splits, ...prepared } = await prepareExpense(
         ctx,
         existing.tripId,
         input,
@@ -427,15 +420,17 @@ export const expenseResolvers: Resolvers = {
           rate: formatRate(parseRate(existing.exchangeRate.toFixed(8))),
         },
       );
-      const excludeFromBudget = budgetExclusion(
-        fields.category,
-        fields.personal,
-        leaveOut ?? (becomesPersonal ? false : existing.excludeFromBudget),
-      );
+      // Unsent, it stays as it was; a switch to personal clears it.
+      const fields = {
+        ...prepared,
+        excludeFromBudget:
+          excludeFromBudget ?? (becomesPersonal ? false : existing.excludeFromBudget),
+      };
+      assertBudgetExclusionAllowed(fields);
       // The expense and its new split replace the old ones in one write.
       const expense = await ctx.db.expense.update({
         where: { id },
-        data: { ...fields, excludeFromBudget, splits: { deleteMany: {}, create: splits } },
+        data: { ...fields, splits: { deleteMany: {}, create: splits } },
         include: { splits: true },
       });
       // A switch adds or removes a group expense, so the group hears about it either way.
