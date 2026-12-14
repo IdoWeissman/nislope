@@ -67,6 +67,9 @@ jobs:
       DATABASE_URL: postgresql://nislope:nislope@localhost:5432/nislope
       JWT_SECRET: ci-only-secret-for-the-mobile-smoke-test-0123456789
       STORAGE_DRIVER: memory
+      # A few fixed Lisbon places instead of Google (no key in CI): the seed puts them on the demo
+      # trip, so the map and place details show in the screenshots.
+      PLACES_DRIVER: demo
       MAESTRO_VERSION: 2.13.0
       # The 1.6x font run only matters when the app itself changed (read by ci.sh and comment.sh).
       LARGE_FONT: ${{ github.event_name != 'pull_request' || needs.changes.outputs.mobile == 'true' }}

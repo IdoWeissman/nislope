@@ -8,8 +8,8 @@
  * Which screens: each changed Expo Router screen (apps/mobile/app/…), the main screens for a change
  * to shared app UI (components, theme), and any route in an `App screens: /route` line in the PR
  * description. The flow signs in with the demo account and opens each screen by its link
- * (nislope://trips/<id>/expenses/add); `:trip` and `:booking` become the demo trip and a booking,
- * looked up from the API (API_URL, default http://localhost:4000). Screenshots are named for the
+ * (nislope://trips/<id>/expenses/add); `:trip`, `:booking` and `:place` become the demo trip, a
+ * booking and a place it uses, looked up from the API (API_URL, default http://localhost:4000). Screenshots are named for the
  * screen (`expenses-add.png`), the same names the web ones get, so both land in one table row.
  * Writes no flow when the change shows no app screen.
  */
@@ -71,7 +71,7 @@ async function discover() {
   const found = trip
     ? (
         await q(
-          'query($id: ID!) { trip(id: $id) { bookings { id } expenses { id isSettlement } } }',
+          'query($id: ID!) { trip(id: $id) { bookings { id place { id details { openingHours } } } expenses { id isSettlement } } }',
           { id: trip },
           token,
         )
@@ -79,7 +79,12 @@ async function discover() {
     : null;
   const booking = found?.bookings[0]?.id ?? null;
   const expense = found?.expenses.find((e) => !e.isSettlement)?.id ?? null;
-  return { trip, booking, expense, reset: resetLink() };
+  // A place the trip uses (the demo seed adds them when the API serves demo places), one with
+  // opening hours when there is one, so the screenshot shows them.
+  const placed = found?.bookings.filter((b) => b.place) ?? [];
+  const place =
+    (placed.find((b) => b.place.details?.openingHours.length) ?? placed[0])?.place.id ?? null;
+  return { trip, booking, expense, place, reset: resetLink() };
 }
 
 /**

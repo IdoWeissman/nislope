@@ -1,6 +1,7 @@
 import type { Env } from '../config.js';
 import type { Db } from '../db.js';
 import type { Place } from '../generated/prisma/client.js';
+import { demoPlaces } from './demo.js';
 import { googlePlaces, isGooglePlaceId, type PlacesClient } from './google.js';
 
 /** Google's terms: coordinates may be kept for up to 30 days. */
@@ -9,9 +10,10 @@ export const COORDS_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const LOOKUP_RETRY_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function placesFromEnv(
-  env: Pick<Env, 'GOOGLE_PLACES_API_KEY'>,
+  env: Pick<Env, 'GOOGLE_PLACES_API_KEY'> & Partial<Pick<Env, 'PLACES_DRIVER'>>,
   fetchImpl?: typeof fetch,
 ): PlacesClient | null {
+  if (env.PLACES_DRIVER === 'demo') return demoPlaces();
   return env.GOOGLE_PLACES_API_KEY
     ? googlePlaces({ apiKey: env.GOOGLE_PLACES_API_KEY, fetch: fetchImpl })
     : null;
