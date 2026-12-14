@@ -32,6 +32,7 @@ import {
   formFromExpense,
   isValidRate,
   parseCents,
+  switchLockReason,
   type EditableExpense,
 } from '../lib/shared';
 import { useTrip } from '../lib/trip';
@@ -102,13 +103,13 @@ export function ExpenseForm({
   /** Viewers add personal expenses only, so they get a note instead of the control. */
   const kindFixed = !expense && !canEdit;
   /** Why an edited expense can't switch kind, if it can't. */
-  const switchLocked = !expense
-    ? null
-    : expense.paidBy.id !== viewerId
-      ? `Only ${trip.members.find((m) => m.user.id === expense.paidBy.id)?.user.name ?? 'the payer'}, who paid, can make this personal.`
-      : expense.personal && !canEdit
-        ? 'Only editors can share an expense.'
-        : null;
+  const switchLocked = expense
+    ? switchLockReason(expense, {
+        viewerId,
+        canEdit,
+        payerName: (id) => trip.members.find((m) => m.user.id === id)?.user.name,
+      })
+    : null;
   /** Shared to personal takes it out of everyone's balances, so saving asks first. */
   const [confirming, setConfirming] = useState(false);
   const [personal, setPersonal] = useState(

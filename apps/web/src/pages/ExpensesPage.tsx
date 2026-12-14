@@ -17,6 +17,7 @@ import { useMemberIndexOf, useTrip } from '../lib/trip';
 import { AddExpenseDialog } from './expenses/AddExpenseDialog';
 import { NotInBudget } from './expenses/OutOfBudget';
 import { BudgetCard, BudgetDialog } from './expenses/Budget';
+import { canChangeExpense, canDeleteExpense } from '../lib/expensePermissions';
 import { inHome } from '../lib/home';
 import { HomeCurrencyDialog } from './expenses/HomeCurrency';
 import { MineList } from './expenses/MineList';
@@ -153,11 +154,9 @@ export function ExpensesPage() {
   const shown = filterExpenses(t.expenses, filter, viewerId);
   const balance = toNumber(t.expenseSummary.viewerBalance);
   const maxAbs = Math.max(1, ...t.balances.map((b) => Math.abs(toNumber(b.amount))));
-  // A personal expense is only ever its payer's to change, at any role.
-  const canDelete = (e: ExpenseRow) =>
-    e.personal ? e.paidBy.id === viewerId : canEdit && (isOwner || e.paidBy.id === viewerId);
-  // A recorded payment is deleted and recorded again rather than edited.
-  const canChange = (e: ExpenseRow) => canDelete(e) && !e.isSettlement;
+  const who = { viewerId, canEdit, isOwner };
+  const canDelete = (e: ExpenseRow) => canDeleteExpense(e, who);
+  const canChange = (e: ExpenseRow) => canChangeExpense(e, who);
   const editing = editingId
     ? [...t.expenses, ...t.myExpenses].find((e) => e.id === editingId && canChange(e))
     : null;

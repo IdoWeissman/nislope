@@ -73,6 +73,13 @@ export {
 /** An expense's saved values as the expense form's starting state, the same as the web's edit. */
 export { formFromExpense, type EditableExpense } from '../../../web/src/pages/expenses/editing';
 
+/** Who may delete, edit or switch an expense, the same as the web's. */
+export {
+  canChangeExpense,
+  canDeleteExpense,
+  switchLockReason,
+} from '../../../web/src/lib/expensePermissions';
+
 /** The budget in one line ("Left today · €27.80") for the Overview, the same as the web's. */
 export { budgetLine, myBudgetLine } from '../../../web/src/lib/budget';
 

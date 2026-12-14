@@ -22,7 +22,12 @@ import { graphql } from '../../../../../src/gql';
 import type { TripExpensesQuery } from '../../../../../src/gql/graphql';
 import { messageFromError } from '../../../../../src/lib/errors';
 import { settlementLine } from '../../../../../src/lib/expenses';
-import { filterExpenses, NO_FILTER } from '../../../../../src/lib/shared';
+import {
+  canChangeExpense,
+  canDeleteExpense,
+  filterExpenses,
+  NO_FILTER,
+} from '../../../../../src/lib/shared';
 import { formatMoney, toNumber } from '../../../../../src/lib/format';
 import { inHome, shareInHome, type HomeRate } from '../../../../../src/lib/shared';
 import { isLargeText } from '../../../../../src/lib/textScale';
@@ -287,11 +292,9 @@ export default function ExpensesScreen() {
     const balance = toNumber(t.expenseSummary.viewerBalance);
     const owe = balance < 0;
     const maxAbs = Math.max(1, ...t.balances.map((b) => Math.abs(toNumber(b.amount))));
-    // A personal expense is only ever its payer's to change, at any role.
-    const canDelete = (e: Expense) =>
-      e.personal ? e.paidBy.id === viewerId : canEdit && (isOwner || e.paidBy.id === viewerId);
-    // A recorded payment is deleted and recorded again rather than edited.
-    const canChange = (e: Expense) => canDelete(e) && !e.isSettlement;
+    const who = { viewerId, canEdit, isOwner };
+    const canDelete = (e: Expense) => canDeleteExpense(e, who);
+    const canChange = (e: Expense) => canChangeExpense(e, who);
     const budget = t.expenseSummary.budget;
     const list = tab === 'mine' ? t.myExpenses : t.expenses;
     const shown = filterExpenses(list, filter, viewerId);
