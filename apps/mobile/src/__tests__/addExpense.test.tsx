@@ -27,6 +27,16 @@ describe('Add expense', () => {
     expect(screen.queryByText('Exchange rate')).toBeNull();
   });
 
+  test('a switch row leaves the expense out of the budget', async () => {
+    await renderScreen(<AddExpenseScreen />, { inTrip: true });
+    const row = screen.getByRole('switch', { name: 'Leave out of budget' });
+    expect(row.props.accessibilityState).toMatchObject({ checked: false });
+    await fireEvent.press(row);
+    expect(
+      screen.getByRole('switch', { name: 'Leave out of budget' }).props.accessibilityState,
+    ).toMatchObject({ checked: true });
+  });
+
   test('another currency: prefills the day rate and shows what it counts as', async () => {
     await renderScreen(<AddExpenseScreen />, {
       inTrip: true,

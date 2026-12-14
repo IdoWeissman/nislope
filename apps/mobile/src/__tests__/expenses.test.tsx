@@ -51,6 +51,7 @@ const dinner: Expenses['expenses'][number] = {
   spentAt: '2030-05-02T20:00:00.000Z',
   viewerShare: '84.50',
   isSettlement: false,
+  excludeFromBudget: false,
   paidBy: { __typename: 'User', id: 'user-1', name: 'Maya Cohen' },
   splits: [
     {
@@ -94,6 +95,16 @@ describe('Expenses', () => {
     });
     expect(await screen.findByText('Dinner at Taberna')).toBeTruthy();
     expect(screen.getByText('1 total')).toBeTruthy();
+  });
+
+  test('an expense left out of the budget is marked "Not in budget"', async () => {
+    const flight = { ...dinner, id: 'expense-2', description: 'Flights', excludeFromBudget: true };
+    await renderScreen(<ExpensesScreen />, {
+      inTrip: true,
+      mocks: [expenses({ expenses: [dinner, flight] })],
+    });
+    expect(await screen.findByText('Flights')).toBeTruthy();
+    expect(screen.getAllByText('Not in budget')).toHaveLength(1);
   });
 
   test('large text: the amount goes under the title, so a long title never breaks mid-word', async () => {

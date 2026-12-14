@@ -70,6 +70,7 @@ export const TripExpensesDocument = graphql(`
         spentAt
         viewerShare
         isSettlement
+        excludeFromBudget
         paidBy {
           id
           name
@@ -501,6 +502,13 @@ export default function ExpensesScreen() {
                         ? ` · your share ${money(e.viewerShare, false, e.currency)}`
                         : ''}
                     </Text>
+                    {e.excludeFromBudget && (
+                      <View style={styles.marker}>
+                        <Text variant="meta" color={colors.inkSecondary} style={styles.bold}>
+                          Not in budget
+                        </Text>
+                      </View>
+                    )}
                     {stacked && amounts(e, 'flex-start')}
                   </View>
                   {!stacked && amounts(e, 'flex-end')}
@@ -688,6 +696,13 @@ const styles = StyleSheet.create({
   content: { padding: space.m, paddingTop: space.l, paddingBottom: space.xl, gap: space.m },
   bold: { fontFamily: font.bold },
   semibold: { fontFamily: font.semibold },
+  marker: {
+    alignSelf: 'flex-start',
+    borderRadius: radius.chip,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    backgroundColor: colors.surfaceMuted,
+  },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   headText: { flex: 1 },
   // large text (§1.6): the text gets the full width and the button drops under it
