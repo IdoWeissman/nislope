@@ -77,7 +77,13 @@ async function main() {
       members: {
         create: [
           // The demo trip is fully set up, so its first-run checklist starts hidden.
-          { userId: ido.id, role: 'OWNER', setupHiddenAt: new Date() },
+          // Ido keeps his own budget too, so Mine shows its card and the Overview "Your budget" line.
+          {
+            userId: ido.id,
+            role: 'OWNER',
+            setupHiddenAt: new Date(),
+            personalBudget: '800.00',
+          },
           { userId: maya.id, role: 'EDITOR', setupHiddenAt: new Date() },
           { userId: noa.id, role: 'EDITOR', setupHiddenAt: new Date() },
           { userId: daniel.id, role: 'VIEWER', setupHiddenAt: new Date() },
