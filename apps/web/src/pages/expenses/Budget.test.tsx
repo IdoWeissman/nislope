@@ -67,4 +67,17 @@ describe('BudgetCard', () => {
     rerender(<BudgetCard budget={null} currency="EUR" canEdit={false} onEdit={vi.fn()} />);
     expect(screen.queryByRole('region', { name: 'Budget' })).not.toBeInTheDocument();
   });
+
+  it('shows the viewer\'s own budget as "My budget", with its own set and change actions', () => {
+    const onEdit = vi.fn();
+    const { rerender } = render(
+      <BudgetCard budget={null} currency="EUR" canEdit onEdit={onEdit} personal />,
+    );
+    expect(screen.getByRole('region', { name: 'My budget' })).toBeInTheDocument();
+    screen.getByRole('button', { name: 'Set my budget' }).click();
+    expect(onEdit).toHaveBeenCalled();
+    rerender(<BudgetCard budget={status} currency="EUR" canEdit onEdit={onEdit} personal />);
+    expect(screen.getByText('€420.50')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Change my budget' })).toBeInTheDocument();
+  });
 });

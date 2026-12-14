@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { budgetLine } from './budget';
+import { budgetLine, myBudgetLine } from './budget';
 
 describe('budgetLine', () => {
   it("gives today's share while the trip is on, signed when it's spent", () => {
@@ -25,5 +25,27 @@ describe('budgetLine', () => {
   it('says nothing without a budget or once the trip is over and some is left', () => {
     expect(budgetLine(null, 'EUR')).toBeNull();
     expect(budgetLine({ remaining: '40.00', perDay: null, leftToday: null }, 'EUR')).toBeNull();
+  });
+});
+
+describe('myBudgetLine', () => {
+  it("names the viewer's own budget and says what the figure is", () => {
+    expect(
+      myBudgetLine({ remaining: '400.00', perDay: '130.00', leftToday: '16.20' }, 'EUR'),
+    ).toEqual({ label: 'Your budget', value: '€16.20 left today' });
+    expect(
+      myBudgetLine({ remaining: '400.00', perDay: '130.00', leftToday: '-4.00' }, 'EUR')?.value,
+    ).toBe('−€4.00 left today');
+    expect(myBudgetLine({ remaining: '800.00', perDay: '100.00', leftToday: null }, 'EUR')).toEqual(
+      { label: 'Your budget', value: '€100.00 a day' },
+    );
+    expect(myBudgetLine({ remaining: '-30.00', perDay: null, leftToday: null }, 'EUR')).toEqual({
+      label: 'Your budget',
+      value: '€30.00 over',
+    });
+  });
+
+  it('says nothing without a personal budget', () => {
+    expect(myBudgetLine(null, 'EUR')).toBeNull();
   });
 });
