@@ -183,6 +183,12 @@ describe.runIf(run)('MCP server', () => {
       0,
     );
     expect(cents).toBe(0);
+
+    // The demo account's personal expenses (from the seed) never show through the tools.
+    const personal = await db.expense.findMany({ where: { tripId, personal: true } });
+    expect(personal.length).toBeGreaterThan(0);
+    const listed = new Set(money.expenses.map((e: { id: string }) => e.id));
+    expect(personal.filter((e) => listed.has(e.id))).toEqual([]);
   });
 
   it('proposes, votes idempotently and adds an equal-split expense', async () => {

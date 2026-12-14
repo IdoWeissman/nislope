@@ -203,7 +203,13 @@ type Trip {
   outsideBookings: [Booking!]!
   "The smallest dates that keep the trip and every near miss; null when they already fit."
   datesToFit: DateRange
+  "The group's expenses, newest first. Never holds anyone's personal expenses, the viewer's included."
   expenses: [Expense!]!
+  """
+  The viewer's personal expenses plus the shared expenses they have a share in, newest first.
+  Settlements are left out.
+  """
+  myExpenses: [Expense!]!
   expenseSummary: ExpenseSummary!
   """
   Today's rate from the trip's currency into the viewer's home currency, for showing totals,
@@ -520,6 +526,8 @@ type Expense {
   viewerShare: String!
   "True for 'Mark paid' settlement entries."
   isSettlement: Boolean!
+  "A personal expense: only the member who logged it (its sole payer and participant) sees it."
+  personal: Boolean!
 }
 
 type ExpenseSummary {
@@ -908,10 +916,14 @@ input UpdateExpenseInput {
   and day stay the same, or to use the day's reference rate when either changes.
   """
   exchangeRate: String
-  paidById: ID!
-  splitMethod: SplitMethod!
-  splits: [SplitInput!]!
+  "Required for a shared expense; ignored for a personal one (the viewer pays)."
+  paidById: ID
+  "Required for a shared expense; ignored for a personal one."
+  splitMethod: SplitMethod
+  splits: [SplitInput!]
   spentAt: DateTime
+  "Personal or shared. Leave it out to keep it as it is; switching isn't supported yet."
+  personal: Boolean
 }
 
 input AddExpenseInput {
@@ -927,11 +939,18 @@ input AddExpenseInput {
   use the day's reference rate (see `Query.exchangeRate`); required for currencies it doesn't cover.
   """
   exchangeRate: String
-  paidById: ID!
-  splitMethod: SplitMethod!
-  "Participants. For EQUAL, the amount is divided between them."
-  splits: [SplitInput!]!
+  "Required for a shared expense; ignored for a personal one (the viewer pays)."
+  paidById: ID
+  "Required for a shared expense; ignored for a personal one."
+  splitMethod: SplitMethod
+  "Participants. For EQUAL, the amount is divided between them. Required for a shared expense."
+  splits: [SplitInput!]
   spentAt: DateTime
+  """
+  A personal expense only the viewer sees (any member, viewers included, may log one). The viewer
+  is its sole payer and participant; `paidById`, `splitMethod` and `splits` are ignored.
+  """
+  personal: Boolean
 }
 
 "A place someone might travel to — a destination suggestion for the trip form."
@@ -1061,10 +1080,14 @@ type Mutation {
   "Owner only."
   declineActivity(activityId: ID!): Activity!
   moveActivity(input: MoveActivityInput!): Activity!
+  "Editors and owners add shared expenses; any member adds their own personal ones."
   addExpense(input: AddExpenseInput!): Expense!
-  "Payer or owner. Replaces every field and the split; settlements can't be edited."
+  """
+  Payer or owner (a personal expense: only its payer). Replaces every field and the split;
+  settlements can't be edited.
+  """
   updateExpense(input: UpdateExpenseInput!): Expense!
-  "Payer or owner."
+  "Payer or owner (a personal expense: only its payer)."
   deleteExpense(id: ID!): Boolean!
   "Editors and owners. Sets the trip's budget (decimal string in its currency); null removes it."
   setTripBudget(tripId: ID!, budget: String): Trip!

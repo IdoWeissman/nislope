@@ -245,6 +245,30 @@ async function main() {
     });
   }
 
+  // Ido's personal expenses: only he sees them (on the Mine tab), never the group.
+  const personalExpenses: [string, string, string, number][] = [
+    ['Azulejo tiles for home', 'Other', '36.00', 1],
+    ['Pastéis de nata, solo run', 'Food', '7.40', 2],
+    ['Fado CD', 'Other', '18.00', 2],
+  ];
+  for (const [description, category, amount, dayIndex] of personalExpenses) {
+    await db.expense.create({
+      data: {
+        tripId: trip.id,
+        paidById: ido.id,
+        personal: true,
+        description,
+        category,
+        amount,
+        currency: 'EUR',
+        tripAmount: amount,
+        splitMethod: 'EXACT',
+        spentAt: new Date(start.getTime() + dayIndex * DAY + 10 * 60 * 60 * 1000),
+        splits: { create: [{ userId: ido.id, amount }] },
+      },
+    });
+  }
+
   // Bookings (times are wall-clock in each place's zone)
   const LIS = 'Europe/Lisbon';
   const book = (
