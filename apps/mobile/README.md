@@ -74,6 +74,24 @@ New personal Play accounts must run a **closed test with at least 12 testers for
 
 The package name is `app.nislope` (in `app.config.ts`). It can't be changed after the first upload to Play. Development and preview builds set `APP_VARIANT=development` and are `app.nislope.dev` ("Nislope Dev"), so they install next to the Play app.
 
+## Updates
+
+Two ways a phone gets a newer Nislope:
+
+**Over the air (EAS Update), for JavaScript-only changes.** Store builds check Expo's update server at launch (`updates` in `app.config.ts`); a new update downloads in the background and runs from the next launch, with no store release and nothing for people to do. Each build profile has its channel in `eas.json` (`production`, `preview`, `development`), and EAS creates the channel the first time a build uses it. After a JS-only change is merged, publish it from `apps/mobile`:
+
+```bash
+pnpm update:production -- --message "Fix the expense total on Overview"
+```
+
+An update reaches only builds with the same `version` (`runtimeVersion` follows it), so it can't load code that needs native code the phone doesn't have. Anything native (a new native package, a config plugin, `app.config.ts` settings outside `extra`) needs a new version and a store build instead. If an update goes wrong, `eas update:rollback` (or republish the previous one with `eas update:republish`) puts phones back on the next launch. Builds made before expo-updates was added (0.4.0 and earlier) never receive updates.
+
+**From the store, for new versions.** The API tells the app which versions it wants (`appVersions` in the schema, from the server's `APP_LATEST_VERSION` and `APP_MIN_VERSION`; `src/lib/appUpdate.ts`):
+
+- Once a release is live on Google Play, set `APP_LATEST_VERSION` on Render to it (e.g. `0.5.0`). Older apps show an "update available" banner on Your trips with **Update** (opens Play) and a close button; closing it hides it until a newer version is announced.
+- Only when older apps can't work with the server any more (say, an API change they don't understand), set `APP_MIN_VERSION`. Apps below it show **Update Nislope to continue** with **Update on Google Play** instead of the app.
+- Leave both empty and no app is asked to update. Play's own auto-update still updates many phones without either.
+
 ## Dev build
 
 The `development` profile is a dev client: an installable "Nislope Dev" that loads the JavaScript from `pnpm mobile` on your computer, like Expo Go, but with this app's own native setup (your Maps key, and native modules Expo Go lacks). Rebuild it only after native changes (a new native library, `app.config.ts` plugins); code changes reload live.

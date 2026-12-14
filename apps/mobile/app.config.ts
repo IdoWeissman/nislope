@@ -123,6 +123,20 @@ const config: ExpoConfig = {
       },
     ],
   ],
+  // Over-the-air updates (EAS Update, apps/mobile/README.md → "Updates"): a JavaScript-only change
+  // published with `pnpm update:production` reaches installed apps on their next launch, without a
+  // store release. An update only goes to builds of the same app version (runtimeVersion follows
+  // `version`), so anything native (a new native package or config plugin) needs a new version and
+  // a store build. The CI emulator build (E2E) runs only the code it was built with.
+  runtimeVersion: { policy: 'appVersion' },
+  updates: {
+    enabled: !E2E,
+    url: 'https://u.expo.dev/293ab315-ad67-40bc-98dd-e8333378beb6',
+    checkAutomatically: 'ON_LOAD',
+    // Launch straight away with what's on the phone; a new update downloads in the background
+    // and runs from the next launch.
+    fallbackToCacheTimeout: 0,
+  },
   experiments: { typedRoutes: true },
   extra: {
     // The EAS project @ido2809/nislope (from `eas init`); public, not a secret.
