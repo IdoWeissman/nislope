@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import {
   APP_VERSION,
   openStore,
@@ -6,7 +6,8 @@ import {
   useAppUpdate,
   useDismissedUpdate,
 } from '../lib/appUpdate';
-import { colors, radius, space, TOUCH } from '../theme/tokens';
+import { isLargeText } from '../lib/textScale';
+import { colors, space, TOUCH } from '../theme/tokens';
 import { Button } from './Button';
 import { CloseIcon } from './Icons';
 import { Text } from './Text';
@@ -14,18 +15,30 @@ import { Text } from './Text';
 export function UpdateBanner() {
   const { state, latest } = useAppUpdate();
   const { hidden, dismiss } = useDismissedUpdate(latest);
+  const { fontScale } = useWindowDimensions();
   if (state !== 'available' || !latest || hidden || !playStoreUrl()) return null;
+  const stacked = isLargeText(fontScale);
+  const update = (
+    <Button
+      variant="onSign"
+      label="Update"
+      accessibilityLabel="Update on Google Play"
+      onPress={openStore}
+      style={[styles.update, stacked && styles.updateStacked]}
+    />
+  );
   return (
-    <View style={styles.banner} testID="update-banner">
-      <View style={styles.top}>
+    <View style={styles.strip} testID="update-banner">
+      <View style={styles.row}>
         <View style={styles.copy}>
-          <Text variant="strong" color={colors.accentStrong} accessibilityRole="header">
-            A new version of Nislope is out
+          <Text variant="strong" color={colors.surface} accessibilityRole="header">
+            Nislope {latest} is on Google Play
           </Text>
-          <Text variant="ui" color={colors.inkSecondary}>
-            Version {latest} is on Google Play. You have {APP_VERSION}.
+          <Text variant="meta" color={colors.signInkSoft}>
+            You have {APP_VERSION}
           </Text>
         </View>
+        {!stacked && update}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Dismiss the update"
@@ -33,32 +46,27 @@ export function UpdateBanner() {
           onPress={dismiss}
           style={styles.close}
         >
-          <CloseIcon size={20} color={colors.accentStrong} />
+          <CloseIcon size={20} color={colors.signInkSoft} />
         </Pressable>
       </View>
-      <Button
-        variant="secondary"
-        label="Update on Google Play"
-        onPress={openStore}
-        style={styles.update}
-      />
+      {stacked && update}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  banner: {
-    backgroundColor: colors.accentTint,
-    borderColor: colors.accentTintBorder,
-    borderWidth: 1,
-    borderRadius: radius.card,
-    padding: space.m,
-    paddingTop: space.s,
-    paddingRight: space.s,
+  strip: {
+    backgroundColor: colors.sign,
+    borderTopWidth: 1,
+    borderTopColor: colors.signRaised,
+    paddingLeft: space.m,
+    paddingRight: space.xs,
+    paddingVertical: space.s,
     gap: space.s,
   },
-  top: { flexDirection: 'row', alignItems: 'flex-start', gap: space.s },
-  copy: { flex: 1, gap: 2, paddingTop: space.s },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  copy: { flex: 1, gap: 2 },
+  update: { minHeight: TOUCH, paddingHorizontal: space.m },
+  updateStacked: { alignSelf: 'flex-start', marginBottom: space.xs },
   close: { minHeight: TOUCH, minWidth: TOUCH, alignItems: 'center', justifyContent: 'center' },
-  update: { alignSelf: 'flex-start', marginRight: space.s },
 });

@@ -37,8 +37,9 @@ const versions = (latest: string | null, minimum: string | null = null) => ({
 describe('Update banner', () => {
   test('offers a newer release and closes', async () => {
     await renderScreen(<UpdateBanner />, { mocks: [versions('0.5.0')] });
-    expect(await screen.findByText('A new version of Nislope is out')).toBeTruthy();
-    expect(screen.getByText(/Version 0\.5\.0 .*You have 0\.4\.0/)).toBeTruthy();
+    expect(await screen.findByText('Nislope 0.5.0 is on Google Play')).toBeTruthy();
+    expect(screen.getByText('You have 0.4.0')).toBeTruthy();
+    expect(screen.getByLabelText('Update on Google Play')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Dismiss the update'));
     await waitFor(() => expect(screen.queryByTestId('update-banner')).toBeNull());
   });

@@ -125,11 +125,11 @@ export default function TripsScreen() {
           </Pressable>
         </View>
       </View>
+      <UpdateBanner />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >
-        <UpdateBanner />
         <View style={styles.titleRow}>
           <View style={{ gap: space.xs, flex: 1 }}>
             <Text variant="headline" accessibilityRole="header">
