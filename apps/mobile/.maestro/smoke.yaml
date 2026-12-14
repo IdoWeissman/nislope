@@ -224,13 +224,20 @@ appId: ${APP_ID}
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: expense-form-${FONT}
-- scrollUntilVisible:
-    element:
-      id: expense-description
-    direction: DOWN
-    timeout: 15000
-    visibilityPercentage: 60
-    centerElement: true
+# At 1.6x only a strip of the form shows between the header and the pinned Save button, and a
+# default scroll starts its swipe on that button: swipe inside the strip instead.
+- repeat:
+    times: 8
+    while:
+      notVisible:
+        id: expense-description
+    commands:
+      - swipe:
+          start: 50%, 66%
+          end: 50%, 34%
+          duration: 800
+      - waitForAnimationToEnd:
+          timeout: 3000
 - tapOn:
     id: expense-description
 - inputText: Smoke test coffee ${FONT}
