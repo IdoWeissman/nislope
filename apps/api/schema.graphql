@@ -73,6 +73,20 @@ type AuthConfig {
 }
 
 """
+Which phone app versions this server asks for (from APP_LATEST_VERSION and APP_MIN_VERSION). The
+app compares its own version: below `minimum` it asks you to update before going on, below `latest`
+it offers the update in a banner you can dismiss.
+"""
+type AppVersions {
+  "The newest version in the app stores, such as 0.5.0, or null when none is announced."
+  latest: String
+  "The oldest version that still works with this server, or null when every version does."
+  minimum: String
+  "What's new in the latest version, one change per line, from its store release notes. Empty when there are none."
+  whatsNew: [String!]!
+}
+
+"""
 What a client got from Google: the web button's one-time `code` (popup code flow), or the phone
 app's `idToken` (issued for the web client id). Exactly one.
 """
@@ -940,6 +954,8 @@ type Query {
   me: User
   "Public (no sign-in needed)."
   authConfig: AuthConfig!
+  "Public (no sign-in needed)."
+  appVersions: AppVersions!
   trips: [Trip!]!
   "Destination suggestions as you type (signed-in users; at least 2 characters)."
   placeSearch(query: String!): [PlaceSuggestion!]!

@@ -1,0 +1,68 @@
+name: App update
+
+on:
+  workflow_run:
+    workflows: [CI, Mobile smoke test]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: mobile-update-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    if: github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      GH_TOKEN: ${{ github.token }}
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+      - run: git fetch origin main
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: expo/expo-github-action@v8
+        if: env.EXPO_TOKEN != ''
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Decide whether to publish
+        id: gate
+        run: node scripts/mobile-update-gate.mjs
+      - name: Wait until Render serves this commit (or a later one)
+        if: steps.gate.outputs.publish == 'true' && steps.gate.outputs.wait_for_api == 'true'
+        timeout-minutes: 20
+        run: |
+          api=$(node -p "require('./apps/mobile/eas.json').build.production.env.EXPO_PUBLIC_API_URL")
+          while true; do
+            live=$(curl -fsS "$api/health" | node -p "JSON.parse(require('fs').readFileSync(0)).commit" || true)
+            git fetch -q origin main
+            if [ -n "$live" ] && git cat-file -e "$live^{commit}" 2>/dev/null \
+              && git merge-base --is-ancestor "$SHA" "$live"; then
+              echo "$api serves $live"
+              break
+            fi
+            echo "Waiting for $api to deploy $SHA (serving ${live:-nothing yet})…"
+            sleep 30
+          done
+      - name: Publish the update
+        if: steps.gate.outputs.publish == 'true'
+        working-directory: apps/mobile
+        env:
+          MESSAGE: ${{ steps.gate.outputs.message }}
+        run: |
+          export EXPO_PUBLIC_API_URL=$(node -p "require('./eas.json').build.production.env.EXPO_PUBLIC_API_URL")
+          pnpm update:production --message "$MESSAGE" --non-interactive

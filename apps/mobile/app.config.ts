@@ -123,6 +123,15 @@ const config: ExpoConfig = {
       },
     ],
   ],
+  runtimeVersion: { policy: 'fingerprint' },
+  updates: {
+    enabled: !E2E,
+    url: 'https://u.expo.dev/293ab315-ad67-40bc-98dd-e8333378beb6',
+    checkAutomatically: 'ON_LOAD',
+    // Launch straight away with what's on the phone; a new update downloads in the background
+    // and runs from the next launch.
+    fallbackToCacheTimeout: 0,
+  },
   experiments: { typedRoutes: true },
   extra: {
     // The EAS project @ido2809/nislope (from `eas init`); public, not a secret.

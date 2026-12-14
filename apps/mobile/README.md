@@ -74,6 +74,35 @@ New personal Play accounts must run a **closed test with at least 12 testers for
 
 The package name is `app.nislope` (in `app.config.ts`). It can't be changed after the first upload to Play. Development and preview builds set `APP_VARIANT=development` and are `app.nislope.dev` ("Nislope Dev"), so they install next to the Play app.
 
+## Updates
+
+A phone gets a newer Nislope in two ways.
+
+**Over the air (EAS Update), for JavaScript-only changes.** Store builds check Expo's update server at launch. They check again when the app comes back to the foreground, at most once every 30 minutes (`src/lib/otaRefresh.ts`). A new update downloads in the background and runs from the next cold start. The app never reloads while someone is using it. Each build profile has its channel in `eas.json`: `production`, `preview` and `development`. EAS creates a channel the first time a build uses it.
+
+The **App update** workflow (`.github/workflows/mobile-update.yml`) publishes updates. It runs after a merge to `main` that changes app code, which is anything under `apps/mobile` except tests, `.maestro/`, `store/` and READMEs. Once **CI** and the **Mobile smoke test** have both passed on that commit, it publishes to the production channel for every phone, with the PR title as the message. If the merge also changed the API, the workflow first waits until Render serves that commit or a later one, which `/health` reports as `commit`. The run summary says why the workflow published or skipped. The workflow needs an `EXPO_TOKEN` repository secret, made at expo.dev under Account settings, Access tokens. Without the secret, every run skips. To publish by hand, log in with `eas login` and run this from `apps/mobile`:
+
+```bash
+pnpm update:production -- --message "Fix the expense total on Overview"
+```
+
+An update reaches only builds with the same **fingerprint**, set by `runtimeVersion: { policy: 'fingerprint' }`. The fingerprint is a hash of the native setup, so a phone never loads code that needs native code it doesn't have. These changes alter the fingerprint and need a store build:
+
+- adding or upgrading a native package or Expo module
+- upgrading the Expo SDK or React Native
+- changing `app.config.ts` settings that are built into the app, such as permissions, the icon, the splash screen or plugins
+
+When no production build has the new fingerprint, the workflow skips, and phones get the change with the next store release. `pnpm fingerprint:print` prints the current fingerprint. `fingerprint.config.js` leaves the Google Maps key out of the fingerprint, because only EAS builds have the key.
+
+To undo a bad update, run `eas update:rollback`, or `eas update:republish` with the previous group. Phones go back on their next launch. Expo rolls back an update that crashes at launch on that phone by itself. Builds made before expo-updates was added, 0.4.0 and earlier, never receive updates.
+
+**From the store, for new versions.** The API tells the app which versions it wants through `appVersions` in the schema, which reads the server's `APP_LATEST_VERSION` and `APP_MIN_VERSION` (`src/lib/appUpdate.ts`).
+
+- Once a release is live on Google Play, set `APP_LATEST_VERSION` on Render to it, for example `0.5.0`. Older apps open with a dialog, "A new version of Nislope is available", with **Update** (opens Google Play) and **Not now**. Not now hides it until a newer version is announced. The dialog lists the first three lines of `store/release-notes/<version>.txt` under What's new: the API reads that file from the deployed repository, so write the release notes before you set the version.
+- Raise `APP_MIN_VERSION` only when the API removes or changes something older apps use. Keep schema changes additive, with new fields and arguments and the old ones still working, so that stays rare. Apps below the minimum show **Update Nislope to continue** with **Update on Google Play** instead of the app.
+- The prompt is Android only for now, because there is no App Store listing. iPhones show no dialog, and their blocking screen offers only **Check again**.
+- Leave both variables empty and no app is asked to update. Play's auto-update still updates many phones without them.
+
 ## Dev build
 
 The `development` profile is a dev client: an installable "Nislope Dev" that loads the JavaScript from `pnpm mobile` on your computer, like Expo Go, but with this app's own native setup (your Maps key, and native modules Expo Go lacks). Rebuild it only after native changes (a new native library, `app.config.ts` plugins); code changes reload live.

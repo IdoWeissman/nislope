@@ -56,6 +56,10 @@ services:
         sync: false
       - key: MAIL_FROM # e.g. Nislope <you@gmail.com>
         sync: false
+      - key: APP_LATEST_VERSION
+        sync: false
+      - key: APP_MIN_VERSION
+        sync: false
       # Optional: Claude reads uploaded bookings (emails, PDFs, photos). Leave empty to use the built-in readers only.
       - key: ANTHROPIC_API_KEY
         sync: false

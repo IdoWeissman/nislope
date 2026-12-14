@@ -49,7 +49,7 @@ export default tseslint.config(
     rules: reactHooks.configs.recommended.rules,
   },
   {
-    files: ['apps/mobile/*.{js,ts}'],
+    files: ['apps/mobile/*.{js,ts}', 'apps/mobile/scripts/**/*.mjs'],
     languageOptions: { globals: globals.node },
   },
   {

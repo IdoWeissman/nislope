@@ -13,6 +13,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '../src/components/Toast';
+import { UpdateRequired } from '../src/components/UpdateRequired';
+import { useAppUpdate, useRefreshOnForeground } from '../src/lib/appUpdate';
 import { AuthProvider, useAuth } from '../src/lib/auth';
 import { takeInvite } from '../src/lib/invite';
 import { colors } from '../src/theme/tokens';
@@ -30,6 +32,8 @@ function Routes() {
     Archivo_800ExtraBold,
   });
   const ready = fontsLoaded && status !== 'loading';
+  const update = useAppUpdate();
+  useRefreshOnForeground(update.recheck);
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);
@@ -45,6 +49,14 @@ function Routes() {
     if (invite) router.replace({ pathname: '/join/[token]', params: { token: invite } });
   }, [ready, status]);
   if (!ready) return null;
+  if (update.state === 'required' && update.minimum)
+    return (
+      <UpdateRequired
+        minimum={update.minimum}
+        onRecheck={update.recheck}
+        checking={update.checking}
+      />
+    );
 
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>

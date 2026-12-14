@@ -154,7 +154,7 @@ export async function createApp(
     }),
   );
   app.get('/health', (_req, res) => {
-    res.json({ status: 'ok' });
+    res.json({ status: 'ok', commit: env.RENDER_GIT_COMMIT ?? null });
   });
   // Android App Links: lets the phone app open invite links (src/assetLinks.ts).
   app.get('/.well-known/assetlinks.json', (_req, res) => {

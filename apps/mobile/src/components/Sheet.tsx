@@ -44,8 +44,8 @@ export function Sheet({
       >
         <Pressable
           style={StyleSheet.absoluteFill}
-          accessibilityRole="button"
-          accessibilityLabel="Close"
+          accessible={false}
+          importantForAccessibility="no"
           onPress={onClose}
         />
         <View

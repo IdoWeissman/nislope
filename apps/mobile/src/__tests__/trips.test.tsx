@@ -1,6 +1,7 @@
 import { describe, expect, test } from '@jest/globals';
 import { screen } from '@testing-library/react-native';
-import TripsScreen, { TripsDocument } from '../../app/(app)/index';
+import TripsScreen from '../../app/(app)/index';
+import { TripsDocument } from '../lib/trips';
 import type { TripsQuery } from '../gql/graphql';
 import { MeDocument } from '../lib/useMe';
 import { networkError, renderScreen } from './render';

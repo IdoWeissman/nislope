@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
 const EnvSchema = z.object({
@@ -53,6 +54,22 @@ const EnvSchema = z.object({
   GOOGLE_OAUTH_CLIENT_ID: z.string().min(1).optional(),
   /** Server only: exchanges the web button's one-time code for Google's ID token. */
   GOOGLE_OAUTH_CLIENT_SECRET: z.string().min(1).optional(),
+
+  APP_LATEST_VERSION: z
+    .string()
+    .regex(/^\d+\.\d+\.\d+$/, 'Use a version like 0.5.0')
+    .optional(),
+  APP_MIN_VERSION: z
+    .string()
+    .regex(/^\d+\.\d+\.\d+$/, 'Use a version like 0.5.0')
+    .optional(),
+
+  RELEASE_NOTES_DIR: z
+    .string()
+    .min(1)
+    .default(fileURLToPath(new URL('../../mobile/store/release-notes', import.meta.url))),
+
+  RENDER_GIT_COMMIT: z.string().min(1).optional(),
 
   // Email reminders (Mailpit in docker-compose for development). Disabled when unset.
   SMTP_URL: z.string().url().optional(),
