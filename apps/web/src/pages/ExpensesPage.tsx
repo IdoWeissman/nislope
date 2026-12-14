@@ -116,7 +116,7 @@ export function ExpensesPage() {
 
   const tabs = (
     <Segmented
-      label="Whose expenses to show"
+      label="Expenses to show"
       value={tab}
       onChange={setTab}
       options={TABS}

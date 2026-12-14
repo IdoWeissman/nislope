@@ -253,9 +253,7 @@ export default function ExpensesScreen() {
       )}
     </View>
   );
-  const tabs = (
-    <Segmented label="Expenses to show" value={tab} onChange={setTab} options={TABS} />
-  );
+  const tabs = <Segmented label="Expenses to show" value={tab} onChange={setTab} options={TABS} />;
 
   let body;
   if (loading && !data) {
