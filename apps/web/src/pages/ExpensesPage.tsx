@@ -8,6 +8,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { filterExpenses, NO_FILTER } from '../lib/expenseFilters';
 import { ExpenseFilters } from './expenses/ExpenseFilters';
 import { ArrowRightIcon, CheckIcon, PencilIcon, PlusIcon, TrashIcon } from '../components/Icons';
+import { Segmented } from '../components/Segmented';
 import { EmptyState, ErrorState, Skeleton } from '../components/States';
 import { useToast } from '../components/Toast';
 import { messageFromError } from '../lib/errors';
@@ -17,6 +18,7 @@ import { AddExpenseDialog } from './expenses/AddExpenseDialog';
 import { BudgetCard, BudgetDialog } from './expenses/Budget';
 import { inHome } from '../lib/home';
 import { HomeCurrencyDialog } from './expenses/HomeCurrency';
+import { MineList } from './expenses/MineList';
 import {
   AddExpenseDocument,
   DeleteExpenseDocument,
@@ -25,26 +27,41 @@ import {
 } from './expenses/queries';
 
 const DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+type Tab = 'group' | 'mine';
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'group', label: 'Group' },
+  { value: 'mine', label: 'Mine' },
+];
 
 export function ExpensesPage() {
   const { trip, viewerId, canEdit, isOwner } = useTrip();
   const avatarIndex = useMemberIndexOf();
   const toast = useToast();
   // ?add opens the dialog, so Today (and others) can link straight to it; ?edit=<id> edits an
-  // expense and ?budget sets the budget, so Back closes them too.
+  // expense and ?budget sets the budget, so Back closes them too. ?tab=mine is the Mine tab, kept
+  // while a dialog is open over it.
   const [params, setParams] = useSearchParams();
+  const tab: Tab = params.get('tab') === 'mine' ? 'mine' : 'group';
+  const inTab = (rest: Record<string, string> = {}) =>
+    tab === 'mine' ? { tab: 'mine', ...rest } : rest;
   const adding = params.has('add');
   const editingId = params.get('edit');
   const budgeting = params.has('budget');
   const choosingHome = params.has('currency');
-  const open = (key: 'edit' | 'budget' | 'currency', value = '') => setParams({ [key]: value });
-  const closeDialog = () => setParams({}, { replace: true });
+  const open = (key: 'edit' | 'budget' | 'currency', value = '') =>
+    setParams(inTab({ [key]: value }));
+  const closeDialog = () => setParams(inTab(), { replace: true });
   const fromSetup = params.get('from') === 'setup';
   const navigate = useNavigate();
-  const setAdding = (open: boolean) => setParams(open ? { add: '' } : {}, { replace: !open });
+  const setAdding = (open: boolean) =>
+    setParams(inTab(open ? { add: '' } : {}), { replace: !open });
+  const setTab = (next: Tab) => setParams(next === 'mine' ? { tab: 'mine' } : {});
   const [deleting, setDeleting] = useState<ExpenseRow | null>(null);
-  // Kept on the page, not the URL, so opening and closing a dialog keeps the list as it was.
-  const [filter, setFilter] = useState(NO_FILTER);
+  // Kept on the page, not the URL, so opening and closing a dialog keeps the list as it was. Each
+  // tab keeps its own.
+  const [filters, setFilters] = useState({ group: NO_FILTER, mine: NO_FILTER });
+  const filter = filters.group;
+  const setFilter = (next: typeof NO_FILTER) => setFilters({ ...filters, group: next });
   const { data, loading, error, refetch } = useQuery(ExpensesDocument, {
     variables: { id: trip.id },
   });
@@ -85,7 +102,8 @@ export function ExpensesPage() {
               ? `Also in ${homeCurrency}`
               : 'Your currency'}
           </Button>
-          {canEdit && (
+          {/* Anyone, viewers included, can add a personal expense from Mine. */}
+          {(canEdit || tab === 'mine') && (
             <Button onClick={() => setAdding(true)}>
               <PlusIcon />
               Add expense
@@ -96,10 +114,21 @@ export function ExpensesPage() {
     />
   );
 
+  const tabs = (
+    <Segmented
+      label="Whose expenses to show"
+      value={tab}
+      onChange={setTab}
+      options={TABS}
+      className="w-full sm:w-72"
+    />
+  );
+
   if (loading && !data) {
     return (
       <div className="flex flex-col gap-6">
         {header}
+        {tabs}
         <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-[100px]" />
@@ -110,16 +139,26 @@ export function ExpensesPage() {
     );
   }
   if (error || !data?.trip)
-    return <ErrorState message="We couldn't load expenses." onRetry={() => void refetch()} />;
+    return (
+      <div className="flex flex-col gap-6">
+        {header}
+        {tabs}
+        <ErrorState message="We couldn't load expenses." onRetry={() => void refetch()} />
+      </div>
+    );
 
   const t = data.trip;
   const shown = filterExpenses(t.expenses, filter, viewerId);
   const balance = toNumber(t.expenseSummary.viewerBalance);
   const maxAbs = Math.max(1, ...t.balances.map((b) => Math.abs(toNumber(b.amount))));
-  const canDelete = (e: ExpenseRow) => canEdit && (isOwner || e.paidBy.id === viewerId);
+  // A personal expense is only ever its payer's to change, at any role.
+  const canDelete = (e: ExpenseRow) =>
+    e.personal ? e.paidBy.id === viewerId : canEdit && (isOwner || e.paidBy.id === viewerId);
   // A recorded payment is deleted and recorded again rather than edited.
   const canChange = (e: ExpenseRow) => canDelete(e) && !e.isSettlement;
-  const editing = editingId ? t.expenses.find((e) => e.id === editingId && canChange(e)) : null;
+  const editing = editingId
+    ? [...t.expenses, ...t.myExpenses].find((e) => e.id === editingId && canChange(e))
+    : null;
   const editButton = (e: ExpenseRow, className: string) =>
     canChange(e) && (
       <button
@@ -129,6 +168,18 @@ export function ExpensesPage() {
         className={`flex size-11 items-center justify-center rounded-control text-ink-muted hover:text-ink ${className}`}
       >
         <PencilIcon size={16} />
+      </button>
+    );
+
+  const deleteButton = (e: ExpenseRow, className: string) =>
+    canDelete(e) && (
+      <button
+        type="button"
+        aria-label={`Delete ${e.description}`}
+        onClick={() => setDeleting(e)}
+        className={`flex size-11 items-center justify-center rounded-control text-ink-muted hover:text-negative-ink ${className}`}
+      >
+        <TrashIcon size={16} />
       </button>
     );
 
@@ -154,9 +205,112 @@ export function ExpensesPage() {
     }
   };
 
+  const dialogs = (
+    <>
+      {adding && (
+        <AddExpenseDialog
+          startPersonal={tab === 'mine'}
+          onClose={() => setAdding(false)}
+          onSaved={() => {
+            setAdding(false);
+            void refetch();
+            toast('Expense added.');
+            if (fromSetup) void navigate(`/trips/${trip.id}/overview`);
+          }}
+        />
+      )}
+      {editing && (
+        <AddExpenseDialog
+          key={editing.id}
+          expense={editing}
+          onClose={closeDialog}
+          onSaved={() => {
+            closeDialog();
+            void refetch();
+            toast('Expense updated.');
+          }}
+        />
+      )}
+      {choosingHome && (
+        <HomeCurrencyDialog
+          current={homeCurrency}
+          tripCurrency={trip.currency}
+          onClose={closeDialog}
+          onSaved={(message) => {
+            closeDialog();
+            void refetch();
+            toast(message);
+          }}
+        />
+      )}
+      {budgeting && canEdit && (
+        <BudgetDialog
+          tripId={trip.id}
+          currency={trip.currency}
+          current={t.budget}
+          onClose={closeDialog}
+          onSaved={(message) => {
+            closeDialog();
+            void refetch();
+            toast(message);
+          }}
+        />
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title="Delete expense?"
+          body={
+            deleting.personal
+              ? `“${deleting.description}” (${money(deleting.amount, false, deleting.currency)}) will be removed.`
+              : `“${deleting.description}” (${money(deleting.amount, false, deleting.currency)}) will be removed and balances recalculated.`
+          }
+          confirmLabel="Delete"
+          busy={removing}
+          onClose={() => setDeleting(null)}
+          onConfirm={async () => {
+            try {
+              await remove({ variables: { id: deleting.id } });
+              setDeleting(null);
+              await refetch();
+            } catch (err) {
+              toast(messageFromError(err), 'error');
+            }
+          }}
+        />
+      )}
+    </>
+  );
+
+  if (tab === 'mine') {
+    return (
+      <div className="flex flex-col gap-6">
+        {header}
+        {tabs}
+        <MineList
+          expenses={t.myExpenses}
+          filter={filters.mine}
+          onFilter={(next) => setFilters({ ...filters, mine: next })}
+          viewerId={viewerId}
+          currency={trip.currency}
+          avatarIndex={avatarIndex}
+          converted={converted}
+          actions={(e) => (
+            <>
+              {editButton(e, '')}
+              {deleteButton(e, '')}
+            </>
+          )}
+          onAdd={() => setAdding(true)}
+        />
+        {dialogs}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-6">
       {header}
+      {tabs}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
         <StatTile
@@ -448,72 +602,7 @@ export function ExpensesPage() {
         </div>
       </div>
 
-      {adding && (
-        <AddExpenseDialog
-          onClose={() => setAdding(false)}
-          onSaved={() => {
-            setAdding(false);
-            void refetch();
-            toast('Expense added.');
-            if (fromSetup) void navigate(`/trips/${trip.id}/overview`);
-          }}
-        />
-      )}
-      {editing && (
-        <AddExpenseDialog
-          key={editing.id}
-          expense={editing}
-          onClose={closeDialog}
-          onSaved={() => {
-            closeDialog();
-            void refetch();
-            toast('Expense updated.');
-          }}
-        />
-      )}
-      {choosingHome && (
-        <HomeCurrencyDialog
-          current={homeCurrency}
-          tripCurrency={trip.currency}
-          onClose={closeDialog}
-          onSaved={(message) => {
-            closeDialog();
-            void refetch();
-            toast(message);
-          }}
-        />
-      )}
-      {budgeting && canEdit && (
-        <BudgetDialog
-          tripId={trip.id}
-          currency={trip.currency}
-          current={t.budget}
-          onClose={closeDialog}
-          onSaved={(message) => {
-            closeDialog();
-            void refetch();
-            toast(message);
-          }}
-        />
-      )}
-      {deleting && (
-        <ConfirmDialog
-          title="Delete expense?"
-          body={`“${deleting.description}” (${money(deleting.amount, false, deleting.currency)}) will be removed and balances recalculated.`}
-          confirmLabel="Delete"
-          busy={removing}
-          onClose={() => setDeleting(null)}
-          onConfirm={async () => {
-            try {
-              await remove({ variables: { id: deleting.id } });
-              setDeleting(null);
-              await refetch();
-            } catch (err) {
-              toast(messageFromError(err), 'error');
-            }
-          }}
-        />
-      )}
+      {dialogs}
     </div>
   );
 }

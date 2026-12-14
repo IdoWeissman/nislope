@@ -28,20 +28,35 @@ const METHODS: { value: SplitMethod; label: string }[] = [
   { value: 'EXACT', label: 'Exact' },
 ];
 
+const KINDS: { value: 'shared' | 'personal'; label: string }[] = [
+  { value: 'shared', label: 'Shared' },
+  { value: 'personal', label: 'Personal' },
+];
+
 /**
- * M4 · Add expense — big amount, split method, live per-person shares and validation hint. Given
- * an `expense`, the same form edits it (§2 · 05 · Edit expense), starting from what was saved.
+ * M4 · Add expense — Shared | Personal first, then a big amount, split method, live per-person
+ * shares and validation hint. A personal expense has no Paid by or split: it's the viewer's alone
+ * (§2 · 05 · Mine tab). It starts on Personal from the Mine tab (`startPersonal`), and is the only
+ * kind a viewer can add. Given an `expense`, the same form edits it (§2 · 05 · Edit expense),
+ * starting from what was saved; its kind stays as it is.
  */
 export function AddExpenseDialog({
   expense,
+  startPersonal = false,
   onClose,
   onSaved,
 }: {
   expense?: (EditableExpense & { id: string }) | null;
+  startPersonal?: boolean;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { trip, viewerId } = useTrip();
+  const { trip, viewerId, canEdit } = useTrip();
+  /** Viewers keep personal expenses only; an edit keeps the expense's kind. */
+  const kindFixed = !!expense || !canEdit;
+  const [personal, setPersonal] = useState(
+    expense ? !!expense.personal : startPersonal || !canEdit,
+  );
   const members = trip.members.map((m, index) => ({ ...m.user, index }));
   const [start] = useState(() =>
     expense
@@ -137,9 +152,8 @@ export function AddExpenseDialog({
       description,
       category,
       amount: centsToDecimal(totalCents),
-      paidById,
-      splitMethod: method,
-      splits,
+      // A personal expense is the viewer's alone: the server sets its payer and split.
+      ...(personal ? { personal: true } : { paidById, splitMethod: method, splits }),
       // Noon UTC keeps the calendar day the same in every viewer's time zone.
       spentAt: `${date || todayIn(trip.timeZone)}T12:00:00.000Z`,
       currency,
@@ -158,6 +172,29 @@ export function AddExpenseDialog({
   return (
     <Dialog open onClose={onClose} title={expense ? 'Edit expense' : 'New expense'} wide>
       <form onSubmit={submit} className="flex flex-col gap-5">
+        {kindFixed ? (
+          personal && (
+            <p className="rounded-card bg-surface-muted px-3.5 py-3 text-[13px] text-ink-secondary">
+              <span className="font-semibold text-ink">Personal expense.</span> Only you see this
+              expense; it stays out of the group’s totals and balances.
+            </p>
+          )
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            <Segmented
+              label="Expense type"
+              kind="radio"
+              value={personal ? 'personal' : 'shared'}
+              onChange={(k) => setPersonal(k === 'personal')}
+              options={KINDS}
+            />
+            {personal && (
+              <p className="text-[13px] text-ink-secondary">
+                Only you see a personal expense. It stays out of the group’s totals and balances.
+              </p>
+            )}
+          </div>
+        )}
         <label className="flex flex-col items-center gap-1 py-2">
           <span className="text-[13px] font-semibold text-ink-muted">Amount ({currency})</span>
           <span className="flex max-w-full items-baseline justify-center gap-1">
@@ -225,16 +262,18 @@ export function AddExpenseDialog({
           onChange={(e) => setDescription(e.target.value)}
           placeholder="e.g. Dinner at Taberna da Rua"
         />
-        <div className="grid grid-cols-2 gap-3">
-          <SelectField
-            label="Paid by"
-            value={paidById}
-            onValueChange={setPaidById}
-            options={members.map((m) => ({
-              value: m.id,
-              label: m.id === viewerId ? 'You' : m.name,
-            }))}
-          />
+        <div className={`grid gap-3 ${personal ? '' : 'grid-cols-2'}`}>
+          {!personal && (
+            <SelectField
+              label="Paid by"
+              value={paidById}
+              onValueChange={setPaidById}
+              options={members.map((m) => ({
+                value: m.id,
+                label: m.id === viewerId ? 'You' : m.name,
+              }))}
+            />
+          )}
           <SelectField
             label="Category"
             value={category}
@@ -249,7 +288,7 @@ export function AddExpenseDialog({
           <DateField id="expense-date" value={date} onChange={setDate} placeholder="Today" />
         </div>
 
-        {!splitOpen && method === 'EQUAL' && included.size === members.length ? (
+        {personal ? null : !splitOpen && method === 'EQUAL' && included.size === members.length ? (
           <div className="flex min-h-14 items-center gap-3 rounded-card bg-surface-muted px-3.5 py-2">
             <span className="flex -space-x-2" aria-hidden="true">
               {members.map((m) => (
@@ -351,7 +390,12 @@ export function AddExpenseDialog({
           <Button
             type="submit"
             className="h-13 text-base"
-            disabled={loading || !preview.valid || !rateOk || !description.trim()}
+            disabled={
+              loading ||
+              !(personal ? totalCents > 0 : preview.valid) ||
+              !rateOk ||
+              !description.trim()
+            }
           >
             {loading ? 'Saving…' : expense ? 'Save changes' : 'Save expense'}
           </Button>
