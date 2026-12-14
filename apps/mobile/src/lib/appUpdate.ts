@@ -1,9 +1,11 @@
 import { useQuery } from '@apollo/client/react';
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
+import * as Updates from 'expo-updates';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
 import { graphql } from '../gql';
+import { otaRefresher } from './otaRefresh';
 import { updateState, type UpdateState } from './versions';
 
 export const AppVersionsDocument = graphql(`
@@ -18,20 +20,24 @@ export const AppVersionsDocument = graphql(`
 /** This build's version (`version` in app.config.ts; over-the-air updates keep it). */
 export const APP_VERSION = Constants.expoConfig?.version ?? '0.0.0';
 
-/** Where the update comes from: this app on Google Play. No store page on other platforms yet. */
-export const STORE_URL =
-  Platform.OS === 'android'
-    ? `https://play.google.com/store/apps/details?id=${Constants.expoConfig?.android?.package ?? 'app.nislope'}`
-    : null;
+/**
+ * Where the update comes from: this app on Google Play. Android only for now (no App Store
+ * listing), so on other platforms there's no banner and the blocking screen has no store button.
+ */
+export function storeUrl(): string | null {
+  if (Platform.OS !== 'android') return null;
+  return `https://play.google.com/store/apps/details?id=${Constants.expoConfig?.android?.package ?? 'app.nislope'}`;
+}
 
 export function openStore() {
-  if (STORE_URL) void Linking.openURL(STORE_URL);
+  const url = storeUrl();
+  if (url) void Linking.openURL(url);
 }
 
 /**
  * Whether this app is behind what the server announces (apps/mobile/README.md → "Updates").
- * Asked at launch and again whenever the app comes back to the foreground (phones keep apps open
- * for days). A failed or pending answer counts as up to date: never block on a guess.
+ * Asked at launch, and again whenever the app comes back to the foreground through
+ * `useRefreshOnForeground`. A failed or pending answer counts as up to date: never block on a guess.
  */
 export function useAppUpdate(): {
   state: UpdateState;
@@ -45,12 +51,6 @@ export function useAppUpdate(): {
     notifyOnNetworkStatusChange: true,
   });
   const recheck = useCallback(() => void refetch().catch(() => undefined), [refetch]);
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'active') recheck();
-    });
-    return () => sub.remove();
-  }, [recheck]);
   const versions = data?.appVersions;
   return {
     state: updateState(APP_VERSION, versions),
@@ -59,6 +59,24 @@ export function useAppUpdate(): {
     recheck,
     checking: loading,
   };
+}
+
+const refreshOta = otaRefresher(Updates, Date.now());
+
+/**
+ * Phones keep apps open for days, so coming back to the foreground asks the server for its versions
+ * again and looks for an over-the-air update (at most every 30 minutes, download only). Mounted
+ * once, in the root layout.
+ */
+export function useRefreshOnForeground(recheckVersions: () => void) {
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next !== 'active') return;
+      recheckVersions();
+      void refreshOta(Date.now());
+    });
+    return () => sub.remove();
+  }, [recheckVersions]);
 }
 
 /** The latest version whose banner was closed, so it stays closed until a newer one is out. */

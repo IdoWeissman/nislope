@@ -14,7 +14,7 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '../src/components/Toast';
 import { UpdateRequired } from '../src/components/UpdateRequired';
-import { useAppUpdate } from '../src/lib/appUpdate';
+import { useAppUpdate, useRefreshOnForeground } from '../src/lib/appUpdate';
 import { AuthProvider, useAuth } from '../src/lib/auth';
 import { takeInvite } from '../src/lib/invite';
 import { colors } from '../src/theme/tokens';
@@ -34,6 +34,7 @@ function Routes() {
   const ready = fontsLoaded && status !== 'loading';
   // Below the server's minimum version the update comes first, signed in or not.
   const update = useAppUpdate();
+  useRefreshOnForeground(update.recheck);
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);
