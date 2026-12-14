@@ -281,4 +281,53 @@ describe.runIf(run)('Switching an expense between shared and personal', () => {
     expect(res.errors).toBeUndefined();
     expect(res.data.updateExpense).toMatchObject({ personal: true, excludeFromBudget: false });
   });
+
+  it("moves a switched expense between the payer's personal total and group share", async () => {
+    const SPENDING = `query($t: ID!) { trip(id: $t) {
+      mySpending { personal groupShare total budget { spent } } } }`;
+    const SET = 'mutation($t: ID!, $b: String) { setMyBudget(tripId: $t, budget: $b) { id } }';
+    const spending = async (agent: Agent) => {
+      const res = await gql(agent, SPENDING, { t: tripId });
+      expect(res.errors).toBeUndefined();
+      const m = res.data.trip.mySpending;
+      return {
+        personal: Number(m.personal),
+        groupShare: Number(m.groupShare),
+        total: Number(m.total),
+        spent: Number(m.budget.spent),
+      };
+    };
+    expect((await gql(noa, SET, { t: tripId, b: '5000.00' })).errors).toBeUndefined();
+    expect((await gql(maya, SET, { t: tripId, b: '5000.00' })).errors).toBeUndefined();
+    try {
+      const added = await gql(noa, ADD, { i: sharedWithMaya('SW test: museum', '40.00') });
+      expect(added.errors).toBeUndefined();
+      const id = added.data.addExpense.id;
+      const noaShared = await spending(noa);
+      const mayaShared = await spending(maya);
+
+      const toPersonal = await gql(noa, UPDATE, {
+        i: { id, description: 'SW test: museum', amount: '40.00', personal: true },
+      });
+      expect(toPersonal.errors).toBeUndefined();
+      const noaPersonal = await spending(noa);
+      expect(noaPersonal.personal).toBeCloseTo(noaShared.personal + 40);
+      expect(noaPersonal.groupShare).toBeCloseTo(noaShared.groupShare - 20);
+      expect(noaPersonal.total).toBeCloseTo(noaShared.total + 20);
+      expect(noaPersonal.spent).toBeCloseTo(noaShared.spent + 20);
+      const mayaPersonal = await spending(maya);
+      expect(mayaPersonal.personal).toBeCloseTo(mayaShared.personal);
+      expect(mayaPersonal.groupShare).toBeCloseTo(mayaShared.groupShare - 20);
+      expect(mayaPersonal.spent).toBeCloseTo(mayaShared.spent - 20);
+
+      const { tripId: _t, ...back } = sharedWithMaya('SW test: museum', '40.00');
+      const toShared = await gql(noa, UPDATE, { i: { id, ...back, personal: false } });
+      expect(toShared.errors).toBeUndefined();
+      expect(await spending(noa)).toEqual(noaShared);
+      expect(await spending(maya)).toEqual(mayaShared);
+    } finally {
+      await gql(noa, SET, { t: tripId, b: null });
+      await gql(maya, SET, { t: tripId, b: null });
+    }
+  });
 });
