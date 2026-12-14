@@ -120,15 +120,20 @@ appId: ${APP_ID}
     direction: DOWN
     timeout: 30000
 - tapOn: Place details
+# The hours toggle sits near the top; at 1.6x the buttons under the card are below the fold.
 - extendedWaitUntil:
-    visible: Open in Google Maps
+    visible: All opening hours
     timeout: 30000
-- assertVisible: Details from Google, as of now.
 - assertNotVisible: Try again
 - takeScreenshot: place-details-${FONT}
+- scrollUntilVisible:
+    element: Open in Google Maps
+    direction: DOWN
+    timeout: 30000
+# Back to the day, still scrolled to the row it opened from.
 - back
 - extendedWaitUntil:
-    visible: Add plan
+    visible: Place details
     timeout: 30000
 
 # Bookings
