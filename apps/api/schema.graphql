@@ -520,6 +520,8 @@ type Expense {
   viewerShare: String!
   "True for 'Mark paid' settlement entries."
   isSettlement: Boolean!
+  "A shared expense left out of the group budget: still split, in totals and settled."
+  excludeFromBudget: Boolean!
 }
 
 type ExpenseSummary {
@@ -912,6 +914,8 @@ input UpdateExpenseInput {
   splitMethod: SplitMethod!
   splits: [SplitInput!]!
   spentAt: DateTime
+  "Leave it out of the group budget. Leave the field out to keep the saved choice."
+  excludeFromBudget: Boolean
 }
 
 input AddExpenseInput {
@@ -932,6 +936,8 @@ input AddExpenseInput {
   "Participants. For EQUAL, the amount is divided between them."
   splits: [SplitInput!]!
   spentAt: DateTime
+  "Leave it out of the group budget (default false). Settlements can't be."
+  excludeFromBudget: Boolean
 }
 
 "A place someone might travel to — a destination suggestion for the trip form."

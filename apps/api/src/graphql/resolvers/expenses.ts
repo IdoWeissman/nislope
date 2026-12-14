@@ -110,6 +110,14 @@ async function prepareExpense(
   }
 }
 
+/** Whether an expense is left out of the group budget; recorded payments never are. */
+function budgetExclusion(category: string, flag: boolean): boolean {
+  if (flag && category === SETTLEMENT_CATEGORY) {
+    throw badInput("A recorded payment can't be left out of the budget.");
+  }
+  return flag;
+}
+
 /** Only the payer or the trip's owner may change or delete an expense. */
 async function requireExpenseEditor(ctx: Context, id: string) {
   const expense = await ctx.db.expense.findUnique({ where: { id } });
@@ -194,7 +202,7 @@ export const expenseResolvers: Resolvers = {
           ? budgetStatus({
               budgetCents: decimalToCents(trip.budget),
               spending: ledger.expenses
-                .filter((e) => e.category !== SETTLEMENT_CATEGORY)
+                .filter((e) => e.category !== SETTLEMENT_CATEGORY && !e.excludeFromBudget)
                 .map((e) => ({ day: isoDay(e.spentAt), cents: decimalToCents(e.tripAmount) })),
               startDate: dateKey(trip.startDate),
               endDate: dateKey(trip.endDate),
@@ -264,9 +272,10 @@ export const expenseResolvers: Resolvers = {
     addExpense: async (_p, { input }, ctx) => {
       await requireTripRole(ctx, input.tripId, 'EDITOR');
       const { splits, ...fields } = await prepareExpense(ctx, input.tripId, input);
+      const excludeFromBudget = budgetExclusion(fields.category, input.excludeFromBudget ?? false);
       // Expense + splits are written atomically.
       const expense = await ctx.db.expense.create({
-        data: { tripId: input.tripId, ...fields, splits: { create: splits } },
+        data: { tripId: input.tripId, ...fields, excludeFromBudget, splits: { create: splits } },
         include: { splits: true },
       });
       await publishTripEvent(input.tripId, 'EXPENSE_CHANGED', { actorId: ctx.viewerId });
@@ -283,10 +292,14 @@ export const expenseResolvers: Resolvers = {
         day: isoDay(existing.spentAt),
         rate: formatRate(parseRate(existing.exchangeRate.toFixed(8))),
       });
+      const excludeFromBudget = budgetExclusion(
+        fields.category,
+        input.excludeFromBudget ?? existing.excludeFromBudget,
+      );
       // The expense and its new split replace the old ones in one write.
       const expense = await ctx.db.expense.update({
         where: { id },
-        data: { ...fields, splits: { deleteMany: {}, create: splits } },
+        data: { ...fields, excludeFromBudget, splits: { deleteMany: {}, create: splits } },
         include: { splits: true },
       });
       await publishTripEvent(existing.tripId, 'EXPENSE_CHANGED', { actorId: ctx.viewerId });

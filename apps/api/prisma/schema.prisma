@@ -200,6 +200,8 @@ model Expense {
   splitMethod SplitMethod @default(EQUAL)
   spentAt     DateTime    @default(now())
   createdAt   DateTime    @default(now())
+  /// A shared expense left out of the group budget (still split, totalled and settled).
+  excludeFromBudget Boolean @default(false)
 
   trip   Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
   paidBy User           @relation("ExpensePaidBy", fields: [paidById], references: [id])

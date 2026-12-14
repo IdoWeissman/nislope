@@ -77,7 +77,7 @@ describe.runIf(run)('API integration', () => {
     );
     const trip = res.data.trip;
     const cents = (s: string) => Math.round(Number(s) * 100);
-    expect(trip.expenseSummary.expenseCount).toBe(11);
+    expect(trip.expenseSummary.expenseCount).toBe(12);
     expect(trip.balances.reduce((a: number, b: { amount: string }) => a + cents(b.amount), 0)).toBe(
       0,
     );

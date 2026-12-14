@@ -245,6 +245,26 @@ async function main() {
     });
   }
 
+  // A shared flight left out of the budget: it's split and settled, but the budget and "Left today"
+  // ignore it, so the list shows its "Not in budget" marker.
+  const flightShares = computeShares(toCents('640.00'), 'EQUAL', everyone);
+  await db.expense.create({
+    data: {
+      tripId: trip.id,
+      paidById: maya.id,
+      description: 'Flights to Lisbon',
+      category: 'Transport',
+      amount: '640.00',
+      currency: 'EUR',
+      tripAmount: '640.00',
+      excludeFromBudget: true,
+      spentAt: new Date(start.getTime() + 8 * 60 * 60 * 1000),
+      splits: {
+        create: flightShares.map((sh) => ({ userId: sh.userId, amount: fromCents(sh.cents) })),
+      },
+    },
+  });
+
   // Bookings (times are wall-clock in each place's zone)
   const LIS = 'Europe/Lisbon';
   const book = (
