@@ -64,6 +64,19 @@ export const TripExpensesDocument = graphql(`
       myExpenses {
         ...TripExpenseRow
       }
+      mySpending {
+        personal
+        groupShare
+        total
+        budget {
+          total
+          spent
+          remaining
+          daysLeft
+          perDay
+          leftToday
+        }
+      }
       balances {
         amount
         user {
@@ -189,6 +202,8 @@ export default function ExpensesScreen() {
     router.push({ pathname: '/trips/[id]/expenses/currency', params: { id: trip.id } });
   const setBudget = () =>
     router.push({ pathname: '/trips/[id]/expenses/budget', params: { id: trip.id } });
+  const setMyBudget = () =>
+    router.push({ pathname: '/trips/[id]/expenses/my-budget', params: { id: trip.id } });
 
   const refresh = async () => {
     setRefreshing(true);
@@ -396,31 +411,89 @@ export default function ExpensesScreen() {
       </>
     );
 
+    const my = t.mySpending;
     body =
       tab === 'mine' ? (
-        <View style={[styles.card, { paddingHorizontal: 0, gap: 0 }]}>
-          <View style={styles.listHead}>
-            <Text variant="title" accessibilityRole="header">
-              My expenses
+        <>
+          {/* What the trip costs me (rules §2 · 05 · Mine tab): personal plus my share of group. */}
+          <View
+            accessible
+            accessibilityLabel={`My trip, ${money(my.total)}: personal ${money(my.personal)}, my share of group ${money(my.groupShare)}`}
+            style={styles.card}
+          >
+            <Text variant="ui" color={colors.inkMuted} style={styles.bold}>
+              My trip
             </Text>
-            <Text variant="meta" color={colors.inkMuted}>
-              {t.myExpenses.length} total
-            </Text>
-          </View>
-          {t.myExpenses.length === 0 ? (
-            <View style={{ padding: space.m }}>
-              <EmptyBlock
-                message="Nothing of yours yet. Add your first personal expense: only you see it."
-                action={{ label: 'Add personal expense', onPress: add }}
+            <Text variant="count">{money(my.total)}</Text>
+            {inHome(my.total, home) && (
+              <Text variant="meta" color={colors.inkMuted}>
+                {inHome(my.total, home)}
+              </Text>
+            )}
+            <View style={styles.statRow}>
+              <MineStat
+                label="Personal"
+                value={money(my.personal)}
+                note={inHome(my.personal, home)}
+              />
+              <MineStat
+                label="My share of group"
+                value={money(my.groupShare)}
+                note={inHome(my.groupShare, home)}
               />
             </View>
+          </View>
+          {my.budget ? (
+            <BudgetCard
+              personal
+              budget={my.budget}
+              currency={trip.currency}
+              home={home}
+              onEdit={setMyBudget}
+            />
           ) : (
-            <>
-              {filtersFor(t.myExpenses)}
-              {rows}
-            </>
+            <View style={styles.card}>
+              <View style={{ gap: 2 }}>
+                <Text variant="title" accessibilityRole="header">
+                  My budget
+                </Text>
+                <Text variant="meta" color={colors.inkMuted}>
+                  Set what you plan to spend: your personal expenses and your share of shared ones.
+                  Only you see it.
+                </Text>
+              </View>
+              <Button
+                variant="secondary"
+                label="Set my budget"
+                onPress={setMyBudget}
+                style={{ alignSelf: 'flex-start' }}
+              />
+            </View>
           )}
-        </View>
+          <View style={[styles.card, { paddingHorizontal: 0, gap: 0 }]}>
+            <View style={styles.listHead}>
+              <Text variant="title" accessibilityRole="header">
+                My expenses
+              </Text>
+              <Text variant="meta" color={colors.inkMuted}>
+                {t.myExpenses.length} total
+              </Text>
+            </View>
+            {t.myExpenses.length === 0 ? (
+              <View style={{ padding: space.m }}>
+                <EmptyBlock
+                  message="Nothing of yours yet. Add your first personal expense: only you see it."
+                  action={{ label: 'Add personal expense', onPress: add }}
+                />
+              </View>
+            ) : (
+              <>
+                {filtersFor(t.myExpenses)}
+                {rows}
+              </>
+            )}
+          </View>
+        </>
       ) : (
         <>
           <View
@@ -635,18 +708,21 @@ type Budget = NonNullable<Trip['expenseSummary']['budget']>;
 /**
  * The budget card (rules M1–M4 · Budget, §2 · 05 · Budget): what's left (or how far over), what's
  * been spent of the budget as a bar, then today's share while the trip is on, or the daily share
- * before it. Editors get **Edit**.
+ * before it. Editors get **Edit**. `personal` is the viewer's own budget on Mine (§2 · 05 ·
+ * Personal budget), which they can always change.
  */
 function BudgetCard({
   budget,
   currency,
   home,
   onEdit,
+  personal = false,
 }: {
   budget: Budget;
   currency: string;
   home: HomeRate | null;
   onEdit?: () => void;
+  personal?: boolean;
 }) {
   const money = (decimal: string, signed = false) =>
     formatMoney(toNumber(decimal), currency, signed);
@@ -660,12 +736,12 @@ function BudgetCard({
     <View style={styles.card}>
       <View style={styles.cardHead}>
         <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>
-          Budget
+          {personal ? 'My budget' : 'Budget'}
         </Text>
         {onEdit && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Change the budget"
+            accessibilityLabel={personal ? 'Change my budget' : 'Change the budget'}
             onPress={onEdit}
             style={styles.editBtn}
           >
@@ -745,6 +821,23 @@ function BudgetCard({
       {budget.daysLeft === 0 && (
         <Text variant="meta" color={colors.inkMuted}>
           The trip has ended.
+        </Text>
+      )}
+    </View>
+  );
+}
+
+/** A figure under My trip, on the plain card (the balance block's stats are white on colour). */
+function MineStat({ label, value, note }: { label: string; value: string; note?: string | null }) {
+  return (
+    <View style={{ flex: 1 }}>
+      <Text variant="meta" color={colors.inkSecondary}>
+        {label}
+      </Text>
+      <Text variant="strong">{value}</Text>
+      {note && (
+        <Text variant="meta" color={colors.inkMuted}>
+          {note}
         </Text>
       )}
     </View>

@@ -22,6 +22,11 @@ export interface ExpenseSummaryModel {
   budget: BudgetStatusModel | null;
 }
 export type BudgetStatusModel = BudgetStatus;
+export interface MySpendingModel {
+  personalCents: number;
+  groupShareCents: number;
+  budget: BudgetStatusModel | null;
+}
 export interface ProposalCountsModel {
   proposed: number;
   scheduled: number;

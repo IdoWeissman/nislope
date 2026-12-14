@@ -145,6 +145,16 @@ export function createLoaders(db: Db, viewerId: string | null) {
       return tripIds.map((id) => rows.filter((r) => r.tripId === id));
     }),
 
+    /** The viewer's personal budget on each trip (in its currency); null when they have none. */
+    myBudgetByTrip: new DataLoader<string, Prisma.Decimal | null>(async (tripIds) => {
+      if (!viewerId) return tripIds.map(() => null);
+      const rows = await db.tripMember.findMany({
+        where: { tripId: { in: [...tripIds] }, userId: viewerId },
+        select: { tripId: true, personalBudget: true },
+      });
+      return tripIds.map((id) => rows.find((r) => r.tripId === id)?.personalBudget ?? null);
+    }),
+
     /** Everything money-related for a trip (the group's expenses only), once per request. */
     ledgerByTrip: new DataLoader<string, Ledger>(async (tripIds) =>
       Promise.all(

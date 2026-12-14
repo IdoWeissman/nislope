@@ -28,3 +28,18 @@ export function budgetLine(
   if (remaining < 0) return { label: 'Over budget', value: formatMoney(-remaining, currency) };
   return null;
 }
+
+/**
+ * The viewer's personal budget in one line under the group's on the Overview (rules §2 · 10):
+ * "Your budget · €16.20 left today" while the trip is on, "€100.00 a day" before it, "€30.00 over"
+ * once it's spent. Null without a personal budget or after the trip. Shared with the app.
+ */
+export function myBudgetLine(
+  budget: BudgetFigures | null | undefined,
+  currency: string,
+): { label: string; value: string } | null {
+  const line = budgetLine(budget, currency);
+  if (!line) return null;
+  const suffix = { 'Left today': ' left today', Budget: '', 'Over budget': ' over' }[line.label];
+  return { label: 'Your budget', value: `${line.value}${suffix ?? ''}` };
+}

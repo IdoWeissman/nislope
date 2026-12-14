@@ -39,8 +39,8 @@ export function ExpensesPage() {
   const avatarIndex = useMemberIndexOf();
   const toast = useToast();
   // ?add opens the dialog, so Today (and others) can link straight to it; ?edit=<id> edits an
-  // expense and ?budget sets the budget, so Back closes them too. ?tab=mine is the Mine tab, kept
-  // while a dialog is open over it.
+  // expense and ?budget sets the budget (?mybudget the viewer's own), so Back closes them too.
+  // ?tab=mine is the Mine tab, kept while a dialog is open over it.
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get('tab') === 'mine' ? 'mine' : 'group';
   const inTab = (rest: Record<string, string> = {}) =>
@@ -48,8 +48,9 @@ export function ExpensesPage() {
   const adding = params.has('add');
   const editingId = params.get('edit');
   const budgeting = params.has('budget');
+  const budgetingMine = params.has('mybudget');
   const choosingHome = params.has('currency');
-  const open = (key: 'edit' | 'budget' | 'currency', value = '') =>
+  const open = (key: 'edit' | 'budget' | 'mybudget' | 'currency', value = '') =>
     setParams(inTab({ [key]: value }));
   const closeDialog = () => setParams(inTab(), { replace: true });
   const fromSetup = params.get('from') === 'setup';
@@ -257,6 +258,20 @@ export function ExpensesPage() {
           }}
         />
       )}
+      {budgetingMine && (
+        <BudgetDialog
+          personal
+          tripId={trip.id}
+          currency={trip.currency}
+          current={t.mySpending.budget?.total}
+          onClose={closeDialog}
+          onSaved={(message) => {
+            closeDialog();
+            void refetch();
+            toast(message);
+          }}
+        />
+      )}
       {deleting && (
         <ConfirmDialog
           title="Delete expense?"
@@ -287,22 +302,55 @@ export function ExpensesPage() {
       <div className="flex flex-col gap-6">
         {header}
         {tabs}
-        <MineList
-          expenses={t.myExpenses}
-          filter={filters.mine}
-          onFilter={(next) => setFilters({ ...filters, mine: next })}
-          viewerId={viewerId}
-          currency={trip.currency}
-          avatarIndex={avatarIndex}
-          converted={converted}
-          actions={(e) => (
-            <>
-              {editButton(e, '')}
-              {deleteButton(e, '')}
-            </>
-          )}
-          onAdd={() => setAdding(true)}
-        />
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
+          <StatTile
+            label="Personal"
+            value={money(t.mySpending.personal)}
+            note={inHome(t.mySpending.personal, home)}
+          />
+          <StatTile
+            label="My share of group"
+            value={money(t.mySpending.groupShare)}
+            note={inHome(t.mySpending.groupShare, home)}
+          />
+          <div className="order-first col-span-2 md:order-none md:col-span-1">
+            <StatTile
+              label="My trip"
+              value={money(t.mySpending.total)}
+              note={inHome(t.mySpending.total, home)}
+            />
+          </div>
+        </div>
+        <div className="flex flex-wrap items-start gap-6">
+          <div className="min-w-0 flex-[999_1_460px]">
+            <MineList
+              expenses={t.myExpenses}
+              filter={filters.mine}
+              onFilter={(next) => setFilters({ ...filters, mine: next })}
+              viewerId={viewerId}
+              currency={trip.currency}
+              avatarIndex={avatarIndex}
+              converted={converted}
+              actions={(e) => (
+                <>
+                  {editButton(e, '')}
+                  {deleteButton(e, '')}
+                </>
+              )}
+              onAdd={() => setAdding(true)}
+            />
+          </div>
+          <div className="order-first flex flex-[1_1_320px] flex-col gap-6 md:order-none">
+            <BudgetCard
+              personal
+              budget={t.mySpending.budget}
+              currency={trip.currency}
+              home={home}
+              canEdit
+              onEdit={() => open('mybudget')}
+            />
+          </div>
+        </div>
         {dialogs}
       </div>
     );

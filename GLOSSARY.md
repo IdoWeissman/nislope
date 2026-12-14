@@ -77,3 +77,7 @@ _Avoid_: All, Everyone
 **Mine tab**:
 The Expenses page tab with the viewer's own spending: their personal expenses plus the shared expenses they have a share in, each shown at their share.
 _Avoid_: My expenses (as a tab name), Personal tab
+
+**Personal budget**:
+One member's own budget for a trip, in the trip's currency. Their personal expenses plus their share of shared ones count against it, minus expenses left out of the budget. Only they see it; any member, viewers included, can set one.
+_Avoid_: Private budget, my group budget

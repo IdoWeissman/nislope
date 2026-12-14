@@ -36,6 +36,19 @@ export const ExpensesDocument = graphql(`
       myExpenses {
         ...ExpenseRowFields
       }
+      mySpending {
+        personal
+        groupShare
+        total
+        budget {
+          total
+          spent
+          remaining
+          daysLeft
+          perDay
+          leftToday
+        }
+      }
       balances {
         amount
         user {
@@ -117,6 +130,20 @@ export const SetTripBudgetDocument = graphql(`
     setTripBudget(tripId: $tripId, budget: $budget) {
       id
       budget
+    }
+  }
+`);
+
+export const SetMyBudgetDocument = graphql(`
+  mutation SetMyBudget($tripId: ID!, $budget: String) {
+    setMyBudget(tripId: $tripId, budget: $budget) {
+      id
+      mySpending {
+        total
+        budget {
+          total
+        }
+      }
     }
   }
 `);

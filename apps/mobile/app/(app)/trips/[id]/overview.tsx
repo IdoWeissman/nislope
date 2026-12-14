@@ -17,7 +17,7 @@ import { OutsideTripBookings, useRefetchTripDates } from '../../../../src/compon
 import { graphql } from '../../../../src/gql';
 import type { DayAgendaQuery, TripOverviewQuery } from '../../../../src/gql/graphql';
 import { formatMoney, nowHHMM, todayIn, toNumber } from '../../../../src/lib/format';
-import { budgetLine } from '../../../../src/lib/shared';
+import { budgetLine, myBudgetLine } from '../../../../src/lib/shared';
 import {
   BOOKING_TYPES,
   agendaStates,
@@ -90,6 +90,13 @@ export const TripOverviewDocument = graphql(`
         viewerBalance
         viewerPaid
         expenseCount
+        budget {
+          remaining
+          perDay
+          leftToday
+        }
+      }
+      mySpending {
         budget {
           remaining
           perDay
@@ -322,7 +329,11 @@ export default function OverviewScreen() {
             <BalancePanel
               balance={balance}
               currency={trip.currency}
-              budget={budgetLine(t.expenseSummary.budget, trip.currency)}
+              budgets={[
+                budgetLine(t.expenseSummary.budget, trip.currency),
+                // The viewer's own budget under the group's, or alone when the group has none.
+                myBudgetLine(t.mySpending.budget, trip.currency),
+              ].filter((l) => l !== null)}
               summary={`${t.expenseSummary.expenseCount} ${t.expenseSummary.expenseCount === 1 ? 'expense' : 'expenses'} · ${formatMoney(toNumber(t.expenseSummary.total), trip.currency)} spent`}
               onPress={() => router.navigate(`/trips/${trip.id}/expenses`)}
             />
@@ -640,13 +651,13 @@ function Timetable({
 function BalancePanel({
   balance,
   currency,
-  budget,
+  budgets,
   summary,
   onPress,
 }: {
   balance: number;
   currency: string;
-  budget: { label: string; value: string } | null;
+  budgets: { label: string; value: string }[];
   summary: string;
   onPress: () => void;
 }) {
@@ -656,7 +667,7 @@ function BalancePanel({
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={`Your balance, ${figure}`}
-      accessibilityHint={budget ? `${summary}. ${budget.label}, ${budget.value}` : summary}
+      accessibilityHint={[summary, ...budgets.map((b) => `${b.label}, ${b.value}`)].join('. ')}
       onPress={onPress}
       style={[styles.balance, { backgroundColor: owe ? colors.negativeInk : colors.money }]}
     >
@@ -670,15 +681,19 @@ function BalancePanel({
         {owe ? 'You owe the group' : balance > 0 ? 'The group owes you' : "You're settled up"} ·{' '}
         {summary}
       </Text>
-      {budget && (
-        // The budget's one number for today, so nobody has to open Expenses for it.
-        <View style={styles.budgetLine}>
-          <Text variant="ui" color={colors.surface} style={{ fontFamily: font.semibold }}>
-            {budget.label}
-          </Text>
-          <Text variant="strong" color={colors.surface} numberOfLines={1}>
-            {budget.value}
-          </Text>
+      {budgets.length > 0 && (
+        // The budgets' one number for today, so nobody has to open Expenses for it.
+        <View style={styles.budgetLines}>
+          {budgets.map((b) => (
+            <View key={b.label} style={styles.budgetLine}>
+              <Text variant="ui" color={colors.surface} style={{ fontFamily: font.semibold }}>
+                {b.label}
+              </Text>
+              <Text variant="strong" color={colors.surface} numberOfLines={1}>
+                {b.value}
+              </Text>
+            </View>
+          ))}
         </View>
       )}
     </Pressable>
@@ -812,15 +827,18 @@ const styles = StyleSheet.create({
   pillNow: { backgroundColor: colors.signal },
   pillNext: { borderWidth: 1, borderColor: colors.accentStrong },
   balance: { borderRadius: radius.card, padding: space.m + 4, gap: space.xs },
+  budgetLines: {
+    gap: space.xs,
+    marginTop: space.xs,
+    paddingTop: space.s,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.3)',
+  },
   budgetLine: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',
     gap: space.s,
-    marginTop: space.xs,
-    paddingTop: space.s,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.3)',
   },
   waiting: { flexDirection: 'row', alignItems: 'center', gap: space.m - 4, minHeight: 64 },
 });

@@ -111,6 +111,11 @@ appId: ${APP_ID}
     direction: DOWN
     timeout: 30000
 - assertNotVisible: Try again
+# The balance panel's budget lines: the group's Left today and the demo account's own budget.
+- assertVisible:
+    text: Your budget
+    optional: true
+- takeScreenshot: overview-budget-${FONT}
 
 # Itinerary
 - tapOn:
@@ -335,3 +340,30 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: My expenses
     timeout: 30000
+
+# Mine's totals and the demo account's personal budget (seeded), then its screen (1x only; nothing
+# is saved).
+- scrollUntilVisible:
+    element: My trip
+    direction: UP
+    timeout: 30000
+    optional: true
+- scrollUntilVisible:
+    element: My budget
+    direction: DOWN
+    timeout: 30000
+- assertVisible: Left today
+- takeScreenshot: expenses-my-budget-${FONT}
+- runFlow:
+    when:
+      true: ${FONT == '1x'}
+    commands:
+      - tapOn: Change my budget
+      - extendedWaitUntil:
+          visible: Just for you, in EUR.*
+          timeout: 10000
+      - takeScreenshot: my-budget-${FONT}
+      - tapOn: Cancel
+      - extendedWaitUntil:
+          visible: My expenses
+          timeout: 30000
