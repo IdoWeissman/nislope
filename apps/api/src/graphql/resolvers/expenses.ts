@@ -173,6 +173,20 @@ async function requireExpenseEditor(ctx: Context, id: string) {
   return expense;
 }
 
+/**
+ * Only an expense's payer may switch it between shared and personal, never the trip's owner on
+ * their behalf. Sharing a personal expense creates a group expense, so it needs an editor.
+ */
+async function requireSwitch(
+  ctx: Context,
+  expense: { tripId: string; paidById: string; personal: boolean },
+) {
+  if (expense.paidById !== ctx.viewerId) {
+    throw forbidden('Only the payer can switch this expense between shared and personal.');
+  }
+  if (expense.personal) await requireTripRole(ctx, expense.tripId, 'EDITOR');
+}
+
 /** The viewer's home currency, when it differs from the trip's (null otherwise). */
 async function homeCurrencyFor(ctx: Context, tripCurrency: string): Promise<string | null> {
   if (!ctx.viewerId) return null;
@@ -348,14 +362,14 @@ export const expenseResolvers: Resolvers = {
       if (existing.category === SETTLEMENT_CATEGORY) {
         throw badInput("A recorded payment can't be edited. Delete it and record it again.");
       }
-      if (personal != null && personal !== existing.personal) {
-        throw badInput("An expense can't be switched between shared and personal yet.");
-      }
+      const becomesPersonal = personal ?? existing.personal;
+      const switching = becomesPersonal !== existing.personal;
+      if (switching) await requireSwitch(ctx, existing);
       const { splits, ...fields } = await prepareExpense(
         ctx,
         existing.tripId,
         input,
-        existing.personal,
+        becomesPersonal,
         {
           currency: existing.currency,
           day: isoDay(existing.spentAt),
@@ -365,7 +379,7 @@ export const expenseResolvers: Resolvers = {
       const excludeFromBudget = budgetExclusion(
         fields.category,
         fields.personal,
-        leaveOut ?? existing.excludeFromBudget,
+        leaveOut ?? (becomesPersonal ? false : existing.excludeFromBudget),
       );
       // The expense and its new split replace the old ones in one write.
       const expense = await ctx.db.expense.update({
@@ -373,7 +387,8 @@ export const expenseResolvers: Resolvers = {
         data: { ...fields, excludeFromBudget, splits: { deleteMany: {}, create: splits } },
         include: { splits: true },
       });
-      if (!expense.personal) {
+      // A switch adds or removes a group expense, so the group hears about it either way.
+      if (!expense.personal || switching) {
         await publishTripEvent(existing.tripId, 'EXPENSE_CHANGED', { actorId: ctx.viewerId });
       }
       return expense;

@@ -138,6 +138,103 @@ describe('AddExpenseDialog · Shared | Personal', () => {
   });
 });
 
+const sharedByMaya: EditableExpense & { id: string } = {
+  id: 'e5',
+  description: 'Dinner',
+  category: 'Food',
+  amount: '60.00',
+  currency: 'EUR',
+  exchangeRate: '1',
+  splitMethod: 'EQUAL',
+  spentAt: '2026-12-10T12:00:00.000Z',
+  paidBy: { id: 'u2' },
+  splits: [
+    { amount: '30.00', user: { id: 'u1' } },
+    { amount: '30.00', user: { id: 'u2' } },
+  ],
+  personal: false,
+};
+const sharedByMe = { ...sharedByMaya, paidBy: { id: 'u1' } };
+const personalOfMine: EditableExpense & { id: string } = {
+  ...sharedByMaya,
+  id: 'e6',
+  description: 'Taxi',
+  amount: '20.00',
+  splitMethod: 'EXACT',
+  paidBy: { id: 'u1' },
+  splits: [{ amount: '20.00', user: { id: 'u1' } }],
+  personal: true,
+};
+
+const updatesWith = (sent: { input: Record<string, unknown> | null }) => ({
+  request: {
+    query: UpdateExpenseDocument,
+    variables: (v: { input: Record<string, unknown> }) => ((sent.input = v.input), true),
+  },
+  result: { data: { updateExpense: { __typename: 'Expense', id: 'e5' } } },
+});
+
+describe('AddExpenseDialog · switching an edited expense', () => {
+  it('locks Shared | Personal when someone else paid, the owner included', () => {
+    renderDialog([], sharedByMaya);
+    expect(screen.getByRole('radio', { name: 'Shared' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Personal' })).toBeDisabled();
+    expect(screen.getByText('Only Maya, who paid, can make this personal.')).toBeInTheDocument();
+  });
+
+  it('asks before making a shared expense personal, then saves it personal', async () => {
+    const sent = { input: null as Record<string, unknown> | null };
+    const { onSaved } = renderDialog([updatesWith(sent)], sharedByMe);
+    fireEvent.click(screen.getByRole('radio', { name: 'Personal' }));
+    expect(screen.queryByRole('combobox', { name: 'Paid by' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Make this expense personal?' }),
+    ).toBeInTheDocument();
+    expect(sent.input).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Make personal' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(sent.input).toMatchObject({ id: 'e5', personal: true, excludeFromBudget: false });
+    expect(sent.input).not.toHaveProperty('paidById');
+  });
+
+  it('keeps the expense shared when the confirmation is cancelled', async () => {
+    const sent = { input: null as Record<string, unknown> | null };
+    const { onSaved } = renderDialog([updatesWith(sent)], sharedByMe);
+    fireEvent.click(screen.getByRole('radio', { name: 'Personal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('heading', { name: 'Make this expense personal?' })).toBeNull();
+    expect(sent.input).toBeNull();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it('shows Paid by and an everyone-equally split when a personal expense becomes shared', async () => {
+    const sent = { input: null as Record<string, unknown> | null };
+    const { onSaved } = renderDialog([updatesWith(sent)], personalOfMine);
+    expect(screen.getByRole('radio', { name: 'Personal' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByRole('combobox', { name: 'Paid by' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Shared' }));
+    expect(screen.getByRole('combobox', { name: 'Paid by' })).toBeInTheDocument();
+    expect(screen.getByText('Split equally, everyone')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(sent.input).toMatchObject({
+      id: 'e6',
+      personal: false,
+      paidById: 'u1',
+      splitMethod: 'EQUAL',
+      splits: [{ userId: 'u1' }, { userId: 'u2' }],
+    });
+  });
+
+  it('locks a viewer’s personal expense to Personal: sharing needs an editor', () => {
+    renderDialog([], personalOfMine, { ctx: { ...context, canEdit: false, isOwner: false } });
+    expect(screen.getByRole('radio', { name: 'Shared' })).toBeDisabled();
+    expect(screen.getByText('Only editors can share an expense.')).toBeInTheDocument();
+  });
+});
+
 describe('AddExpenseDialog', () => {
   it('saves in the trip currency by default, with no rate', async () => {
     let sent: Record<string, unknown> | null = null;

@@ -12,6 +12,8 @@ interface SegmentedProps<T extends string> {
   label: string;
   /** "tabs" for view filters, "radio" for form choices. */
   kind?: 'tabs' | 'radio';
+  /** Shows the choice but can't change it (say why next to it). */
+  disabled?: boolean;
   className?: string;
 }
 
@@ -26,6 +28,7 @@ export function Segmented<T extends string>({
   onChange,
   label,
   kind = 'tabs',
+  disabled = false,
   className = '',
 }: SegmentedProps<T>) {
   const isTabs = kind === 'tabs';
@@ -76,6 +79,7 @@ export function Segmented<T extends string>({
       ref={track}
       role={isTabs ? 'tablist' : 'radiogroup'}
       aria-label={label}
+      aria-disabled={disabled || undefined}
       className={`relative isolate flex gap-1 rounded-card bg-surface-muted p-1 ${className}`}
     >
       {box && (
@@ -96,12 +100,13 @@ export function Segmented<T extends string>({
             aria-selected={isTabs ? selected : undefined}
             aria-checked={isTabs ? undefined : selected}
             tabIndex={selected ? 0 : -1}
+            disabled={disabled}
             onKeyDown={(e) => onKeyDown(e, i)}
             onClick={() => onChange(o.value)}
-            className={`min-h-11 flex-1 rounded-control px-3.5 text-sm whitespace-nowrap ${
+            className={`min-h-11 flex-1 rounded-control px-3.5 text-sm whitespace-nowrap disabled:cursor-not-allowed ${
               selected
                 ? `font-semibold text-ink ${box ? '' : 'bg-surface shadow-segment'}`
-                : 'font-medium text-ink-secondary'
+                : `font-medium ${disabled ? 'text-ink-muted' : 'text-ink-secondary'}`
             }`}
           >
             {o.label}

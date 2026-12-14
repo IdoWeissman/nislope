@@ -15,6 +15,7 @@ import { Button } from './Button';
 import { CheckIcon } from './Icons';
 import { PickerField } from './PickerField';
 import { Segmented } from './Segmented';
+import { ConfirmSheet } from './Sheet';
 import { SwitchRow } from './Switch';
 import { Text } from './Text';
 import { TextField } from './TextField';
@@ -44,7 +45,7 @@ const NewExpenseDocument = graphql(`
   }
 `);
 
-const ChangeExpenseDocument = graphql(`
+export const ChangeExpenseDocument = graphql(`
   mutation ChangeExpense($input: UpdateExpenseInput!) {
     updateExpense(input: $input) {
       id
@@ -86,8 +87,9 @@ const METHODS: { value: SplitMethod; label: string }[] = [
  * says when they add up. Save stays at the bottom.
  *
  * It opens with Shared | Personal (rules §2 · 05): a personal expense is the viewer's alone, so
- * Paid by and the split are hidden. It starts on Personal from the Mine tab (`startPersonal`), is
- * Personal only for viewers, and an edit keeps the expense's kind.
+ * Paid by and the split are hidden. It starts on Personal from the Mine tab (`startPersonal`) and
+ * is Personal only for viewers. On an edit only the payer can switch the kind (an editor, to share
+ * it), and making a shared expense personal asks first (rules §2 · 05 · Switch kind).
  */
 export function ExpenseForm({
   expense,
@@ -97,7 +99,18 @@ export function ExpenseForm({
   startPersonal?: boolean;
 }) {
   const { trip, viewerId, canEdit } = useTrip();
-  const kindFixed = !!expense || !canEdit;
+  /** Viewers add personal expenses only, so they get a note instead of the control. */
+  const kindFixed = !expense && !canEdit;
+  /** Why an edited expense can't switch kind, if it can't. */
+  const switchLocked = !expense
+    ? null
+    : expense.paidBy.id !== viewerId
+      ? `Only ${trip.members.find((m) => m.user.id === expense.paidBy.id)?.user.name ?? 'the payer'}, who paid, can make this personal.`
+      : expense.personal && !canEdit
+        ? 'Only editors can share an expense.'
+        : null;
+  /** Shared to personal takes it out of everyone's balances, so saving asks first. */
+  const [confirming, setConfirming] = useState(false);
   const [personal, setPersonal] = useState(
     expense ? !!expense.personal : startPersonal || !canEdit,
   );
@@ -105,9 +118,20 @@ export function ExpenseForm({
   const toast = useToast();
   const members = trip.members.map((m, index) => ({ ...m.user, index }));
   const memberIds = members.map((m) => m.id);
-  const [start] = useState(() =>
-    expense ? formFromExpense(expense, memberIds, trip.currency) : null,
-  );
+  const [start] = useState(() => {
+    if (!expense) return null;
+    const saved = formFromExpense(expense, memberIds, trip.currency);
+    // A personal expense's split is the viewer alone; sharing it starts from everyone, equally.
+    return expense.personal
+      ? {
+          ...saved,
+          method: 'EQUAL' as const,
+          included: new Set(memberIds),
+          values: {},
+          splitOpen: false,
+        }
+      : saved;
+  });
   const [amount, setAmount] = useState(start?.amount ?? '');
   const [description, setDescription] = useState(start?.description ?? '');
   const [paidById, setPaidById] = useState(start?.paidById ?? viewerId);
@@ -164,9 +188,15 @@ export function ExpenseForm({
   const back = () =>
     router.dismissTo({ pathname: '/trips/[id]/expenses', params: { id: trip.id } });
 
-  async function save() {
+  function submit() {
     setTried(true);
     if (!(personal ? totalCents > 0 : preview.valid) || !rateOk || !description.trim()) return;
+    if (expense && !expense.personal && personal) setConfirming(true);
+    else void save();
+  }
+
+  async function save() {
+    setConfirming(false);
     const fields = {
       description: description.trim(),
       category,
@@ -178,6 +208,7 @@ export function ExpenseForm({
             paidById,
             splitMethod: method,
             splits: splitsFor(method, memberIds, included, values),
+            ...(expense?.personal ? { personal: false } : {}),
           }),
       // Noon UTC keeps the calendar day the same in every viewer's time zone (as the web).
       spentAt: `${date}T12:00:00.000Z`,
@@ -235,11 +266,18 @@ export function ExpenseForm({
               value={personal ? 'personal' : 'shared'}
               onChange={(k) => setPersonal(k === 'personal')}
               options={KINDS}
+              disabled={!!switchLocked}
             />
-            {personal && (
+            {switchLocked ? (
               <Text variant="meta" color={colors.inkSecondary}>
-                Only you see a personal expense. It stays out of the group’s totals and balances.
+                {switchLocked}
               </Text>
+            ) : (
+              personal && (
+                <Text variant="meta" color={colors.inkSecondary}>
+                  Only you see a personal expense. It stays out of the group’s totals and balances.
+                </Text>
+              )
             )}
           </View>
         )}
@@ -479,9 +517,20 @@ export function ExpenseForm({
           label={loading ? 'Saving…' : expense ? 'Save changes' : 'Save expense'}
           busy={loading}
           disabled={tried && (!preview.valid || !rateOk || !description.trim())}
-          onPress={() => void save()}
+          onPress={submit}
         />
       </View>
+      {confirming && (
+        <ConfirmSheet
+          title="Make this expense personal?"
+          body="Only you will see it. It leaves the group’s list, totals, balances and budget, so everyone it was split with stops sharing it."
+          confirmLabel="Make personal"
+          busy={loading}
+          busyLabel="Saving…"
+          onConfirm={() => void save()}
+          onClose={() => setConfirming(false)}
+        />
+      )}
     </KeyboardAvoidingView>
   );
 }

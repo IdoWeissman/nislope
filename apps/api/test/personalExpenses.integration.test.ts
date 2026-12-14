@@ -386,20 +386,4 @@ describe.runIf(run)('Personal expenses', () => {
     const stored = await db.expense.findUniqueOrThrow({ where: { id: added.data.addExpense.id } });
     expect(stored.excludeFromBudget).toBe(false);
   });
-
-  it("can't switch an expense between shared and personal yet", async () => {
-    const added = await gql(noa, ADD, { i: personal('PE test: no switch', '2.00') });
-    const res = await gql(noa, UPDATE, {
-      i: {
-        id: added.data.addExpense.id,
-        description: 'PE test: no switch',
-        amount: '2.00',
-        personal: false,
-        paidById: ids['noa@nislope.app'],
-        splitMethod: 'EQUAL',
-        splits: [{ userId: ids['noa@nislope.app'] }],
-      },
-    });
-    expect(res.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT');
-  });
 });

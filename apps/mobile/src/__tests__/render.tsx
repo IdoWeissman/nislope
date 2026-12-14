@@ -46,13 +46,13 @@ export const tripContext: TripContextValue = {
 /** Renders a screen with mocked GraphQL responses, safe-area insets, toasts and (optionally) a trip. */
 export function renderScreen(
   ui: ReactElement,
-  { mocks = [], inTrip = false }: { mocks?: MockLink.MockedResponse[]; inTrip?: boolean } = {},
+  {
+    mocks = [],
+    inTrip = false,
+    context = tripContext,
+  }: { mocks?: MockLink.MockedResponse[]; inTrip?: boolean; context?: TripContextValue } = {},
 ) {
-  const screen = inTrip ? (
-    <TripContext.Provider value={tripContext}>{ui}</TripContext.Provider>
-  ) : (
-    ui
-  );
+  const screen = inTrip ? <TripContext.Provider value={context}>{ui}</TripContext.Provider> : ui;
   return render(
     <SafeAreaProvider initialMetrics={metrics}>
       <MockedProvider mocks={mocks}>

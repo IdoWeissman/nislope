@@ -924,7 +924,10 @@ input UpdateExpenseInput {
   splitMethod: SplitMethod
   splits: [SplitInput!]
   spentAt: DateTime
-  "Personal or shared. Leave it out to keep it as it is; switching isn't supported yet."
+  """
+  Personal or shared. Leave it out to keep it as it is. Only the payer may switch it (the owner
+  can't), and making a personal expense shared needs the editor role and a payer and split.
+  """
   personal: Boolean
   "Leave it out of the group budget. Leave the field out to keep the saved choice."
   excludeFromBudget: Boolean
