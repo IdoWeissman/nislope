@@ -20,8 +20,13 @@ const run = (cmd, args, opts = {}) =>
   }).trim();
 const git = (...args) => run('git', args);
 const files = (range) => git('diff', '--name-only', range).split('\n').filter(Boolean);
+// `update:view` takes no --non-interactive; it never prompts.
 const eas = (...args) =>
-  JSON.parse(run('eas', [...args, '--json', '--non-interactive'], { cwd: 'apps/mobile' }));
+  JSON.parse(
+    run('eas', [...args, '--json', ...(args[0] === 'update:view' ? [] : ['--non-interactive'])], {
+      cwd: 'apps/mobile',
+    }),
+  );
 
 function output(values) {
   const lines = Object.entries(values).map(([k, v]) => `${k}<<EOF\n${v}\nEOF\n`);

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { checkState, gate, isAppCode, touchesApi } from './mobile-update-lib.mjs';
+import { REQUIRED_CHECKS, checkState, gate, isAppCode, touchesApi } from './mobile-update-lib.mjs';
 
 const green = { CI: 'success', 'Mobile smoke test': 'success' };
 const facts = (over = {}) => ({
@@ -62,4 +63,16 @@ test('reads a job into a check state', () => {
   assert.equal(checkState({ status: 'in_progress', conclusion: null }), 'pending');
   assert.equal(checkState({ status: 'completed', conclusion: 'success' }), 'success');
   assert.equal(checkState({ status: 'completed', conclusion: 'cancelled' }), 'failure');
+});
+
+test('the required checks name real workflows and jobs', () => {
+  const files = { CI: 'ci.yml', 'Mobile smoke test': 'mobile-e2e.yml' };
+  for (const [workflow, job] of Object.entries(REQUIRED_CHECKS)) {
+    const yaml = readFileSync(
+      new URL(`../.github/workflows/${files[workflow]}`, import.meta.url),
+      'utf8',
+    );
+    assert.match(yaml, new RegExp(`^name: ${workflow}$`, 'm'));
+    assert.match(yaml, new RegExp(`^  ${job}:$|^    name: ${job}$`, 'm'));
+  }
 });

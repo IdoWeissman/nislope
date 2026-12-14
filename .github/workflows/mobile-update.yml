@@ -53,13 +53,20 @@ jobs:
       - name: Decide whether to publish
         id: gate
         run: node scripts/mobile-update-gate.mjs
-      - name: Wait until Render serves this commit
+      - name: Wait until Render serves this commit (or a later one)
         if: steps.gate.outputs.publish == 'true' && steps.gate.outputs.wait_for_api == 'true'
         timeout-minutes: 20
         run: |
           api=$(node -p "require('./apps/mobile/eas.json').build.production.env.EXPO_PUBLIC_API_URL")
-          until [ "$(curl -fsS "$api/health" | node -p "JSON.parse(require('fs').readFileSync(0)).commit")" = "$SHA" ]; do
-            echo "Waiting for $api to deploy $SHA…"
+          while true; do
+            live=$(curl -fsS "$api/health" | node -p "JSON.parse(require('fs').readFileSync(0)).commit" || true)
+            git fetch -q origin main
+            if [ -n "$live" ] && git cat-file -e "$live^{commit}" 2>/dev/null \
+              && git merge-base --is-ancestor "$SHA" "$live"; then
+              echo "$api serves $live"
+              break
+            fi
+            echo "Waiting for $api to deploy $SHA (serving ${live:-nothing yet})…"
             sleep 30
           done
       - name: Publish the update
