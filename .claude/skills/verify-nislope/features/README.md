@@ -9,5 +9,6 @@ One file per user-facing feature: how a person reaches it, how to drive it with 
 | Expenses: add, edit, delete, budget, home currency, filters | [expenses.md](expenses.md) | `journeys/add-expense.mjs` |
 | Bookings: list, add, import a confirmation | [bookings.md](bookings.md) | `journeys/import-booking.mjs` |
 | Settings: name and currency | [settings.md](settings.md) | `journeys/settings-currency.mjs` |
+| Segmented controls: the highlight slides (200ms ease-out), instant under reduced motion; keyboard unchanged (Proposals status tabs) | (this row) | `journeys/segmented-slide.mjs` |
 
 Other screens without a file yet: Overview, Itinerary (with place details), Proposals, Members, the trip assistant ("Ask"), AI assistants (`/settings/ai`), invite links (`/join/:token`), forgot and reset password.
