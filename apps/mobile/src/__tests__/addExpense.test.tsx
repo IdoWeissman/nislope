@@ -1,7 +1,7 @@
 import { describe, expect, test } from '@jest/globals';
 import { fireEvent, screen } from '@testing-library/react-native';
 import AddExpenseScreen from '../../app/(app)/trips/[id]/expenses/add';
-import { ExpenseRateDocument } from '../components/ExpenseForm';
+import { ExpenseForm, ExpenseRateDocument } from '../components/ExpenseForm';
 import { renderScreen } from './render';
 
 const rate = (result: { rate: string; date: string } | null) => ({
@@ -50,5 +50,22 @@ describe('Add expense', () => {
     await fireEvent.changeText(screen.getByTestId('expense-amount'), '100000');
     await fireEvent.press(screen.getByText('Save expense'));
     expect(await screen.findByText('Enter a rate like 0.92.')).toBeTruthy();
+  });
+
+  test('opens on Shared with Paid by and the split; Personal hides both', async () => {
+    await renderScreen(<AddExpenseScreen />, { inTrip: true });
+    expect(screen.getByRole('tab', { name: 'Shared', selected: true })).toBeTruthy();
+    expect(screen.getByLabelText(/^Paid by/)).toBeTruthy();
+    expect(screen.getByText('Split equally, everyone')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Personal' }));
+    expect(screen.queryByLabelText(/^Paid by/)).toBeNull();
+    expect(screen.queryByText('Split equally, everyone')).toBeNull();
+    expect(screen.getByText(/Only you see a personal expense/)).toBeTruthy();
+  });
+
+  test('starts on Personal from the Mine tab', async () => {
+    await renderScreen(<ExpenseForm startPersonal />, { inTrip: true });
+    expect(screen.getByRole('tab', { name: 'Personal', selected: true })).toBeTruthy();
+    expect(screen.queryByLabelText(/^Paid by/)).toBeNull();
   });
 });

@@ -15,8 +15,9 @@ import { Text } from './Text';
 
 /**
  * The expense list's filters on the phone (rules §2 · 05 · Filters, App Expenses): a search field,
- * the category pills in one row that scrolls sideways, **Whose expenses** (everyone's, the ones you're in, or
- * by who paid), then while anything is filtered what the list adds up to and **Clear filters**.
+ * the category pills in one row that scrolls sideways, **Whose expenses** (everyone's or by who
+ * paid; Group tab only), then while anything is filtered what the list adds up to (on Mine only
+ * how many) and **Clear filters**.
  * The same rules as the web's (apps/web/src/lib/expenseFilters.ts).
  */
 export function ExpenseFilters({
@@ -26,6 +27,7 @@ export function ExpenseFilters({
   onChange,
   viewerId,
   currency,
+  mine = false,
 }: {
   expenses: readonly FilterableExpense[];
   shown: readonly FilterableExpense[];
@@ -33,6 +35,8 @@ export function ExpenseFilters({
   onChange: (next: ExpenseFilter) => void;
   viewerId: string;
   currency: string;
+  /** The Mine tab: no "Whose expenses", and the summary only counts. */
+  mine?: boolean;
 }) {
   const set = (patch: Partial<ExpenseFilter>) => onChange({ ...filter, ...patch });
   const categories = categoryOptions(expenses, filter, viewerId);
@@ -106,12 +110,14 @@ export function ExpenseFilters({
         </ScrollView>
       )}
 
-      <PickerField
-        label="Whose expenses"
-        value={filter.whose}
-        options={whoseOptions(expenses, viewerId)}
-        onChange={(whose) => set({ whose })}
-      />
+      {!mine && (
+        <PickerField
+          label="Whose expenses"
+          value={filter.whose}
+          options={whoseOptions(expenses, viewerId)}
+          onChange={(whose) => set({ whose })}
+        />
+      )}
 
       {isFiltered(filter) && (
         <View style={styles.summary} accessibilityLiveRegion="polite">
@@ -121,7 +127,9 @@ export function ExpenseFilters({
             style={{ flex: 1 }}
             accessibilityLabel={`${shown.length} of ${expenses.length} expenses shown`}
           >
-            {filterSummary(shown, expenses.length, currency)}
+            {mine
+              ? `${shown.length} of ${expenses.length}`
+              : filterSummary(shown, expenses.length, currency)}
           </Text>
           <Pressable
             accessibilityRole="button"

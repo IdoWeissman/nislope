@@ -56,12 +56,9 @@ describe('expense filters', () => {
 
   it('filters by category and by whose', () => {
     expect(filterExpenses(list, { ...NO_FILTER, category: 'Food' }, me.id)).toHaveLength(2);
-    expect(
-      filterExpenses(list, { ...NO_FILTER, whose: 'mine' }, me.id).map((x) => x.description),
-    ).toEqual(['Dinner at Café Lisboa', 'Groceries', 'Noa paid Ido']);
     expect(filterExpenses(list, { ...NO_FILTER, whose: `paid:${noa.id}` }, me.id)).toHaveLength(3);
     expect(
-      filterExpenses(list, { query: 'dinner', category: 'Food', whose: 'mine' }, me.id),
+      filterExpenses(list, { query: 'dinner', category: 'Food', whose: `paid:${noa.id}` }, me.id),
     ).toHaveLength(1);
   });
 
@@ -83,11 +80,14 @@ describe('expense filters', () => {
   it('lists you first among payers, then the others by name', () => {
     expect(whoseOptions(list, me.id).map((o) => o.label)).toEqual([
       'Everyone’s expenses',
-      'Ones you’re in',
       'Paid by you',
       'Paid by Maya',
       'Paid by Noa',
     ]);
+  });
+
+  it('no longer offers "the ones you’re in": that is the Mine tab', () => {
+    expect(whoseOptions(list, me.id).map((o) => o.value)).not.toContain('mine');
   });
 
   it('sums what is shown in cents, leaving payments out', () => {

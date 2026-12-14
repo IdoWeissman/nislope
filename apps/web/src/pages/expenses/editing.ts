@@ -11,6 +11,7 @@ export interface EditableExpense {
   spentAt: string;
   paidBy: { id: string };
   splits: { amount: string; percent?: string | null; user: { id: string } }[];
+  personal?: boolean;
 }
 
 /** "12.50" → "12.5", "40.00" → "40". */

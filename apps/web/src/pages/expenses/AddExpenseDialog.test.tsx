@@ -45,16 +45,24 @@ const context: TripContext = {
 function renderDialog(
   mocks: MockLink.MockedResponse[],
   expense?: EditableExpense & { id: string },
+  { startPersonal = false, ctx = context }: { startPersonal?: boolean; ctx?: TripContext } = {},
 ) {
   const onSaved = vi.fn();
   render(
     <MockedProvider mocks={mocks}>
       <MemoryRouter>
         <Routes>
-          <Route element={<Outlet context={context} />}>
+          <Route element={<Outlet context={ctx} />}>
             <Route
               index
-              element={<AddExpenseDialog expense={expense} onClose={() => {}} onSaved={onSaved} />}
+              element={
+                <AddExpenseDialog
+                  expense={expense}
+                  startPersonal={startPersonal}
+                  onClose={() => {}}
+                  onSaved={onSaved}
+                />
+              }
             />
           </Route>
         </Routes>
@@ -69,6 +77,53 @@ const pickCurrency = async (code: string) => {
   fireEvent.keyDown(trigger, { key: 'Enter' });
   fireEvent.click(await screen.findByRole('option', { name: new RegExp(`^${code} ·`) }));
 };
+
+const savesWith = (sent: { input: Record<string, unknown> | null }) => ({
+  request: {
+    query: AddExpenseDocument,
+    variables: (v: { input: Record<string, unknown> }) => ((sent.input = v.input), true),
+  },
+  result: { data: { addExpense: { __typename: 'Expense', id: 'e1' } } },
+});
+
+describe('AddExpenseDialog · Shared | Personal', () => {
+  it('starts on Shared from the Group tab, with Paid by and the split', () => {
+    renderDialog([]);
+    expect(screen.getByRole('radio', { name: 'Shared' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('combobox', { name: 'Paid by' })).toBeInTheDocument();
+    expect(screen.getByText('Split equally, everyone')).toBeInTheDocument();
+  });
+
+  it('starts on Personal from the Mine tab, hides Paid by and the split, and saves it personal', async () => {
+    const sent = { input: null as Record<string, unknown> | null };
+    const { onSaved } = renderDialog([savesWith(sent)], undefined, { startPersonal: true });
+    expect(screen.getByRole('radio', { name: 'Personal' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByRole('combobox', { name: 'Paid by' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Split equally, everyone')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: '7.40' } });
+    fireEvent.change(screen.getByLabelText(/Description/), { target: { value: 'Nata' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save expense' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(sent.input).toMatchObject({ tripId: 't1', amount: '7.40', personal: true });
+    expect(sent.input).not.toHaveProperty('paidById');
+    expect(sent.input).not.toHaveProperty('splits');
+  });
+
+  it('switches to Personal and back', () => {
+    renderDialog([]);
+    fireEvent.click(screen.getByRole('radio', { name: 'Personal' }));
+    expect(screen.queryByRole('combobox', { name: 'Paid by' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Shared' }));
+    expect(screen.getByRole('combobox', { name: 'Paid by' })).toBeInTheDocument();
+  });
+
+  it('only offers Personal to a viewer, who can’t add shared expenses', () => {
+    renderDialog([], undefined, { ctx: { ...context, canEdit: false, isOwner: false } });
+    expect(screen.queryByRole('radio', { name: 'Shared' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Only you see this expense/)).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Paid by' })).not.toBeInTheDocument();
+  });
+});
 
 describe('AddExpenseDialog', () => {
   it('saves in the trip currency by default, with no rate', async () => {

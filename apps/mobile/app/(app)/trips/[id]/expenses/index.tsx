@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@apollo/client/react';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
   Pressable,
@@ -13,6 +13,7 @@ import { Avatar } from '../../../../../src/components/Avatar';
 import { Button } from '../../../../../src/components/Button';
 import { ChevronRightIcon, PencilIcon, TrashIcon } from '../../../../../src/components/Icons';
 import { ExpenseFilters } from '../../../../../src/components/ExpenseFilters';
+import { Segmented } from '../../../../../src/components/Segmented';
 import { ConfirmSheet } from '../../../../../src/components/Sheet';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../../src/components/States';
 import { Text } from '../../../../../src/components/Text';
@@ -58,29 +59,10 @@ export const TripExpensesDocument = graphql(`
         }
       }
       expenses {
-        id
-        description
-        category
-        amount
-        currency
-        exchangeRate
-        tripAmount
-        homeAmount
-        splitMethod
-        spentAt
-        viewerShare
-        isSettlement
-        paidBy {
-          id
-          name
-        }
-        splits {
-          amount
-          percent
-          user {
-            id
-          }
-        }
+        ...TripExpenseRow
+      }
+      myExpenses {
+        ...TripExpenseRow
       }
       balances {
         amount
@@ -99,6 +81,33 @@ export const TripExpensesDocument = graphql(`
           id
           name
         }
+      }
+    }
+  }
+
+  fragment TripExpenseRow on Expense {
+    id
+    description
+    category
+    amount
+    currency
+    exchangeRate
+    tripAmount
+    homeAmount
+    splitMethod
+    spentAt
+    viewerShare
+    isSettlement
+    personal
+    paidBy {
+      id
+      name
+    }
+    splits {
+      amount
+      percent
+      user {
+        id
       }
     }
   }
@@ -122,6 +131,12 @@ type Trip = NonNullable<TripExpensesQuery['trip']>;
 type Expense = Trip['expenses'][number];
 type Settlement = Trip['settlements'][number];
 
+type Tab = 'group' | 'mine';
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'group', label: 'Group' },
+  { value: 'mine', label: 'Mine' },
+];
+
 const DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 /**
@@ -140,7 +155,13 @@ export default function ExpensesScreen() {
   const [remove, { loading: removing }] = useMutation(RemoveExpenseDocument);
   const [deleting, setDeleting] = useState<Expense | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [filter, setFilter] = useState(NO_FILTER);
+  // ?tab=mine opens the Mine tab (rules §2 · 05 · Group | Mine tabs).
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<Tab>(params.tab === 'mine' ? 'mine' : 'group');
+  // Each tab keeps its own search and category.
+  const [filters, setFilters] = useState({ group: NO_FILTER, mine: NO_FILTER });
+  const filter = filters[tab];
+  const setFilter = (next: typeof NO_FILTER) => setFilters({ ...filters, [tab]: next });
   const indexOf = useMemo(
     () => new Map(trip.members.map((m, i) => [m.user.id, i])),
     [trip.members],
@@ -151,7 +172,11 @@ export default function ExpensesScreen() {
   const money = (decimal: string, signed = false, currency = trip.currency) =>
     formatMoney(toNumber(decimal), currency, signed);
   const nameOf = (u: { id: string; name: string }) => (u.id === viewerId ? 'You' : u.name);
-  const add = () => router.push({ pathname: '/trips/[id]/expenses/add', params: { id: trip.id } });
+  const add = () =>
+    router.push({
+      pathname: '/trips/[id]/expenses/add',
+      params: tab === 'mine' ? { id: trip.id, personal: '1' } : { id: trip.id },
+    });
   const edit = (e: Expense) =>
     router.push({
       pathname: '/trips/[id]/expenses/[expenseId]',
@@ -222,9 +247,13 @@ export default function ExpensesScreen() {
           </Text>
         </Pressable>
       </View>
-      {canEdit && <Button label="+ Expense" accessibilityLabel="Add expense" onPress={add} />}
+      {/* Anyone, viewers included, can add a personal expense from Mine. */}
+      {(canEdit || tab === 'mine') && (
+        <Button label="+ Expense" accessibilityLabel="Add expense" onPress={add} />
+      )}
     </View>
   );
+  const tabs = <Segmented label="Expenses to show" value={tab} onChange={setTab} options={TABS} />;
 
   let body;
   if (loading && !data) {
@@ -242,11 +271,14 @@ export default function ExpensesScreen() {
     const balance = toNumber(t.expenseSummary.viewerBalance);
     const owe = balance < 0;
     const maxAbs = Math.max(1, ...t.balances.map((b) => Math.abs(toNumber(b.amount))));
-    const canDelete = (e: Expense) => canEdit && (isOwner || e.paidBy.id === viewerId);
+    // A personal expense is only ever its payer's to change, at any role.
+    const canDelete = (e: Expense) =>
+      e.personal ? e.paidBy.id === viewerId : canEdit && (isOwner || e.paidBy.id === viewerId);
     // A recorded payment is deleted and recorded again rather than edited.
     const canChange = (e: Expense) => canDelete(e) && !e.isSettlement;
     const budget = t.expenseSummary.budget;
-    const shown = filterExpenses(t.expenses, filter, viewerId);
+    const list = tab === 'mine' ? t.myExpenses : t.expenses;
+    const shown = filterExpenses(list, filter, viewerId);
     /** Under an amount: the trip-currency amount (when paid in another) and the home amount. */
     const secondLine = (e: Expense) =>
       [
@@ -263,10 +295,22 @@ export default function ExpensesScreen() {
      */
     const amounts = (e: Expense, align: 'flex-start' | 'flex-end') => (
       <View style={{ alignItems: align }}>
-        <Text variant="strong" numberOfLines={1}>
-          {money(e.amount, false, e.currency)}
-        </Text>
-        {secondLine(e) && (
+        {tab === 'mine' && !e.personal ? (
+          // Mine shows what a shared expense cost you first, and the full amount under it.
+          <>
+            <Text variant="strong" numberOfLines={1}>
+              {money(e.viewerShare, false, e.currency)}
+            </Text>
+            <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
+              of {money(e.amount, false, e.currency)}
+            </Text>
+          </>
+        ) : (
+          <Text variant="strong" numberOfLines={1}>
+            {money(e.amount, false, e.currency)}
+          </Text>
+        )}
+        {(tab === 'group' || e.personal) && secondLine(e) && (
           // What it counts as in the trip's totals, and in your own currency.
           <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
             ≈ {secondLine(e)}
@@ -275,251 +319,283 @@ export default function ExpensesScreen() {
       </View>
     );
 
-    body = (
-      <>
-        <View
-          accessible
-          accessibilityLabel={`Your balance, ${money(t.expenseSummary.viewerBalance, true)}`}
-          style={[styles.balance, { backgroundColor: owe ? colors.negativeInk : colors.money }]}
+    const rows = shown.map((e) => (
+      <View key={e.id} style={styles.row}>
+        <Pressable
+          disabled={!canChange(e)}
+          accessibilityRole={canChange(e) ? 'button' : undefined}
+          accessibilityLabel={
+            canChange(e)
+              ? `Edit ${e.description}, ${money(e.amount, false, e.currency)}`
+              : undefined
+          }
+          onPress={() => edit(e)}
+          style={({ pressed }) => [styles.rowMain, pressed && styles.rowPressed]}
         >
-          <Text variant="ui" color={colors.surface} style={styles.bold}>
-            Your balance
-          </Text>
-          <Text variant="count" color={colors.surface}>
-            {money(t.expenseSummary.viewerBalance, true)}
-          </Text>
-          {balance !== 0 && inHome(t.expenseSummary.viewerBalance, home, true) && (
-            <Text variant="ui" color={colors.surface} style={styles.semibold}>
-              {inHome(t.expenseSummary.viewerBalance, home, true)}
-            </Text>
-          )}
-          <Text variant="ui" color={colors.surface}>
-            {owe ? 'You owe the group' : balance > 0 ? 'The group owes you' : "You're all square"}
-          </Text>
-          <View style={styles.statRow}>
-            <Stat
-              label="Trip total"
-              value={money(t.expenseSummary.total)}
-              note={inHome(t.expenseSummary.total, home)}
-            />
-            <Stat
-              label="You paid"
-              value={money(t.expenseSummary.viewerPaid)}
-              note={inHome(t.expenseSummary.viewerPaid, home)}
-            />
-          </View>
-        </View>
-        {homeCurrency && homeCurrency !== trip.currency && !home && (
-          <Text variant="meta" color={colors.inkMuted}>
-            There’s no published rate from {trip.currency} to {homeCurrency} today, so amounts
-            aren’t shown in {homeCurrency}.
-          </Text>
-        )}
-
-        {budget ? (
-          <BudgetCard
-            budget={budget}
-            currency={trip.currency}
-            home={home}
-            onEdit={canEdit ? setBudget : undefined}
-          />
-        ) : (
-          canEdit && (
-            <View style={styles.card}>
-              <View style={{ gap: 2 }}>
-                <Text variant="title" accessibilityRole="header">
-                  Budget
-                </Text>
-                <Text variant="meta" color={colors.inkMuted}>
-                  Set what the group plans to spend, and see what’s left each day.
-                </Text>
-              </View>
-              <Button
-                variant="secondary"
-                label="Set a budget"
-                onPress={setBudget}
-                style={{ alignSelf: 'flex-start' }}
-              />
-            </View>
-          )
-        )}
-
-        <View style={styles.card}>
-          <View style={{ gap: 2 }}>
-            <Text variant="title" accessibilityRole="header">
-              Settle up
+          {avatar(e.paidBy)}
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text
+              variant="ui"
+              color={e.isSettlement ? colors.inkSecondary : colors.ink}
+              style={styles.semibold}
+            >
+              {e.description}
             </Text>
             <Text variant="meta" color={colors.inkMuted}>
-              {t.settlements.length === 0
-                ? 'Everyone is square.'
-                : `${t.settlements.length} ${t.settlements.length === 1 ? 'payment clears' : 'payments clear'} every balance.`}
+              {e.personal ? 'Personal' : `${nameOf(e.paidBy)} paid`} ·{' '}
+              {DATE.format(new Date(e.spentAt))}
+              {e.isSettlement ? '' : ` · ${e.category}`}
+              {tab === 'group' && !e.isSettlement && toNumber(e.viewerShare)
+                ? ` · your share ${money(e.viewerShare, false, e.currency)}`
+                : ''}
             </Text>
+            {stacked && amounts(e, 'flex-start')}
           </View>
-          {t.settlements.map((s) => {
-            const mine = s.from.id === viewerId || s.to.id === viewerId;
-            return (
-              <View
-                key={`${s.from.id}-${s.to.id}`}
-                style={[styles.settle, { backgroundColor: mine ? colors.moneyTint : colors.bg }]}
-              >
-                <View style={styles.settleRow}>
-                  <View style={styles.pair} accessibilityElementsHidden>
-                    {avatar(s.from, 28)}
-                    <ChevronRightIcon size={14} color={colors.inkMuted} />
-                    {avatar(s.to, 28)}
-                  </View>
-                  <Text variant="ui" style={{ flex: 1 }}>
-                    {settlementLine(s, viewerId)}
-                  </Text>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Text variant="strong" numberOfLines={1}>
-                      {money(s.amount)}
-                    </Text>
-                    {inHome(s.amount, home) && (
-                      <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
-                        {inHome(s.amount, home)}
-                      </Text>
-                    )}
-                  </View>
-                </View>
-                {canEdit && (mine || isOwner) && (
-                  <Button
-                    variant="secondary"
-                    label={`Mark ${money(s.amount)} paid`}
-                    disabled={recording}
-                    onPress={() => void markPaid(s)}
-                    style={{ alignSelf: 'flex-end', minHeight: TOUCH }}
-                  />
-                )}
-              </View>
-            );
-          })}
-        </View>
+          {!stacked && amounts(e, 'flex-end')}
+        </Pressable>
+        {canDelete(e) && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Delete ${e.description}`}
+            onPress={() => setDeleting(e)}
+            style={styles.iconBtn}
+          >
+            <TrashIcon size={16} color={colors.inkMuted} />
+          </Pressable>
+        )}
+      </View>
+    ));
 
-        {t.balances.length > 0 && (
-          <View style={styles.card}>
-            <Text variant="title" accessibilityRole="header">
-              Balances
-            </Text>
-            {t.balances.map((b) => {
-              const v = toNumber(b.amount);
-              const w = `${Math.round((Math.abs(v) / maxAbs) * 100)}%` as const;
-              return (
-                <View
-                  key={b.user.id}
-                  style={styles.balanceRow}
-                  accessible
-                  accessibilityLabel={`${b.user.name}${b.user.id === viewerId ? ' (you)' : ''}, ${money(b.amount, true)}`}
-                >
-                  <Text variant="ui" numberOfLines={1} style={[styles.semibold, { width: 88 }]}>
-                    {b.user.id === viewerId ? `${b.user.name} (you)` : b.user.name}
-                  </Text>
-                  <View style={styles.bars}>
-                    <View style={[styles.half, styles.left]}>
-                      <View style={[styles.barNeg, { width: v < 0 ? w : '0%' }]} />
-                    </View>
-                    <View style={styles.half}>
-                      <View style={[styles.barPos, { width: v > 0 ? w : '0%' }]} />
-                    </View>
-                  </View>
-                  <Text
-                    variant="ui"
-                    color={v >= 0 ? colors.money : colors.negativeInk}
-                    style={[styles.bold, { width: 84, textAlign: 'right' }]}
-                  >
-                    {money(b.amount, true)}
-                  </Text>
-                </View>
-              );
-            })}
+    const filtersFor = (all: readonly Expense[]) => (
+      <>
+        <ExpenseFilters
+          expenses={all}
+          shown={shown}
+          filter={filter}
+          onChange={setFilter}
+          viewerId={viewerId}
+          currency={trip.currency}
+          mine={tab === 'mine'}
+        />
+        {shown.length === 0 && (
+          <View style={{ padding: space.m, paddingTop: 0 }}>
+            <EmptyBlock
+              message="No expenses match. Try another word, or clear the filters."
+              action={{ label: 'Clear filters', onPress: () => setFilter(NO_FILTER) }}
+            />
           </View>
         )}
+      </>
+    );
 
+    body =
+      tab === 'mine' ? (
         <View style={[styles.card, { paddingHorizontal: 0, gap: 0 }]}>
           <View style={styles.listHead}>
             <Text variant="title" accessibilityRole="header">
-              Recent
+              My expenses
             </Text>
             <Text variant="meta" color={colors.inkMuted}>
-              {t.expenseSummary.expenseCount} total
+              {t.myExpenses.length} total
             </Text>
           </View>
-          {t.expenses.length === 0 ? (
+          {t.myExpenses.length === 0 ? (
             <View style={{ padding: space.m }}>
               <EmptyBlock
-                message="No expenses yet. Log the first one and Nislope keeps track of who owes whom."
-                action={canEdit ? { label: 'Add the first expense', onPress: add } : undefined}
+                message="Nothing of yours yet. Add your first personal expense: only you see it."
+                action={{ label: 'Add personal expense', onPress: add }}
               />
             </View>
           ) : (
             <>
-              <ExpenseFilters
-                expenses={t.expenses}
-                shown={shown}
-                filter={filter}
-                onChange={setFilter}
-                viewerId={viewerId}
-                currency={trip.currency}
-              />
-              {shown.length === 0 && (
-                <View style={{ padding: space.m, paddingTop: 0 }}>
-                  <EmptyBlock
-                    message="No expenses match. Try another word, or clear the filters."
-                    action={{ label: 'Clear filters', onPress: () => setFilter(NO_FILTER) }}
-                  />
-                </View>
-              )}
+              {filtersFor(t.myExpenses)}
+              {rows}
             </>
           )}
-          {t.expenses.length > 0 &&
-            shown.map((e) => (
-              <View key={e.id} style={styles.row}>
-                <Pressable
-                  disabled={!canChange(e)}
-                  accessibilityRole={canChange(e) ? 'button' : undefined}
-                  accessibilityLabel={
-                    canChange(e)
-                      ? `Edit ${e.description}, ${money(e.amount, false, e.currency)}`
-                      : undefined
-                  }
-                  onPress={() => edit(e)}
-                  style={({ pressed }) => [styles.rowMain, pressed && styles.rowPressed]}
+        </View>
+      ) : (
+        <>
+          <View
+            accessible
+            accessibilityLabel={`Your balance, ${money(t.expenseSummary.viewerBalance, true)}`}
+            style={[styles.balance, { backgroundColor: owe ? colors.negativeInk : colors.money }]}
+          >
+            <Text variant="ui" color={colors.surface} style={styles.bold}>
+              Your balance
+            </Text>
+            <Text variant="count" color={colors.surface}>
+              {money(t.expenseSummary.viewerBalance, true)}
+            </Text>
+            {balance !== 0 && inHome(t.expenseSummary.viewerBalance, home, true) && (
+              <Text variant="ui" color={colors.surface} style={styles.semibold}>
+                {inHome(t.expenseSummary.viewerBalance, home, true)}
+              </Text>
+            )}
+            <Text variant="ui" color={colors.surface}>
+              {owe ? 'You owe the group' : balance > 0 ? 'The group owes you' : "You're all square"}
+            </Text>
+            <View style={styles.statRow}>
+              <Stat
+                label="Trip total"
+                value={money(t.expenseSummary.total)}
+                note={inHome(t.expenseSummary.total, home)}
+              />
+              <Stat
+                label="You paid"
+                value={money(t.expenseSummary.viewerPaid)}
+                note={inHome(t.expenseSummary.viewerPaid, home)}
+              />
+            </View>
+          </View>
+          {homeCurrency && homeCurrency !== trip.currency && !home && (
+            <Text variant="meta" color={colors.inkMuted}>
+              There’s no published rate from {trip.currency} to {homeCurrency} today, so amounts
+              aren’t shown in {homeCurrency}.
+            </Text>
+          )}
+
+          {budget ? (
+            <BudgetCard
+              budget={budget}
+              currency={trip.currency}
+              home={home}
+              onEdit={canEdit ? setBudget : undefined}
+            />
+          ) : (
+            canEdit && (
+              <View style={styles.card}>
+                <View style={{ gap: 2 }}>
+                  <Text variant="title" accessibilityRole="header">
+                    Budget
+                  </Text>
+                  <Text variant="meta" color={colors.inkMuted}>
+                    Set what the group plans to spend, and see what’s left each day.
+                  </Text>
+                </View>
+                <Button
+                  variant="secondary"
+                  label="Set a budget"
+                  onPress={setBudget}
+                  style={{ alignSelf: 'flex-start' }}
+                />
+              </View>
+            )
+          )}
+
+          <View style={styles.card}>
+            <View style={{ gap: 2 }}>
+              <Text variant="title" accessibilityRole="header">
+                Settle up
+              </Text>
+              <Text variant="meta" color={colors.inkMuted}>
+                {t.settlements.length === 0
+                  ? 'Everyone is square.'
+                  : `${t.settlements.length} ${t.settlements.length === 1 ? 'payment clears' : 'payments clear'} every balance.`}
+              </Text>
+            </View>
+            {t.settlements.map((s) => {
+              const mine = s.from.id === viewerId || s.to.id === viewerId;
+              return (
+                <View
+                  key={`${s.from.id}-${s.to.id}`}
+                  style={[styles.settle, { backgroundColor: mine ? colors.moneyTint : colors.bg }]}
                 >
-                  {avatar(e.paidBy)}
-                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <View style={styles.settleRow}>
+                    <View style={styles.pair} accessibilityElementsHidden>
+                      {avatar(s.from, 28)}
+                      <ChevronRightIcon size={14} color={colors.inkMuted} />
+                      {avatar(s.to, 28)}
+                    </View>
+                    <Text variant="ui" style={{ flex: 1 }}>
+                      {settlementLine(s, viewerId)}
+                    </Text>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text variant="strong" numberOfLines={1}>
+                        {money(s.amount)}
+                      </Text>
+                      {inHome(s.amount, home) && (
+                        <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
+                          {inHome(s.amount, home)}
+                        </Text>
+                      )}
+                    </View>
+                  </View>
+                  {canEdit && (mine || isOwner) && (
+                    <Button
+                      variant="secondary"
+                      label={`Mark ${money(s.amount)} paid`}
+                      disabled={recording}
+                      onPress={() => void markPaid(s)}
+                      style={{ alignSelf: 'flex-end', minHeight: TOUCH }}
+                    />
+                  )}
+                </View>
+              );
+            })}
+          </View>
+
+          {t.balances.length > 0 && (
+            <View style={styles.card}>
+              <Text variant="title" accessibilityRole="header">
+                Balances
+              </Text>
+              {t.balances.map((b) => {
+                const v = toNumber(b.amount);
+                const w = `${Math.round((Math.abs(v) / maxAbs) * 100)}%` as const;
+                return (
+                  <View
+                    key={b.user.id}
+                    style={styles.balanceRow}
+                    accessible
+                    accessibilityLabel={`${b.user.name}${b.user.id === viewerId ? ' (you)' : ''}, ${money(b.amount, true)}`}
+                  >
+                    <Text variant="ui" numberOfLines={1} style={[styles.semibold, { width: 88 }]}>
+                      {b.user.id === viewerId ? `${b.user.name} (you)` : b.user.name}
+                    </Text>
+                    <View style={styles.bars}>
+                      <View style={[styles.half, styles.left]}>
+                        <View style={[styles.barNeg, { width: v < 0 ? w : '0%' }]} />
+                      </View>
+                      <View style={styles.half}>
+                        <View style={[styles.barPos, { width: v > 0 ? w : '0%' }]} />
+                      </View>
+                    </View>
                     <Text
                       variant="ui"
-                      color={e.isSettlement ? colors.inkSecondary : colors.ink}
-                      style={styles.semibold}
+                      color={v >= 0 ? colors.money : colors.negativeInk}
+                      style={[styles.bold, { width: 84, textAlign: 'right' }]}
                     >
-                      {e.description}
+                      {money(b.amount, true)}
                     </Text>
-                    <Text variant="meta" color={colors.inkMuted}>
-                      {nameOf(e.paidBy)} paid · {DATE.format(new Date(e.spentAt))}
-                      {e.isSettlement ? '' : ` · ${e.category}`}
-                      {!e.isSettlement && toNumber(e.viewerShare)
-                        ? ` · your share ${money(e.viewerShare, false, e.currency)}`
-                        : ''}
-                    </Text>
-                    {stacked && amounts(e, 'flex-start')}
                   </View>
-                  {!stacked && amounts(e, 'flex-end')}
-                </Pressable>
-                {canDelete(e) && (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Delete ${e.description}`}
-                    onPress={() => setDeleting(e)}
-                    style={styles.iconBtn}
-                  >
-                    <TrashIcon size={16} color={colors.inkMuted} />
-                  </Pressable>
-                )}
+                );
+              })}
+            </View>
+          )}
+
+          <View style={[styles.card, { paddingHorizontal: 0, gap: 0 }]}>
+            <View style={styles.listHead}>
+              <Text variant="title" accessibilityRole="header">
+                Recent
+              </Text>
+              <Text variant="meta" color={colors.inkMuted}>
+                {t.expenseSummary.expenseCount} total
+              </Text>
+            </View>
+            {t.expenses.length === 0 ? (
+              <View style={{ padding: space.m }}>
+                <EmptyBlock
+                  message="No expenses yet. Log the first one and Nislope keeps track of who owes whom."
+                  action={canEdit ? { label: 'Add the first expense', onPress: add } : undefined}
+                />
               </View>
-            ))}
-        </View>
-      </>
-    );
+            ) : (
+              filtersFor(t.expenses)
+            )}
+            {t.expenses.length > 0 && rows}
+          </View>
+        </>
+      );
   }
 
   return (
@@ -529,12 +605,13 @@ export default function ExpensesScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >
         {header}
+        {tabs}
         {body}
       </ScrollView>
       {deleting && (
         <ConfirmSheet
           title="Delete expense?"
-          body={`“${deleting.description}” (${money(deleting.amount, false, deleting.currency)}) will be removed and balances recalculated.`}
+          body={`“${deleting.description}” (${money(deleting.amount, false, deleting.currency)}) will be removed${deleting.personal ? '' : ' and balances recalculated'}.`}
           confirmLabel="Delete"
           busy={removing}
           onConfirm={() => void confirmDelete()}

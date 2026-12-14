@@ -5,6 +5,7 @@ import type {
   Day,
   ExpenseSplit,
   Place,
+  Prisma,
   Trip,
   User,
 } from '../generated/prisma/client.js';
@@ -14,6 +15,20 @@ import { computeBalances, decimalToCents, settleUp, type Transfer } from '../lib
 import type { BookingModel, ExpenseModel } from './models.js';
 
 export const SETTLEMENT_CATEGORY = 'Settlement';
+
+/**
+ * Which of a trip's expenses a read may see — the one place the privacy rule lives. Without a
+ * viewer: the group's (shared) expenses only, which is what totals, balances, settle-up, the
+ * group budget and every list the group sees are built from. With a viewer (a viewer-scoped view
+ * such as the Mine tab): the shared ones plus that viewer's own personal ones.
+ */
+export function visibleExpenses(
+  tripId: string,
+  viewerId: string | null = null,
+): Prisma.ExpenseWhereInput {
+  if (!viewerId) return { tripId, personal: false };
+  return { tripId, OR: [{ personal: false }, { personal: true, paidById: viewerId }] };
+}
 
 export interface Ledger {
   expenses: ExpenseModel[];
@@ -110,13 +125,33 @@ export function createLoaders(db: Db, viewerId: string | null) {
       return ids.map((id) => rows.filter((r) => r.bookingId === id));
     }),
 
-    /** Everything money-related for a trip, computed once per request. */
+    /**
+     * The viewer's own view of a trip's spending (the Mine tab): their personal expenses plus the
+     * shared ones they have a share in, newest first, without settlements.
+     */
+    myExpensesByTrip: new DataLoader<string, ExpenseModel[]>(async (tripIds) => {
+      if (!viewerId) return tripIds.map(() => []);
+      const rows = await db.expense.findMany({
+        where: {
+          AND: [
+            { OR: tripIds.map((tripId) => visibleExpenses(tripId, viewerId)) },
+            { category: { not: SETTLEMENT_CATEGORY } },
+            { splits: { some: { userId: viewerId, amount: { gt: 0 } } } },
+          ],
+        },
+        include: { splits: true },
+        orderBy: [{ spentAt: 'desc' }, { createdAt: 'desc' }],
+      });
+      return tripIds.map((id) => rows.filter((r) => r.tripId === id));
+    }),
+
+    /** Everything money-related for a trip (the group's expenses only), once per request. */
     ledgerByTrip: new DataLoader<string, Ledger>(async (tripIds) =>
       Promise.all(
         tripIds.map(async (tripId) => {
           const [expenses, members] = await Promise.all([
             db.expense.findMany({
-              where: { tripId },
+              where: visibleExpenses(tripId),
               include: { splits: true },
               orderBy: [{ spentAt: 'desc' }, { createdAt: 'desc' }],
             }),

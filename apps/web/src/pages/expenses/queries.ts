@@ -31,30 +31,10 @@ export const ExpensesDocument = graphql(`
         }
       }
       expenses {
-        id
-        description
-        category
-        amount
-        currency
-        exchangeRate
-        tripAmount
-        homeAmount
-        splitMethod
-        spentAt
-        viewerShare
-        isSettlement
-        paidBy {
-          id
-          name
-        }
-        splits {
-          amount
-          percent
-          user {
-            id
-            name
-          }
-        }
+        ...ExpenseRowFields
+      }
+      myExpenses {
+        ...ExpenseRowFields
       }
       balances {
         amount
@@ -73,6 +53,34 @@ export const ExpensesDocument = graphql(`
           id
           name
         }
+      }
+    }
+  }
+
+  fragment ExpenseRowFields on Expense {
+    id
+    description
+    category
+    amount
+    currency
+    exchangeRate
+    tripAmount
+    homeAmount
+    splitMethod
+    spentAt
+    viewerShare
+    isSettlement
+    personal
+    paidBy {
+      id
+      name
+    }
+    splits {
+      amount
+      percent
+      user {
+        id
+        name
       }
     }
   }
