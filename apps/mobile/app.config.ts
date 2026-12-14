@@ -124,11 +124,11 @@ const config: ExpoConfig = {
     ],
   ],
   // Over-the-air updates (EAS Update, apps/mobile/README.md → "Updates"): a JavaScript-only change
-  // published with `pnpm update:production` reaches installed apps on their next launch, without a
-  // store release. An update only goes to builds of the same app version (runtimeVersion follows
-  // `version`), so anything native (a new native package or config plugin) needs a new version and
-  // a store build. The CI emulator build (E2E) runs only the code it was built with.
-  runtimeVersion: { policy: 'appVersion' },
+  // merged to main is published by the App update workflow and reaches installed apps without a
+  // store release. An update only goes to builds with the same fingerprint (a hash of the native
+  // setup; fingerprint.config.js), so anything native needs a store build. The CI emulator build
+  // (E2E) runs only the code it was built with.
+  runtimeVersion: { policy: 'fingerprint' },
   updates: {
     enabled: !E2E,
     url: 'https://u.expo.dev/293ab315-ad67-40bc-98dd-e8333378beb6',
