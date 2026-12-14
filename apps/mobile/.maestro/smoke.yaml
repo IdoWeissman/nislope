@@ -217,11 +217,16 @@ appId: ${APP_ID}
 - tapOn: Add expense
 # At 1.6x the Shared | Personal choice pushes the description below the fold. Reach it before any
 # keyboard is open (with one open, the swipe lands on the keyboard), then come back for the amount.
-- scrollUntilVisible:
-    element:
-      id: expense-description
-    direction: DOWN
+- extendedWaitUntil:
+    visible:
+      id: expense-amount
     timeout: 10000
+- scrollUntilVisible:
+    element: Description
+    direction: DOWN
+    timeout: 20000
+    visibilityPercentage: 50
+    centerElement: true
 - tapOn:
     id: expense-description
 - inputText: Smoke test coffee ${FONT}
@@ -351,11 +356,20 @@ appId: ${APP_ID}
     timeout: 30000
 - tapOn: Mine
 - extendedWaitUntil:
-    visible: My expenses
+    visible: My trip
     timeout: 30000
-- assertVisible: Personal ·.*
 - assertNotVisible: Try again
 - takeScreenshot: expenses-mine-${FONT}
+# The list sits under the totals and the budget card.
+- scrollUntilVisible:
+    element: Personal ·.*
+    direction: DOWN
+    timeout: 30000
+- assertVisible: My expenses
+- scrollUntilVisible:
+    element: Add expense
+    direction: UP
+    timeout: 30000
 - tapOn: Add expense
 - extendedWaitUntil:
     visible: Only you see a personal expense.*
@@ -364,7 +378,7 @@ appId: ${APP_ID}
 - takeScreenshot: expense-personal-${FONT}
 - tapOn: Cancel
 - extendedWaitUntil:
-    visible: My expenses
+    notVisible: Only you see a personal expense.*
     timeout: 30000
 
 # Mine's totals and the demo account's personal budget (seeded), then its screen (1x only; nothing
@@ -391,5 +405,5 @@ appId: ${APP_ID}
       - takeScreenshot: my-budget-${FONT}
       - tapOn: Cancel
       - extendedWaitUntil:
-          visible: My expenses
+          visible: My budget
           timeout: 30000
