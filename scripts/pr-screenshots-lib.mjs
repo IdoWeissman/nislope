@@ -117,7 +117,12 @@ export function appRoute(file) {
   const last = parts.at(-1);
   if (last.startsWith('_') || last.startsWith('+')) return null;
   if (last === 'index') parts.pop();
-  const params = { '[id]': ':trip', '[bookingId]': ':booking', '[expenseId]': ':expense' };
+  const params = {
+    '[id]': ':trip',
+    '[bookingId]': ':booking',
+    '[expenseId]': ':expense',
+    '[placeId]': ':place',
+  };
   if (parts[0] === 'reset-password') params['[token]'] = ':reset';
   const route = parts.map((p) => params[p] ?? p);
   if (route.some((p) => /^\[.+\]$/.test(p))) return null;
@@ -141,13 +146,19 @@ export function appScreens(files, body) {
 }
 
 /**
- * A route with the demo data's ids filled in (`:trip`, `:booking`, `:expense`, and `:reset`, a
- * reset link token), or null when the demo data has nothing for one of them.
+ * A route with the demo data's ids filled in (`:trip`, `:booking`, `:expense`, `:place`, and
+ * `:reset`, a reset link token), or null when the demo data has nothing for one of them.
  */
 export function fillRoute(route, ids) {
-  const keys = { ':trip': 'trip', ':booking': 'booking', ':expense': 'expense', ':reset': 'reset' };
+  const keys = {
+    ':trip': 'trip',
+    ':booking': 'booking',
+    ':expense': 'expense',
+    ':place': 'place',
+    ':reset': 'reset',
+  };
   let missing = false;
-  const path = route.replace(/:(trip|booking|expense|reset)\b/g, (m) => {
+  const path = route.replace(/:(trip|booking|expense|place|reset)\b/g, (m) => {
     const id = ids[keys[m]];
     if (!id) missing = true;
     return id ?? '';
@@ -169,6 +180,7 @@ export function screenName(route) {
       .replace(/\/:reset\b/g, '')
       .replace(/:booking/g, 'detail')
       .replace(/:expense/g, 'edit')
+      .replace(/\/place\/:place/g, '/place-details')
       .replace(/[^a-z0-9]+/gi, '-')
       .replace(/^-+|-+$/g, '')
       .toLowerCase() || 'trip'

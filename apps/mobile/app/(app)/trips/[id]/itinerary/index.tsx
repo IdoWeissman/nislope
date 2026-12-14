@@ -1,31 +1,32 @@
 import { useMutation, useQuery } from '@apollo/client/react';
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { AgendaRow, AgendaSkeleton } from '../../../../src/components/AgendaRow';
-import { Button } from '../../../../src/components/Button';
-import { Segmented } from '../../../../src/components/Segmented';
-import { OptionSheet, Sheet } from '../../../../src/components/Sheet';
-import { DayStrips } from '../../../../src/components/DayStrips';
-import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../src/components/States';
-import { Text } from '../../../../src/components/Text';
-import { TextField } from '../../../../src/components/TextField';
-import { useToast } from '../../../../src/components/Toast';
+import { AgendaRow, AgendaSkeleton } from '../../../../../src/components/AgendaRow';
+import { Button } from '../../../../../src/components/Button';
+import { Segmented } from '../../../../../src/components/Segmented';
+import { OptionSheet, Sheet } from '../../../../../src/components/Sheet';
+import { DayStrips } from '../../../../../src/components/DayStrips';
+import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../../src/components/States';
+import { Text } from '../../../../../src/components/Text';
+import { TextField } from '../../../../../src/components/TextField';
+import { useToast } from '../../../../../src/components/Toast';
 import {
   NearMissNotice,
   OutsideTripBookings,
   useRefetchTripDates,
-} from '../../../../src/components/TripDates';
-import { TripMap } from '../../../../src/components/TripMap';
-import { TripRibbon, type RibbonDay } from '../../../../src/components/TripRibbon';
-import { graphql } from '../../../../src/gql';
-import type { ItineraryDaysQuery } from '../../../../src/gql/graphql';
-import { messageFromError } from '../../../../src/lib/errors';
-import { formatDay, nowHHMM, todayIn } from '../../../../src/lib/format';
-import { mapStops } from '../../../../src/lib/mapStops';
-import { agendaStates } from '../../../../src/lib/shared';
-import { useTrip } from '../../../../src/lib/trip';
-import { useNow } from '../../../../src/lib/useNow';
-import { colors, font, radius, space, TOUCH } from '../../../../src/theme/tokens';
+} from '../../../../../src/components/TripDates';
+import { TripMap } from '../../../../../src/components/TripMap';
+import { TripRibbon, type RibbonDay } from '../../../../../src/components/TripRibbon';
+import { graphql } from '../../../../../src/gql';
+import type { ItineraryDaysQuery } from '../../../../../src/gql/graphql';
+import { messageFromError } from '../../../../../src/lib/errors';
+import { formatDay, nowHHMM, todayIn } from '../../../../../src/lib/format';
+import { mapStops } from '../../../../../src/lib/mapStops';
+import { agendaStates } from '../../../../../src/lib/shared';
+import { useTrip } from '../../../../../src/lib/trip';
+import { useNow } from '../../../../../src/lib/useNow';
+import { colors, font, radius, space, TOUCH } from '../../../../../src/theme/tokens';
 
 export const ItineraryDaysDocument = graphql(`
   query ItineraryDays($id: ID!) {
@@ -271,6 +272,16 @@ export default function ItineraryScreen() {
     [dayLabel, agenda, day, days, unplanned],
   );
 
+  // A row at a real place opens its details (App place details), over the day.
+  const openPlace = (place: { id: string } | null | undefined, title: string) =>
+    place
+      ? () =>
+          router.push({
+            pathname: '/trips/[id]/itinerary/place/[placeId]',
+            params: { id: trip.id, placeId: place.id, title },
+          })
+      : undefined;
+
   const moveButton = (plan: Plan) =>
     canEdit ? (
       <Pressable
@@ -335,7 +346,11 @@ export default function ItineraryScreen() {
                   onRetry={() => void agendaQuery.refetch()}
                 />
               ) : (
-                <TripMap key={dayId} {...onMap} />
+                <TripMap
+                  key={dayId}
+                  {...onMap}
+                  onOpenPlace={(s) => openPlace(s.place, s.title)?.()}
+                />
               )
             ) : (
               <>
@@ -375,6 +390,10 @@ export default function ItineraryScreen() {
                           state={states[i]}
                           first={i === 0}
                           action={plan ? moveButton(plan) : undefined}
+                          onOpenPlace={openPlace(
+                            a.booking?.place ?? a.activity?.place ?? a.activity?.booking?.place,
+                            a.title,
+                          )}
                         />
                       );
                     })
@@ -397,6 +416,7 @@ export default function ItineraryScreen() {
                         item={{ time: p.startTime, title: p.title, subtitle: p.location }}
                         first={i === 0}
                         action={moveButton(p)}
+                        onOpenPlace={openPlace(p.place ?? p.booking?.place, p.title)}
                       />
                     ))}
                   </View>

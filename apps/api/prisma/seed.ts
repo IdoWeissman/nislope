@@ -7,6 +7,7 @@ import { hashPassword } from '../src/auth/passwords.js';
 import { createDb } from '../src/db.js';
 import { toBookingData, type BookingInputLike } from '../src/bookings/service.js';
 import { computeShares, fromCents, toCents } from '../src/lib/money.js';
+import { DEMO_PLACES } from '../src/places/demo.js';
 
 config({ path: ['../../.env.local', '.env'], quiet: true });
 const db = createDb(process.env.DATABASE_URL!);
@@ -403,6 +404,41 @@ async function main() {
     },
     ido,
   );
+
+  // Real places, when the API serves the demo ones (PLACES_DRIVER=demo, as CI's screenshots do):
+  // the stay anchors the map, and today's Pena Palace and Fado night open their place details.
+  // With Google behind the API these ids would mean nothing, so the trip stays free text there.
+  if (process.env.PLACES_DRIVER === 'demo') {
+    const placeFor = async (googlePlaceId: string) => {
+      const p = DEMO_PLACES.find((x) => x.googlePlaceId === googlePlaceId)!;
+      const coords = { lat: p.lat, lng: p.lng, coordsAt: new Date() };
+      return db.place.upsert({
+        where: { googlePlaceId },
+        create: { googlePlaceId, ...coords },
+        update: coords,
+      });
+    };
+    const bookingPlaces: [string, string][] = [
+      ['Casa do Largo, Alfama', 'demo_casa_do_largo'],
+      ['Pena Palace', 'demo_pena_palace'],
+      ['Fado night', 'demo_casa_da_saudade'],
+    ];
+    for (const [title, id] of bookingPlaces) {
+      const place = await placeFor(id);
+      await db.booking.updateMany({
+        where: { tripId: trip.id, title },
+        data: { placeId: place.id, placeLookupAt: new Date() },
+      });
+    }
+    const activityPlaces: [string, string][] = [
+      ['Tram 28 + Castelo de São Jorge', 'demo_castelo_sao_jorge'],
+      ['Pastéis de Belém + Jerónimos', 'demo_jeronimos'],
+    ];
+    for (const [title, id] of activityPlaces) {
+      const place = await placeFor(id);
+      await db.activity.update({ where: { id: byTitle(title) }, data: { placeId: place.id } });
+    }
+  }
 
   console.log('Seeded demo data. Sign in with demo@nislope.app / nislope-demo');
 }

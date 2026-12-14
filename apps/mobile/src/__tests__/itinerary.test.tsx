@@ -1,9 +1,9 @@
-import { describe, expect, test } from '@jest/globals';
-import { screen } from '@testing-library/react-native';
+import { describe, expect, jest, test } from '@jest/globals';
+import { fireEvent, screen } from '@testing-library/react-native';
 import ItineraryScreen, {
   ItineraryAgendaDocument,
   ItineraryDaysDocument,
-} from '../../app/(app)/trips/[id]/itinerary';
+} from '../../app/(app)/trips/[id]/itinerary/index';
 import type { ItineraryAgendaQuery, ItineraryDaysQuery } from '../gql/graphql';
 import { failing, renderScreen, trip, tripDatesFit } from './render';
 
@@ -84,6 +84,42 @@ const emptyAgenda = {
   },
 };
 
+// Today's sight, at a real place: its row opens the place's details.
+const placedAgenda = {
+  ...emptyAgenda,
+  result: {
+    data: {
+      __typename: 'Query',
+      trip: {
+        __typename: 'Trip',
+        id: trip.id,
+        agenda: [
+          {
+            __typename: 'AgendaItem' as const,
+            kind: 'BOOKING' as const,
+            time: '09:30',
+            title: 'Pena Palace',
+            subtitle: 'Timed entry · 4 adults',
+            booking: {
+              __typename: 'Booking' as const,
+              id: 'b-1',
+              type: 'ATTRACTION' as const,
+              place: {
+                __typename: 'Place' as const,
+                id: 'place-1',
+                googlePlaceId: 'demo_pena_palace',
+                lat: 38.7876,
+                lng: -9.3906,
+              },
+            },
+            activity: null,
+          },
+        ],
+      },
+    } satisfies ItineraryAgendaQuery,
+  },
+};
+
 describe('Itinerary', () => {
   test('loading: skeletons and no error', async () => {
     await renderScreen(<ItineraryScreen />, {
@@ -131,5 +167,19 @@ describe('Itinerary', () => {
         'Rental car: Day 2 of 3 · Car rental · Drive Example · return Thu, May 2',
       ),
     ).toBeTruthy();
+  });
+
+  test('a row at a real place opens its details', async () => {
+    const { router } = jest.requireMock<{ router: { push: jest.Mock } }>('expo-router');
+    await renderScreen(<ItineraryScreen />, {
+      inTrip: true,
+      mocks: [days, placedAgenda, tripDatesFit],
+    });
+    expect(await screen.findByText('Place details')).toBeTruthy();
+    fireEvent.press(screen.getByText('Pena Palace'));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/trips/[id]/itinerary/place/[placeId]',
+      params: { id: trip.id, placeId: 'place-1', title: 'Pena Palace' },
+    });
   });
 });

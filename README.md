@@ -136,6 +136,9 @@ Opening a place shows live details — photo, rating, price level, opening hours
   JavaScript API, restrict it to your domains). `GOOGLE_MAPS_MAP_ID` defaults to `DEMO_MAP_ID`. Without keys
   the app works as before: free-text activities and no map.
 - **Stays** are matched to a place from their address once (failed lookups retry after a week).
+- **Demo places**: `PLACES_DRIVER=demo` serves a few fixed Lisbon places instead of Google (no key, no
+  calls) and makes the demo seed put them on the Lisbon trip, so CI's screenshots show the map and place
+  details. The API refuses it in production.
 
 ### Day planner
 

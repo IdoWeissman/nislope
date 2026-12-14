@@ -41,6 +41,8 @@ const EnvSchema = z.object({
   // Real places and the trip map (Google Maps Platform). Off when unset.
   /** Server key: Places API (New) only. Never sent to browsers. */
   GOOGLE_PLACES_API_KEY: z.string().min(1).optional(),
+  /** "demo": a few fixed Lisbon places instead of Google (CI screenshots, no key). Not in production. */
+  PLACES_DRIVER: z.enum(['google', 'demo']).default('google'),
   /** Browser key: Maps JavaScript API only, restricted to the site's domains. */
   GOOGLE_MAPS_BROWSER_KEY: z.string().min(1).optional(),
   /** Map ID for advanced markers; DEMO_MAP_ID works for development. */
@@ -88,6 +90,12 @@ export function loadEnv(raw: NodeJS.ProcessEnv = process.env): Env {
     S3_ACCESS_KEY_ID: source.S3_ACCESS_KEY_ID ?? source.AWS_ACCESS_KEY_ID,
     S3_SECRET_ACCESS_KEY: source.S3_SECRET_ACCESS_KEY ?? source.AWS_SECRET_ACCESS_KEY,
   });
+  if (
+    parsed.success &&
+    parsed.data.NODE_ENV === 'production' &&
+    parsed.data.PLACES_DRIVER === 'demo'
+  )
+    throw new Error('PLACES_DRIVER=demo is for CI and development, not production');
   if (!parsed.success) {
     console.error('Invalid environment configuration:', z.treeifyError(parsed.error));
     throw new Error('Invalid environment configuration');

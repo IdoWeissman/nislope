@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { BookingType } from '../gql/graphql';
 import { BOOKING_TYPES, type AgendaState } from '../lib/shared';
 import { scaledWidth } from '../lib/textScale';
-import { colors, radius, space } from '../theme/tokens';
+import { colors, font, radius, space } from '../theme/tokens';
+import { PinIcon } from './Icons';
 import { Skeleton } from './States';
 import { Text } from './Text';
 
@@ -25,27 +26,40 @@ export interface AgendaRowItem {
 /**
  * One timetable row (rules §1.5 Timetable rows), shared by Overview and Itinerary: the big time,
  * the type chip (booked = solid tint, a plan nobody booked = dashed PLAN), title and subtitle.
- * Now and Next lift; done rows are muted. `action` sits on the right (Move to…).
+ * Now and Next lift; done rows are muted. `action` sits on the right (Move to…). With
+ * `onOpenPlace` (a row at a real place) the row is a button with a "Place details" line that opens
+ * App place details.
  */
 export function AgendaRow({
   item,
   state = 'untimed',
   first = false,
   action,
+  onOpenPlace,
 }: {
   item: AgendaRowItem;
   state?: AgendaState;
   first?: boolean;
   action?: ReactNode;
+  onOpenPlace?: () => void;
 }) {
   const { fontScale } = useWindowDimensions();
   const done = state === 'done';
   const type = item.booking ? BOOKING_TYPES[item.booking.type] : null;
+  const label = `${STATE_SR[state]}${item.time ?? 'Any time'}, ${type ? type.label : 'Plan'}: ${item.title}${item.subtitle ? `, ${item.subtitle}` : ''}`;
+  const Main = onOpenPlace ? Pressable : View;
   return (
     <View style={[styles.row, !first && styles.hairline, state === 'now' && styles.nowRow]}>
-      <View
+      <Main
         accessible
-        accessibilityLabel={`${STATE_SR[state]}${item.time ?? 'Any time'}, ${type ? type.label : 'Plan'}: ${item.title}${item.subtitle ? `, ${item.subtitle}` : ''}`}
+        {...(onOpenPlace
+          ? {
+              accessibilityRole: 'button' as const,
+              accessibilityLabel: `${label}. Place details`,
+              onPress: onOpenPlace,
+              android_ripple: { color: colors.surfaceMuted },
+            }
+          : { accessibilityLabel: label })}
         style={styles.main}
       >
         <Text
@@ -89,8 +103,16 @@ export function AgendaRow({
               {item.subtitle}
             </Text>
           ) : null}
+          {onOpenPlace && (
+            <View style={styles.place}>
+              <PinIcon size={14} color={colors.accentStrong} />
+              <Text variant="meta" color={colors.accentStrong} style={{ fontFamily: font.bold }}>
+                Place details
+              </Text>
+            </View>
+          )}
         </View>
-      </View>
+      </Main>
       {action}
     </View>
   );
@@ -119,6 +141,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.m - 4,
   },
   main: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: space.m },
+  place: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingTop: 2 },
   hairline: { borderTopWidth: 1, borderTopColor: colors.border },
   nowRow: { backgroundColor: colors.signalTint },
   chips: { flexDirection: 'row', gap: space.s, alignItems: 'center' },
