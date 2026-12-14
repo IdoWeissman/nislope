@@ -1,15 +1,10 @@
 import { StyleSheet, View } from 'react-native';
-import { APP_VERSION, openStore, storeUrl } from '../lib/appUpdate';
+import { APP_VERSION, openStore, playStoreUrl } from '../lib/appUpdate';
 import { colors, space } from '../theme/tokens';
 import { AuthPage } from './AuthPage';
 import { Button } from './Button';
 import { Text } from './Text';
 
-/**
- * Shown instead of the whole app when this version is below the server's minimum (rules M1–M4 ·
- * App update): older apps can't work with the server any more, so the update comes first.
- * Check again asks the server once more (after an update, or if the minimum was lowered).
- */
 export function UpdateRequired({
   minimum,
   onRecheck,
@@ -19,7 +14,7 @@ export function UpdateRequired({
   onRecheck: () => void;
   checking: boolean;
 }) {
-  const onPlay = storeUrl() !== null;
+  const onPlay = playStoreUrl() !== null;
   return (
     <AuthPage
       title="Update Nislope to continue"

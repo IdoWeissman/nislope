@@ -26,8 +26,6 @@ on:
 
 concurrency:
   group: mobile-e2e-${{ github.ref }}
-  # Only pull requests cancel an older run: every commit on main finishes, so the App update
-  # workflow (mobile-update.yml) gets a result for each merge.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -97,8 +95,6 @@ jobs:
           pnpm --filter @nislope/api db:deploy
           pnpm db:seed
 
-      # APP_LATEST_VERSION one minor version ahead of the app, so the smoke flow sees (and closes)
-      # the "new version" banner on Your trips (apps/mobile/README.md → "Updates").
       - name: Start the API (the emulator reaches it at 10.0.2.2:4000)
         working-directory: apps/api
         run: |

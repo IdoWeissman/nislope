@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { compareVersions, updateState } from './versions';
+import { isOlder, updateState } from './versions';
 
-describe('compareVersions', () => {
+describe('isOlder', () => {
   it('compares each part as a number', () => {
-    expect(compareVersions('0.4.0', '0.5.0')).toBeLessThan(0);
-    expect(compareVersions('0.10.0', '0.9.3')).toBeGreaterThan(0);
-    expect(compareVersions('1.0.0', '0.99.99')).toBeGreaterThan(0);
-    expect(compareVersions('0.4.1', '0.4.1')).toBe(0);
+    expect(isOlder('0.4.0', '0.5.0')).toBe(true);
+    expect(isOlder('0.9.3', '0.10.0')).toBe(true);
+    expect(isOlder('0.10.0', '0.9.3')).toBe(false);
+    expect(isOlder('1.0.0', '0.99.99')).toBe(false);
+    expect(isOlder('0.4.1', '0.4.1')).toBe(false);
   });
 
-  it('treats anything that is not a version as the same', () => {
-    expect(compareVersions('0.4.0', 'soon')).toBe(0);
-    expect(compareVersions('', '0.5.0')).toBe(0);
+  it('never calls an unreadable version older', () => {
+    expect(isOlder('0.4.0', 'soon')).toBe(false);
+    expect(isOlder('', '0.5.0')).toBe(false);
   });
 });
 

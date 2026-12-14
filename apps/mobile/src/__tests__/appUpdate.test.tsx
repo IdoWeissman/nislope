@@ -11,7 +11,6 @@ jest.mock('expo-constants', () => ({
   default: { expoConfig: { version: '0.4.0', android: { package: 'app.nislope' } } },
 }));
 
-// The closed banner's version, kept in memory instead of the keystore.
 jest.mock('expo-secure-store', () => {
   const store = new Map<string, string>();
   return {
@@ -20,7 +19,6 @@ jest.mock('expo-secure-store', () => {
   };
 });
 
-// The store link is Google Play only; each test picks its platform (jest-expo defaults to iOS).
 const onPlatform = (os: 'android' | 'ios') => jest.replaceProperty(Platform, 'OS', os);
 beforeEach(() => {
   onPlatform('android');

@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import {
   APP_VERSION,
   openStore,
-  storeUrl,
+  playStoreUrl,
   useAppUpdate,
   useDismissedUpdate,
 } from '../lib/appUpdate';
@@ -11,16 +11,10 @@ import { Button } from './Button';
 import { CloseIcon } from './Icons';
 import { Text } from './Text';
 
-/**
- * "A new version of Nislope is out" on Your trips (rules M1–M4 · App update), when the server
- * announces a newer release than this app. Closing it hides it until a newer one is announced.
- * Nothing shows while the answer is pending or failed, or off Android.
- */
 export function UpdateBanner() {
   const { state, latest } = useAppUpdate();
-  const { dismissed, dismiss } = useDismissedUpdate(latest);
-  // Android only: there's no store to send anyone else to yet.
-  if (state !== 'available' || !latest || dismissed || !storeUrl()) return null;
+  const { hidden, dismiss } = useDismissedUpdate(latest);
+  if (state !== 'available' || !latest || hidden || !playStoreUrl()) return null;
   return (
     <View style={styles.banner} testID="update-banner">
       <View style={styles.top}>

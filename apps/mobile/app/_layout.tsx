@@ -32,7 +32,6 @@ function Routes() {
     Archivo_800ExtraBold,
   });
   const ready = fontsLoaded && status !== 'loading';
-  // Below the server's minimum version the update comes first, signed in or not.
   const update = useAppUpdate();
   useRefreshOnForeground(update.recheck);
   useEffect(() => {

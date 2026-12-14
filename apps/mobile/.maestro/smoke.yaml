@@ -60,8 +60,7 @@ appId: ${APP_ID}
     timeout: 30000
 - tapOn: Explore with the demo account
 
-# Your trips. CI's API announces a newer app version, so the update banner shows first: close it
-# (it stays closed for that version), then the trips.
+# Your trips
 - extendedWaitUntil:
     visible: Your trips
     timeout: 30000

@@ -153,8 +153,6 @@ export async function createApp(
       crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
     }),
   );
-  // `commit` lets the app update workflow (.github/workflows/mobile-update.yml) wait until a merge
-  // is live before sending phones code that needs it. Null outside Render.
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok', commit: env.RENDER_GIT_COMMIT ?? null });
   });

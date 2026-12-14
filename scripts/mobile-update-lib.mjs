@@ -1,11 +1,5 @@
-// Decides whether a merge to main publishes an over-the-air update of the phone app
-// (.github/workflows/mobile-update.yml, apps/mobile/README.md → "Updates"). Pure functions: the
-// runner (mobile-update-gate.mjs) gathers the facts from git, GitHub and EAS.
-
-/** The checks that must pass on the merge commit: workflow name → job name. */
 export const REQUIRED_CHECKS = { CI: 'check', 'Mobile smoke test': 'Mobile smoke test' };
 
-/** Files under apps/mobile that don't change what runs on phones. */
 const NOT_APP_CODE = [
   /^apps\/mobile\/\.maestro\//,
   /^apps\/mobile\/store\//,
@@ -14,12 +8,10 @@ const NOT_APP_CODE = [
   /(^|\/)README\.md$/,
 ];
 
-/** Whether a changed file is code or config that reaches phones in an update. */
 export function isAppCode(path) {
   return path.startsWith('apps/mobile/') && !NOT_APP_CODE.some((re) => re.test(path));
 }
 
-/** Whether the API changed too, so the update waits until that API is live. */
 export function touchesApi(paths) {
   return paths.some((p) => p.startsWith('apps/api/'));
 }
@@ -33,26 +25,26 @@ export function touchesApi(paths) {
 /**
  * @param {{
  *   hasToken: boolean,
- *   changedFiles: string[],     // since the last published update (or the merge's parent)
- *   newerFiles: string[],       // changed on main after this commit
+ *   filesSinceLastUpdate: string[],
+ *   filesOnMainAfter: string[],
  *   checks: Record<string, CheckState>,
  * }} facts
  * @returns {Gate}
  */
-export function gate({ hasToken, changedFiles, newerFiles, checks }) {
+export function gate({ hasToken, filesSinceLastUpdate, filesOnMainAfter, checks }) {
   if (!hasToken)
     return {
       kind: 'skip',
       reason: 'no-token',
       detail: 'No EXPO_TOKEN secret: add one (expo.dev → Access tokens) to publish updates.',
     };
-  if (!changedFiles.some(isAppCode))
+  if (!filesSinceLastUpdate.some(isAppCode))
     return {
       kind: 'skip',
       reason: 'no-app-change',
       detail: 'No app code changed since the last update.',
     };
-  if (newerFiles.some(isAppCode))
+  if (filesOnMainAfter.some(isAppCode))
     return {
       kind: 'skip',
       reason: 'superseded',
@@ -73,11 +65,10 @@ export function gate({ hasToken, changedFiles, newerFiles, checks }) {
       reason: 'checks-pending',
       detail: `Waiting for ${waiting.map(([n]) => n).join(', ')}; the run after it finishes publishes.`,
     };
-  return { kind: 'publish', waitForApi: touchesApi(changedFiles) };
+  return { kind: 'publish', waitForApi: touchesApi(filesSinceLastUpdate) };
 }
 
 /**
- * The state of one required check from the commit's workflow runs and their jobs.
  * @param {{ status: string, conclusion: string | null } | undefined} job
  * @returns {CheckState}
  */

@@ -1,5 +1,3 @@
-// The App update runner end to end: a scratch git repo with a merge commit, and fake `eas`, `gh`
-// and `pnpm` on PATH that answer like the real ones (eas-cli 28 JSON shapes and flags).
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -15,10 +13,6 @@ function tool(dir, name, body) {
   chmodSync(path, 0o755);
 }
 
-/**
- * main: base → (PR branch: app change) merged as "Merge pull request #7" whose body is the PR title.
- * `published` is the commit of the last production update, or null for none.
- */
 function setup({ published = null, buildMatches = true, checks = 'success' } = {}) {
   const repo = mkdtempSync(join(tmpdir(), 'gate-'));
   const bin = join(repo, '.bin');

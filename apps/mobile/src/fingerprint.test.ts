@@ -8,9 +8,6 @@ const fingerprint = (env: Record<string, string>) =>
     env: { ...process.env, GOOGLE_MAPS_ANDROID_API_KEY: '', ...env },
   }).trim();
 
-// Over-the-air updates go to store builds with the same fingerprint (README → "Updates"). Only EAS
-// builds have the Maps key, so if it counted, CI's fingerprint would never match a store build and
-// no update would ever publish (fingerprint.config.js).
 describe('fingerprint', () => {
   it('is the same with and without the Google Maps key', () => {
     const without = fingerprint({});

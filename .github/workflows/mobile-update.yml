@@ -1,22 +1,11 @@
 name: App update
 
-# Publishes an over-the-air update of the phone app (EAS Update, production channel) after a merge
-# to main that changed app code, once CI and the Mobile smoke test have both passed on that commit
-# (apps/mobile/README.md → "Updates"). It runs when either of them finishes; the run that sees both
-# green publishes. scripts/mobile-update-gate.mjs decides, and says why in the run summary:
-# - nothing under apps/mobile that reaches phones changed since the last update: skip
-# - a newer merge changed the app: skip, that merge's run publishes both
-# - the merge's fingerprint matches no production store build (native change): skip, the change
-#   ships with the next store release
-# - the API changed too: wait until Render serves this commit (/health → commit), then publish
-# Needs the EXPO_TOKEN secret (expo.dev → Access tokens); without it every run skips.
 on:
   workflow_run:
     workflows: [CI, Mobile smoke test]
     types: [completed]
     branches: [main]
 
-# One run per commit: when CI and the smoke test finish together, the later run wins.
 concurrency:
   group: mobile-update-${{ github.event.workflow_run.head_sha }}
   cancel-in-progress: true

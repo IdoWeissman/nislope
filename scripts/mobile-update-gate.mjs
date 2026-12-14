@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-// Gathers the facts for one merge commit and asks mobile-update-lib.mjs whether to publish an
-// over-the-air update (.github/workflows/mobile-update.yml). Writes `publish`, `wait_for_api` and
-// `message` to $GITHUB_OUTPUT and the reason to the run summary.
-//
-// Env: SHA (the merge commit), GH_TOKEN, EXPO_TOKEN (optional), GITHUB_REPOSITORY, GITHUB_OUTPUT,
-// GITHUB_STEP_SUMMARY. Run from the repo root with main fetched (full history).
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { REQUIRED_CHECKS, checkState, gate } from './mobile-update-lib.mjs';
@@ -42,7 +36,6 @@ function skip(detail) {
   process.exit(0);
 }
 
-/** The commit of the latest update on the production branch, if it's in this commit's history. */
 function lastPublishedCommit() {
   if (!hasToken) return null;
   const list = eas('update:list', '--branch', 'production', '--limit', '1');
@@ -58,7 +51,6 @@ function lastPublishedCommit() {
   }
 }
 
-/** Each required check's state on this commit, from its push workflow runs. */
 function checks() {
   const runs = JSON.parse(
     run('gh', ['api', `repos/${REPO}/actions/runs?head_sha=${SHA}&event=push&per_page=100`]),
@@ -80,14 +72,12 @@ function checks() {
 const base = lastPublishedCommit() ?? git('rev-parse', `${SHA}^1`);
 const decision = gate({
   hasToken,
-  changedFiles: files(`${base}..${SHA}`),
-  newerFiles: files(`${SHA}..origin/main`),
+  filesSinceLastUpdate: files(`${base}..${SHA}`),
+  filesOnMainAfter: files(`${SHA}..origin/main`),
   checks: hasToken ? checks() : {},
 });
 if (decision.kind === 'skip') skip(decision.detail);
 
-// A native change (another fingerprint) can't run on any phone that has a store build: those
-// need the next store release instead.
 const fingerprint = run('pnpm', ['--silent', '--filter', '@nislope/mobile', 'fingerprint:print']);
 const builds = eas(
   'build:list',

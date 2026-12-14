@@ -10,8 +10,6 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  # Only pull requests cancel an older run: every commit on main finishes, so the App update
-  # workflow (mobile-update.yml) gets a result for each merge.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

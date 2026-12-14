@@ -123,11 +123,6 @@ const config: ExpoConfig = {
       },
     ],
   ],
-  // Over-the-air updates (EAS Update, apps/mobile/README.md → "Updates"): a JavaScript-only change
-  // merged to main is published by the App update workflow and reaches installed apps without a
-  // store release. An update only goes to builds with the same fingerprint (a hash of the native
-  // setup; fingerprint.config.js), so anything native needs a store build. The CI emulator build
-  // (E2E) runs only the code it was built with.
   runtimeVersion: { policy: 'fingerprint' },
   updates: {
     enabled: !E2E,

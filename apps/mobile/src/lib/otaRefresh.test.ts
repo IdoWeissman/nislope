@@ -10,7 +10,7 @@ const updater = (isAvailable: boolean, isEnabled = true) => ({
 describe('otaRefresher', () => {
   it('waits 30 minutes after launch before checking', async () => {
     const u = updater(true);
-    const refresh = otaRefresher({ updates: u, startedAt: 0 });
+    const refresh = otaRefresher({ updates: u, launchCheckedAt: 0 });
     await refresh(OTA_CHECK_INTERVAL_MS - 1);
     expect(u.checkForUpdateAsync).not.toHaveBeenCalled();
     await refresh(OTA_CHECK_INTERVAL_MS);
@@ -20,7 +20,7 @@ describe('otaRefresher', () => {
 
   it('checks at most once per interval', async () => {
     const u = updater(false);
-    const refresh = otaRefresher({ updates: u, startedAt: 0 });
+    const refresh = otaRefresher({ updates: u, launchCheckedAt: 0 });
     await refresh(OTA_CHECK_INTERVAL_MS);
     await refresh(OTA_CHECK_INTERVAL_MS + 1000);
     expect(u.checkForUpdateAsync).toHaveBeenCalledTimes(1);
@@ -30,13 +30,13 @@ describe('otaRefresher', () => {
 
   it('only downloads when an update is available', async () => {
     const u = updater(false);
-    await otaRefresher({ updates: u, startedAt: 0 })(OTA_CHECK_INTERVAL_MS);
+    await otaRefresher({ updates: u, launchCheckedAt: 0 })(OTA_CHECK_INTERVAL_MS);
     expect(u.fetchUpdateAsync).not.toHaveBeenCalled();
   });
 
   it('does nothing when updates are off (development, CI emulator build)', async () => {
     const u = updater(true, false);
-    await otaRefresher({ updates: u, startedAt: 0 })(OTA_CHECK_INTERVAL_MS);
+    await otaRefresher({ updates: u, launchCheckedAt: 0 })(OTA_CHECK_INTERVAL_MS);
     expect(u.checkForUpdateAsync).not.toHaveBeenCalled();
   });
 
@@ -44,7 +44,7 @@ describe('otaRefresher', () => {
     const u = updater(true);
     u.checkForUpdateAsync.mockRejectedValueOnce(new Error('offline'));
     await expect(
-      otaRefresher({ updates: u, startedAt: 0 })(OTA_CHECK_INTERVAL_MS),
+      otaRefresher({ updates: u, launchCheckedAt: 0 })(OTA_CHECK_INTERVAL_MS),
     ).resolves.toBeUndefined();
   });
 });

@@ -6,8 +6,8 @@ import { REQUIRED_CHECKS, checkState, gate, isAppCode, touchesApi } from './mobi
 const green = { CI: 'success', 'Mobile smoke test': 'success' };
 const facts = (over = {}) => ({
   hasToken: true,
-  changedFiles: ['apps/mobile/src/screens/Trips.tsx'],
-  newerFiles: [],
+  filesSinceLastUpdate: ['apps/mobile/src/screens/Trips.tsx'],
+  filesOnMainAfter: [],
   checks: green,
   ...over,
 });
@@ -29,7 +29,10 @@ test('publishes app changes once both checks pass', () => {
 
 test('waits for the API when it changed too', () => {
   const changed = ['apps/mobile/src/a.ts', 'apps/api/schema.graphql'];
-  assert.deepEqual(gate(facts({ changedFiles: changed })), { kind: 'publish', waitForApi: true });
+  assert.deepEqual(gate(facts({ filesSinceLastUpdate: changed })), {
+    kind: 'publish',
+    waitForApi: true,
+  });
   assert.equal(touchesApi(['apps/web/x.ts']), false);
 });
 
@@ -38,13 +41,15 @@ test('skips without a token, before anything else', () => {
 });
 
 test('skips merges that change no app code', () => {
-  const g = gate(facts({ changedFiles: ['apps/mobile/.maestro/smoke.yaml', 'apps/api/a.ts'] }));
+  const g = gate(
+    facts({ filesSinceLastUpdate: ['apps/mobile/.maestro/smoke.yaml', 'apps/api/a.ts'] }),
+  );
   assert.equal(g.reason, 'no-app-change');
 });
 
 test('leaves it to a newer merge that changed the app', () => {
-  assert.equal(gate(facts({ newerFiles: ['apps/mobile/app/x.tsx'] })).reason, 'superseded');
-  assert.equal(gate(facts({ newerFiles: ['apps/web/x.tsx'] })).kind, 'publish');
+  assert.equal(gate(facts({ filesOnMainAfter: ['apps/mobile/app/x.tsx'] })).reason, 'superseded');
+  assert.equal(gate(facts({ filesOnMainAfter: ['apps/web/x.tsx'] })).kind, 'publish');
 });
 
 test('never publishes past a failed or unfinished check', () => {
