@@ -108,6 +108,11 @@ export const authResolvers: Resolvers = {
 
     authConfig: (_p, _a, ctx) => ({ googleClientId: ctx.google?.clientId ?? null }),
 
+    appVersions: (_p, _a, ctx) => ({
+      latest: ctx.env.APP_LATEST_VERSION ?? null,
+      minimum: ctx.env.APP_MIN_VERSION ?? null,
+    }),
+
     passwordResetPreview: async (_p, { token }, ctx) => {
       const account = await resetLinkAccount(ctx, token);
       return account ? { email: account.email } : null;

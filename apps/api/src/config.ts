@@ -52,6 +52,18 @@ const EnvSchema = z.object({
   /** Server only: exchanges the web button's one-time code for Google's ID token. */
   GOOGLE_OAUTH_CLIENT_SECRET: z.string().min(1).optional(),
 
+  // The phone app's update prompt (apps/mobile/src/lib/appUpdate.ts). Set APP_LATEST_VERSION once
+  // a release is live in the stores (a dismissible banner); raise APP_MIN_VERSION only when older
+  // apps can no longer work with this server (a screen that asks for the update first).
+  APP_LATEST_VERSION: z
+    .string()
+    .regex(/^\d+\.\d+\.\d+$/, 'Use a version like 0.5.0')
+    .optional(),
+  APP_MIN_VERSION: z
+    .string()
+    .regex(/^\d+\.\d+\.\d+$/, 'Use a version like 0.5.0')
+    .optional(),
+
   // Email reminders (Mailpit in docker-compose for development). Disabled when unset.
   SMTP_URL: z.string().url().optional(),
   MAIL_FROM: z.string().default('Nislope <reminders@nislope.local>'),

@@ -6,12 +6,13 @@ import { loadEnv } from '../src/config.js';
 import { createDb } from '../src/db.js';
 
 // These tests never touch the database: Prisma connects lazily.
-const env = loadEnv({
+const RAW_ENV = {
   NODE_ENV: 'test',
   DATABASE_URL: 'postgresql://user:pass@localhost:5432/unused',
   JWT_SECRET: 'test-secret-test-secret-test-secret-123',
   WEB_ORIGIN: 'http://localhost:5173',
-});
+};
+const env = loadEnv(RAW_ENV);
 
 let server: App;
 
@@ -71,5 +72,37 @@ describe('api', () => {
   it('rejects trips query when signed out', async () => {
     const res = await request(server.app).post('/graphql').send({ query: '{ trips { id } }' });
     expect(res.body.errors?.[0]?.extensions?.code).toBe('UNAUTHENTICATED');
+  });
+
+  it('announces no app versions unless they are set', async () => {
+    const res = await request(server.app)
+      .post('/graphql')
+      .send({ query: '{ appVersions { latest minimum } }' });
+    expect(res.body.data).toEqual({ appVersions: { latest: null, minimum: null } });
+  });
+});
+
+describe('app versions', () => {
+  it('tells signed-out apps the latest and minimum versions from the environment', async () => {
+    const withVersions = loadEnv({
+      ...RAW_ENV,
+      APP_LATEST_VERSION: '0.5.0',
+      APP_MIN_VERSION: '0.3.0',
+    });
+    const app = await createApp(withVersions, createDb(withVersions.DATABASE_URL));
+    try {
+      const res = await request(app.app)
+        .post('/graphql')
+        .send({ query: '{ appVersions { latest minimum } }' });
+      expect(res.body.data).toEqual({ appVersions: { latest: '0.5.0', minimum: '0.3.0' } });
+    } finally {
+      await app.stop();
+    }
+  });
+
+  it('refuses a version that is not major.minor.patch', () => {
+    expect(() => loadEnv({ ...RAW_ENV, APP_MIN_VERSION: 'v0.5' })).toThrow(
+      'Invalid environment configuration',
+    );
   });
 });
