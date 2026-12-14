@@ -215,11 +215,8 @@ appId: ${APP_ID}
 # Add an expense: the one step that writes. The description carries the font run's name, because
 # both runs share one database.
 - tapOn: Add expense
-- tapOn:
-    id: expense-amount
-- inputText: '12.50'
-- hideKeyboard
-# At 1.6x the Shared | Personal choice and the amount push the description below the fold.
+# At 1.6x the Shared | Personal choice pushes the description below the fold. Reach it before any
+# keyboard is open (with one open, the swipe lands on the keyboard), then come back for the amount.
 - scrollUntilVisible:
     element:
       id: expense-description
@@ -228,6 +225,15 @@ appId: ${APP_ID}
 - tapOn:
     id: expense-description
 - inputText: Smoke test coffee ${FONT}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: expense-amount
+    direction: UP
+    timeout: 10000
+- tapOn:
+    id: expense-amount
+- inputText: '12.50'
 - hideKeyboard
 # The form's "Leave out of budget" switch row (1x only; left off, so the coffee counts).
 - runFlow:
@@ -241,6 +247,10 @@ appId: ${APP_ID}
           timeout: 10000
           optional: true
       - takeScreenshot: expense-form-budget-${FONT}
+- scrollUntilVisible:
+    element: Save expense
+    direction: DOWN
+    timeout: 10000
 - tapOn: Save expense
 - extendedWaitUntil:
     visible: Your balance.*
@@ -285,10 +295,10 @@ appId: ${APP_ID}
           timeout: 10000
       # Back on the Expenses list (wherever it was scrolled to).
       - scrollUntilVisible:
-          element: Your balance.*
+          element: Add expense
           direction: UP
           timeout: 30000
-      - assertVisible: Add expense
+      - assertVisible: Your balance.*
 
 # The seeded shared flight is left out of the budget and wears the "Not in budget" pill (1x only).
 - runFlow:
