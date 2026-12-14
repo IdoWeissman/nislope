@@ -265,6 +265,24 @@ describe.runIf(run)('Switching an expense between shared and personal', () => {
     expect(stored.personal).toBe(true);
   });
 
+  it("won't let a payer who has become a viewer switch their shared expense", async () => {
+    const added = await gql(noa, ADD, { i: sharedWithMaya('SW test: demoted', '16.00') });
+    expect(added.errors).toBeUndefined();
+    const id = added.data.addExpense.id;
+    const member = { tripId_userId: { tripId, userId: ids['noa@nislope.app']! } };
+    await db.tripMember.update({ where: member, data: { role: 'VIEWER' } });
+    try {
+      const res = await gql(noa, UPDATE, {
+        i: { id, description: 'SW test: demoted', amount: '16.00', personal: true },
+      });
+      expect(res.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
+      const stored = await db.expense.findUniqueOrThrow({ where: { id } });
+      expect(stored.personal).toBe(false);
+    } finally {
+      await db.tripMember.update({ where: member, data: { role: 'EDITOR' } });
+    }
+  });
+
   it('drops "leave out of budget" when a shared expense becomes personal', async () => {
     const added = await gql(noa, ADD, {
       i: { ...sharedWithMaya('SW test: flight', '90.00'), excludeFromBudget: true },

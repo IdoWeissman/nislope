@@ -946,6 +946,8 @@ input UpdateExpenseInput {
   """
   Personal or shared. Leave it out to keep it as it is. Only the payer may switch it (the owner
   can't), and making a personal expense shared needs the editor role and a payer and split.
+  Editing a shared expense needs the editor role, so a payer who has become a viewer can't make
+  it personal either.
   """
   personal: Boolean
   "Leave it out of the group budget. Leave the field out to keep the saved choice."
