@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import {
   APP_VERSION,
   openStore,
-  STORE_URL,
+  storeUrl,
   useAppUpdate,
   useDismissedUpdate,
 } from '../lib/appUpdate';
@@ -14,12 +14,13 @@ import { Text } from './Text';
 /**
  * "A new version of Nislope is out" on Your trips (rules M1–M4 · App update), when the server
  * announces a newer release than this app. Closing it hides it until a newer one is announced.
- * Nothing shows while the answer is pending or failed.
+ * Nothing shows while the answer is pending or failed, or off Android.
  */
 export function UpdateBanner() {
   const { state, latest } = useAppUpdate();
   const { dismissed, dismiss } = useDismissedUpdate(latest);
-  if (state !== 'available' || !latest || dismissed) return null;
+  // Android only: there's no store to send anyone else to yet.
+  if (state !== 'available' || !latest || dismissed || !storeUrl()) return null;
   return (
     <View style={styles.banner} testID="update-banner">
       <View style={styles.top}>
@@ -28,9 +29,7 @@ export function UpdateBanner() {
             A new version of Nislope is out
           </Text>
           <Text variant="ui" color={colors.inkSecondary}>
-            {STORE_URL
-              ? `Version ${latest} is on Google Play. You have ${APP_VERSION}.`
-              : `Version ${latest} is out. You have ${APP_VERSION}. Update it from your app store.`}
+            Version {latest} is on Google Play. You have {APP_VERSION}.
           </Text>
         </View>
         <Pressable
@@ -43,14 +42,12 @@ export function UpdateBanner() {
           <CloseIcon size={20} color={colors.accentStrong} />
         </Pressable>
       </View>
-      {STORE_URL && (
-        <Button
-          variant="secondary"
-          label="Update on Google Play"
-          onPress={openStore}
-          style={styles.update}
-        />
-      )}
+      <Button
+        variant="secondary"
+        label="Update on Google Play"
+        onPress={openStore}
+        style={styles.update}
+      />
     </View>
   );
 }
