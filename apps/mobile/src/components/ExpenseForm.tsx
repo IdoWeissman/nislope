@@ -264,6 +264,7 @@ export function ExpenseForm({
           <View style={{ gap: space.xs }}>
             <Segmented
               label="Expense type"
+              kind="radio"
               value={personal ? 'personal' : 'shared'}
               onChange={(k) => setPersonal(k === 'personal')}
               options={KINDS}
@@ -444,7 +445,13 @@ export function ExpenseForm({
             <Text variant="strong" accessibilityRole="header">
               Split
             </Text>
-            <Segmented label="Split method" value={method} onChange={setMethod} options={METHODS} />
+            <Segmented
+              label="Split method"
+              kind="radio"
+              value={method}
+              onChange={setMethod}
+              options={METHODS}
+            />
             <View>
               {members.map((m) => {
                 const on = included.has(m.id);

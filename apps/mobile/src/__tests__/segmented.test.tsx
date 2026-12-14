@@ -65,4 +65,23 @@ describe('Segmented', () => {
     expect(screen.getByLabelText('Show')).toHaveProp('accessibilityRole', 'tablist');
     expect(screen.getAllByRole('tab', { selected: true })).toHaveLength(1);
   });
+
+  it('is a radio group with one checked radio for a form choice', async () => {
+    await render(
+      <Segmented
+        label="Expense type"
+        kind="radio"
+        value="shared"
+        onChange={() => undefined}
+        options={[
+          { value: 'shared', label: 'Shared' },
+          { value: 'personal', label: 'Personal' },
+        ]}
+      />,
+    );
+    expect(screen.getByLabelText('Expense type')).toHaveProp('accessibilityRole', 'radiogroup');
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
+    expect(screen.getByRole('radio', { name: 'Shared', checked: true })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Personal', checked: false })).toBeTruthy();
+  });
 });

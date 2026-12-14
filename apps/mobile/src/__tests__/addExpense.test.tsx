@@ -64,10 +64,10 @@ describe('Add expense', () => {
 
   test('opens on Shared with Paid by and the split; Personal hides both', async () => {
     await renderScreen(<AddExpenseScreen />, { inTrip: true });
-    expect(screen.getByRole('tab', { name: 'Shared', selected: true })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Shared', checked: true })).toBeTruthy();
     expect(screen.getByLabelText(/^Paid by/)).toBeTruthy();
     expect(screen.getByText('Split equally, everyone')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('tab', { name: 'Personal' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Personal' }));
     expect(screen.queryByLabelText(/^Paid by/)).toBeNull();
     expect(screen.queryByText('Split equally, everyone')).toBeNull();
     expect(screen.getByText(/Only you see a personal expense/)).toBeTruthy();
@@ -75,7 +75,7 @@ describe('Add expense', () => {
 
   test('starts on Personal from the Mine tab', async () => {
     await renderScreen(<ExpenseForm startPersonal />, { inTrip: true });
-    expect(screen.getByRole('tab', { name: 'Personal', selected: true })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Personal', checked: true })).toBeTruthy();
     expect(screen.queryByLabelText(/^Paid by/)).toBeNull();
   });
 });
@@ -123,12 +123,12 @@ describe('Edit expense · Shared | Personal', () => {
       inTrip: true,
       context,
     });
-    expect(screen.getByRole('tab', { name: 'Personal' }).props.accessibilityState).toMatchObject({
+    expect(screen.getByRole('radio', { name: 'Personal' }).props.accessibilityState).toMatchObject({
       disabled: true,
     });
     expect(screen.getByText('Only Noa, who paid, can make this personal.')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('tab', { name: 'Personal' }));
-    expect(screen.getByRole('tab', { name: 'Shared', selected: true })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Personal' }));
+    expect(screen.getByRole('radio', { name: 'Shared', checked: true })).toBeTruthy();
   });
 
   test('asks before making a shared expense personal', async () => {
@@ -138,7 +138,7 @@ describe('Edit expense · Shared | Personal', () => {
       context,
       mocks: [saves(sent)],
     });
-    await fireEvent.press(screen.getByRole('tab', { name: 'Personal' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Personal' }));
     await fireEvent.press(screen.getByText('Save changes'));
     expect(screen.getByText('Make this expense personal?')).toBeTruthy();
     expect(sent.input).toBeNull();
@@ -155,7 +155,7 @@ describe('Edit expense · Shared | Personal', () => {
       mocks: [saves(sent)],
     });
     expect(screen.queryByLabelText(/^Paid by/)).toBeNull();
-    await fireEvent.press(screen.getByRole('tab', { name: 'Shared' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Shared' }));
     expect(screen.getByLabelText(/^Paid by/)).toBeTruthy();
     expect(screen.getByText('Split equally, everyone')).toBeTruthy();
     await fireEvent.press(screen.getByText('Save changes'));
@@ -175,7 +175,7 @@ describe('Edit expense · Shared | Personal', () => {
       inTrip: true,
       context: { ...context, canEdit: false, isOwner: false },
     });
-    expect(screen.getByRole('tab', { name: 'Shared' }).props.accessibilityState).toMatchObject({
+    expect(screen.getByRole('radio', { name: 'Shared' }).props.accessibilityState).toMatchObject({
       disabled: true,
     });
     expect(screen.getByText('Only editors can share an expense.')).toBeTruthy();

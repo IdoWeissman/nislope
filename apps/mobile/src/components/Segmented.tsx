@@ -29,19 +29,23 @@ function useReduceMotion() {
 /**
  * Segmented control (rules §1.5): muted track, 44px segments, the chosen one white and lifted.
  * The white highlight is one view that slides to the chosen segment (motion token `slide`), or
- * jumps there when the phone asks for reduced motion.
+ * jumps there when the phone asks for reduced motion. `kind` "tabs" (a tab list) is for choosing a
+ * view, "radio" (a radio group) for a choice in a form, as on the web.
  */
 export function Segmented<T extends string>({
   label,
   value,
   options,
   onChange,
+  kind = 'tabs',
   disabled = false,
 }: {
   label: string;
   value: T;
   options: { value: T; label: string }[];
   onChange: (value: T) => void;
+  /** "tabs" for view filters, "radio" for form choices. */
+  kind?: 'tabs' | 'radio';
   /** Shows the choice but can't change it (say why next to it). */
   disabled?: boolean;
 }) {
@@ -73,7 +77,11 @@ export function Segmented<T extends string>({
   }, [target, anim, reduceMotion]);
 
   return (
-    <View accessibilityRole="tablist" accessibilityLabel={label} style={styles.track}>
+    <View
+      accessibilityRole={kind === 'tabs' ? 'tablist' : 'radiogroup'}
+      accessibilityLabel={label}
+      style={styles.track}
+    >
       {target && (
         <Animated.View
           testID="segmented-highlight"
@@ -86,8 +94,10 @@ export function Segmented<T extends string>({
         return (
           <Pressable
             key={o.value}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on, disabled }}
+            accessibilityRole={kind === 'tabs' ? 'tab' : 'radio'}
+            accessibilityState={
+              kind === 'tabs' ? { selected: on, disabled } : { checked: on, disabled }
+            }
             disabled={disabled}
             onPress={() => onChange(o.value)}
             onLayout={(e) => {
