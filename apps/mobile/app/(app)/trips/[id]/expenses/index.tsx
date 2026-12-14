@@ -11,7 +11,10 @@ import {
 } from 'react-native';
 import { Avatar } from '../../../../../src/components/Avatar';
 import { Button } from '../../../../../src/components/Button';
-import { ChevronRightIcon, PencilIcon, TrashIcon } from '../../../../../src/components/Icons';
+import { ChevronRightIcon } from '../../../../../src/components/Icons';
+import { BudgetCard } from '../../../../../src/components/expenses/BudgetCard';
+import { ExpenseRow } from '../../../../../src/components/expenses/ExpenseRow';
+import { MineList } from '../../../../../src/components/expenses/MineList';
 import { ExpenseFilters } from '../../../../../src/components/ExpenseFilters';
 import { Segmented } from '../../../../../src/components/Segmented';
 import { ConfirmSheet } from '../../../../../src/components/Sheet';
@@ -29,7 +32,7 @@ import {
   NO_FILTER,
 } from '../../../../../src/lib/shared';
 import { formatMoney, toNumber } from '../../../../../src/lib/format';
-import { inHome, shareInHome, type HomeRate } from '../../../../../src/lib/shared';
+import { inHome } from '../../../../../src/lib/shared';
 import { isLargeText } from '../../../../../src/lib/textScale';
 import { useTrip } from '../../../../../src/lib/trip';
 import { colors, font, radius, space, TOUCH } from '../../../../../src/theme/tokens';
@@ -156,8 +159,6 @@ const TABS: { value: Tab; label: string }[] = [
   { value: 'mine', label: 'Mine' },
 ];
 
-const DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-
 /**
  * Expenses on the phone (rules §2 · 05 and M1–M4 · Expenses): your balance first, then Settle up
  * (the fewest payments), Balances, and the expenses, newest first. Amounts are decimal strings
@@ -190,7 +191,6 @@ export default function ExpensesScreen() {
   );
   const money = (decimal: string, signed = false, currency = trip.currency) =>
     formatMoney(toNumber(decimal), currency, signed);
-  const nameOf = (u: { id: string; name: string }) => (u.id === viewerId ? 'You' : u.name);
   const add = () =>
     router.push({
       pathname: '/trips/[id]/expenses/add',
@@ -298,210 +298,37 @@ export default function ExpensesScreen() {
     const budget = t.expenseSummary.budget;
     const list = tab === 'mine' ? t.myExpenses : t.expenses;
     const shown = filterExpenses(list, filter, viewerId);
-    /** Under an amount: the trip-currency amount (when paid in another) and the home amount. */
-    const secondLine = (e: Expense) =>
-      [
-        e.currency !== trip.currency ? money(e.tripAmount) : null,
-        home && e.homeAmount && e.currency !== home.currency
-          ? money(e.homeAmount, false, home.currency)
-          : null,
-      ]
-        .filter(Boolean)
-        .join(' · ');
-    /**
-     * The amount, and under it what it comes to. Beside the title at normal text sizes; under it
-     * above 1.3× (`isLargeText`), where beside it they'd squeeze the title until it broke mid-word.
-     */
-    const amounts = (e: Expense, align: 'flex-start' | 'flex-end') => (
-      <View style={{ alignItems: align }}>
-        {tab === 'mine' && !e.personal ? (
-          // Mine shows what a shared expense cost you first, and the full amount under it.
-          <>
-            <Text variant="strong" numberOfLines={1}>
-              {money(e.viewerShare, false, e.currency)}
-            </Text>
-            <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
-              of {money(e.amount, false, e.currency)}
-            </Text>
-            {shareInHome(e, home) && (
-              <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
-                {shareInHome(e, home)}
-              </Text>
-            )}
-          </>
-        ) : (
-          <Text variant="strong" numberOfLines={1}>
-            {money(e.amount, false, e.currency)}
-          </Text>
-        )}
-        {(tab === 'group' || e.personal) && secondLine(e) && (
-          // What it counts as in the trip's totals, and in your own currency.
-          <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
-            ≈ {secondLine(e)}
-          </Text>
-        )}
-      </View>
+    const row = (e: Expense) => (
+      <ExpenseRow
+        key={e.id}
+        expense={e}
+        mine={tab === 'mine'}
+        tripCurrency={trip.currency}
+        home={home}
+        viewerId={viewerId}
+        avatarIndex={(id) => indexOf.get(id) ?? 0}
+        stacked={stacked}
+        canChange={canChange(e)}
+        canDelete={canDelete(e)}
+        onEdit={() => edit(e)}
+        onDelete={() => setDeleting(e)}
+      />
     );
 
-    const rows = shown.map((e) => (
-      <View key={e.id} style={styles.row}>
-        <Pressable
-          disabled={!canChange(e)}
-          accessibilityRole={canChange(e) ? 'button' : undefined}
-          accessibilityLabel={
-            canChange(e)
-              ? `Edit ${e.description}, ${money(e.amount, false, e.currency)}`
-              : undefined
-          }
-          onPress={() => edit(e)}
-          style={({ pressed }) => [styles.rowMain, pressed && styles.rowPressed]}
-        >
-          {avatar(e.paidBy)}
-          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <Text
-              variant="ui"
-              color={e.isSettlement ? colors.inkSecondary : colors.ink}
-              style={styles.semibold}
-            >
-              {e.description}
-            </Text>
-            <Text variant="meta" color={colors.inkMuted}>
-              {e.personal ? 'Personal' : `${nameOf(e.paidBy)} paid`} ·{' '}
-              {DATE.format(new Date(e.spentAt))}
-              {e.isSettlement ? '' : ` · ${e.category}`}
-              {tab === 'group' && !e.isSettlement && toNumber(e.viewerShare)
-                ? ` · your share ${money(e.viewerShare, false, e.currency)}`
-                : ''}
-            </Text>
-            {e.excludeFromBudget && (
-              <View style={styles.marker}>
-                <Text variant="meta" color={colors.inkSecondary} style={styles.bold}>
-                  Not in budget
-                </Text>
-              </View>
-            )}
-            {stacked && amounts(e, 'flex-start')}
-          </View>
-          {!stacked && amounts(e, 'flex-end')}
-        </Pressable>
-        {canDelete(e) && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Delete ${e.description}`}
-            onPress={() => setDeleting(e)}
-            style={styles.iconBtn}
-          >
-            <TrashIcon size={16} color={colors.inkMuted} />
-          </Pressable>
-        )}
-      </View>
-    ));
-
-    const filtersFor = (all: readonly Expense[]) => (
-      <>
-        <ExpenseFilters
-          expenses={all}
-          shown={shown}
-          filter={filter}
-          onChange={setFilter}
-          viewerId={viewerId}
-          currency={trip.currency}
-          mine={tab === 'mine'}
-        />
-        {shown.length === 0 && (
-          <View style={{ padding: space.m, paddingTop: 0 }}>
-            <EmptyBlock
-              message="No expenses match. Try another word, or clear the filters."
-              action={{ label: 'Clear filters', onPress: () => setFilter(NO_FILTER) }}
-            />
-          </View>
-        )}
-      </>
-    );
-
-    const my = t.mySpending;
     body =
       tab === 'mine' ? (
-        <>
-          {/* What the trip costs me (rules §2 · 05 · Mine tab): personal plus my share of group. */}
-          <View
-            accessible
-            accessibilityLabel={`My trip, ${money(my.total)}: personal ${money(my.personal)}, my share of group ${money(my.groupShare)}`}
-            style={styles.card}
-          >
-            <Text variant="ui" color={colors.inkMuted} style={styles.bold}>
-              My trip
-            </Text>
-            <Text variant="count">{money(my.total)}</Text>
-            {inHome(my.total, home) && (
-              <Text variant="meta" color={colors.inkMuted}>
-                {inHome(my.total, home)}
-              </Text>
-            )}
-            <View style={styles.statRow}>
-              <MineStat
-                label="Personal"
-                value={money(my.personal)}
-                note={inHome(my.personal, home)}
-              />
-              <MineStat
-                label="My share of group"
-                value={money(my.groupShare)}
-                note={inHome(my.groupShare, home)}
-              />
-            </View>
-          </View>
-          {my.budget ? (
-            <BudgetCard
-              personal
-              budget={my.budget}
-              currency={trip.currency}
-              home={home}
-              onEdit={setMyBudget}
-            />
-          ) : (
-            <View style={styles.card}>
-              <View style={{ gap: 2 }}>
-                <Text variant="title" accessibilityRole="header">
-                  My budget
-                </Text>
-                <Text variant="meta" color={colors.inkMuted}>
-                  Set what you plan to spend: your personal expenses and your share of shared ones.
-                  Only you see it.
-                </Text>
-              </View>
-              <Button
-                variant="secondary"
-                label="Set my budget"
-                onPress={setMyBudget}
-                style={{ alignSelf: 'flex-start' }}
-              />
-            </View>
-          )}
-          <View style={[styles.card, { paddingHorizontal: 0, gap: 0 }]}>
-            <View style={styles.listHead}>
-              <Text variant="title" accessibilityRole="header">
-                My expenses
-              </Text>
-              <Text variant="meta" color={colors.inkMuted}>
-                {t.myExpenses.length} total
-              </Text>
-            </View>
-            {t.myExpenses.length === 0 ? (
-              <View style={{ padding: space.m }}>
-                <EmptyBlock
-                  message="Nothing of yours yet. Add your first personal expense: only you see it."
-                  action={{ label: 'Add personal expense', onPress: add }}
-                />
-              </View>
-            ) : (
-              <>
-                {filtersFor(t.myExpenses)}
-                {rows}
-              </>
-            )}
-          </View>
-        </>
+        <MineList
+          expenses={t.myExpenses}
+          spending={t.mySpending}
+          filter={filter}
+          onFilter={setFilter}
+          viewerId={viewerId}
+          currency={trip.currency}
+          home={home}
+          row={row}
+          onAdd={add}
+          onSetBudget={setMyBudget}
+        />
       ) : (
         <>
           <View
@@ -679,9 +506,26 @@ export default function ExpensesScreen() {
                 />
               </View>
             ) : (
-              filtersFor(t.expenses)
+              <>
+                <ExpenseFilters
+                  expenses={t.expenses}
+                  shown={shown}
+                  filter={filter}
+                  onChange={setFilter}
+                  viewerId={viewerId}
+                  currency={trip.currency}
+                />
+                {shown.length === 0 && (
+                  <View style={{ padding: space.m, paddingTop: 0 }}>
+                    <EmptyBlock
+                      message="No expenses match. Try another word, or clear the filters."
+                      action={{ label: 'Clear filters', onPress: () => setFilter(NO_FILTER) }}
+                    />
+                  </View>
+                )}
+                {shown.map(row)}
+              </>
             )}
-            {t.expenses.length > 0 && rows}
           </View>
         </>
       );
@@ -711,147 +555,6 @@ export default function ExpensesScreen() {
   );
 }
 
-type Budget = NonNullable<Trip['expenseSummary']['budget']>;
-
-/**
- * The budget card (rules M1–M4 · Budget, §2 · 05 · Budget): what's left (or how far over), what's
- * been spent of the budget as a bar, then today's share while the trip is on, or the daily share
- * before it. Editors get **Edit**. `personal` is the viewer's own budget on Mine (§2 · 05 ·
- * Personal budget), which they can always change.
- */
-function BudgetCard({
-  budget,
-  currency,
-  home,
-  onEdit,
-  personal = false,
-}: {
-  budget: Budget;
-  currency: string;
-  home: HomeRate | null;
-  onEdit?: () => void;
-  personal?: boolean;
-}) {
-  const money = (decimal: string, signed = false) =>
-    formatMoney(toNumber(decimal), currency, signed);
-  const total = toNumber(budget.total);
-  const spent = toNumber(budget.spent);
-  const over = toNumber(budget.remaining) < 0;
-  const leftToday = budget.leftToday === null ? null : toNumber(budget.leftToday);
-  const filled = `${Math.min(100, total ? Math.round((spent / total) * 100) : 100)}%` as const;
-  const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
-  return (
-    <View style={styles.card}>
-      <View style={styles.cardHead}>
-        <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>
-          {personal ? 'My budget' : 'Budget'}
-        </Text>
-        {onEdit && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={personal ? 'Change my budget' : 'Change the budget'}
-            onPress={onEdit}
-            style={styles.editBtn}
-          >
-            <PencilIcon size={16} color={colors.accentStrong} />
-            <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
-              Edit
-            </Text>
-          </Pressable>
-        )}
-      </View>
-      <View style={{ gap: 2 }}>
-        <Text variant="headline" color={over ? colors.negativeInk : colors.ink} numberOfLines={1}>
-          {over
-            ? `${formatMoney(Math.abs(toNumber(budget.remaining)), currency)} over budget`
-            : `${money(budget.remaining)} left`}
-        </Text>
-        <Text variant="meta" color={colors.inkSecondary}>
-          {money(budget.spent)} spent of {money(budget.total)}
-          {inHome(budget.remaining.replace(/^-/, ''), home)
-            ? ` · ${inHome(budget.remaining.replace(/^-/, ''), home)} ${over ? 'over' : 'left'}`
-            : ''}
-        </Text>
-      </View>
-      <View
-        accessible
-        accessibilityRole="progressbar"
-        accessibilityLabel="Budget spent"
-        accessibilityValue={{
-          min: 0,
-          max: total,
-          now: Math.min(spent, total),
-          text: `${money(budget.spent)} of ${money(budget.total)}`,
-        }}
-        style={styles.track}
-      >
-        <View
-          style={[
-            styles.fill,
-            { width: filled, backgroundColor: over ? colors.negative : colors.money },
-          ]}
-        />
-      </View>
-      {budget.perDay !== null &&
-        (leftToday !== null ? (
-          <View
-            accessible
-            accessibilityLabel={`Left today, ${formatMoney(leftToday, currency, leftToday < 0)}. ${money(budget.perDay)} a day, ${days(budget.daysLeft)} left`}
-            style={[
-              styles.today,
-              { backgroundColor: leftToday < 0 ? colors.bg : colors.moneyTint },
-            ]}
-          >
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text variant="ui" style={styles.semibold}>
-                Left today
-              </Text>
-              <Text variant="meta" color={colors.inkSecondary}>
-                {money(budget.perDay)} a day · {days(budget.daysLeft)} left
-                {budget.leftToday !== null && inHome(budget.leftToday, home)
-                  ? ` · ${inHome(budget.leftToday, home, leftToday! < 0)} today`
-                  : ''}
-              </Text>
-            </View>
-            <Text
-              variant="strong"
-              numberOfLines={1}
-              color={leftToday < 0 ? colors.negativeInk : colors.money}
-            >
-              {formatMoney(leftToday, currency, leftToday < 0)}
-            </Text>
-          </View>
-        ) : (
-          <Text variant="ui" color={colors.inkSecondary}>
-            {money(budget.perDay)} a day for the {days(budget.daysLeft)} of the trip
-          </Text>
-        ))}
-      {budget.daysLeft === 0 && (
-        <Text variant="meta" color={colors.inkMuted}>
-          The trip has ended.
-        </Text>
-      )}
-    </View>
-  );
-}
-
-/** A figure under My trip, on the plain card (the balance block's stats are white on colour). */
-function MineStat({ label, value, note }: { label: string; value: string; note?: string | null }) {
-  return (
-    <View style={{ flex: 1 }}>
-      <Text variant="meta" color={colors.inkSecondary}>
-        {label}
-      </Text>
-      <Text variant="strong">{value}</Text>
-      {note && (
-        <Text variant="meta" color={colors.inkMuted}>
-          {note}
-        </Text>
-      )}
-    </View>
-  );
-}
-
 function Stat({ label, value, note }: { label: string; value: string; note?: string | null }) {
   return (
     <View style={{ flex: 1 }}>
@@ -874,13 +577,6 @@ const styles = StyleSheet.create({
   content: { padding: space.m, paddingTop: space.l, paddingBottom: space.xl, gap: space.m },
   bold: { fontFamily: font.bold },
   semibold: { fontFamily: font.semibold },
-  marker: {
-    alignSelf: 'flex-start',
-    borderRadius: radius.chip,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    backgroundColor: colors.surfaceMuted,
-  },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   headText: { flex: 1 },
   // large text (§1.6): the text gets the full width and the button drops under it
@@ -922,50 +618,5 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: space.m,
     paddingBottom: space.s,
-  },
-  row: {
-    minHeight: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.m - 4,
-    paddingLeft: space.m,
-    paddingRight: space.xs,
-    paddingVertical: space.s,
-    borderTopWidth: 1,
-    borderTopColor: colors.surfaceMuted,
-  },
-  iconBtn: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
-  rowMain: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: TOUCH,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.m - 4,
-  },
-  rowPressed: { opacity: 0.6 },
-  cardHead: { flexDirection: 'row', alignItems: 'center', gap: space.s },
-  editBtn: {
-    minHeight: TOUCH,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.xs,
-    paddingHorizontal: space.s,
-    marginVertical: -space.s,
-    marginRight: -space.s,
-  },
-  track: {
-    height: 10,
-    borderRadius: 999,
-    overflow: 'hidden',
-    backgroundColor: colors.surfaceMuted,
-  },
-  fill: { height: 10, borderRadius: 999 },
-  today: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.s + 4,
-    padding: space.m - 4,
-    borderRadius: radius.card,
   },
 });

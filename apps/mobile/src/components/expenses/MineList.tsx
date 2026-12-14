@@ -1,0 +1,183 @@
+import type { ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import type { TripExpenseRowFragment } from '../../gql/graphql';
+import { formatMoney, toNumber } from '../../lib/format';
+import {
+  filterExpenses,
+  inHome,
+  NO_FILTER,
+  type ExpenseFilter,
+  type HomeRate,
+} from '../../lib/shared';
+import { colors, font, radius, space } from '../../theme/tokens';
+import { Button } from '../Button';
+import { ExpenseFilters } from '../ExpenseFilters';
+import { EmptyBlock } from '../States';
+import { Text } from '../Text';
+import { BudgetCard, type BudgetFigures } from './BudgetCard';
+
+/**
+ * The Mine tab (rules §2 · 05 · Mine tab): what the trip costs the viewer (personal plus their share
+ * of group), their own budget or an offer to set one, then their personal expenses and the shared
+ * ones they have a share in, newest first. Each row is drawn by `row` (an `ExpenseRow` on Mine).
+ */
+export function MineList({
+  expenses,
+  spending,
+  filter,
+  onFilter,
+  viewerId,
+  currency,
+  home,
+  row,
+  onAdd,
+  onSetBudget,
+}: {
+  expenses: readonly TripExpenseRowFragment[];
+  /** The API's `mySpending`. */
+  spending: { personal: string; groupShare: string; total: string; budget: BudgetFigures | null };
+  filter: ExpenseFilter;
+  onFilter: (next: ExpenseFilter) => void;
+  viewerId: string;
+  currency: string;
+  /** Today's rate into the viewer's home currency, if they chose one. */
+  home: HomeRate | null;
+  row: (e: TripExpenseRowFragment) => ReactNode;
+  onAdd: () => void;
+  onSetBudget: () => void;
+}) {
+  const money = (decimal: string) => formatMoney(toNumber(decimal), currency);
+  const my = spending;
+  const shown = filterExpenses(expenses, filter, viewerId);
+  return (
+    <>
+      {/* What the trip costs me (rules §2 · 05 · Mine tab): personal plus my share of group. */}
+      <View
+        accessible
+        accessibilityLabel={`My trip, ${money(my.total)}: personal ${money(my.personal)}, my share of group ${money(my.groupShare)}`}
+        style={styles.card}
+      >
+        <Text variant="ui" color={colors.inkMuted} style={styles.bold}>
+          My trip
+        </Text>
+        <Text variant="count">{money(my.total)}</Text>
+        {inHome(my.total, home) && (
+          <Text variant="meta" color={colors.inkMuted}>
+            {inHome(my.total, home)}
+          </Text>
+        )}
+        <View style={styles.statRow}>
+          <MineStat label="Personal" value={money(my.personal)} note={inHome(my.personal, home)} />
+          <MineStat
+            label="My share of group"
+            value={money(my.groupShare)}
+            note={inHome(my.groupShare, home)}
+          />
+        </View>
+      </View>
+      {my.budget ? (
+        <BudgetCard
+          personal
+          budget={my.budget}
+          currency={currency}
+          home={home}
+          onEdit={onSetBudget}
+        />
+      ) : (
+        <View style={styles.card}>
+          <View style={{ gap: 2 }}>
+            <Text variant="title" accessibilityRole="header">
+              My budget
+            </Text>
+            <Text variant="meta" color={colors.inkMuted}>
+              Set what you plan to spend: your personal expenses and your share of shared ones. Only
+              you see it.
+            </Text>
+          </View>
+          <Button
+            variant="secondary"
+            label="Set my budget"
+            onPress={onSetBudget}
+            style={{ alignSelf: 'flex-start' }}
+          />
+        </View>
+      )}
+      <View style={[styles.card, { paddingHorizontal: 0, gap: 0 }]}>
+        <View style={styles.listHead}>
+          <Text variant="title" accessibilityRole="header">
+            My expenses
+          </Text>
+          <Text variant="meta" color={colors.inkMuted}>
+            {expenses.length} total
+          </Text>
+        </View>
+        {expenses.length === 0 ? (
+          <View style={{ padding: space.m }}>
+            <EmptyBlock
+              message="Nothing of yours yet. Add your first personal expense: only you see it."
+              action={{ label: 'Add personal expense', onPress: onAdd }}
+            />
+          </View>
+        ) : (
+          <>
+            <ExpenseFilters
+              expenses={expenses}
+              shown={shown}
+              filter={filter}
+              onChange={onFilter}
+              viewerId={viewerId}
+              currency={currency}
+              mine
+            />
+            {shown.length === 0 && (
+              <View style={{ padding: space.m, paddingTop: 0 }}>
+                <EmptyBlock
+                  message="No expenses match. Try another word, or clear the filters."
+                  action={{ label: 'Clear filters', onPress: () => onFilter(NO_FILTER) }}
+                />
+              </View>
+            )}
+            {shown.map(row)}
+          </>
+        )}
+      </View>
+    </>
+  );
+}
+
+/** A figure under My trip, on the plain card (the balance block's stats are white on colour). */
+function MineStat({ label, value, note }: { label: string; value: string; note?: string | null }) {
+  return (
+    <View style={{ flex: 1 }}>
+      <Text variant="meta" color={colors.inkSecondary}>
+        {label}
+      </Text>
+      <Text variant="strong">{value}</Text>
+      {note && (
+        <Text variant="meta" color={colors.inkMuted}>
+          {note}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  bold: { fontFamily: font.bold },
+  statRow: { flexDirection: 'row', gap: space.m, marginTop: space.s + 4 },
+  card: {
+    gap: space.m - 4,
+    padding: space.m,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  listHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.m,
+    paddingBottom: space.s,
+  },
+});
