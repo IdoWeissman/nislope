@@ -235,6 +235,7 @@ appId: ${APP_ID}
           timeout: 3000
 - waitForAnimationToEnd:
     timeout: 3000
+- takeScreenshot: expense-form-${FONT}
 - tapOn:
     id: expense-description
 - inputText: Smoke test coffee ${FONT}
