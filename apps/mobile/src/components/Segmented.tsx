@@ -36,11 +36,14 @@ export function Segmented<T extends string>({
   value,
   options,
   onChange,
+  disabled = false,
 }: {
   label: string;
   value: T;
   options: { value: T; label: string }[];
   onChange: (value: T) => void;
+  /** Shows the choice but can't change it (say why next to it). */
+  disabled?: boolean;
 }) {
   const reduceMotion = useReduceMotion();
   const [boxes, setBoxes] = useState<Record<string, Box>>({});
@@ -84,7 +87,8 @@ export function Segmented<T extends string>({
           <Pressable
             key={o.value}
             accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
+            accessibilityState={{ selected: on, disabled }}
+            disabled={disabled}
             onPress={() => onChange(o.value)}
             onLayout={(e) => {
               const { x, width } = e.nativeEvent.layout;
@@ -98,7 +102,7 @@ export function Segmented<T extends string>({
           >
             <Text
               variant="ui"
-              color={on ? colors.ink : colors.inkSecondary}
+              color={on ? colors.ink : disabled ? colors.inkMuted : colors.inkSecondary}
               style={{ fontFamily: on ? font.bold : font.semibold }}
             >
               {o.label}
