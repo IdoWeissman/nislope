@@ -215,26 +215,19 @@ appId: ${APP_ID}
 # Add an expense: the one step that writes. The description carries the font run's name, because
 # both runs share one database.
 - tapOn: Add expense
-# The amount is focused on open, so the keyboard is up. At 1.6x the Shared | Personal choice pushes
-# the description under it, and a centred swipe lands on the keyboard: swipe in the upper part of
-# the screen until the description shows.
+# The amount is focused on open, so the number pad is up and covers the description (the
+# Shared | Personal choice pushes it down). Its Done key (Enter) closes it; then scroll to it.
 - tapOn:
     id: expense-amount
 - inputText: '12.50'
-- repeat:
-    times: 8
-    while:
-      notVisible:
-        id: expense-description
-    commands:
-      - swipe:
-          start: 50%, 40%
-          end: 50%, 30%
-          duration: 800
-      - waitForAnimationToEnd:
-          timeout: 3000
+- pressKey: Enter
 - waitForAnimationToEnd:
     timeout: 3000
+- scrollUntilVisible:
+    element:
+      id: expense-description
+    direction: DOWN
+    timeout: 15000
 - takeScreenshot: expense-form-${FONT}
 - tapOn:
     id: expense-description
