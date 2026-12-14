@@ -44,7 +44,7 @@ const COPY = {
     change: 'Change my budget',
     hint: (c: string) =>
       `Just for you, in ${c}. Your personal expenses and your share of shared ones count against it; nobody else sees it.`,
-    remove: 'Remove my budget',
+    remove: 'Remove budget',
     saved: ['Your budget is set.', 'Your budget is updated.', 'Your budget is removed.'],
   },
 };

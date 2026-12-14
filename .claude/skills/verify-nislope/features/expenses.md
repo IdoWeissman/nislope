@@ -2,6 +2,7 @@
 
 ## Sub-features
 - **Group | Mine** tabs (`role="tab"`, tablist "Expenses to show"; `?tab=mine` opens Mine). Group is the group's list and never holds a personal expense. Mine ("My expenses" section) lists the viewer's personal expenses ("Personal · date · category") and their share of shared ones ("of €X" under the share).
+- Mine totals: stat tiles **Personal**, **My share of group**, **My trip** (`Trip.mySpending`), and the **My budget** card (region "My budget", **Change my budget** / **Set my budget**; dialog "Change my budget" at `?tab=mine&mybudget`, toasts "Your budget is set/updated/removed."). Overview's balance panel adds "Your budget" · "€N left today" under the group's Left today (alone without a group budget).
 - Add expense dialog opens with **Shared | Personal** (`role="radio"`, group "Expense type"); it starts on Personal from Mine. Personal hides Paid by and the split. Viewers only get Personal.
 - Add expense dialog: Amount, Paid in (currency), Description, Paid by, Category, Split method.
 - Edit (`Edit <description>`) and delete (`Delete <description>`, then confirm **Delete** in "Delete expense?").
@@ -17,13 +18,14 @@ Open a trip, then the **Expenses** tab (`/trips/:tripId/expenses`). **Add expens
 ## Driving it with Playwright
 - `node .claude/skills/verify-nislope/journeys/add-expense.mjs mobile` adds "Verify coffee <time>" for 12.50, proves it is listed and stored with amount `"12.50"`, deletes it and checks it is gone.
 - `node .claude/skills/verify-nislope/journeys/personal-expense.mjs mobile` opens `?tab=mine` (screenshot of Mine), adds "Verify souvenir <time>" for 9.90 from it (checks the form starts on Personal with no Paid by), proves it's on Mine, stored in `myExpenses` as personal and absent from `expenses` and the Group tab, then deletes it.
+- `node .claude/skills/verify-nislope/journeys/personal-budget.mjs mobile|desktop` checks Mine's totals and the seeded My budget card, changes the budget to 900 in its dialog, checks the Overview's "Your budget … left today", proves a €5 personal expense today takes €5 off left today, then restores the budget.
 - `node .claude/skills/verify-nislope/journeys/out-of-budget.mjs mobile|desktop` checks the seeded flight's marker, adds "Verify out of budget <time>" for 200 with the switch on, proves Trip total rose by 200 while `budget.spent` stayed, sees its marker, and deletes it.
 - Dialog: `getByRole('button', { name: 'Add expense' })`, `getByLabel(/^Amount/)`, `getByLabel(/Description/)`, `getByRole('combobox', { name: 'Paid in' })`, `getByRole('button', { name: 'Save expense' })`.
 - List: `getByLabel('Expense list').getByText(description).filter({ visible: true })`.
 - API proof: `trip(id) { expenses { description amount currency } myExpenses { description personal } }`. Amounts are decimal strings ("12.50"), never numbers.
 
 ## Gotchas
-- The demo account (Ido) has three seeded personal expenses on Lisbon (tiles, pastéis de nata, a fado CD).
+- The demo account (Ido) has three seeded personal expenses on Lisbon (tiles, pastéis de nata, a fado CD; two of them today) and a personal budget of €800.
 - The Group list renders twice (phone rows and a desktop table), so locators need `.filter({ visible: true })`.
 - The Budget card shows **Left today** only once a budget is set; without one, editors see **Set a budget** and viewers see no card.
 - With no exchange-rate key, a user with a home currency sees that there's no published rate from EUR to ILS today and shows no converted amounts. Expenses in another currency need a rate typed by hand.
