@@ -154,3 +154,6 @@ export function mapsUrl(place: MapPlace, title: string) {
   const q = encodeURIComponent(title);
   return `https://www.google.com/maps/search/?api=1&query=${q}&query_place_id=${encodeURIComponent(place.googlePlaceId)}`;
 }
+
+/** Google's price levels (0–4) in words, as the web's place sheet says them. */
+export const PRICE_WORDS = ['Free', 'Inexpensive', 'Moderate', 'Expensive', 'Very expensive'];

@@ -11,16 +11,18 @@ import { Text } from './Text';
 /**
  * The chosen day on a map (rules M1–M4 · App Itinerary · Map): the map, then the same places as a
  * list, which is the accessible way in. Selecting a row (or a pin) highlights both and offers
- * Open in Google Maps.
+ * Place details (when `onOpenPlace` is given) and Open in Google Maps.
  */
 export function TripMap({
   stops,
   sections,
   offMap,
+  onOpenPlace,
 }: {
   stops: MapStop[];
   sections: MapSection[];
   offMap: number;
+  onOpenPlace?: (stop: MapStop) => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const { height } = useWindowDimensions();
@@ -85,20 +87,38 @@ export function TripMap({
                     </View>
                   </Pressable>
                   {on && (
-                    <Pressable
-                      accessibilityRole="link"
-                      accessibilityLabel={`Open ${s.title} in Google Maps`}
-                      onPress={() => void Linking.openURL(mapsUrl(s.place, s.title))}
-                      style={styles.open}
-                    >
-                      <Text
-                        variant="ui"
-                        color={colors.accentStrong}
-                        style={{ fontFamily: font.bold }}
+                    <View style={styles.links}>
+                      {onOpenPlace && (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Place details for ${s.title}`}
+                          onPress={() => onOpenPlace(s)}
+                          style={styles.open}
+                        >
+                          <Text
+                            variant="ui"
+                            color={colors.accentStrong}
+                            style={{ fontFamily: font.bold }}
+                          >
+                            Place details
+                          </Text>
+                        </Pressable>
+                      )}
+                      <Pressable
+                        accessibilityRole="link"
+                        accessibilityLabel={`Open ${s.title} in Google Maps`}
+                        onPress={() => void Linking.openURL(mapsUrl(s.place, s.title))}
+                        style={styles.open}
                       >
-                        Open in Google Maps
-                      </Text>
-                    </Pressable>
+                        <Text
+                          variant="ui"
+                          color={colors.accentStrong}
+                          style={{ fontFamily: font.bold }}
+                        >
+                          Open in Google Maps
+                        </Text>
+                      </Pressable>
+                    </View>
                   )}
                 </View>
               );
@@ -133,5 +153,12 @@ const styles = StyleSheet.create({
     paddingVertical: space.xs,
   },
   // Lines up under the title, past the 52px plate.
-  open: { minHeight: TOUCH, justifyContent: 'center', paddingLeft: space.m - 4 + 52 + space.m - 4 },
+  links: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: space.l,
+    paddingLeft: space.m - 4 + 52 + space.m - 4,
+    paddingRight: space.m,
+  },
+  open: { minHeight: TOUCH, justifyContent: 'center' },
 });
