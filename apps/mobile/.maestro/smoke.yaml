@@ -222,7 +222,7 @@ appId: ${APP_ID}
     id: expense-amount
 - inputText: '12.50'
 - repeat:
-    times: 4
+    times: 8
     while:
       notVisible:
         id: expense-description
