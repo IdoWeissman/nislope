@@ -1066,8 +1066,9 @@ type Mutation {
   person just completed) from the Google account linked to it, and signs out
   every session. Accounts without a password must use Google.
   Trips where nobody else is a member are deleted with their files. In shared trips the
-  account leaves (ownership passes to the member who joined next) and what it added stays for
-  the group, shown as "Deleted user"; name, email and password are erased.
+  account leaves (ownership passes to the member who joined next), its personal expenses are
+  deleted, and what it shared stays for the group, shown as "Deleted user"; name, email and
+  password are erased.
   Error codes: BAD_USER_INPUT (wrong password, a different or stale Google sign-in, an unsettled
   balance, or the Demo account), GOOGLE_SIGN_IN_FAILED, GOOGLE_UNAVAILABLE.
   """
@@ -1112,7 +1113,7 @@ type Mutation {
   joinTrip(token: String!): Trip!
   "Owner only."
   updateMemberRole(tripId: ID!, userId: ID!, role: TripRole!): TripMember!
-  "Owner only, or yourself (leave trip)."
+  "Owner only, or yourself (leave trip). Deletes the member's personal expenses on the trip with the membership."
   removeMember(tripId: ID!, userId: ID!): Boolean!
   "Editors and owners. Links any uploaded attachments to the new booking."
   createBooking(

@@ -221,7 +221,7 @@ The visual world is **Platform**: the trip runs like a well-run station. Enamel 
 - Role explainer line under the title (Owner / Editor / Viewer).
 - Invite card (owners only): role select (Editor / Viewer) → "Create invite link" → read-only link + "Copy link" (shows "Copied" for 2s). Links expire after 7 days. Email invites are planned.
 - Member rows: avatar, name (+ "(you)"), email, role select. Only the owner can change roles; a role nobody can change (the owner's, or any role for non-owners) shows as plain text, not a disabled select.
-- Owners can **Remove** others; non-owners can **Leave**. Both confirm first. Members with an unsettled balance can't be removed or leave: instead of the button the row says why ("Owes €96.29 · settle first").
+- Owners can **Remove** others; non-owners can **Leave**. Both confirm first, and the confirmation says the member's personal expenses on the trip will be deleted (they go with the membership). Members with an unsettled balance can't be removed or leave: instead of the button the row says why ("Owes €96.29 · settle first").
 - **Delete this trip** (owners only): a last card with an `attention` border, a one-line warning of what is deleted and that it can't be undone, and a secondary **Delete trip** button in negative colors with a trash icon. It confirms first, then returns to My trips with a toast. Members who have the trip open are sent to My trips with "… was deleted by its owner."
 
 ### 07 · Join trip (`/join/:token`)
@@ -325,7 +325,7 @@ The visual world is **Platform**: the trip runs like a well-run station. Enamel 
 
 ### 18 · Delete account (`/delete-account`)
 
-- Public (it's the account-deletion URL on the Play listing), on `PlainLayout`. H1 "Delete your account" and the list of what happens (erased, signed out everywhere; solo trips deleted with their files; shared trips keep what you added as "Deleted user", ownership passes on; settle first).
+- Public (it's the account-deletion URL on the Play listing), on `PlainLayout`. H1 "Delete your account" and the list of what happens (erased, signed out everywhere; solo trips deleted with their files; shared trips keep what you shared as "Deleted user" and your personal expenses there are deleted, ownership passes on; settle first).
 - Signed out: how to delete in the app too, the primary **Sign in to delete your account** (`?next=/delete-account`) and a Privacy policy link. Loading: a skeleton block.
 - Signed in: "You're signed in as {email}. This can't be undone.", the Password field (max 400px), the solid `negative-ink` **Delete my account** (until a password is typed: `attention` fill, `attention-ink` text; the shared `danger` button, which every confirm dialog uses) and **Keep my account**; it confirms in a dialog ("Delete your account?"). Server errors (wrong password, "Settle up in Lisbon before deleting your account.", the Demo account) show under the field in `negative-ink`. An account made with Google (no password) gets "Your account signs in with Google. Continue with Google to confirm it's you." and the Google button labelled **Continue with Google to delete** instead of the field; after Google, the same confirm dialog. Its errors (another Google account, the sign-in too old) show above the button. If Google sign-in is off, a `negative-ink` line says the account can't be confirmed right now. Done: "Your account was deleted" (`role="status"`) with **Go to sign in**.
 

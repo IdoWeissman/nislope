@@ -21,7 +21,7 @@ const DeleteAccountDocument = graphql(`
 const WHAT_HAPPENS = [
   'Your name, email and password are erased, any linked Google account is unlinked, and you are signed out everywhere.',
   'Trips where you are the only member are deleted, with their files.',
-  'In trips you share, you leave: ownership passes to the next member, and what you added stays for the group as “Deleted user”.',
+  'In trips you share, you leave: ownership passes to the next member, your personal expenses are deleted, and what you shared stays for the group as “Deleted user”.',
   'Settle any open balance first.',
 ];
 

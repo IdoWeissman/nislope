@@ -238,8 +238,8 @@ export default function MembersScreen() {
           title={removingSelf ? 'Leave this trip?' : `Remove ${removing.user.name}?`}
           body={
             removingSelf
-              ? 'You will lose access until someone invites you again.'
-              : `${removing.user.name} will lose access to this trip.`
+              ? 'You will lose access until someone invites you again. Your personal expenses on this trip will be deleted.'
+              : `${removing.user.name} will lose access to this trip, and their personal expenses on it will be deleted.`
           }
           confirmLabel={removingSelf ? 'Leave trip' : 'Remove'}
           busyLabel={removingSelf ? 'Leaving…' : 'Removing…'}
