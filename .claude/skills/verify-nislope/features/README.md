@@ -1,0 +1,13 @@
+# Nislope features (website)
+
+One file per user-facing feature: how a person reaches it, how to drive it with Playwright through `scripts/session.mjs`, and what proves it works. Routes are in `apps/web/src/App.tsx`.
+
+| Feature | File | Journey |
+|---|---|---|
+| Sign in (demo account, email and password) | [sign-in.md](sign-in.md) | `journeys/sign-in.mjs` |
+| Trips: list and create | [trips.md](trips.md) | `journeys/create-trip.mjs` |
+| Expenses: add, edit, delete, budget, home currency, filters | [expenses.md](expenses.md) | `journeys/add-expense.mjs` |
+| Bookings: list, add, import a confirmation | [bookings.md](bookings.md) | `journeys/import-booking.mjs` |
+| Settings: name and currency | [settings.md](settings.md) | `journeys/settings-currency.mjs` |
+
+Other screens without a file yet: Overview, Itinerary (with place details), Proposals, Members, the trip assistant ("Ask"), AI assistants (`/settings/ai`), invite links (`/join/:token`), forgot and reset password.
