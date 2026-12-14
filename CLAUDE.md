@@ -34,7 +34,7 @@ Use them where they add rigour, not ceremony:
 - **Bugs and tests**: `/mattpocock-skills:diagnosing-bugs` for a hard bug, `tdd` (either plugin) for test-first work, `/pstack:blast-radius` before a risky change.
 - **Review and writing**: `/mattpocock-skills:code-review`, `/pstack:interrogate`, `/pstack:no-comments`, `/pstack:unslop`; `/pstack:typescript-best-practices` when editing `.ts`/`.tsx`.
 
-Repo skills and rules win on conflicts. Use `fix-bug`, `fix-ci`, `new-screen`, `add-import-format` and `impeccable` for their tasks (a plugin skill can help inside them), the `reviewer` and `qa` agents before a PR, `docs/design-rules.md` for all UI, and the PR template and screenshot rules above, not `/mattpocock-skills:pr`. Don't run skills that publish outside the repo or change its setup (`setup-matt-pocock-skills`, `to-tickets`, `triage`, `wayfinder`, `/pstack:setup-pstack`) unless Ido asks. Skills that fan out subagents (`/pstack:poteto-mode`, `swarm`, `arena`) only when asked.
+Repo skills and rules win on conflicts. Use `fix-bug`, `fix-ci`, `new-screen`, `add-import-format` and `impeccable` for their tasks, `verify-nislope` to prove a web change in the running app (a plugin skill can help inside them), the `reviewer` and `qa` agents before a PR, `docs/design-rules.md` for all UI, and the PR template and screenshot rules above, not `/mattpocock-skills:pr`. Don't run skills that publish outside the repo or change its setup (`setup-matt-pocock-skills`, `to-tickets`, `triage`, `wayfinder`, `/pstack:setup-pstack`) unless Ido asks. Skills that fan out subagents (`/pstack:poteto-mode`, `swarm`, `arena`) only when asked.
 
 ## graphify
 
