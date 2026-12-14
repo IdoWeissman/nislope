@@ -15,10 +15,10 @@ jest.mock('expo-updates', () => ({
 
 /** Captures the app's foreground listeners so the test can switch the app in and out. */
 function listenToAppState() {
-  const handlers: ((s: AppStateStatus) => void)[] = [];
+  const handlers: Parameters<typeof AppState.addEventListener>[1][] = [];
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
-    handlers.push(handler as (s: AppStateStatus) => void);
-    return { remove: () => undefined } as ReturnType<typeof AppState.addEventListener>;
+    handlers.push(handler);
+    return { remove: () => undefined };
   });
   /** Every listener hears the app move to `state`. */
   const switchTo = (state: AppStateStatus) => handlers.forEach((h) => h(state));

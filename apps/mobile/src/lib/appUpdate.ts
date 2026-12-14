@@ -61,7 +61,7 @@ export function useAppUpdate(): {
   };
 }
 
-const refreshOta = otaRefresher(Updates, Date.now());
+const refreshOta = otaRefresher({ updates: Updates, startedAt: Date.now() });
 
 /**
  * Phones keep apps open for days, so coming back to the foreground asks the server for its versions
@@ -100,19 +100,25 @@ async function saveDismissed(version: string) {
   }
 }
 
-/** The banner's closed state for one announced version. `undefined` until it has been read. */
+/** The version whose banner was closed, once it has been read from the phone. */
+type Dismissed = { kind: 'loading' } | { kind: 'loaded'; version: string | null };
+
+/**
+ * The banner's closed state for one announced version. Counts as closed while still reading, so
+ * the banner never flashes up and away.
+ */
 export function useDismissedUpdate(latest: string | null) {
-  const [dismissed, setDismissed] = useState<string | null | undefined>(undefined);
+  const [stored, setStored] = useState<Dismissed>({ kind: 'loading' });
   useEffect(() => {
-    void loadDismissed().then(setDismissed);
+    void loadDismissed().then((version) => setStored({ kind: 'loaded', version }));
   }, []);
   const dismiss = useCallback(() => {
     if (!latest) return;
-    setDismissed(latest);
+    setStored({ kind: 'loaded', version: latest });
     void saveDismissed(latest);
   }, [latest]);
   return {
-    dismissed: dismissed === undefined || (latest !== null && dismissed === latest),
+    dismissed: stored.kind === 'loading' || (latest !== null && stored.version === latest),
     dismiss,
   };
 }
