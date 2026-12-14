@@ -30,3 +30,28 @@ jest.mock('react-native-maps', () => {
   const Stub = (props: object) => <View {...props} />;
   return { __esModule: true, default: Stub, Marker: Stub, Polyline: Stub };
 });
+
+// `react-native` exports its components through lazy getters, so whichever test first renders a
+// screen used to require (and, on a cold Jest cache, Babel-transform) ~150 React Native modules
+// inside its own 5 s timeout: ~2.5 s locally, past 5 s on a busy CI runner. Loading the ones the
+// app uses here, while the file is set up, keeps that one-off cost out of every test's budget.
+const RN = jest.requireActual<typeof ReactNative>('react-native');
+void [
+  RN.AccessibilityInfo,
+  RN.ActivityIndicator,
+  RN.Animated,
+  RN.AppState,
+  RN.Easing,
+  RN.Image,
+  RN.KeyboardAvoidingView,
+  RN.Linking,
+  RN.Platform,
+  RN.Pressable,
+  RN.RefreshControl,
+  RN.ScrollView,
+  RN.Share,
+  RN.StyleSheet,
+  RN.Text,
+  RN.TextInput,
+  RN.View,
+];
