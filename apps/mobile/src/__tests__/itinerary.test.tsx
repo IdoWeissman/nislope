@@ -121,20 +121,6 @@ const placedAgenda = {
 };
 
 describe('Itinerary', () => {
-  test('a row at a real place opens its details', async () => {
-    const { router } = jest.requireMock<{ router: { push: jest.Mock } }>('expo-router');
-    await renderScreen(<ItineraryScreen />, {
-      inTrip: true,
-      mocks: [days, placedAgenda, tripDatesFit],
-    });
-    expect(await screen.findByText('Place details')).toBeTruthy();
-    fireEvent.press(screen.getByText('Pena Palace'));
-    expect(router.push).toHaveBeenCalledWith({
-      pathname: '/trips/[id]/itinerary/place/[placeId]',
-      params: { id: trip.id, placeId: 'place-1', title: 'Pena Palace' },
-    });
-  });
-
   test('loading: skeletons and no error', async () => {
     await renderScreen(<ItineraryScreen />, {
       inTrip: true,
@@ -181,5 +167,19 @@ describe('Itinerary', () => {
         'Rental car: Day 2 of 3 · Car rental · Drive Example · return Thu, May 2',
       ),
     ).toBeTruthy();
+  });
+
+  test('a row at a real place opens its details', async () => {
+    const { router } = jest.requireMock<{ router: { push: jest.Mock } }>('expo-router');
+    await renderScreen(<ItineraryScreen />, {
+      inTrip: true,
+      mocks: [days, placedAgenda, tripDatesFit],
+    });
+    expect(await screen.findByText('Place details')).toBeTruthy();
+    fireEvent.press(screen.getByText('Pena Palace'));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/trips/[id]/itinerary/place/[placeId]',
+      params: { id: trip.id, placeId: 'place-1', title: 'Pena Palace' },
+    });
   });
 });
