@@ -24,6 +24,18 @@ Read this before making any change.
 
 Run `pnpm lint && pnpm typecheck && pnpm test` (or `pnpm verify`). For a UI change, the PR also changes the demo seed (`apps/api/prisma/seed.ts`) or a Maestro flow so its screenshots show the feature, or says what already shows it in a `Demo data:` line; the **PR screenshots / check** job fails otherwise (`docs/design-rules.md` §3). If you touched the booking importer (`apps/api/src/bookings/parse/`), also run `pnpm --filter @nislope/api eval:import --check`, and `--update` the baseline when scores improved. Keep commits small and conventional (`feat:`, `fix:`, `docs:`, `chore:`).
 
+## Plugins: Matt Pocock skills and pstack
+
+`.claude/settings.json` enables two third-party plugins for this repo, with auto-update on: `mattpocock-skills@mattpocock` (github.com/mattpocock/skills) and `pstack@cursor-plugins` (github.com/cursor/plugins). Cloud sessions don't read repo marketplaces; they get the plugins from the owner's claude.ai account (**Customize > Plugins**).
+
+Use them where they add rigour, not ceremony:
+
+- **Planning and design**: `/mattpocock-skills:grill-me` or `grilling` to stress-test a plan, `to-spec` for a spec, `codebase-design` / `improve-codebase-architecture` for module shape, `/pstack:architect` to sketch types before code, `/pstack:how` and `/pstack:why` to explain code.
+- **Bugs and tests**: `/mattpocock-skills:diagnosing-bugs` for a hard bug, `tdd` (either plugin) for test-first work, `/pstack:blast-radius` before a risky change.
+- **Review and writing**: `/mattpocock-skills:code-review`, `/pstack:interrogate`, `/pstack:no-comments`, `/pstack:unslop`; `/pstack:typescript-best-practices` when editing `.ts`/`.tsx`.
+
+Repo skills and rules win on conflicts. Use `fix-bug`, `fix-ci`, `new-screen`, `add-import-format` and `impeccable` for their tasks (a plugin skill can help inside them), the `reviewer` and `qa` agents before a PR, `docs/design-rules.md` for all UI, and the PR template and screenshot rules above, not `/mattpocock-skills:pr`. Don't run skills that publish outside the repo or change its setup (`setup-matt-pocock-skills`, `to-tickets`, `triage`, `wayfinder`, `/pstack:setup-pstack`) unless Ido asks. Skills that fan out subagents (`/pstack:poteto-mode`, `swarm`, `arena`) only when asked.
+
 ## graphify
 
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
