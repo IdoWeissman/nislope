@@ -1,5 +1,5 @@
 # Smoke test: the release build opens, asks for a password reset link, signs in with the demo
-# account, closes the "new version" banner on Your trips, every trip tab loads with its main action
+# account, closes the "new version" dialog on Your trips, every trip tab loads with its main action
 # and the whole tab bar on screen, and an expense can be added, shows up and can be found with
 # search and the category pills.
 # CI runs it against a local API with the seed data (.github/workflows/mobile-e2e.yml), at the
