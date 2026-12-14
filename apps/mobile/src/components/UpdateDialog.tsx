@@ -1,6 +1,6 @@
 import { useQuery } from '@apollo/client/react';
 import { useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import {
   APP_VERSION,
   openStore,
@@ -8,15 +8,13 @@ import {
   useAppUpdate,
   useDismissedUpdate,
 } from '../lib/appUpdate';
-import { scaledWidth } from '../lib/textScale';
 import { TripsDocument } from '../lib/trips';
-import { colors, lineHeight, space } from '../theme/tokens';
+import { colors, space } from '../theme/tokens';
 import { Button } from './Button';
 import { Sheet } from './Sheet';
 import { Text } from './Text';
 
 const SHOWN_CHANGES = 3;
-const DOT = 6;
 
 export function UpdateDialog() {
   const { state, latest, whatsNew } = useAppUpdate();
@@ -24,7 +22,6 @@ export function UpdateDialog() {
   const trips = useQuery(TripsDocument, { fetchPolicy: 'cache-first' });
   const [closedForSession, setClosedForSession] = useState(false);
   const [storeFailed, setStoreFailed] = useState(false);
-  const { fontScale } = useWindowDimensions();
   const tripsSettled = !trips.loading || trips.data !== undefined;
   if (
     state !== 'available' ||
@@ -68,12 +65,9 @@ export function UpdateDialog() {
             </Text>
             {whatsNew.slice(0, SHOWN_CHANGES).map((change) => (
               <View key={change} style={styles.change}>
-                <View
-                  style={[
-                    styles.dot,
-                    { marginTop: (scaledWidth(lineHeight.body, fontScale) - DOT) / 2 },
-                  ]}
-                />
+                <Text color={colors.inkMuted} importantForAccessibility="no">
+                  •
+                </Text>
                 <Text color={colors.inkSecondary} style={styles.changeText}>
                   {change}
                 </Text>
@@ -108,7 +102,6 @@ const styles = StyleSheet.create({
   body: { gap: space.m },
   news: { gap: space.s },
   change: { flexDirection: 'row', alignItems: 'flex-start', gap: space.s },
-  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: colors.inkMuted },
   changeText: { flex: 1 },
   actions: { flexDirection: 'row', gap: space.s },
   action: { flex: 1 },
