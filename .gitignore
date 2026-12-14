@@ -51,3 +51,7 @@ apps/mobile/src/gql/
 apps/mobile/android/
 apps/mobile/ios/
 apps/mobile/expo-env.d.ts
+
+# eas-cli run from the repo root writes these; the real ones live in apps/mobile.
+/eas.json
+/app.json
