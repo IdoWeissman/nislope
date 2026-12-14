@@ -13,6 +13,7 @@ export const AppVersionsDocument = graphql(`
     appVersions {
       latest
       minimum
+      whatsNew
     }
   }
 `);
@@ -24,15 +25,20 @@ export function playStoreUrl(): string | null {
   return `https://play.google.com/store/apps/details?id=${Constants.expoConfig?.android?.package ?? 'app.nislope'}`;
 }
 
-export function openStore() {
+export async function openStore(): Promise<boolean> {
   const url = playStoreUrl();
-  if (url) void Linking.openURL(url);
+  if (!url) return false;
+  return Linking.openURL(url).then(
+    () => true,
+    () => false,
+  );
 }
 
 export function useAppUpdate(): {
   state: UpdateState;
   latest: string | null;
   minimum: string | null;
+  whatsNew: string[];
   recheck: () => void;
   checking: boolean;
 } {
@@ -46,6 +52,7 @@ export function useAppUpdate(): {
     state: updateState(APP_VERSION, versions),
     latest: versions?.latest ?? null,
     minimum: versions?.minimum ?? null,
+    whatsNew: versions?.whatsNew ?? [],
     recheck,
     checking: loading,
   };

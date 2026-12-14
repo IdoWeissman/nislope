@@ -67,7 +67,9 @@ describe('Coming back to the app', () => {
         {
           request: { query: AppVersionsDocument },
           result: {
-            data: { appVersions: { __typename: 'AppVersions', latest: null, minimum: null } },
+            data: {
+              appVersions: { __typename: 'AppVersions', latest: null, minimum: null, whatsNew: [] },
+            },
           },
         },
       ],

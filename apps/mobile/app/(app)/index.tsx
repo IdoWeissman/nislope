@@ -11,35 +11,14 @@ import { Logo } from '../../src/components/Logo';
 import { Segmented } from '../../src/components/Segmented';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../src/components/States';
 import { Text } from '../../src/components/Text';
-import { UpdateDialog } from '../../src/components/UpdateDialog';
-import { graphql } from '../../src/gql';
+import { TripsDocument } from '../../src/lib/trips';
 import { useAuth } from '../../src/lib/auth';
 import { WEB_URL } from '../../src/lib/config';
 import { daysUntil, formatDateRange } from '../../src/lib/format';
 import { useMe } from '../../src/lib/useMe';
 import { colors, font, radius, space, TOUCH } from '../../src/theme/tokens';
 
-export const TripsDocument = graphql(`
-  query Trips {
-    trips {
-      id
-      name
-      destination
-      startDate
-      endDate
-      proposalCounts {
-        proposed
-        scheduled
-      }
-      members {
-        user {
-          id
-          name
-        }
-      }
-    }
-  }
-`);
+export { TripsDocument };
 
 /** Trip plates cycle sign blue, its raised tone and money green — white type on all three. */
 const PLATES = [colors.sign, colors.signRaised, colors.money];
@@ -125,7 +104,6 @@ export default function TripsScreen() {
           </Pressable>
         </View>
       </View>
-      <UpdateDialog />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}

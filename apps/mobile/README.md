@@ -98,7 +98,7 @@ To undo a bad update, run `eas update:rollback`, or `eas update:republish` with 
 
 **From the store, for new versions.** The API tells the app which versions it wants through `appVersions` in the schema, which reads the server's `APP_LATEST_VERSION` and `APP_MIN_VERSION` (`src/lib/appUpdate.ts`).
 
-- Once a release is live on Google Play, set `APP_LATEST_VERSION` on Render to it, for example `0.5.0`. Older apps open with a dialog, "A new version of Nislope is available", with **Update** (opens Google Play) and **Not now**. Not now hides it until a newer version is announced.
+- Once a release is live on Google Play, set `APP_LATEST_VERSION` on Render to it, for example `0.5.0`. Older apps open with a dialog, "A new version of Nislope is available", with **Update** (opens Google Play) and **Not now**. Not now hides it until a newer version is announced. The dialog lists the first three lines of `store/release-notes/<version>.txt` under What's new: the API reads that file from the deployed repository, so write the release notes before you set the version.
 - Raise `APP_MIN_VERSION` only when the API removes or changes something older apps use. Keep schema changes additive, with new fields and arguments and the old ones still working, so that stays rare. Apps below the minimum show **Update Nislope to continue** with **Update on Google Play** instead of the app.
 - The prompt is Android only for now, because there is no App Store listing. iPhones show no dialog, and their blocking screen offers only **Check again**.
 - Leave both variables empty and no app is asked to update. Play's auto-update still updates many phones without them.

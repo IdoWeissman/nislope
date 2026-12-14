@@ -103,6 +103,8 @@ jobs:
         run: |
           export APP_LATEST_VERSION=$(node -p "const [a, b] = require('../mobile/package.json').version.split('.'); a + '.' + (+b + 1) + '.0'")
           echo "Announcing app version $APP_LATEST_VERSION"
+          notes="../mobile/store/release-notes/$APP_LATEST_VERSION.txt"
+          [ -f "$notes" ] || printf '<en-US>\n• Place details: photos, hours and directions for every stop.\n• See your trip on a map.\n• Faster start-up.\n• Smaller fixes.\n</en-US>\n' > "$notes"
           nohup node --import tsx src/index.ts > "$GITHUB_WORKSPACE/api.log" 2>&1 &
           for i in $(seq 1 60); do
             if curl -sf -X POST -H 'content-type: application/json' \
