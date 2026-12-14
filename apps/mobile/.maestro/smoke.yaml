@@ -256,3 +256,27 @@ appId: ${APP_ID}
           visible: \d+ of .*
           timeout: 10000
       - takeScreenshot: expense-category-${FONT}
+
+# The Mine tab: the demo account's personal expenses and its share of shared ones, then the form
+# opened from it, which starts on Personal (no Paid by, no split). Nothing is saved.
+- scrollUntilVisible:
+    element: Mine
+    direction: UP
+    timeout: 30000
+- tapOn: Mine
+- extendedWaitUntil:
+    visible: My expenses
+    timeout: 30000
+- assertVisible: Personal ·.*
+- assertNotVisible: Try again
+- takeScreenshot: expenses-mine-${FONT}
+- tapOn: Add expense
+- extendedWaitUntil:
+    visible: Only you see a personal expense.*
+    timeout: 10000
+- assertNotVisible: Paid by.*
+- takeScreenshot: expense-personal-${FONT}
+- tapOn: Cancel
+- extendedWaitUntil:
+    visible: My expenses
+    timeout: 30000

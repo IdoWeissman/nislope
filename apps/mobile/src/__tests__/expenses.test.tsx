@@ -29,6 +29,7 @@ const expenses = (overrides: Partial<Expenses> = {}, homeCurrency: string | null
           budget: null,
         },
         expenses: [],
+        myExpenses: [],
         balances: [],
         settlements: [],
         ...overrides,
@@ -51,6 +52,7 @@ const dinner: Expenses['expenses'][number] = {
   spentAt: '2030-05-02T20:00:00.000Z',
   viewerShare: '84.50',
   isSettlement: false,
+  personal: false,
   paidBy: { __typename: 'User', id: 'user-1', name: 'Maya Cohen' },
   splits: [
     {
@@ -61,6 +63,54 @@ const dinner: Expenses['expenses'][number] = {
     },
   ],
 };
+
+describe('Expenses · Group | Mine', () => {
+  const nata: Expenses['expenses'][number] = {
+    ...dinner,
+    id: 'expense-9',
+    description: 'Pastéis de nata',
+    amount: '7.40',
+    tripAmount: '7.40',
+    viewerShare: '7.40',
+    splitMethod: 'EXACT',
+    personal: true,
+  };
+  const shared = { ...dinner, viewerShare: '21.13', paidBy: { ...dinner.paidBy, id: 'user-2' } };
+
+  test('Mine lists my personal expenses and my share of shared ones, full amount under it', async () => {
+    await renderScreen(<ExpensesScreen />, {
+      inTrip: true,
+      mocks: [expenses({ expenses: [shared], myExpenses: [nata, shared] })],
+    });
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Mine' }));
+    expect(await screen.findByText('My expenses')).toBeTruthy();
+    expect(screen.getByText('Pastéis de nata')).toBeTruthy();
+    expect(screen.getByText(/^Personal ·/)).toBeTruthy();
+    expect(screen.getByText('€21.13')).toBeTruthy();
+    expect(screen.getByText('of €84.50')).toBeTruthy();
+    expect(screen.queryByText('Your balance')).toBeNull();
+    expect(screen.queryByLabelText(/^Whose expenses/)).toBeNull();
+  });
+
+  test('Mine empty: invites a first personal expense, and + Expense opens the form on Personal', async () => {
+    await renderScreen(<ExpensesScreen />, { inTrip: true, mocks: [expenses()] });
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Mine' }));
+    expect(await screen.findByText(/Nothing of yours yet/)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Add personal expense'));
+    expect(router.push).toHaveBeenLastCalledWith(
+      expect.objectContaining({ params: { id: trip.id, personal: '1' } }),
+    );
+  });
+
+  test('Group never shows a personal expense of mine in its list', async () => {
+    await renderScreen(<ExpensesScreen />, {
+      inTrip: true,
+      mocks: [expenses({ expenses: [shared], myExpenses: [nata, shared] })],
+    });
+    expect(await screen.findByText('Dinner at Taberna')).toBeTruthy();
+    expect(screen.queryByText('Pastéis de nata')).toBeNull();
+  });
+});
 
 describe('Expenses', () => {
   test('loading: skeletons and no error', async () => {
