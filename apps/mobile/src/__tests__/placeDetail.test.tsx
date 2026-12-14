@@ -33,8 +33,8 @@ const details = {
   openNow: true,
   mapsUrl: 'https://maps.example.test/pena',
   website: 'https://pena.example.test/',
-  photoUrl: null,
-  photoAuthors: [],
+  photoUrl: null as string | null,
+  photoAuthors: [] as { __typename: 'PhotoAuthor'; name: string; url: string | null }[],
 };
 
 const found = (d: typeof details | null) => ({
@@ -68,6 +68,24 @@ describe('Place details', () => {
     expect(screen.getByText('Open in Google Maps')).toBeTruthy();
     expect(screen.getByText('Website')).toBeTruthy();
     expect(screen.getByText('Details from Google, as of now.')).toBeTruthy();
+  });
+
+  test('a photo from Google, with its author credited under it', async () => {
+    await renderScreen(<PlaceDetailScreen />, {
+      inTrip: true,
+      mocks: [
+        found({
+          ...details,
+          photoUrl: 'https://photos.example.test/pena.jpg',
+          photoAuthors: [
+            { __typename: 'PhotoAuthor', name: 'Ana Silva', url: 'https://example.test/ana' },
+          ],
+        }),
+      ],
+    });
+    expect(await screen.findByLabelText('Photo of Pena Palace')).toBeTruthy();
+    expect(screen.getByText('Photo:')).toBeTruthy();
+    expect(screen.getByText('Ana Silva')).toBeTruthy();
   });
 
   test('details unavailable: says so and offers to try again', async () => {
