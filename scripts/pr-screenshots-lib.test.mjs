@@ -91,6 +91,7 @@ test('names screens and knows the public ones', () => {
   assert.equal(screenName('/trips/:trip/bookings/:booking'), 'bookings-detail');
   assert.equal(screenName('/settings/ai'), 'settings-ai');
   assert.equal(screenName('/trips/:trip/expenses/:expense'), 'expenses-edit');
+  assert.equal(screenName('/trips/:trip/itinerary/place/:place'), 'itinerary-place-details');
   assert.equal(screenName('/trips/:trip/expenses?edit=:expense'), 'expenses-edit');
   assert.equal(screenName('/trips/:trip/expenses?budget'), 'expenses-budget');
   assert.ok(isPublicScreen('/sign-in'));
@@ -163,6 +164,14 @@ test('maps app files to their screens', () => {
     appRoute('apps/mobile/app/(app)/trips/[id]/expenses/[expenseId].tsx'),
     '/trips/:trip/expenses/:expense',
   );
+  assert.equal(
+    appRoute('apps/mobile/app/(app)/trips/[id]/itinerary/place/[placeId].tsx'),
+    '/trips/:trip/itinerary/place/:place',
+  );
+  assert.equal(
+    appRoute('apps/mobile/app/(app)/trips/[id]/itinerary/index.tsx'),
+    '/trips/:trip/itinerary',
+  );
   assert.equal(appRoute('apps/mobile/app/sign-in.tsx'), '/sign-in');
   assert.equal(appRoute('apps/mobile/app/(app)/trips/[id]/_layout.tsx'), null);
   assert.equal(appRoute('apps/mobile/app/join/[token].tsx'), null);
@@ -188,6 +197,11 @@ test('fills the demo ids into a route, or gives null when one is missing', () =>
   const ids = { trip: 't1', booking: 'b1', expense: 'e1' };
   assert.equal(fillRoute('/trips/:trip/expenses?edit=:expense', ids), '/trips/t1/expenses?edit=e1');
   assert.equal(fillRoute('/trips/:trip/bookings/:booking', ids), '/trips/t1/bookings/b1');
+  assert.equal(
+    fillRoute('/trips/:trip/itinerary/place/:place', { trip: 't1', place: 'p1' }),
+    '/trips/t1/itinerary/place/p1',
+  );
+  assert.equal(fillRoute('/trips/:trip/itinerary/place/:place', { trip: 't1' }), null);
   assert.equal(fillRoute('/settings/ai', {}), '/settings/ai');
   assert.equal(fillRoute('/reset-password/:reset', { reset: 'tok' }), '/reset-password/tok');
   assert.equal(fillRoute('/reset-password/:reset', {}), null);

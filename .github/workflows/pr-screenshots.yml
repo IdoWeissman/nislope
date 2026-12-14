@@ -54,6 +54,9 @@ jobs:
       DATABASE_URL: postgresql://nislope:nislope@localhost:5432/nislope
       JWT_SECRET: ci-only-secret-for-pr-screenshots-0123456789abcdef
       STORAGE_DRIVER: memory
+      # A few fixed Lisbon places instead of Google (no key in CI): the seed puts them on the demo
+      # trip, so the map and place details show in the screenshots.
+      PLACES_DRIVER: demo
       GH_TOKEN: ${{ github.token }}
       PR: ${{ github.event.pull_request.number }}
     services:

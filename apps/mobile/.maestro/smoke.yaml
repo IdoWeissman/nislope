@@ -113,6 +113,24 @@ appId: ${APP_ID}
 - runFlow: tab-bar.yaml
 - takeScreenshot: itinerary-${FONT}
 
+# Place details, from today's row at a real place (Pena Palace: CI serves demo places,
+# PLACES_DRIVER=demo, and the seed puts them on the trip), then back to the day.
+- scrollUntilVisible:
+    element: Place details
+    direction: DOWN
+    timeout: 30000
+- tapOn: Place details
+- extendedWaitUntil:
+    visible: Open in Google Maps
+    timeout: 30000
+- assertVisible: Details from Google, as of now.
+- assertNotVisible: Try again
+- takeScreenshot: place-details-${FONT}
+- back
+- extendedWaitUntil:
+    visible: Add plan
+    timeout: 30000
+
 # Bookings
 - tapOn:
     id: tab-bookings
