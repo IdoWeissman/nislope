@@ -12,6 +12,7 @@ import {
 import type { Context } from '../context.js';
 import { badInput, errorWithCode } from '../errors.js';
 import { safeNext } from '../../auth/redirect.js';
+import { releaseNotes } from '../../appUpdates/releaseNotes.js';
 import type { Resolvers } from '../__generated__/resolvers-types.js';
 import { passwordChangedEmail, resetLinkEmail } from '../../mail/passwordEmails.js';
 
@@ -108,9 +109,12 @@ export const authResolvers: Resolvers = {
 
     authConfig: (_p, _a, ctx) => ({ googleClientId: ctx.google?.clientId ?? null }),
 
-    appVersions: (_p, _a, ctx) => ({
+    appVersions: async (_p, _a, ctx) => ({
       latest: ctx.env.APP_LATEST_VERSION ?? null,
       minimum: ctx.env.APP_MIN_VERSION ?? null,
+      whatsNew: ctx.env.APP_LATEST_VERSION
+        ? await releaseNotes(ctx.env.RELEASE_NOTES_DIR, ctx.env.APP_LATEST_VERSION)
+        : [],
     }),
 
     passwordResetPreview: async (_p, { token }, ctx) => {

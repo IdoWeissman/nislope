@@ -82,6 +82,8 @@ type AppVersions {
   latest: String
   "The oldest version that still works with this server, or null when every version does."
   minimum: String
+  "What's new in the latest version, one change per line, from its store release notes. Empty when there are none."
+  whatsNew: [String!]!
 }
 
 """

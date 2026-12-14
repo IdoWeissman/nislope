@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type App } from '../src/app.js';
@@ -88,8 +91,8 @@ describe('api', () => {
   it('announces no app versions unless they are set', async () => {
     const res = await request(server.app)
       .post('/graphql')
-      .send({ query: '{ appVersions { latest minimum } }' });
-    expect(res.body.data).toEqual({ appVersions: { latest: null, minimum: null } });
+      .send({ query: '{ appVersions { latest minimum whatsNew } }' });
+    expect(res.body.data).toEqual({ appVersions: { latest: null, minimum: null, whatsNew: [] } });
   });
 });
 
@@ -104,8 +107,45 @@ describe('app versions', () => {
     try {
       const res = await request(app.app)
         .post('/graphql')
-        .send({ query: '{ appVersions { latest minimum } }' });
-      expect(res.body.data).toEqual({ appVersions: { latest: '0.5.0', minimum: '0.3.0' } });
+        .send({ query: '{ appVersions { latest minimum whatsNew } }' });
+      expect(res.body.data).toEqual({
+        appVersions: { latest: '0.5.0', minimum: '0.3.0', whatsNew: [] },
+      });
+    } finally {
+      await app.stop();
+    }
+  });
+
+  it("reads what's new from the latest version's store release notes", async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'release-notes-'));
+    writeFileSync(
+      join(dir, '0.5.0.txt'),
+      '<en-US>\n• Place details in the app.\n\n• Faster start.\n</en-US>\n',
+    );
+    const env = loadEnv({ ...RAW_ENV, APP_LATEST_VERSION: '0.5.0', RELEASE_NOTES_DIR: dir });
+    const app = await createApp(env, createDb(env.DATABASE_URL));
+    try {
+      const res = await request(app.app)
+        .post('/graphql')
+        .send({ query: '{ appVersions { whatsNew } }' });
+      expect(res.body.data.appVersions.whatsNew).toEqual([
+        'Place details in the app.',
+        'Faster start.',
+      ]);
+    } finally {
+      await app.stop();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("finds the repository's release notes by default", async () => {
+    const env = loadEnv({ ...RAW_ENV, APP_LATEST_VERSION: '0.4.0' });
+    const app = await createApp(env, createDb(env.DATABASE_URL));
+    try {
+      const res = await request(app.app)
+        .post('/graphql')
+        .send({ query: '{ appVersions { whatsNew } }' });
+      expect(res.body.data.appVersions.whatsNew).toContain('Filter and search expenses.');
     } finally {
       await app.stop();
     }

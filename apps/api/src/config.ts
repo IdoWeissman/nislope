@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
 const EnvSchema = z.object({
@@ -62,6 +63,11 @@ const EnvSchema = z.object({
     .string()
     .regex(/^\d+\.\d+\.\d+$/, 'Use a version like 0.5.0')
     .optional(),
+
+  RELEASE_NOTES_DIR: z
+    .string()
+    .min(1)
+    .default(fileURLToPath(new URL('../../mobile/store/release-notes', import.meta.url))),
 
   RENDER_GIT_COMMIT: z.string().min(1).optional(),
 
