@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@apollo/client/react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { DateField } from '../../components/DateField';
 import { Dialog } from '../../components/Dialog';
 import { SelectField, TextField } from '../../components/Fields';
@@ -39,7 +40,8 @@ const KINDS: { value: 'shared' | 'personal'; label: string }[] = [
  * shares and validation hint. A personal expense has no Paid by or split: it's the viewer's alone
  * (§2 · 05 · Mine tab). It starts on Personal from the Mine tab (`startPersonal`), and is the only
  * kind a viewer can add. Given an `expense`, the same form edits it (§2 · 05 · Edit expense),
- * starting from what was saved; its kind stays as it is.
+ * starting from what was saved. Only its payer can switch it between Shared and Personal (an
+ * editor, to share it), and making a shared expense personal asks first (§2 · 05 · Switch kind).
  */
 export function AddExpenseDialog({
   expense,
@@ -53,21 +55,40 @@ export function AddExpenseDialog({
   onSaved: () => void;
 }) {
   const { trip, viewerId, canEdit } = useTrip();
-  /** Viewers keep personal expenses only; an edit keeps the expense's kind. */
-  const kindFixed = !!expense || !canEdit;
+  /** Viewers add personal expenses only, so they get a note instead of the control. */
+  const kindFixed = !expense && !canEdit;
+  /** Why an edited expense can't switch kind, if it can't. */
+  const switchLocked = !expense
+    ? null
+    : expense.paidBy.id !== viewerId
+      ? `Only ${trip.members.find((m) => m.user.id === expense.paidBy.id)?.user.name ?? 'the payer'}, who paid, can make this personal.`
+      : expense.personal && !canEdit
+        ? 'Only editors can share an expense.'
+        : null;
+  /** Shared to personal takes it out of everyone's balances, so saving asks first. */
+  const [confirming, setConfirming] = useState(false);
   const [personal, setPersonal] = useState(
     expense ? !!expense.personal : startPersonal || !canEdit,
   );
   const members = trip.members.map((m, index) => ({ ...m.user, index }));
-  const [start] = useState(() =>
-    expense
-      ? formFromExpense(
-          expense,
-          members.map((m) => m.id),
-          trip.currency,
-        )
-      : null,
-  );
+  const [start] = useState(() => {
+    if (!expense) return null;
+    const saved = formFromExpense(
+      expense,
+      members.map((m) => m.id),
+      trip.currency,
+    );
+    // A personal expense's split is the viewer alone; sharing it starts from everyone, equally.
+    return expense.personal
+      ? {
+          ...saved,
+          method: 'EQUAL' as const,
+          included: new Set(members.map((m) => m.id)),
+          values: {},
+          splitOpen: false,
+        }
+      : saved;
+  });
   const [amount, setAmount] = useState(start?.amount ?? '');
   const [description, setDescription] = useState(start?.description ?? '');
   const [paidById, setPaidById] = useState(start?.paidById ?? viewerId);
@@ -142,8 +163,14 @@ export function AddExpenseDialog({
     };
   }, [method, members, included, values, totalCents]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (expense && !expense.personal && personal) setConfirming(true);
+    else void save();
+  };
+
+  const save = async () => {
+    setConfirming(false);
     const splits =
       method === 'EQUAL'
         ? members.filter((m) => included.has(m.id)).map((m) => ({ userId: m.id }))
@@ -155,7 +182,14 @@ export function AddExpenseDialog({
       category,
       amount: centsToDecimal(totalCents),
       // A personal expense is the viewer's alone: the server sets its payer and split.
-      ...(personal ? { personal: true } : { paidById, splitMethod: method, splits }),
+      ...(personal
+        ? { personal: true }
+        : {
+            paidById,
+            splitMethod: method,
+            splits,
+            ...(expense?.personal ? { personal: false } : {}),
+          }),
       // Noon UTC keeps the calendar day the same in every viewer's time zone.
       spentAt: `${date || todayIn(trip.timeZone)}T12:00:00.000Z`,
       currency,
@@ -191,11 +225,16 @@ export function AddExpenseDialog({
               value={personal ? 'personal' : 'shared'}
               onChange={(k) => setPersonal(k === 'personal')}
               options={KINDS}
+              disabled={!!switchLocked}
             />
-            {personal && (
-              <p className="text-[13px] text-ink-secondary">
-                Only you see a personal expense. It stays out of the group’s totals and balances.
-              </p>
+            {switchLocked ? (
+              <p className="text-[13px] text-ink-secondary">{switchLocked}</p>
+            ) : (
+              personal && (
+                <p className="text-[13px] text-ink-secondary">
+                  Only you see a personal expense. It stays out of the group’s totals and balances.
+                </p>
+              )
             )}
           </div>
         )}
@@ -409,6 +448,16 @@ export function AddExpenseDialog({
           </Button>
         </div>
       </form>
+      {confirming && (
+        <ConfirmDialog
+          title="Make this expense personal?"
+          body="Only you will see it. It leaves the group’s list, totals, balances and budget, so everyone it was split with stops sharing it."
+          confirmLabel="Make personal"
+          busy={loading}
+          onConfirm={() => void save()}
+          onClose={() => setConfirming(false)}
+        />
+      )}
     </Dialog>
   );
 }
