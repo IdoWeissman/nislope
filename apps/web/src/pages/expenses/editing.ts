@@ -11,6 +11,7 @@ export interface EditableExpense {
   spentAt: string;
   paidBy: { id: string };
   splits: { amount: string; percent?: string | null; user: { id: string } }[];
+  excludeFromBudget?: boolean;
 }
 
 /** "12.50" → "12.5", "40.00" → "40". */
@@ -48,5 +49,6 @@ export function formFromExpense(e: EditableExpense, memberIds: string[], tripCur
     included: e.splitMethod === 'EQUAL' ? included : new Set(memberIds),
     values,
     splitOpen: !(e.splitMethod === 'EQUAL' && everyone),
+    excludeFromBudget: e.excludeFromBudget ?? false,
   };
 }

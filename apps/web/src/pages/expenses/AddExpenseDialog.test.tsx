@@ -207,7 +207,53 @@ describe('AddExpenseDialog', () => {
       ],
       spentAt: '2026-12-10T12:00:00.000Z',
       currency: 'USD',
+      excludeFromBudget: false,
       exchangeRate: '0.95',
     });
+  });
+
+  it('leaves an expense out of the budget with the switch row, and edits it back in', async () => {
+    let sent: Record<string, unknown> | null = null;
+    const { onSaved } = renderDialog([
+      {
+        request: {
+          query: AddExpenseDocument,
+          variables: (v: { input: Record<string, unknown> }) => ((sent = v.input), true),
+        },
+        result: { data: { addExpense: { __typename: 'Expense', id: 'e1' } } },
+      },
+    ]);
+    const toggle = screen.getByRole('switch', { name: 'Leave out of budget' });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: '640' } });
+    fireEvent.change(screen.getByLabelText(/Description/), { target: { value: 'Flights' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save expense' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(sent).toMatchObject({ amount: '640.00', excludeFromBudget: true });
+  });
+
+  it('starts an edit with the saved budget choice', () => {
+    renderDialog([], {
+      id: 'e9',
+      description: 'Flights',
+      category: 'Transport',
+      amount: '640.00',
+      currency: 'EUR',
+      exchangeRate: '1',
+      splitMethod: 'EQUAL',
+      spentAt: '2026-12-10T12:00:00.000Z',
+      paidBy: { id: 'u2' },
+      splits: [
+        { amount: '320.00', user: { id: 'u1' } },
+        { amount: '320.00', user: { id: 'u2' } },
+      ],
+      excludeFromBudget: true,
+    });
+    expect(screen.getByRole('switch', { name: 'Leave out of budget' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
   });
 });

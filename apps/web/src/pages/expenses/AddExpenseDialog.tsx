@@ -19,6 +19,7 @@ import {
 } from '../../lib/money';
 import { useTrip } from '../../lib/trip';
 import { formFromExpense, type EditableExpense } from './editing';
+import { OutOfBudgetSwitch } from './OutOfBudget';
 import { AddExpenseDocument, ExchangeRateDocument, UpdateExpenseDocument } from './queries';
 
 const CATEGORIES = ['Food', 'Stay', 'Transport', 'Activities', 'Other'];
@@ -76,6 +77,7 @@ export function AddExpenseDialog({
   const rateOk = !foreign || isValidRate(rate);
   /** The split stays a one-line summary until someone wants to change it (most expenses are "everyone, equally"). */
   const [splitOpen, setSplitOpen] = useState(start?.splitOpen ?? false);
+  const [excludeFromBudget, setExcludeFromBudget] = useState(start?.excludeFromBudget ?? false);
   const [add, addState] = useMutation(AddExpenseDocument);
   const [update, updateState] = useMutation(UpdateExpenseDocument);
   const { loading, error } = expense ? updateState : addState;
@@ -143,6 +145,7 @@ export function AddExpenseDialog({
       // Noon UTC keeps the calendar day the same in every viewer's time zone.
       spentAt: `${date || todayIn(trip.timeZone)}T12:00:00.000Z`,
       currency,
+      excludeFromBudget,
       // The rate shown is the rate saved, even if the reference rate moves meanwhile.
       ...(foreign ? { exchangeRate: rate.trim() } : {}),
     };
@@ -340,6 +343,8 @@ export function AddExpenseDialog({
             </p>
           </fieldset>
         )}
+
+        <OutOfBudgetSwitch value={excludeFromBudget} onChange={setExcludeFromBudget} />
 
         {/* Sticky footer (M4): Save stays in reach however long the split list is. */}
         <div className="sticky bottom-0 -mx-5 -mb-5 flex flex-col gap-2 border-t border-border bg-surface px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">

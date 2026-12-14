@@ -43,6 +43,7 @@ export const ExpensesDocument = graphql(`
         spentAt
         viewerShare
         isSettlement
+        excludeFromBudget
         paidBy {
           id
           name
