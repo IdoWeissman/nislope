@@ -397,7 +397,11 @@ appId: ${APP_ID}
     element: My budget
     direction: DOWN
     timeout: 30000
-- assertVisible: Left today
+# At 1.6x the card's figures sit under its heading, below the fold.
+- scrollUntilVisible:
+    element: Left today
+    direction: DOWN
+    timeout: 30000
 - takeScreenshot: expenses-my-budget-${FONT}
 - runFlow:
     when:
