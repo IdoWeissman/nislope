@@ -241,6 +241,34 @@ appId: ${APP_ID}
     timeout: 30000
 - takeScreenshot: expense-added-${FONT}
 
+# Its payer switches it to Personal (1x only): saving asks first. The confirmation is closed with
+# the phone's back button and the form with Cancel, so the coffee stays shared.
+- runFlow:
+    when:
+      true: ${FONT == '1x'}
+    commands:
+      - tapOn: Edit Smoke test coffee ${FONT}, .*
+      - extendedWaitUntil:
+          visible: Edit expense
+          timeout: 10000
+      - tapOn: Personal
+      - tapOn: Save changes
+      - extendedWaitUntil:
+          visible: Make this expense personal\?
+          timeout: 10000
+      - assertVisible: Make personal
+      - takeScreenshot: expense-make-personal-${FONT}
+      - back
+      - extendedWaitUntil:
+          notVisible: Make this expense personal\?
+          timeout: 10000
+      - tapOn:
+          text: Cancel
+          optional: true
+      - extendedWaitUntil:
+          visible: Your balance.*
+          timeout: 30000
+
 # The seeded shared flight is left out of the budget and wears the "Not in budget" pill (1x only).
 - runFlow:
     when:
