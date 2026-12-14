@@ -5,6 +5,7 @@
 //   const s = await openSession({ run: 'add-expense', viewport: 'mobile' });
 //   await s.shot('01-before');          // qa-output/verify/add-expense/01-before.mobile.png
 //   const data = await s.gql('{ trips { id name } }');
+//   (signedIn: false starts signed out, for sign-in journeys)
 //   await s.close();                    // writes qa-output/verify/add-expense/report.mobile.json
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -12,7 +13,7 @@ import { BASE, launch, signIn } from '../../../../scripts/qa-lib.mjs';
 
 const VIEWPORTS = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } };
 
-export async function openSession({ run, viewport = 'desktop' }) {
+export async function openSession({ run, viewport = 'desktop', signedIn = true }) {
   const dir = resolve('qa-output/verify', run);
   mkdirSync(dir, { recursive: true });
   const browser = await launch();
@@ -21,7 +22,7 @@ export async function openSession({ run, viewport = 'desktop' }) {
   page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
   const steps = [];
-  await signIn(page);
+  if (signedIn) await signIn(page);
   return {
     page,
     base: BASE,

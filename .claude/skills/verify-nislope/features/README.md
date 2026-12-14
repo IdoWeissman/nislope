@@ -4,10 +4,10 @@ One file per user-facing feature: how a person reaches it, how to drive it with 
 
 | Feature | File | Journey |
 |---|---|---|
-| Sign in (demo account, email and password) | [sign-in.md](sign-in.md) | built into `openSession` |
-| Trips: list and create | [trips.md](trips.md) | none yet |
+| Sign in (demo account, email and password) | [sign-in.md](sign-in.md) | `journeys/sign-in.mjs` |
+| Trips: list and create | [trips.md](trips.md) | `journeys/create-trip.mjs` |
 | Expenses: add, edit, delete, budget, home currency, filters | [expenses.md](expenses.md) | `journeys/add-expense.mjs` |
-| Bookings: list, add, import a confirmation | [bookings.md](bookings.md) | none yet |
-| Settings: name and currency | [settings.md](settings.md) | none yet |
+| Bookings: list, add, import a confirmation | [bookings.md](bookings.md) | `journeys/import-booking.mjs` |
+| Settings: name and currency | [settings.md](settings.md) | `journeys/settings-currency.mjs` |
 
 Other screens without a file yet: Overview, Itinerary (with place details), Proposals, Members, the trip assistant ("Ask"), AI assistants (`/settings/ai`), invite links (`/join/:token`), forgot and reset password.

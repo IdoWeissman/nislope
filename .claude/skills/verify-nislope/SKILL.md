@@ -5,7 +5,7 @@ description: Drive the real Nislope web app (React site + API + Postgres, seeded
 
 # Verify Nislope
 
-You prove a feature by using the website the way a person would: sign in, click through it, and check what changed on screen and in the API. Everything here was run end to end in a cloud container on 2026-12-14.
+You prove a feature by using the website the way a person would: sign in, click through it, and check what changed on screen and in the API. Everything here was run end to end in a cloud container on 2026-12-14, every journey included.
 
 **Surfaces.** The website (`apps/web`, port 5173) is the one this skill drives. It talks to the API (`apps/api`, port 4000) through Vite's proxy. The phone app (`apps/mobile`) needs an Android emulator; CI's Mobile smoke test drives it with Maestro (`apps/mobile/.maestro/smoke.yaml`) and posts screenshots on the PR. Don't try to drive the phone app from this skill.
 
@@ -19,7 +19,7 @@ You prove a feature by using the website the way a person would: sign in, click 
    - Another database: export `DATABASE_URL` first. Never read `.env` files.
 2. App: `.claude/skills/verify-nislope/scripts/up.sh`. It installs dependencies if missing, generates the Prisma client and GraphQL types, migrates, seeds the demo account, starts the API and the website, and waits until the sign-in page and `/graphql` both answer through port 5173. Ready prints `Nislope is up`. Logs and PID files are in `qa-output/verify/run/`. It takes about 30 seconds from an installed checkout.
 
-`up.sh` sets defaults the app needs to start without outside services: `JWT_SECRET` (a throwaway), `STORAGE_DRIVER=memory` (uploaded files live in memory) and `PLACES_DRIVER=demo` (place search answers from fixed demo data). Override any of them by exporting it first.
+`up.sh` sets defaults the app needs to start without outside services: `JWT_SECRET` (a throwaway), `STORAGE_DRIVER=memory` (uploaded files live in memory; the app's own default is S3) and `PLACES_DRIVER=demo` (place details from fixed data, on branches whose API has that driver). Override any of them by exporting it first. Destination suggestions in the New trip dialog come straight from Open-Meteo's geocoding API: in a sandbox without internet they never appear, but typed text is accepted.
 
 ## Doctor
 
@@ -39,10 +39,11 @@ s.note('stored', data);                              // goes into the report
 await s.close('pass');                               // report.<viewport>.json
 ```
 
-`openSession` launches Chromium with visible scrollbars (`scripts/qa-lib.mjs`), signs in with the demo account (the "Explore with the demo account" button), and records page errors and console errors as problems.
+`openSession` launches Chromium with visible scrollbars (`scripts/qa-lib.mjs`), signs in with the demo account (the "Explore with the demo account" button), and records page errors and console errors as problems. Pass `signedIn: false` to start signed out.
 
 Rules for selectors:
 - Use roles and labels: `getByRole('button', { name: 'Add expense' })`, `getByLabel(/^Amount/)`, `getByLabel('Expense list')`. If you can't reach a control that way, report it as an accessibility problem.
+- Some fields carry the same label twice (a hidden file input and a textarea both named "Confirmation email"; a combobox and its list both named "Destination"). Name the role: `getByRole('textbox', { name: 'Confirmation email' })`, `getByRole('combobox', { name: 'Destination' })`.
 - Many lists render twice, a phone layout and a desktop table, and CSS hides one. Add `.filter({ visible: true })` to any locator inside such a list.
 - Get ids from the API (`s.gql('{ trips { id } }')`), not from URLs you guessed.
 
@@ -50,7 +51,13 @@ Ready-made journeys in `journeys/` (run from the repo root):
 
 | Journey | Command |
 |---|---|
-| Add, list and delete an expense | `node .claude/skills/verify-nislope/journeys/add-expense.mjs mobile` (or `desktop`) |
+| Sign in with email and password from a private page | `node .claude/skills/verify-nislope/journeys/sign-in.mjs mobile` |
+| Create a trip, then delete it | `node .claude/skills/verify-nislope/journeys/create-trip.mjs mobile` |
+| Add, list and delete an expense | `node .claude/skills/verify-nislope/journeys/add-expense.mjs mobile` |
+| Import a booking from pasted email text, then delete it | `node .claude/skills/verify-nislope/journeys/import-booking.mjs mobile` |
+| Change Your currency in Settings, then put it back | `node .claude/skills/verify-nislope/journeys/settings-currency.mjs mobile` |
+
+Each takes `mobile` (390×844) or `desktop` (1440×900), prints PASS or FAIL with the evidence folder, and exits 1 on a failure or any page or console error.
 
 `features/README.md` lists the features and how to drive each one. Add a journey file when you prove a feature that has none.
 

@@ -24,6 +24,8 @@ Read this before making any change.
 
 Run `pnpm lint && pnpm typecheck && pnpm test` (or `pnpm verify`). For a UI change, the PR also changes the demo seed (`apps/api/prisma/seed.ts`) or a Maestro flow so its screenshots show the feature, or says what already shows it in a `Demo data:` line; the **PR screenshots / check** job fails otherwise (`docs/design-rules.md` §3). If you touched the booking importer (`apps/api/src/bookings/parse/`), also run `pnpm --filter @nislope/api eval:import --check`, and `--update` the baseline when scores improved. Keep commits small and conventional (`feat:`, `fix:`, `docs:`, `chore:`).
 
+Before finishing a change to a web screen, or to API behaviour a screen shows, run the `verify-nislope` skill: launch the app, drive the changed feature (a journey in `.claude/skills/verify-nislope/journeys/` or a new one), look at its screenshots, and attach them to your reply or PR. Add or update the feature's file in `.claude/skills/verify-nislope/features/` when the journey changes.
+
 ## Plugins: Matt Pocock skills and pstack
 
 `.claude/settings.json` enables two third-party plugins for this repo, with auto-update on: `mattpocock-skills@mattpocock` (github.com/mattpocock/skills) and `pstack@cursor-plugins` (github.com/cursor/plugins). Cloud sessions don't read repo marketplaces; they get the plugins from the owner's claude.ai account (**Customize > Plugins**).
