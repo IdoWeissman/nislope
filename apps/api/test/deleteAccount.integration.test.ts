@@ -23,6 +23,8 @@ describe.runIf(run)('deleteAccount', () => {
   let sharedId = '';
   let soloId = '';
   let expenseId = '';
+  let leaverPersonalId = '';
+  let friendPersonalId = '';
 
   const post = (query: string, variables: Record<string, unknown> = {}, token?: string) => {
     const req = request(server.app).post('/graphql');
@@ -107,6 +109,22 @@ describe.runIf(run)('deleteAccount', () => {
         },
       })
     ).id;
+    const personal = (userId: string, description: string) =>
+      db.expense.create({
+        data: {
+          tripId: sharedId,
+          description,
+          amount: '8.00',
+          currency: 'EUR',
+          tripAmount: '8.00',
+          paidById: userId,
+          splitMethod: 'EXACT',
+          personal: true,
+          splits: { create: [{ userId, amount: '8.00' }] },
+        },
+      });
+    leaverPersonalId = (await personal(leaverId, 'Sunscreen')).id;
+    friendPersonalId = (await personal(friendId, 'Postcards')).id;
     server = await createApp(env, db, undefined, { mailer: null });
   });
 
@@ -158,6 +176,9 @@ describe.runIf(run)('deleteAccount', () => {
     expect(gone.email).not.toContain('leaver');
     // The shared expense stays for the group.
     expect(await db.expense.findUnique({ where: { id: expenseId } })).not.toBeNull();
+    // Its personal expenses on the shared trip go; the friend's stay.
+    expect(await db.expense.findUnique({ where: { id: leaverPersonalId } })).toBeNull();
+    expect(await db.expense.findUnique({ where: { id: friendPersonalId } })).not.toBeNull();
 
     // The old session no longer works, and the old password doesn't sign in.
     expect((await post('{ me { id } }', {}, token)).body.data?.me ?? null).toBeNull();

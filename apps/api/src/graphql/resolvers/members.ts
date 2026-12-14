@@ -81,7 +81,11 @@ export const memberResolvers: Resolvers = {
       const balance = (await ctx.loaders.ledgerByTrip.load(tripId)).balances.get(userId) ?? 0;
       if (balance !== 0) throw badInput('Settle up this member’s balance before removing them.');
 
-      await ctx.db.tripMember.delete({ where: { tripId_userId: { tripId, userId } } });
+      // Their personal expenses go with the membership: nobody else could ever see them.
+      await ctx.db.$transaction([
+        ctx.db.expense.deleteMany({ where: { tripId, paidById: userId, personal: true } }),
+        ctx.db.tripMember.delete({ where: { tripId_userId: { tripId, userId } } }),
+      ]);
       await publishTripEvent(tripId, 'MEMBER_CHANGED', { actorId: ctx.viewerId });
       return true;
     },

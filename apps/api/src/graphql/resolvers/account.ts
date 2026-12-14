@@ -14,7 +14,7 @@ export const DELETED_NAME = 'Deleted user';
  * Account deletion (Google Play's requirement, and the privacy policy's promise). The user row is
  * kept but emptied, because shared trips still point at it: who paid an expense, who added a
  * booking. Everything that identifies the person (name, email, password, linked Google account) is
- * replaced or removed.
+ * replaced or removed, and so are its personal expenses on shared trips.
  */
 export const accountResolvers: Resolvers = {
   Mutation: {
@@ -79,6 +79,8 @@ export const accountResolvers: Resolvers = {
             });
           }
         }
+        // Personal expenses are nobody else's to keep; shared ones stay as "Deleted user".
+        await tx.expense.deleteMany({ where: { paidById: userId, personal: true } });
         await tx.tripMember.deleteMany({ where: { userId } });
         await tx.vote.deleteMany({ where: { userId } });
         await tx.reminderPreference.deleteMany({ where: { userId } });
