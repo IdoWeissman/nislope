@@ -215,30 +215,25 @@ appId: ${APP_ID}
 # Add an expense: the one step that writes. The description carries the font run's name, because
 # both runs share one database.
 - tapOn: Add expense
-# At 1.6x the Shared | Personal choice pushes the description below the fold. Reach it before any
-# keyboard is open (with one open, the swipe lands on the keyboard), then come back for the amount.
-- extendedWaitUntil:
-    visible:
-      id: expense-amount
-    timeout: 10000
-- scrollUntilVisible:
-    element: Description
-    direction: DOWN
-    timeout: 20000
-    visibilityPercentage: 50
-    centerElement: true
-- tapOn:
-    id: expense-description
-- inputText: Smoke test coffee ${FONT}
-- hideKeyboard
-- scrollUntilVisible:
-    element:
-      id: expense-amount
-    direction: UP
-    timeout: 10000
+# The amount is focused on open, so the keyboard is up. At 1.6x the Shared | Personal choice pushes
+# the description under it, and a centred swipe lands on the keyboard: swipe in the upper part of
+# the screen until the description shows.
 - tapOn:
     id: expense-amount
 - inputText: '12.50'
+- repeat:
+    times: 4
+    while:
+      notVisible:
+        id: expense-description
+    commands:
+      - swipe:
+          start: 50%, 40%
+          end: 50%, 15%
+          duration: 600
+- tapOn:
+    id: expense-description
+- inputText: Smoke test coffee ${FONT}
 - hideKeyboard
 # The form's "Leave out of budget" switch row (1x only; left off, so the coffee counts).
 - runFlow:
