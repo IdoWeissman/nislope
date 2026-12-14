@@ -11,6 +11,7 @@ import { Logo } from '../../src/components/Logo';
 import { Segmented } from '../../src/components/Segmented';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../src/components/States';
 import { Text } from '../../src/components/Text';
+import { UpdateBanner } from '../../src/components/UpdateBanner';
 import { graphql } from '../../src/gql';
 import { useAuth } from '../../src/lib/auth';
 import { WEB_URL } from '../../src/lib/config';
@@ -128,6 +129,7 @@ export default function TripsScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >
+        <UpdateBanner />
         <View style={styles.titleRow}>
           <View style={{ gap: space.xs, flex: 1 }}>
             <Text variant="headline" accessibilityRole="header">
