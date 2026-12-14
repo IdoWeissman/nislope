@@ -46,6 +46,9 @@ export const PlaceDetailViewDocument = graphql(`
 
 type Details = NonNullable<NonNullable<PlaceDetailViewQuery['place']>['details']>;
 
+/** "9:30 AM" stays on one line when the hours wrap (§1.6: times never wrap). */
+const keepTimes = (line: string) => line.replace(/ (AM|PM)\b/g, '\u00a0$1');
+
 /** Google lists the week from Monday; the day is the trip's, not the phone's. */
 const weekdayIndex = (timeZone: string) =>
   (new Date(`${todayIn(timeZone)}T12:00:00Z`).getUTCDay() + 6) % 7;
@@ -242,7 +245,7 @@ function Details({ d, timeZone }: { d: Details; timeZone: string }) {
               {today && (
                 <Text variant="ui" color={colors.inkSecondary}>
                   {d.openNow != null && ' · '}
-                  Today {today.replace(/^[^:]+:\s*/, '')}
+                  Today {keepTimes(today.replace(/^[^:]+:\s*/, ''))}
                 </Text>
               )}
             </Text>
@@ -267,7 +270,7 @@ function Details({ d, timeZone }: { d: Details; timeZone: string }) {
                         color={i === todayAt ? colors.ink : colors.inkSecondary}
                         style={i === todayAt && styles.bold}
                       >
-                        {line}
+                        {keepTimes(line)}
                       </Text>
                     ))}
                   </View>
