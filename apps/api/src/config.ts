@@ -64,6 +64,9 @@ const EnvSchema = z.object({
     .regex(/^\d+\.\d+\.\d+$/, 'Use a version like 0.5.0')
     .optional(),
 
+  /** The commit this server runs, set by Render on every deploy; /health reports it. */
+  RENDER_GIT_COMMIT: z.string().min(1).optional(),
+
   // Email reminders (Mailpit in docker-compose for development). Disabled when unset.
   SMTP_URL: z.string().url().optional(),
   MAIL_FROM: z.string().default('Nislope <reminders@nislope.local>'),

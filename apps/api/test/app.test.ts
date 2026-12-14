@@ -25,7 +25,18 @@ describe('api', () => {
   it('responds on /health', async () => {
     const res = await request(server.app).get('/health');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: 'ok' });
+    expect(res.body).toEqual({ status: 'ok', commit: null });
+  });
+
+  it('reports the deployed commit on /health when Render provides it', async () => {
+    const deployed = loadEnv({ ...RAW_ENV, RENDER_GIT_COMMIT: 'abc123' });
+    const app = await createApp(deployed, createDb(deployed.DATABASE_URL));
+    try {
+      const res = await request(app.app).get('/health');
+      expect(res.body).toEqual({ status: 'ok', commit: 'abc123' });
+    } finally {
+      await app.stop();
+    }
   });
 
   it('serves the Android App Links statement as JSON', async () => {
