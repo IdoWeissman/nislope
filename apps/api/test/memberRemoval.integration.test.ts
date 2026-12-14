@@ -20,10 +20,17 @@ const PASSWORD = 'member-removal-password-1';
 describe.runIf(run)('removeMember and personal expenses', () => {
   let db: Db;
   let server: App;
-  const user: Record<string, string> = {};
+  const user = { owner: '', member: '', friend: '' };
   let lisbonId = '';
   let portoId = '';
-  const expense: Record<string, string> = {};
+  const expense = {
+    memberLisbon1: '',
+    memberLisbon2: '',
+    memberPorto: '',
+    friendLisbon: '',
+    ownerLisbon: '',
+    sharedLisbon: '',
+  };
 
   const post = (query: string, variables: Record<string, unknown> = {}, token?: string) => {
     const req = request(server.app).post('/graphql');
@@ -37,7 +44,7 @@ describe.runIf(run)('removeMember and personal expenses', () => {
       })
     ).body.data.createMobileSession.token as string;
   const REMOVE = 'mutation($t: ID!, $u: ID!) { removeMember(tripId: $t, userId: $u) }';
-  const exists = async (key: string) =>
+  const exists = async (key: keyof typeof expense) =>
     (await db.expense.findUnique({ where: { id: expense[key] } })) !== null;
 
   const personal = (tripId: string, userId: string, description: string) =>
@@ -71,9 +78,11 @@ describe.runIf(run)('removeMember and personal expenses', () => {
     db = createDb(env.DATABASE_URL);
     await cleanUp();
     const passwordHash = await hashPassword(PASSWORD);
-    for (const [key, email] of Object.entries({ owner: OWNER, member: MEMBER, friend: FRIEND })) {
-      user[key] = (await db.user.create({ data: { email, name: key, passwordHash } })).id;
-    }
+    const create = async (email: string, name: string) =>
+      (await db.user.create({ data: { email, name, passwordHash } })).id;
+    user.owner = await create(OWNER, 'Owner');
+    user.member = await create(MEMBER, 'Member');
+    user.friend = await create(FRIEND, 'Friend');
     const dates = { startDate: new Date('2027-03-01'), endDate: new Date('2027-03-03') };
     const trip = (name: string) =>
       db.trip.create({
