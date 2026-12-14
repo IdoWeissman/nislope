@@ -15,12 +15,17 @@ const run = (cmd, args, opts = {}) =>
 const git = (...args) => run('git', args);
 const files = (range) => git('diff', '--name-only', range).split('\n').filter(Boolean);
 // `update:view` takes no --non-interactive; it never prompts.
-const eas = (...args) =>
-  JSON.parse(
-    run('eas', [...args, '--json', ...(args[0] === 'update:view' ? [] : ['--non-interactive'])], {
-      cwd: 'apps/mobile',
-    }),
-  );
+function eas(...args) {
+  const flags = ['--json', ...(args[0] === 'update:view' ? [] : ['--non-interactive'])];
+  try {
+    return JSON.parse(
+      run('eas', [...args, ...flags], { cwd: 'apps/mobile', stdio: ['ignore', 'pipe', 'pipe'] }),
+    );
+  } catch (error) {
+    process.stderr.write(error.stderr ?? '');
+    throw error;
+  }
+}
 
 function output(values) {
   const lines = Object.entries(values).map(([k, v]) => `${k}<<EOF\n${v}\nEOF\n`);
@@ -38,7 +43,14 @@ function skip(detail) {
 
 function lastPublishedCommit() {
   if (!hasToken) return null;
-  const list = eas('update:list', '--branch', 'production', '--limit', '1');
+  let list;
+  try {
+    list = eas('update:list', '--branch', 'production', '--limit', '1');
+  } catch (error) {
+    // EAS creates the branch with the first update, so before it there is nothing published.
+    if (/Could not find branch/.test(error.stderr ?? '')) return null;
+    throw error;
+  }
   const group = list.currentPage?.[0]?.group;
   if (!group) return null;
   const commit = eas('update:view', group)?.[0]?.gitCommitHash;

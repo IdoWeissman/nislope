@@ -43,14 +43,20 @@ function setup({ published = null, buildMatches = true, checks = 'success' } = {
   const sha = git('rev-parse', 'HEAD');
   git('update-ref', 'refs/remotes/origin/main', sha);
 
-  const lastCommit = published === 'base' ? base : published;
+  const lastCommit = published === 'base' ? base : published === 'no-branch' ? null : published;
   // eas-cli 28: update:view has no --non-interactive flag and fails on unknown flags.
   tool(
     bin,
     'eas',
     `echo "$*" >> "${repo}/eas.log"
 case "$1" in
-  update:list) ${lastCommit ? `echo '{"name":"production","currentPage":[{"group":"g1"}]}'` : `echo '{"currentPage":[]}'`};;
+  update:list) ${
+    published === 'no-branch'
+      ? `echo 'Could not find branch "production"' >&2; echo '    Error: update:list command failed.' >&2; exit 1`
+      : lastCommit
+        ? `echo '{"name":"production","currentPage":[{"group":"g1"}]}'`
+        : `echo '{"currentPage":[]}'`
+  };;
   update:view) case "$*" in *--non-interactive*) echo "Nonexistent flag: --non-interactive" >&2; exit 2;; esac
     echo '[{"id":"u1","group":"g1","gitCommitHash":"${lastCommit}"}]';;
   build:list) ${buildMatches ? `echo '[{"id":"b1"}]'` : `echo '[]'`};;
@@ -103,6 +109,12 @@ test('reads the last published commit with the flags eas-cli accepts', () => {
   const { res, output, easLog } = setup({ published: 'base' });
   assert.equal(res.status, 0, res.stderr);
   assert.match(easLog, /^update:view g1 --json$/m);
+  assert.match(output, /publish<<EOF\ntrue/);
+});
+
+test('treats a missing production branch as nothing published yet', () => {
+  const { res, output } = setup({ published: 'no-branch' });
+  assert.equal(res.status, 0, res.stderr);
   assert.match(output, /publish<<EOF\ntrue/);
 });
 
