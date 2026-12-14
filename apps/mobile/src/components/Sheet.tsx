@@ -221,7 +221,13 @@ export function ConfirmSheet({
       onClose={onClose}
       footer={
         <View style={{ flexDirection: 'row', gap: space.s }}>
-          <Button variant="secondary" label="Cancel" onPress={onClose} style={{ flex: 1 }} />
+          <Button
+            variant="secondary"
+            label="Cancel"
+            testID="confirm-cancel"
+            onPress={onClose}
+            style={{ flex: 1 }}
+          />
           <Button
             variant="confirmDelete"
             label={busy ? busyLabel : confirmLabel}

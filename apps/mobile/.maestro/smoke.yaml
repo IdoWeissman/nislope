@@ -219,6 +219,12 @@ appId: ${APP_ID}
     id: expense-amount
 - inputText: '12.50'
 - hideKeyboard
+# At 1.6x the Shared | Personal choice and the amount push the description below the fold.
+- scrollUntilVisible:
+    element:
+      id: expense-description
+    direction: DOWN
+    timeout: 10000
 - tapOn:
     id: expense-description
 - inputText: Smoke test coffee ${FONT}
@@ -247,7 +253,8 @@ appId: ${APP_ID}
 - takeScreenshot: expense-added-${FONT}
 
 # Its payer switches it to Personal (1x only): saving asks first. The confirmation is closed with
-# the phone's back button and the form with Cancel, so the coffee stays shared.
+# its own Cancel (by id: the form behind it has a Cancel too), then the form with its Cancel, so the
+# coffee stays shared and the Expenses list is back.
 - runFlow:
     when:
       true: ${FONT == '1x'}
@@ -263,16 +270,25 @@ appId: ${APP_ID}
           timeout: 10000
       - assertVisible: Make personal
       - takeScreenshot: expense-make-personal-${FONT}
-      - back
+      - tapOn:
+          id: confirm-cancel
       - extendedWaitUntil:
           notVisible: Make this expense personal\?
           timeout: 10000
+      - waitForAnimationToEnd:
+          timeout: 5000
       - tapOn:
-          text: Cancel
-          optional: true
+          id: expense-cancel
       - extendedWaitUntil:
-          visible: Your balance.*
+          notVisible:
+            id: expense-cancel
+          timeout: 10000
+      # Back on the Expenses list (wherever it was scrolled to).
+      - scrollUntilVisible:
+          element: Your balance.*
+          direction: UP
           timeout: 30000
+      - assertVisible: Add expense
 
 # The seeded shared flight is left out of the budget and wears the "Not in budget" pill (1x only).
 - runFlow:

@@ -238,7 +238,12 @@ export function ExpenseForm({
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View style={styles.head}>
-        <Pressable accessibilityRole="button" onPress={back} style={styles.headBtn}>
+        <Pressable
+          accessibilityRole="button"
+          testID="expense-cancel"
+          onPress={back}
+          style={styles.headBtn}
+        >
           <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
             Cancel
           </Text>
