@@ -223,12 +223,14 @@ appId: ${APP_ID}
 - pressKey: Enter
 - waitForAnimationToEnd:
     timeout: 3000
+- takeScreenshot: expense-form-${FONT}
 - scrollUntilVisible:
     element:
       id: expense-description
     direction: DOWN
     timeout: 15000
-- takeScreenshot: expense-form-${FONT}
+    visibilityPercentage: 60
+    centerElement: true
 - tapOn:
     id: expense-description
 - inputText: Smoke test coffee ${FONT}
