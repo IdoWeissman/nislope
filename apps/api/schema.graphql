@@ -528,6 +528,8 @@ type Expense {
   isSettlement: Boolean!
   "A personal expense: only the member who logged it (its sole payer and participant) sees it."
   personal: Boolean!
+  "A shared expense left out of the group budget: still split, in totals and settled."
+  excludeFromBudget: Boolean!
 }
 
 type ExpenseSummary {
@@ -924,6 +926,8 @@ input UpdateExpenseInput {
   spentAt: DateTime
   "Personal or shared. Leave it out to keep it as it is; switching isn't supported yet."
   personal: Boolean
+  "Leave it out of the group budget. Leave the field out to keep the saved choice."
+  excludeFromBudget: Boolean
 }
 
 input AddExpenseInput {
@@ -951,6 +955,8 @@ input AddExpenseInput {
   is its sole payer and participant; `paidById`, `splitMethod` and `splits` are ignored.
   """
   personal: Boolean
+  "Leave it out of the group budget (default false). Settlements can't be."
+  excludeFromBudget: Boolean
 }
 
 "A place someone might travel to — a destination suggestion for the trip form."

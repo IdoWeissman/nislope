@@ -6,6 +6,7 @@ import { EmptyState } from '../../components/States';
 import { filterExpenses, NO_FILTER, type ExpenseFilter } from '../../lib/expenseFilters';
 import { formatMoney, toNumber } from '../../lib/format';
 import { ExpenseFilters } from './ExpenseFilters';
+import { NotInBudget } from './OutOfBudget';
 import type { ExpenseRow } from './queries';
 
 const DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
@@ -104,6 +105,11 @@ export function MineList({
                     )}{' '}
                     · {DATE.format(new Date(e.spentAt))} · {e.category}
                   </span>
+                  {e.excludeFromBudget && (
+                    <span className="flex">
+                      <NotInBudget />
+                    </span>
+                  )}
                 </span>
                 <span className="text-right text-sm font-bold figures">
                   {e.personal ? (

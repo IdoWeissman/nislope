@@ -15,6 +15,7 @@ import { Button } from './Button';
 import { CheckIcon } from './Icons';
 import { PickerField } from './PickerField';
 import { Segmented } from './Segmented';
+import { SwitchRow } from './Switch';
 import { Text } from './Text';
 import { TextField } from './TextField';
 import { useToast } from './Toast';
@@ -122,6 +123,7 @@ export function ExpenseForm({
   );
   const [values, setValues] = useState<Record<string, string>>(start?.values ?? {});
   const [splitOpen, setSplitOpen] = useState(start?.splitOpen ?? false);
+  const [excludeFromBudget, setExcludeFromBudget] = useState(start?.excludeFromBudget ?? false);
   const [tried, setTried] = useState(false);
   const [add, addState] = useMutation(NewExpenseDocument);
   const [update, updateState] = useMutation(ChangeExpenseDocument);
@@ -180,6 +182,8 @@ export function ExpenseForm({
       // Noon UTC keeps the calendar day the same in every viewer's time zone (as the web).
       spentAt: `${date}T12:00:00.000Z`,
       currency,
+      // A personal expense isn't in the group budget at all, so it's never left out of it.
+      excludeFromBudget: !personal && excludeFromBudget,
       // The rate shown is the rate saved, even if the reference rate moves meanwhile.
       ...(foreign ? { exchangeRate: rate.trim() } : {}),
     };
@@ -459,6 +463,15 @@ export function ExpenseForm({
               {preview.hint}
             </Text>
           </View>
+        )}
+        {!personal && (
+          <SwitchRow
+            title="Leave out of budget"
+            description="Still split and settled, but the budget and Left today ignore it."
+            value={excludeFromBudget}
+            onChange={setExcludeFromBudget}
+            testID="expense-out-of-budget"
+          />
         )}
       </ScrollView>
       <View style={styles.footer}>

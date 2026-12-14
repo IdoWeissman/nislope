@@ -218,6 +218,18 @@ appId: ${APP_ID}
     id: expense-description
 - inputText: Smoke test coffee ${FONT}
 - hideKeyboard
+# The form's "Leave out of budget" switch row (1x only; left off, so the coffee counts).
+- runFlow:
+    when:
+      true: ${FONT == '1x'}
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: expense-out-of-budget
+          direction: DOWN
+          timeout: 10000
+          optional: true
+      - takeScreenshot: expense-form-budget-${FONT}
 - tapOn: Save expense
 - extendedWaitUntil:
     visible: Your balance.*
@@ -228,6 +240,21 @@ appId: ${APP_ID}
     direction: DOWN
     timeout: 30000
 - takeScreenshot: expense-added-${FONT}
+
+# The seeded shared flight is left out of the budget and wears the "Not in budget" pill (1x only).
+- runFlow:
+    when:
+      true: ${FONT == '1x'}
+    commands:
+      - scrollUntilVisible:
+          element: Flights to Lisbon
+          direction: DOWN
+          timeout: 30000
+          optional: true
+      - assertVisible:
+          text: Not in budget
+          optional: true
+      - takeScreenshot: expense-not-in-budget-${FONT}
 
 # Search the list for it (1x only): the filters narrow it to that one expense and say what it adds
 # up to.

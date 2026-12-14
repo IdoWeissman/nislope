@@ -15,6 +15,7 @@ import { messageFromError } from '../lib/errors';
 import { formatMoney, toNumber } from '../lib/format';
 import { useMemberIndexOf, useTrip } from '../lib/trip';
 import { AddExpenseDialog } from './expenses/AddExpenseDialog';
+import { NotInBudget } from './expenses/OutOfBudget';
 import { BudgetCard, BudgetDialog } from './expenses/Budget';
 import { inHome } from '../lib/home';
 import { HomeCurrencyDialog } from './expenses/HomeCurrency';
@@ -400,6 +401,11 @@ export function ExpensesPage() {
                       <span className="text-xs text-ink-muted">
                         {name(e.paidBy)} paid · {DATE.format(new Date(e.spentAt))}
                       </span>
+                      {e.excludeFromBudget && (
+                        <span className="flex">
+                          <NotInBudget />
+                        </span>
+                      )}
                     </span>
                     <span className="text-right text-sm font-bold figures">
                       {money(e.amount, false, e.currency)}
@@ -452,8 +458,9 @@ export function ExpensesPage() {
                             >
                               {e.description}
                             </span>
-                            <span className="text-[13px] text-ink-muted">
+                            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-muted">
                               {DATE.format(new Date(e.spentAt))} · {e.category}
+                              {e.excludeFromBudget && <NotInBudget />}
                             </span>
                           </span>
                         </td>

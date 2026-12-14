@@ -363,6 +363,30 @@ describe.runIf(run)('Personal expenses', () => {
     await client.dispose();
   });
 
+  it("won't leave a personal expense out of the budget, on add or edit", async () => {
+    const add = await gql(noa, ADD, {
+      i: { ...personal('PE test: out of budget', '3.00'), excludeFromBudget: true },
+    });
+    expect(add.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT');
+    expect(add.errors?.[0]?.message).toMatch(/personal expense can't be left out of the budget/);
+
+    const added = await gql(noa, ADD, {
+      i: { ...personal('PE test: stays in', '3.00'), excludeFromBudget: false },
+    });
+    expect(added.errors).toBeUndefined();
+    const edit = await gql(noa, UPDATE, {
+      i: {
+        id: added.data.addExpense.id,
+        description: 'PE test: stays in',
+        amount: '3.00',
+        excludeFromBudget: true,
+      },
+    });
+    expect(edit.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT');
+    const stored = await db.expense.findUniqueOrThrow({ where: { id: added.data.addExpense.id } });
+    expect(stored.excludeFromBudget).toBe(false);
+  });
+
   it("can't switch an expense between shared and personal yet", async () => {
     const added = await gql(noa, ADD, { i: personal('PE test: no switch', '2.00') });
     const res = await gql(noa, UPDATE, {

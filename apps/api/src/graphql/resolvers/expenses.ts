@@ -40,7 +40,7 @@ async function rateFor(
   return found.rate;
 }
 
-type ExpenseFields = Omit<AddExpenseInput, 'tripId' | 'personal'>;
+type ExpenseFields = Omit<AddExpenseInput, 'tripId' | 'personal' | 'excludeFromBudget'>;
 
 /**
  * Who pays and shares an expense. A personal one is always the viewer's alone: they pay it and
@@ -140,6 +140,20 @@ const expenseNotFound = () =>
   new GraphQLError('Expense not found', { extensions: { code: 'NOT_FOUND' } });
 
 /**
+ * Whether an expense is left out of the group budget. Recorded payments never are, and a personal
+ * expense is never in the group budget to begin with, so it can't be either.
+ */
+function budgetExclusion(category: string, personal: boolean, flag: boolean): boolean {
+  if (flag && category === SETTLEMENT_CATEGORY) {
+    throw badInput("A recorded payment can't be left out of the budget.");
+  }
+  if (flag && personal) {
+    throw badInput("A personal expense can't be left out of the budget.");
+  }
+  return flag;
+}
+
+/**
  * Only the payer or the trip's owner may change or delete a shared expense; only its payer, at
  * any role, a personal one. Someone else's personal expense reads as not found, never forbidden,
  * so its existence isn't revealed.
@@ -233,7 +247,7 @@ export const expenseResolvers: Resolvers = {
           ? budgetStatus({
               budgetCents: decimalToCents(trip.budget),
               spending: ledger.expenses
-                .filter((e) => e.category !== SETTLEMENT_CATEGORY)
+                .filter((e) => e.category !== SETTLEMENT_CATEGORY && !e.excludeFromBudget)
                 .map((e) => ({ day: isoDay(e.spentAt), cents: decimalToCents(e.tripAmount) })),
               startDate: dateKey(trip.startDate),
               endDate: dateKey(trip.endDate),
@@ -300,13 +314,22 @@ export const expenseResolvers: Resolvers = {
   },
 
   Mutation: {
-    addExpense: async (_p, { input: { tripId, personal, ...input } }, ctx) => {
+    addExpense: async (
+      _p,
+      { input: { tripId, personal, excludeFromBudget: leaveOut, ...input } },
+      ctx,
+    ) => {
       // Any member keeps their own personal expenses; shared ones need an editor.
       await requireTripRole(ctx, tripId, personal ? undefined : 'EDITOR');
       const { splits, ...fields } = await prepareExpense(ctx, tripId, input, !!personal);
+      const excludeFromBudget = budgetExclusion(
+        fields.category,
+        fields.personal,
+        leaveOut ?? false,
+      );
       // Expense + splits are written atomically.
       const expense = await ctx.db.expense.create({
-        data: { tripId, ...fields, splits: { create: splits } },
+        data: { tripId, ...fields, excludeFromBudget, splits: { create: splits } },
         include: { splits: true },
       });
       // A personal expense changes nothing the group sees, so the group isn't told.
@@ -316,7 +339,11 @@ export const expenseResolvers: Resolvers = {
       return expense;
     },
 
-    updateExpense: async (_p, { input: { id, personal, ...input } }, ctx) => {
+    updateExpense: async (
+      _p,
+      { input: { id, personal, excludeFromBudget: leaveOut, ...input } },
+      ctx,
+    ) => {
       const existing = await requireExpenseEditor(ctx, id);
       if (existing.category === SETTLEMENT_CATEGORY) {
         throw badInput("A recorded payment can't be edited. Delete it and record it again.");
@@ -335,10 +362,15 @@ export const expenseResolvers: Resolvers = {
           rate: formatRate(parseRate(existing.exchangeRate.toFixed(8))),
         },
       );
+      const excludeFromBudget = budgetExclusion(
+        fields.category,
+        fields.personal,
+        leaveOut ?? existing.excludeFromBudget,
+      );
       // The expense and its new split replace the old ones in one write.
       const expense = await ctx.db.expense.update({
         where: { id },
-        data: { ...fields, splits: { deleteMany: {}, create: splits } },
+        data: { ...fields, excludeFromBudget, splits: { deleteMany: {}, create: splits } },
         include: { splits: true },
       });
       if (!expense.personal) {
