@@ -124,6 +124,8 @@ model TripMember {
   inviteSharedAt DateTime?
   /// When this member hid the trip's setup checklist.
   setupHiddenAt  DateTime?
+  /// This member's own budget for the trip, in the trip's currency; null when they have none.
+  personalBudget Decimal?  @db.Decimal(12, 2)
 
   trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

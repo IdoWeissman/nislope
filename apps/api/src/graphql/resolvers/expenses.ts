@@ -1,6 +1,6 @@
 import { GraphQLError } from 'graphql';
 import { convertCents, formatRate, normaliseCurrency, parseRate } from '../../lib/fx.js';
-import { budgetStatus } from '../../lib/budget.js';
+import { budgetStatus, mySpending } from '../../lib/budget.js';
 import { computeShares, decimalToCents, fromCents, MoneyError, toCents } from '../../lib/money.js';
 import { dateKey, localDate } from '../../lib/time.js';
 import type { AddExpenseInput, Resolvers } from '../__generated__/resolvers-types.js';
@@ -136,6 +136,20 @@ async function prepareExpense(
   }
 }
 
+/** A budget amount in cents (more than zero), or null when it's left empty to remove it. */
+function budgetCents(budget: string | null | undefined): number | null {
+  if (!budget?.trim()) return null;
+  let cents: number;
+  try {
+    cents = toCents(budget.trim());
+  } catch (err) {
+    if (err instanceof MoneyError) throw badInput('Enter the budget as a number, like 1500.');
+    throw err;
+  }
+  if (cents <= 0) throw badInput('The budget must be more than zero.');
+  return cents;
+}
+
 const expenseNotFound = () =>
   new GraphQLError('Expense not found', { extensions: { code: 'NOT_FOUND' } });
 
@@ -235,6 +249,38 @@ export const expenseResolvers: Resolvers = {
     },
     expenses: async (trip, _a, ctx) => (await ctx.loaders.ledgerByTrip.load(trip.id)).expenses,
     myExpenses: (trip, _a, ctx) => ctx.loaders.myExpensesByTrip.load(trip.id),
+    mySpending: async (trip, _a, ctx) => {
+      const [expenses, budget] = await Promise.all([
+        ctx.loaders.myExpensesByTrip.load(trip.id),
+        ctx.loaders.myBudgetByTrip.load(trip.id),
+      ]);
+      const mine = mySpending(
+        expenses.map((e) => ({
+          day: isoDay(e.spentAt),
+          tripCents: decimalToCents(e.tripAmount),
+          personal: e.personal,
+          excludeFromBudget: e.excludeFromBudget,
+          shares: (e.splits ?? []).map((s) => ({
+            userId: s.userId,
+            cents: decimalToCents(s.amount),
+          })),
+        })),
+        ctx.viewerId ?? '',
+      );
+      return {
+        personalCents: mine.personalCents,
+        groupShareCents: mine.groupShareCents,
+        budget: budget
+          ? budgetStatus({
+              budgetCents: decimalToCents(budget),
+              spending: mine.spending,
+              startDate: dateKey(trip.startDate),
+              endDate: dateKey(trip.endDate),
+              today: localDate(new Date(), trip.timeZone),
+            })
+          : null,
+      };
+    },
     expenseSummary: async (trip, _a, ctx) => {
       const ledger = await ctx.loaders.ledgerByTrip.load(trip.id);
       const viewer = ctx.viewerId ?? '';
@@ -297,6 +343,11 @@ export const expenseResolvers: Resolvers = {
     remaining: (b) => fromCents(b.remainingCents),
     perDay: (b) => (b.perDayCents === null ? null : fromCents(b.perDayCents)),
     leftToday: (b) => (b.leftTodayCents === null ? null : fromCents(b.leftTodayCents)),
+  },
+  MySpending: {
+    personal: (s) => fromCents(s.personalCents),
+    groupShare: (s) => fromCents(s.groupShareCents),
+    total: (s) => fromCents(s.personalCents + s.groupShareCents),
   },
   ExpenseSummary: {
     total: (s) => fromCents(s.totalCents),
@@ -409,22 +460,28 @@ export const expenseResolvers: Resolvers = {
 
     setTripBudget: async (_p, { tripId, budget }, ctx) => {
       await requireTripRole(ctx, tripId, 'EDITOR');
-      let cents: number | null = null;
-      if (budget?.trim()) {
-        try {
-          cents = toCents(budget.trim());
-        } catch (err) {
-          if (err instanceof MoneyError) throw badInput('Enter the budget as a number, like 1500.');
-          throw err;
-        }
-        if (cents <= 0) throw badInput('The budget must be more than zero.');
-      }
+      const cents = budgetCents(budget);
       const trip = await ctx.db.trip.update({
         where: { id: tripId },
         data: { budget: cents === null ? null : fromCents(cents) },
       });
       ctx.loaders.tripById.clear(tripId);
       await publishTripEvent(tripId, 'EXPENSE_CHANGED', { actorId: ctx.viewerId });
+      return trip;
+    },
+
+    setMyBudget: async (_p, { tripId, budget }, ctx) => {
+      // Any member keeps their own budget; nobody else sees it, so the group isn't told.
+      await requireTripRole(ctx, tripId);
+      const userId = requireViewer(ctx);
+      const cents = budgetCents(budget);
+      await ctx.db.tripMember.update({
+        where: { tripId_userId: { tripId, userId } },
+        data: { personalBudget: cents === null ? null : fromCents(cents) },
+      });
+      ctx.loaders.myBudgetByTrip.clear(tripId);
+      const trip = await ctx.loaders.tripById.load(tripId);
+      if (!trip) throw new GraphQLError('Trip not found', { extensions: { code: 'NOT_FOUND' } });
       return trip;
     },
   },

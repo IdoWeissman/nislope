@@ -210,6 +210,8 @@ type Trip {
   Settlements are left out.
   """
   myExpenses: [Expense!]!
+  "What this trip costs the viewer, and their personal budget."
+  mySpending: MySpending!
   expenseSummary: ExpenseSummary!
   """
   Today's rate from the trip's currency into the viewer's home currency, for showing totals,
@@ -539,6 +541,23 @@ type ExpenseSummary {
   viewerBalance: String!
   expenseCount: Int!
   "How the spending compares with the trip's budget; null when there's no budget."
+  budget: BudgetStatus
+}
+
+"""
+What a trip costs the viewer, in the trip's currency (decimal strings). Settlements are left out.
+"""
+type MySpending {
+  "The viewer's personal expenses."
+  personal: String!
+  "The viewer's share of shared expenses."
+  groupShare: String!
+  "`personal` plus `groupShare`."
+  total: String!
+  """
+  The viewer's personal budget against their personal expenses plus their share of shared ones,
+  leaving out expenses left out of the budget. Null when they haven't set one.
+  """
   budget: BudgetStatus
 }
 
@@ -1097,6 +1116,8 @@ type Mutation {
   deleteExpense(id: ID!): Boolean!
   "Editors and owners. Sets the trip's budget (decimal string in its currency); null removes it."
   setTripBudget(tripId: ID!, budget: String): Trip!
+  "Any member. Sets the viewer's own budget for the trip (decimal string in its currency); null removes it."
+  setMyBudget(tripId: ID!, budget: String): Trip!
   "The signed-in person's home currency (ISO 4217); null stops showing amounts in it."
   setHomeCurrency(currency: String): User!
   """

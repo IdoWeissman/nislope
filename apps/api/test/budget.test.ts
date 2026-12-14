@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { budgetStatus } from '../src/lib/budget.js';
+import { budgetStatus, mySpending } from '../src/lib/budget.js';
 
 const trip = { startDate: '2027-03-01', endDate: '2027-03-10' };
 
@@ -63,5 +63,98 @@ describe('budgetStatus', () => {
 
     const after = budgetStatus({ ...trip, budgetCents: 10_000, spending: [], today: '2027-03-11' });
     expect(after).toMatchObject({ daysLeft: 0, perDayCents: null, leftTodayCents: null });
+  });
+});
+
+describe('mySpending', () => {
+  const me = 'me';
+  const other = 'other';
+
+  it('adds personal expenses whole and only my share of shared ones', () => {
+    const s = mySpending(
+      [
+        {
+          day: '2027-03-01',
+          tripCents: 1_200,
+          personal: true,
+          excludeFromBudget: false,
+          shares: [{ userId: me, cents: 1_200 }],
+        },
+        {
+          day: '2027-03-02',
+          tripCents: 9_000,
+          personal: false,
+          excludeFromBudget: false,
+          shares: [
+            { userId: me, cents: 3_000 },
+            { userId: other, cents: 6_000 },
+          ],
+        },
+      ],
+      me,
+    );
+    expect(s.personalCents).toBe(1_200);
+    expect(s.groupShareCents).toBe(3_000);
+    expect(s.spending).toEqual([
+      { day: '2027-03-01', cents: 1_200 },
+      { day: '2027-03-02', cents: 3_000 },
+    ]);
+  });
+
+  it('converts my share into the trip currency when the expense was paid in another', () => {
+    // 100.00 USD split 50/50, worth €92.00: my share is €46.00.
+    const s = mySpending(
+      [
+        {
+          day: '2027-03-02',
+          tripCents: 9_200,
+          personal: false,
+          excludeFromBudget: false,
+          shares: [
+            { userId: me, cents: 5_000 },
+            { userId: other, cents: 5_000 },
+          ],
+        },
+      ],
+      me,
+    );
+    expect(s.groupShareCents).toBe(4_600);
+    expect(s.spending).toEqual([{ day: '2027-03-02', cents: 4_600 }]);
+  });
+
+  it('keeps expenses left out of the budget in the totals but not in the budget spending', () => {
+    const s = mySpending(
+      [
+        {
+          day: '2027-02-01',
+          tripCents: 64_000,
+          personal: false,
+          excludeFromBudget: true,
+          shares: [
+            { userId: me, cents: 32_000 },
+            { userId: other, cents: 32_000 },
+          ],
+        },
+      ],
+      me,
+    );
+    expect(s.groupShareCents).toBe(32_000);
+    expect(s.spending).toEqual([]);
+  });
+
+  it("skips expenses I'm not in", () => {
+    const s = mySpending(
+      [
+        {
+          day: '2027-03-02',
+          tripCents: 5_000,
+          personal: false,
+          excludeFromBudget: false,
+          shares: [{ userId: other, cents: 5_000 }],
+        },
+      ],
+      me,
+    );
+    expect(s).toEqual({ personalCents: 0, groupShareCents: 0, spending: [] });
   });
 });

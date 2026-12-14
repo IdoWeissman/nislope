@@ -1,3 +1,4 @@
+import { convertShares } from './fx.js';
 import { daysBetween } from './time.js';
 
 export interface BudgetInput {
@@ -53,4 +54,45 @@ export function budgetStatus({
     perDayCents,
     leftTodayCents: during ? perDayCents - todayCents : null,
   };
+}
+
+/** One of the viewer's expenses (from the Mine tab): its day, trip-currency amount and splits. */
+export interface MyExpense {
+  day: string;
+  /** The expense in the trip's currency. */
+  tripCents: number;
+  personal: boolean;
+  excludeFromBudget: boolean;
+  /** Each member's share, in the expense's own currency. */
+  shares: { userId: string; cents: number }[];
+}
+
+export interface MySpending {
+  /** The viewer's personal expenses, in the trip's currency. */
+  personalCents: number;
+  /** The viewer's share of shared expenses, in the trip's currency. */
+  groupShareCents: number;
+  /** What counts against the viewer's personal budget (expenses left out of the budget aren't). */
+  spending: { day: string; cents: number }[];
+}
+
+/**
+ * What a trip costs one member: their personal expenses whole plus their share of shared ones,
+ * converted into the trip's currency the same way as balances. Feeds `budgetStatus` for the
+ * personal budget. Settlements must already be left out.
+ */
+export function mySpending(expenses: MyExpense[], viewerId: string): MySpending {
+  let personalCents = 0;
+  let groupShareCents = 0;
+  const spending: { day: string; cents: number }[] = [];
+  for (const e of expenses) {
+    const sharesTotal = e.shares.reduce((a, s) => a + s.cents, 0);
+    const shares = sharesTotal === e.tripCents ? e.shares : convertShares(e.shares, e.tripCents);
+    const cents = shares.find((s) => s.userId === viewerId)?.cents ?? 0;
+    if (cents <= 0) continue;
+    if (e.personal) personalCents += cents;
+    else groupShareCents += cents;
+    if (!e.excludeFromBudget) spending.push({ day: e.day, cents });
+  }
+  return { personalCents, groupShareCents, spending };
 }
