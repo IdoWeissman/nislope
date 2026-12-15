@@ -34,6 +34,9 @@ fi
 rm -rf "${work:?}/$DIR"
 mkdir -p "$work/$DIR"
 for font in "${FONTS[@]}"; do
+  # No folder when the workflow skipped that run (LARGE_FONT=false): find would fail, and with
+  # pipefail the script would stop here without a word.
+  [ -d "$OUT/$font" ] || continue
   for screen in "${SCREENS[@]}"; do
     if [ "$screen" = failure ]; then
       src=$(find "$OUT/$font" \( -name '*❌*.png' -o -name '*failed*.png' \) 2>/dev/null | head -1)
