@@ -1,0 +1,5 @@
+<en-US>
+• Tap a place on your itinerary or map for its photo, rating, opening hours and a link to Google Maps.
+• Fixes and small improvements now reach you automatically, with no store update.
+• When a new version is out, the app tells you what's new and takes you to update.
+</en-US>
