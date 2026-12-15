@@ -142,7 +142,9 @@ export function ExpensesPage() {
             <Skeleton key={i} className="h-[100px]" />
           ))}
         </div>
-        <Skeleton className="h-14" />
+        <div data-testid="spending-stats-loading">
+          <Skeleton className="h-14" />
+        </div>
         <Skeleton className="h-96" />
       </div>
     );

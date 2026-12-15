@@ -135,6 +135,7 @@ export const TripExpensesDocument = graphql(`
     }
     budgetPerDay
     averagePerDay
+    averageVsBudget
     today
   }
 
@@ -320,6 +321,10 @@ export default function ExpensesScreen() {
     body = (
       <>
         <Skeleton style={{ height: 132, borderRadius: radius.card }} />
+        {/* Spending stats' header, so the page doesn't jump when it arrives. */}
+        <View testID="spending-stats-loading">
+          <Skeleton style={{ height: 56, borderRadius: radius.card }} />
+        </View>
         <Skeleton style={{ height: 160, borderRadius: radius.card }} />
         <Skeleton style={{ height: 240, borderRadius: radius.card }} />
       </>

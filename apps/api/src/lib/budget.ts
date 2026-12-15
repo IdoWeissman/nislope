@@ -74,11 +74,16 @@ export interface MyCosts {
   personalCents: number;
   /** The viewer's share of shared expenses, in the trip's currency. */
   groupShareCents: number;
-  /** What counts against the viewer's personal budget (expenses left out of the budget aren't). */
-  spending: { day: string; cents: number }[];
-  /** What each expense costs the viewer, for the Mine tab's `spendingStats` (so they match "My trip"). */
-  counted: StatsExpense[];
+  /**
+   * What each expense costs the viewer: the Mine tab's `spendingStats` (so they match "My trip"),
+   * and, through `budgetSpending`, the personal budget.
+   */
+  expenses: StatsExpense[];
 }
+
+/** The spending that counts against a budget: everything but expenses left out of it. */
+export const budgetSpending = (expenses: StatsExpense[]) =>
+  expenses.filter((e) => e.countsForBudget);
 
 /**
  * What a trip costs one member (the API's `MySpending`): their personal expenses whole plus their
@@ -88,8 +93,7 @@ export interface MyCosts {
 export function tallyMyCosts(expenses: MyExpense[], viewerId: string): MyCosts {
   let personalCents = 0;
   let groupShareCents = 0;
-  const spending: { day: string; cents: number }[] = [];
-  const counted: StatsExpense[] = [];
+  const mine: StatsExpense[] = [];
   for (const e of expenses) {
     const sharesTotal = e.shares.reduce((a, s) => a + s.cents, 0);
     const shares = sharesTotal === e.tripCents ? e.shares : convertShares(e.shares, e.tripCents);
@@ -97,13 +101,12 @@ export function tallyMyCosts(expenses: MyExpense[], viewerId: string): MyCosts {
     if (cents <= 0) continue;
     if (e.personal) personalCents += cents;
     else groupShareCents += cents;
-    if (!e.excludeFromBudget) spending.push({ day: e.day, cents });
-    counted.push({
+    mine.push({
       day: e.day,
       cents,
       category: e.category,
       countsForBudget: !e.excludeFromBudget,
     });
   }
-  return { personalCents, groupShareCents, spending, counted };
+  return { personalCents, groupShareCents, expenses: mine };
 }

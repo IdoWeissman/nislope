@@ -33,6 +33,7 @@ const stats = {
   after: null,
   budgetPerDay: null as string | null,
   averagePerDay: '210.00' as string | null,
+  averageVsBudget: null as string | null,
   today: '2027-03-02',
 };
 
@@ -161,13 +162,23 @@ describe('SpendingStats', () => {
       );
     });
 
-    it('draws the budget line, and says which days went over it', () => {
+    it('draws the budget line, and says which days went over it and which stayed under', () => {
       show({ startOpen: true, stats: { ...stats, budgetPerDay: '250.00' } });
       expect(screen.getByText('Budget line: €250.00 a day')).toBeInTheDocument();
       expect(days()[0]).toHaveTextContent(
         /€940\.00, of which €640\.00 left out of the budget, over the line$/,
       );
-      expect(days()[1]).toHaveTextContent(/Tue, Mar 2: €120\.00$/);
+      expect(days()[1]).toHaveTextContent(/Tue, Mar 2: €120\.00, under the line$/);
+    });
+
+    it('caps a Before the trip bar taller than the trip days, and writes its amount on it', () => {
+      show({ startOpen: true, stats: { ...stats, before: bucket('2000.00', '0.00') } });
+      const before = days()[0]!;
+      expect(before).toHaveTextContent(/Before the trip: €2,000\.00$/);
+      expect(within(before).getByText('€2,000.00', { selector: '[aria-hidden]' })).toBeVisible();
+      // The tallest trip day still fills the plot.
+      expect(days()[1]!.querySelector('[data-bar]')).toHaveStyle({ height: '100%' });
+      expect(before.querySelector('[data-bar]')).toHaveStyle({ height: '100%' });
     });
 
     it('has no budget line without a budget', () => {
@@ -189,17 +200,17 @@ describe('SpendingStats', () => {
     });
 
     it('compares it with the budget line when it is under', () => {
-      const avg = open({ budgetPerDay: '416.66' });
+      const avg = open({ budgetPerDay: '416.66', averageVsBudget: '-206.66' });
       expect(within(avg).getByText('€206.66 under the budget’s €416.66 a day')).toBeInTheDocument();
     });
 
     it('compares it with the budget line when it is over', () => {
-      const avg = open({ budgetPerDay: '133.33' });
+      const avg = open({ budgetPerDay: '133.33', averageVsBudget: '76.67' });
       expect(within(avg).getByText('€76.67 over the budget’s €133.33 a day')).toBeInTheDocument();
     });
 
     it('says when it is right on the budget line', () => {
-      const avg = open({ budgetPerDay: '210.00' });
+      const avg = open({ budgetPerDay: '210.00', averageVsBudget: '0.00' });
       expect(within(avg).getByText('Right on the budget’s €210.00 a day')).toBeInTheDocument();
     });
 

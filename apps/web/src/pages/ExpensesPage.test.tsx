@@ -15,6 +15,7 @@ const NO_DAYS = {
   after: null,
   budgetPerDay: null,
   averagePerDay: null,
+  averageVsBudget: null,
   today: '2027-03-02',
 };
 
@@ -181,12 +182,16 @@ const mineSpent = {
   },
 };
 
-function openAt(
-  search: string,
-  mock: typeof expenses | typeof spent | typeof mineSpent = expenses,
-) {
+type Mock = typeof expenses | typeof spent | typeof mineSpent | typeof failed;
+
+const failed = {
+  request: { query: ExpensesDocument, variables: { id: TRIP_ID } },
+  error: new Error('Network down'),
+};
+
+function openAt(search: string, mock: Mock | Mock[] = expenses) {
   render(
-    <MockedProvider mocks={[mock]}>
+    <MockedProvider mocks={Array.isArray(mock) ? mock : [mock]}>
       <ToastProvider>
         <MemoryRouter initialEntries={[`/trips/${TRIP_ID}/expenses${search}`]}>
           <Routes>
@@ -238,6 +243,22 @@ describe('Expenses page links', () => {
 
 describe('Spending stats on the Group tab', () => {
   beforeEach(() => localStorage.clear());
+
+  it('keeps a row for the section while the page loads', async () => {
+    openAt('', spent);
+    expect(screen.getByTestId('spending-stats-loading')).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'Spending stats' })).toBeTruthy();
+    expect(screen.queryByTestId('spending-stats-loading')).toBeNull();
+  });
+
+  it('shows the page error with Try again when the stats fail to load, and the section once they do', async () => {
+    openAt('', [failed, spent]);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("We couldn't load expenses.");
+    expect(screen.queryByRole('region', { name: 'Spending stats' })).toBeNull();
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('region', { name: 'Spending stats' })).toBeTruthy();
+  });
 
   it('opens from ?stats=open, and a category bar filters the list', async () => {
     openAt('?stats=open', spent);

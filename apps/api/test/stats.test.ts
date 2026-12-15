@@ -66,6 +66,7 @@ describe('spendingStats', () => {
       after: null,
       budgetPerDayCents: null,
       averagePerDayCents: 0,
+      averageVsBudgetCents: null,
       today: '2027-03-02',
     });
   });
@@ -197,5 +198,32 @@ describe('spendingStats average per day', () => {
       ],
     });
     expect(s.averagePerDayCents).toBe(2_000);
+  });
+});
+
+describe('spendingStats average against the budget line', () => {
+  // 3 days with a €90.00 budget: the line is €30.00 a day.
+  const budgeted = { ...trip, budgetCents: 9_000 };
+
+  it('is how far the average is over the line, positive', () => {
+    const s = spendingStats({ ...budgeted, expenses: [spent('Food', 7_001, true, '2027-03-01')] });
+    expect(s.averageVsBudgetCents).toBe(501);
+  });
+
+  it('is how far it is under the line, negative', () => {
+    const s = spendingStats({ ...budgeted, expenses: [spent('Food', 4_000, true, '2027-03-01')] });
+    expect(s.averageVsBudgetCents).toBe(-1_000);
+  });
+
+  it('is zero right on the line', () => {
+    const s = spendingStats({ ...budgeted, expenses: [spent('Food', 6_000, true, '2027-03-01')] });
+    expect(s.averageVsBudgetCents).toBe(0);
+  });
+
+  it('is null without a budget, or before the trip when there is no average', () => {
+    expect(spendingStats({ ...trip, expenses: [] }).averageVsBudgetCents).toBeNull();
+    expect(
+      spendingStats({ ...budgeted, today: '2027-02-20', expenses: [] }).averageVsBudgetCents,
+    ).toBeNull();
   });
 });

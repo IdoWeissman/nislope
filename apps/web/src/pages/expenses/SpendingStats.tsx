@@ -3,6 +3,7 @@ import { ChevronDownIcon } from '../../components/Icons';
 import { categoryLabel } from '../../lib/expenseFilters';
 import { formatMoney, toNumber } from '../../lib/format';
 import { inHome, type HomeRate } from '../../lib/home';
+import { averageCompare } from '../../lib/spendingStats';
 import { loadStatsOpen, saveStatsOpen } from '../../lib/statsSection';
 import { DayChart } from './DayChart';
 import type { ExpensesTrip } from './queries';
@@ -79,9 +80,7 @@ export function SpendingStats({
           <p className="text-meta text-ink-secondary figures">
             {money(stats.total)} in all{totalInHome && ` · ${totalInHome}`}
           </p>
-          {stats.averagePerDay !== null && (
-            <AveragePerDay average={stats.averagePerDay} line={stats.budgetPerDay} money={money} />
-          )}
+          {stats.averagePerDay !== null && <AveragePerDay stats={stats} currency={currency} />}
           <div className="flex flex-col gap-1">
             <h3 className="text-xs font-semibold text-ink-muted">By category</h3>
             <ul className="-mx-2 flex flex-col">
@@ -131,26 +130,8 @@ export function SpendingStats({
  * Average per day (counted spending on trip days so far), next to the budget line's per-day amount
  * when the tab has a budget. The API leaves it null before the trip, and then it isn't shown.
  */
-function AveragePerDay({
-  average,
-  line,
-  money,
-}: {
-  average: string;
-  line: string | null;
-  money: (decimal: string) => string;
-}) {
-  const cents = (decimal: string) => Math.round(toNumber(decimal) * 100);
-  const diff = line === null ? 0 : cents(average) - cents(line);
-  const gap = money((Math.abs(diff) / 100).toFixed(2));
-  const compare =
-    line === null
-      ? null
-      : diff > 0
-        ? `${gap} over the budget’s ${money(line)} a day`
-        : diff < 0
-          ? `${gap} under the budget’s ${money(line)} a day`
-          : `Right on the budget’s ${money(line)} a day`;
+function AveragePerDay({ stats, currency }: { stats: Stats; currency: string }) {
+  const compare = averageCompare(stats.averageVsBudget, stats.budgetPerDay, currency);
   return (
     <div
       role="group"
@@ -158,12 +139,14 @@ function AveragePerDay({
       className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-control bg-bg px-3 py-2"
     >
       <span className="text-sm font-semibold">Average per day</span>
-      <span className="text-[17px] font-bold figures">{money(average)}</span>
+      <span className="text-[17px] font-bold figures">
+        {formatMoney(toNumber(stats.averagePerDay), currency)}
+      </span>
       {compare && (
         <p
-          className={`w-full text-[13px] figures ${diff > 0 ? 'text-negative-ink' : 'text-ink-secondary'}`}
+          className={`w-full text-meta figures ${compare.over ? 'text-negative-ink' : 'text-ink-secondary'}`}
         >
-          {compare}
+          {compare.text}
         </p>
       )}
     </div>

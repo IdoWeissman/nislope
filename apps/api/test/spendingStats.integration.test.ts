@@ -222,13 +222,14 @@ describe.runIf(run)('Spending stats', () => {
   const DAYS = `query($id: ID!) { trip(id: $id) { startDate endDate budget
     expenseSummary { stats { ...Days } }
     mySpending { stats { ...Days } } } }
-    fragment Days on SpendingStats { total today budgetPerDay averagePerDay
+    fragment Days on SpendingStats { total today budgetPerDay averagePerDay averageVsBudget
       byDay { day counted leftOut } before { counted leftOut } after { counted leftOut } }`;
   interface DayStats {
     total: string;
     today: string;
     budgetPerDay: string | null;
     averagePerDay: string | null;
+    averageVsBudget: string | null;
     byDay: { day: string; counted: string; leftOut: string }[];
     before: { counted: string; leftOut: string } | null;
     after: { counted: string; leftOut: string } | null;
@@ -313,6 +314,38 @@ describe.runIf(run)('Spending stats', () => {
       const counted = stats.byDay.slice(0, 3).reduce((a, d) => a + cents(d.counted), 0);
       expect(stats.averagePerDay).toBe((Math.round(counted / 3) / 100).toFixed(2));
     }
+  });
+
+  it('says how far the average is from the line, and nothing on a tab without a budget', async () => {
+    const trip = await byDay();
+    const group = trip.expenseSummary.stats;
+    expect(cents(group.averageVsBudget!)).toBe(
+      cents(group.averagePerDay!) - cents(group.budgetPerDay!),
+    );
+    expect((await byDay(maya)).mySpending.stats.averageVsBudget).toBeNull();
+  });
+
+  it("counts an expense added without a date on today in the trip's time zone", async () => {
+    const [a] = members as [string];
+    const res = await gql(
+      `mutation($i: AddExpenseInput!) { addExpense(input: $i) { id spentAt } }`,
+      {
+        i: {
+          tripId,
+          description: 'Stats test: no date',
+          category: 'Food',
+          amount: '4.00',
+          paidById: a,
+          splitMethod: 'EQUAL',
+          splits: [{ userId: a }],
+        },
+      },
+    );
+    expect(res.errors).toBeUndefined();
+    created.push(res.data.addExpense.id);
+    const { today } = (await byDay()).expenseSummary.stats;
+    // Stored like the apps store a picked date: the calendar day at noon UTC.
+    expect(res.data.addExpense.spentAt).toBe(`${today}T12:00:00.000Z`);
   });
 
   it("leaves settlements out of both members' Mine stats", async () => {

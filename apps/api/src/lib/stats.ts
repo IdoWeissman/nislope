@@ -29,10 +29,16 @@ export interface CategorySpending {
   percent: number;
 }
 
-/** A day's spending: what counts against the budget, and what's left out of it. */
-export interface DaySpending {
+/** Spending in one bucket (a trip day, Before or After the trip): what counts against the budget, and what's left out of it. */
+export interface SpendingBucket {
   countedCents: number;
   leftOutCents: number;
+}
+
+/** One trip day's bucket. */
+export interface DaySpending extends SpendingBucket {
+  /** "YYYY-MM-DD". */
+  day: string;
 }
 
 export interface SpendingStats {
@@ -40,10 +46,10 @@ export interface SpendingStats {
   /** Every category, biggest first. */
   byCategory: CategorySpending[];
   /** One entry per trip day, first to last, spent or not. */
-  byDay: (DaySpending & { day: string })[];
+  byDay: DaySpending[];
   /** Spending dated before the first trip day / after the last, or null when there's none. */
-  before: DaySpending | null;
-  after: DaySpending | null;
+  before: SpendingBucket | null;
+  after: SpendingBucket | null;
   /** The budget line: the budget over every trip day, rounded down. Null without a budget. */
   budgetPerDayCents: number | null;
   /**
@@ -52,6 +58,11 @@ export interface SpendingStats {
    * before it starts. Left-out expenses and Before/After spending never count.
    */
   averagePerDayCents: number | null;
+  /**
+   * How far the average is over the budget line (negative: under it), so clients only format it.
+   * Null when there's no average or no line.
+   */
+  averageVsBudgetCents: number | null;
   /** Today in the trip's time zone, where the day chart opens. */
   today: string;
 }
@@ -81,13 +92,13 @@ export function spendingStats({
     }))
     .sort((a, b) => b.cents - a.cents || a.category.localeCompare(b.category));
   const tripDays = daysBetween(startDate, endDate) + 1;
-  const byDay = Array.from({ length: tripDays }, (_, i) => ({
+  const byDay: DaySpending[] = Array.from({ length: tripDays }, (_, i) => ({
     day: addDays(startDate, i),
     countedCents: 0,
     leftOutCents: 0,
   }));
-  const before = { countedCents: 0, leftOutCents: 0 };
-  const after = { countedCents: 0, leftOutCents: 0 };
+  const before: SpendingBucket = { countedCents: 0, leftOutCents: 0 };
+  const after: SpendingBucket = { countedCents: 0, leftOutCents: 0 };
   for (const e of expenses) {
     const bucket =
       e.day < startDate ? before : e.day > endDate ? after : byDay[daysBetween(startDate, e.day)];
@@ -102,15 +113,20 @@ export function spendingStats({
           byDay.slice(0, daysSoFar).reduce((sum, d) => sum + d.countedCents, 0) / daysSoFar,
         )
       : null;
-  const orNull = (b: DaySpending) => (b.countedCents || b.leftOutCents ? b : null);
+  const budgetPerDayCents = budgetCents === null ? null : Math.floor(budgetCents / tripDays);
+  const orNull = (b: SpendingBucket) => (b.countedCents || b.leftOutCents ? b : null);
   return {
     totalCents,
     byCategory,
     byDay,
     before: orNull(before),
     after: orNull(after),
-    budgetPerDayCents: budgetCents === null ? null : Math.floor(budgetCents / tripDays),
+    budgetPerDayCents,
     averagePerDayCents,
+    averageVsBudgetCents:
+      averagePerDayCents === null || budgetPerDayCents === null
+        ? null
+        : averagePerDayCents - budgetPerDayCents,
     today,
   };
 }

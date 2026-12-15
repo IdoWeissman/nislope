@@ -14,6 +14,7 @@ const NO_DAYS = {
   after: null,
   budgetPerDay: null,
   averagePerDay: null,
+  averageVsBudget: null,
   today: '2027-03-02',
 };
 
@@ -241,7 +242,11 @@ describe('Expenses · Group | Mine', () => {
 describe('Expenses', () => {
   test('loading: skeletons and no error', async () => {
     await renderScreen(<ExpensesScreen />, { inTrip: true, mocks: [expenses()] });
-    expect(screen.getAllByTestId('skeleton', { includeHiddenElements: true }).length).toBe(3);
+    expect(screen.getAllByTestId('skeleton', { includeHiddenElements: true }).length).toBe(4);
+    // A 56px row holds Spending stats' place.
+    expect(
+      screen.getByTestId('spending-stats-loading', { includeHiddenElements: true }),
+    ).toBeTruthy();
     expect(screen.queryByText('Try again')).toBeNull();
   });
 
