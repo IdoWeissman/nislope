@@ -4,10 +4,11 @@ import { categoryLabel, inHome, type HomeRate } from '../../lib/shared';
 import { useStatsOpen } from '../../lib/statsSection';
 import { colors, font, radius, space, TOUCH } from '../../theme/tokens';
 import { ChevronDownIcon } from '../Icons';
+import { DayChart, type DaysFigures } from './DayChart';
 import { Text } from '../Text';
 
 /** A tab's stats as the API sends them (`SpendingStats`): decimal strings, never added up here. */
-export interface StatsFigures {
+export interface StatsFigures extends DaysFigures {
   total: string;
   byCategory: { category: string; amount: string; percent: number }[];
 }
@@ -119,6 +120,9 @@ export function SpendingStats({
           <Text variant="meta" color={colors.inkMuted}>
             Tap a category to show only its expenses.
           </Text>
+          <View testID="spending-by-day" style={{ marginTop: space.s }}>
+            <DayChart stats={stats} currency={currency} />
+          </View>
         </View>
       )}
     </View>

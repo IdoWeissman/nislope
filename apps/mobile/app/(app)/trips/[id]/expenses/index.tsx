@@ -120,6 +120,21 @@ export const TripExpensesDocument = graphql(`
       amount
       percent
     }
+    byDay {
+      day
+      counted
+      leftOut
+    }
+    before {
+      counted
+      leftOut
+    }
+    after {
+      counted
+      leftOut
+    }
+    budgetPerDay
+    today
   }
 
   fragment TripExpenseRow on Expense {

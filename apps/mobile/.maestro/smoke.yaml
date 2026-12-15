@@ -226,6 +226,12 @@ appId: ${APP_ID}
     direction: DOWN
     timeout: 30000
 - takeScreenshot: expenses-stats-${FONT}
+# Further down: the day chart (its legend is its last line, so the whole chart is on screen).
+- scrollUntilVisible:
+    element: In the budget
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: expenses-stats-day-${FONT}
 - scrollUntilVisible:
     element:
       id: spending-stats
@@ -402,6 +408,12 @@ appId: ${APP_ID}
     direction: DOWN
     timeout: 30000
 - takeScreenshot: expenses-mine-stats-${FONT}
+# Further down: the day chart (its legend is its last line, so the whole chart is on screen).
+- scrollUntilVisible:
+    element: In the budget
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: expenses-mine-stats-day-${FONT}
 - scrollUntilVisible:
     element:
       id: spending-stats
