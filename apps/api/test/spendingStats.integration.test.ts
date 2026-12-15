@@ -222,12 +222,13 @@ describe.runIf(run)('Spending stats', () => {
   const DAYS = `query($id: ID!) { trip(id: $id) { startDate endDate budget
     expenseSummary { stats { ...Days } }
     mySpending { stats { ...Days } } } }
-    fragment Days on SpendingStats { total today budgetPerDay
+    fragment Days on SpendingStats { total today budgetPerDay averagePerDay
       byDay { day counted leftOut } before { counted leftOut } after { counted leftOut } }`;
   interface DayStats {
     total: string;
     today: string;
     budgetPerDay: string | null;
+    averagePerDay: string | null;
     byDay: { day: string; counted: string; leftOut: string }[];
     before: { counted: string; leftOut: string } | null;
     after: { counted: string; leftOut: string } | null;
@@ -302,6 +303,16 @@ describe.runIf(run)('Spending stats', () => {
     expect(mayas.budget).not.toBeNull();
     expect(mayas.expenseSummary.stats.budgetPerDay).toBe('416.66');
     expect(mayas.mySpending.stats.budgetPerDay).toBeNull();
+  });
+
+  it('averages the counted spending over the trip days so far, today included, on both tabs', async () => {
+    const trip = await byDay();
+    for (const stats of [trip.expenseSummary.stats, trip.mySpending.stats]) {
+      // The seed makes today the third day: the first three days' counted spending, over 3
+      // (the flight left out of the budget and the Before the trip deposit don't count).
+      const counted = stats.byDay.slice(0, 3).reduce((a, d) => a + cents(d.counted), 0);
+      expect(stats.averagePerDay).toBe((Math.round(counted / 3) / 100).toFixed(2));
+    }
   });
 
   it("leaves settlements out of both members' Mine stats", async () => {

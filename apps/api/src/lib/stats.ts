@@ -46,6 +46,12 @@ export interface SpendingStats {
   after: DaySpending | null;
   /** The budget line: the budget over every trip day, rounded down. Null without a budget. */
   budgetPerDayCents: number | null;
+  /**
+   * Average per day: counted spending on trip days from the first day up to today (today
+   * included), over those days, rounded to the cent. Every trip day once the trip is over; null
+   * before it starts. Left-out expenses and Before/After spending never count.
+   */
+  averagePerDayCents: number | null;
   /** Today in the trip's time zone, where the day chart opens. */
   today: string;
 }
@@ -89,6 +95,13 @@ export function spendingStats({
     if (e.countsForBudget) bucket.countedCents += e.cents;
     else bucket.leftOutCents += e.cents;
   }
+  const daysSoFar = Math.min(tripDays, daysBetween(startDate, today) + 1);
+  const averagePerDayCents =
+    daysSoFar > 0
+      ? Math.round(
+          byDay.slice(0, daysSoFar).reduce((sum, d) => sum + d.countedCents, 0) / daysSoFar,
+        )
+      : null;
   const orNull = (b: DaySpending) => (b.countedCents || b.leftOutCents ? b : null);
   return {
     totalCents,
@@ -97,6 +110,7 @@ export function spendingStats({
     before: orNull(before),
     after: orNull(after),
     budgetPerDayCents: budgetCents === null ? null : Math.floor(budgetCents / tripDays),
+    averagePerDayCents,
     today,
   };
 }

@@ -563,6 +563,8 @@ type SpendingStats {
   after: SpendingBucket
   "The budget line: the tab's budget over every trip day (Group: the trip's; Mine: the Personal budget). Null without one."
   budgetPerDay: String
+  "Average per day: spending counted against the budget on trip days from the first day up to today (today included), over those days. Every trip day once the trip is over; null before it starts. Left-out and Before/After spending never count."
+  averagePerDay: String
   "Today in the trip's time zone (YYYY-MM-DD), where the day chart opens."
   today: String!
 }
