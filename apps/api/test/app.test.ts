@@ -102,6 +102,8 @@ describe('app versions', () => {
       ...RAW_ENV,
       APP_LATEST_VERSION: '0.5.0',
       APP_MIN_VERSION: '0.3.0',
+      // No notes here, whatever releases the repository has written.
+      RELEASE_NOTES_DIR: mkdtempSync(join(tmpdir(), 'release-notes-')),
     });
     const app = await createApp(withVersions, createDb(withVersions.DATABASE_URL));
     try {
