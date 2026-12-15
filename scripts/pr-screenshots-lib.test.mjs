@@ -55,6 +55,10 @@ test('picks the screens a change shows', () => {
     '/trips/:trip/expenses',
     '/trips/:trip/expenses?add',
   ]);
+  assert.deepEqual(webScreens(['apps/web/src/pages/expenses/SpendingStats.tsx'], ''), [
+    '/trips/:trip/expenses',
+    '/trips/:trip/expenses?stats=open',
+  ]);
   assert.deepEqual(webScreens(['apps/web/src/pages/bookings/CalendarDialog.tsx'], ''), [
     '/trips/:trip/bookings',
     '/trips/:trip/bookings?calendar',

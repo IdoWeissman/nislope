@@ -23,7 +23,8 @@ const PUBLIC =
 
 /**
  * A changed page file (under apps/web/src/pages/) → the screens it shows; every matching line
- * counts. Dialogs that open from the URL (`?add`, `?calendar`) are screens too.
+ * counts. Dialogs and sections that open from the URL (`?add`, `?calendar`, `?stats=open`) are
+ * screens too.
  */
 const PAGE_SCREENS = [
   [/^(TripsPage|CreateTripDialog)\.tsx$|^trips\//, ['/']],
@@ -44,6 +45,8 @@ const PAGE_SCREENS = [
   [/^DeleteAccountPage\.tsx$/, ['/delete-account']],
   [/^NotFoundPage\.tsx$/, ['/no-such-page']],
   [/^expenses\/AddExpenseDialog\.tsx$/, ['/trips/:trip/expenses?add']],
+  // Spending stats open from the link, so the screenshot shows them expanded.
+  [/^(ExpensesPage\.tsx|expenses\/SpendingStats\.tsx)$/, ['/trips/:trip/expenses?stats=open']],
   [/^bookings\/(AddBookingDialog|BookingForm)\.tsx$/, ['/trips/:trip/bookings?add']],
   [/^bookings\/CalendarDialog\.tsx$/, ['/trips/:trip/bookings?calendar']],
 ];

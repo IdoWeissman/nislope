@@ -29,6 +29,14 @@ export const ExpensesDocument = graphql(`
           perDay
           leftToday
         }
+        stats {
+          total
+          byCategory {
+            category
+            amount
+            percent
+          }
+        }
       }
       expenses {
         ...ExpenseRowFields

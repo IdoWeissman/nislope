@@ -21,6 +21,7 @@ import { canChangeExpense, canDeleteExpense } from '../lib/expensePermissions';
 import { inHome } from '../lib/home';
 import { HomeCurrencyDialog } from './expenses/HomeCurrency';
 import { MineList } from './expenses/MineList';
+import { SpendingStats } from './expenses/SpendingStats';
 import {
   AddExpenseDocument,
   DeleteExpenseDocument,
@@ -41,9 +42,11 @@ export function ExpensesPage() {
   const toast = useToast();
   // ?add opens the dialog, so Today (and others) can link straight to it; ?edit=<id> edits an
   // expense and ?budget sets the budget (?my-budget the viewer's own), so Back closes them too.
-  // ?tab=mine is the Mine tab, kept while a dialog is open over it.
+  // ?tab=mine is the Mine tab, kept while a dialog is open over it. ?stats=open opens Spending
+  // stats without changing the choice remembered on this device.
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get('tab') === 'mine' ? 'mine' : 'group';
+  const statsOpen = params.get('stats') === 'open';
   const inTab = (rest: Record<string, string> = {}) =>
     tab === 'mine' ? { tab: 'mine', ...rest } : rest;
   const adding = params.has('add');
@@ -137,6 +140,7 @@ export function ExpensesPage() {
             <Skeleton key={i} className="h-[100px]" />
           ))}
         </div>
+        <Skeleton className="h-14" />
         <Skeleton className="h-96" />
       </div>
     );
@@ -391,6 +395,14 @@ export function ExpensesPage() {
           shown in {homeCurrency}.
         </p>
       )}
+      <SpendingStats
+        stats={t.expenseSummary.stats}
+        currency={trip.currency}
+        home={home}
+        category={filter.category}
+        onCategory={(category) => setFilter({ ...filter, category })}
+        startOpen={statsOpen}
+      />
 
       <div className="flex flex-wrap items-start gap-6">
         <section
