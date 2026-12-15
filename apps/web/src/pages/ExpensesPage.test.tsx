@@ -8,6 +8,15 @@ import { buildMemberIndex, type TripContext } from '../lib/trip';
 import { ExpensesPage } from './ExpensesPage';
 import { ExpensesDocument } from './expenses/queries';
 
+/** Stats with no day chart (the day chart has its own tests). */
+const NO_DAYS = {
+  byDay: [],
+  before: null,
+  after: null,
+  budgetPerDay: null,
+  today: '2027-03-02',
+};
+
 const TRIP_ID = '00000000-0000-4000-8000-000000000001';
 const me = { __typename: 'User' as const, id: 'u1', name: 'Ido' };
 
@@ -55,7 +64,7 @@ const expenses = {
           viewerBalance: '0.00',
           expenseCount: 0,
           budget: null,
-          stats: { __typename: 'SpendingStats', total: '0.00', byCategory: [] },
+          stats: { __typename: 'SpendingStats', ...NO_DAYS, total: '0.00', byCategory: [] },
         },
         expenses: [],
         myExpenses: [],
@@ -65,7 +74,7 @@ const expenses = {
           groupShare: '0.00',
           total: '120.00',
           budget,
-          stats: { __typename: 'SpendingStats', total: '0.00', byCategory: [] },
+          stats: { __typename: 'SpendingStats', ...NO_DAYS, total: '0.00', byCategory: [] },
         },
         balances: [],
         settlements: [],
@@ -131,6 +140,7 @@ const spent = {
           expenseCount: 2,
           stats: {
             __typename: 'SpendingStats' as const,
+            ...NO_DAYS,
             total: '100.00',
             byCategory: [category('Food', '60.00', 60), category('Stay', '40.00', 40)],
           },
@@ -160,6 +170,7 @@ const mineSpent = {
           total: '42.00',
           stats: {
             __typename: 'SpendingStats' as const,
+            ...NO_DAYS,
             total: '42.00',
             byCategory: [category('Food', '30.00', 71), category('Souvenirs', '12.00', 29)],
           },

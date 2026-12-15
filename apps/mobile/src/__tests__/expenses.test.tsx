@@ -7,6 +7,15 @@ import ExpensesScreen, { TripExpensesDocument } from '../../app/(app)/trips/[id]
 import type { TripExpensesQuery } from '../gql/graphql';
 import { failing, renderScreen, trip } from './render';
 
+/** Stats with no day chart (the day chart has its own tests). */
+const NO_DAYS = {
+  byDay: [],
+  before: null,
+  after: null,
+  budgetPerDay: null,
+  today: '2027-03-02',
+};
+
 type Expenses = NonNullable<TripExpensesQuery['trip']>;
 
 jest.mock('expo-secure-store', () => {
@@ -17,7 +26,12 @@ jest.mock('expo-secure-store', () => {
   };
 });
 
-const NO_STATS = { __typename: 'SpendingStats' as const, total: '0.00', byCategory: [] };
+const NO_STATS = {
+  __typename: 'SpendingStats' as const,
+  ...NO_DAYS,
+  total: '0.00',
+  byCategory: [],
+};
 
 const expenses = (overrides: Partial<Expenses> = {}, homeCurrency: string | null = null) => ({
   request: { query: TripExpensesDocument, variables: { id: trip.id } },
@@ -463,6 +477,7 @@ describe('Expenses · Spending stats', () => {
         budget: null,
         stats: {
           __typename: 'SpendingStats',
+          ...NO_DAYS,
           total: '169.00',
           byCategory: [
             { __typename: 'CategorySpending', category: 'FOOD', amount: '84.50', percent: 50 },
@@ -534,6 +549,7 @@ describe('Expenses · Spending stats', () => {
               budget: null,
               stats: {
                 __typename: 'SpendingStats',
+                ...NO_DAYS,
                 total: '42.00',
                 byCategory: [
                   {

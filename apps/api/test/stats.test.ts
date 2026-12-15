@@ -8,9 +8,20 @@ const spent = (category: string, cents: number, countsForBudget = true, day = '2
   countsForBudget,
 });
 
+/** A 3-day trip, on its second day, with no budget. */
+const trip = {
+  startDate: '2027-03-01',
+  endDate: '2027-03-03',
+  today: '2027-03-02',
+  budgetCents: null,
+};
+const days = (...d: [string, number, number][]) =>
+  d.map(([day, countedCents, leftOutCents]) => ({ day, countedCents, leftOutCents }));
+
 describe('spendingStats', () => {
   it('breaks the spending down by category, biggest first, with each one’s percent of the whole', () => {
     const s = spendingStats({
+      ...trip,
       expenses: [
         spent('Food', 3_000),
         spent('Stay', 12_000),
@@ -18,18 +29,17 @@ describe('spendingStats', () => {
         spent('Activities', 3_500),
       ],
     });
-    expect(s).toEqual({
-      totalCents: 20_000,
-      byCategory: [
-        { category: 'Stay', cents: 12_000, percent: 60 },
-        { category: 'Food', cents: 4_500, percent: 23 },
-        { category: 'Activities', cents: 3_500, percent: 18 },
-      ],
-    });
+    expect(s.totalCents).toBe(20_000);
+    expect(s.byCategory).toEqual([
+      { category: 'Stay', cents: 12_000, percent: 60 },
+      { category: 'Food', cents: 4_500, percent: 23 },
+      { category: 'Activities', cents: 3_500, percent: 18 },
+    ]);
   });
 
   it('gives every category its own bar, custom ones included, with no “Other” grouping', () => {
     const s = spendingStats({
+      ...trip,
       expenses: [spent('Food', 5_000), spent('Surf lessons', 100), spent('Other', 50)],
     });
     expect(s.byCategory.map((c) => c.category)).toEqual(['Food', 'Surf lessons', 'Other']);
@@ -37,6 +47,7 @@ describe('spendingStats', () => {
 
   it('counts expenses left out of the budget like any other spending', () => {
     const s = spendingStats({
+      ...trip,
       expenses: [spent('Transport', 64_000, false), spent('Food', 16_000)],
     });
     expect(s.totalCents).toBe(80_000);
@@ -46,7 +57,74 @@ describe('spendingStats', () => {
     ]);
   });
 
-  it('is empty with no spending', () => {
-    expect(spendingStats({ expenses: [] })).toEqual({ totalCents: 0, byCategory: [] });
+  it('is empty with no spending, though every trip day still gets a bar', () => {
+    expect(spendingStats({ ...trip, expenses: [] })).toEqual({
+      totalCents: 0,
+      byCategory: [],
+      byDay: days(['2027-03-01', 0, 0], ['2027-03-02', 0, 0], ['2027-03-03', 0, 0]),
+      before: null,
+      after: null,
+      budgetPerDayCents: null,
+      today: '2027-03-02',
+    });
+  });
+});
+
+describe('spendingStats by day', () => {
+  it('gives each trip day its spending, split into what counts against the budget and what’s left out', () => {
+    const s = spendingStats({
+      ...trip,
+      expenses: [
+        spent('Food', 2_000, true, '2027-03-01'),
+        spent('Stay', 9_000, true, '2027-03-01'),
+        spent('Transport', 64_000, false, '2027-03-01'),
+        spent('Food', 1_500, true, '2027-03-03'),
+        spent('Activities', 700, false, '2027-03-03'),
+      ],
+    });
+    expect(s.byDay).toEqual(
+      days(['2027-03-01', 11_000, 64_000], ['2027-03-02', 0, 0], ['2027-03-03', 1_500, 700]),
+    );
+  });
+
+  it('puts spending dated before the first day or after the last into one Before / After bucket each', () => {
+    const s = spendingStats({
+      ...trip,
+      expenses: [
+        spent('Transport', 30_000, false, '2027-01-12'),
+        spent('Stay', 20_000, true, '2027-02-27'),
+        spent('Food', 1_000, true, '2027-03-02'),
+        spent('Other', 450, true, '2027-03-09'),
+      ],
+    });
+    expect(s.before).toEqual({ countedCents: 20_000, leftOutCents: 30_000 });
+    expect(s.after).toEqual({ countedCents: 450, leftOutCents: 0 });
+    expect(s.byDay).toEqual(
+      days(['2027-03-01', 0, 0], ['2027-03-02', 1_000, 0], ['2027-03-03', 0, 0]),
+    );
+  });
+
+  it('has no Before / After bucket when nothing was spent then', () => {
+    const s = spendingStats({ ...trip, expenses: [spent('Food', 1_000, true, '2027-03-02')] });
+    expect(s.before).toBeNull();
+    expect(s.after).toBeNull();
+  });
+
+  it('draws the budget line at the budget shared over every trip day, rounded down', () => {
+    const s = spendingStats({ ...trip, budgetCents: 100_000, expenses: [] });
+    expect(s.budgetPerDayCents).toBe(33_333);
+  });
+
+  it('keeps the line whatever has been spent, unlike the budget card’s per-day share', () => {
+    const s = spendingStats({
+      ...trip,
+      budgetCents: 90_000,
+      expenses: [spent('Stay', 80_000, true, '2027-03-01')],
+    });
+    expect(s.budgetPerDayCents).toBe(30_000);
+  });
+
+  it('has no line without a budget', () => {
+    expect(spendingStats({ ...trip, expenses: [] }).budgetPerDayCents).toBeNull();
   });
 });

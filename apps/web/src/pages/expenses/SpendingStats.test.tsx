@@ -1,6 +1,15 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SpendingStats } from './SpendingStats';
+
+function day(d: string, counted: string, leftOut: string) {
+  return { __typename: 'DaySpending' as const, day: d, counted, leftOut };
+}
+const bucket = (counted: string, leftOut: string) => ({
+  __typename: 'SpendingBucket' as const,
+  counted,
+  leftOut,
+});
 
 const stats = {
   __typename: 'SpendingStats' as const,
@@ -15,6 +24,15 @@ const stats = {
       percent: 20,
     },
   ],
+  byDay: [
+    day('2027-03-01', '300.00', '640.00'),
+    day('2027-03-02', '120.00', '0.00'),
+    day('2027-03-03', '0.00', '0.00'),
+  ],
+  before: null,
+  after: null,
+  budgetPerDay: null,
+  today: '2027-03-02',
 };
 
 const show = (props: Partial<Parameters<typeof SpendingStats>[0]> = {}) =>
@@ -93,5 +111,67 @@ describe('SpendingStats', () => {
   it('is hidden when the tab has no spending', () => {
     const { container } = show({ stats: { ...stats, total: '0.00', byCategory: [] } });
     expect(container).toBeEmptyDOMElement();
+  });
+
+  describe('by day', () => {
+    const days = () =>
+      within(screen.getByRole('list', { name: 'Spending by day' })).getAllByRole('listitem');
+
+    it('has a bar per trip day that reads its spending, left-out part included', () => {
+      show({ startOpen: true });
+      expect(days().map((d) => d.textContent)).toEqual([
+        expect.stringMatching(/Mon, Mar 1: €940\.00, of which €640\.00 left out of the budget/),
+        expect.stringMatching(/Tue, Mar 2: €120\.00$/),
+        expect.stringMatching(/Wed, Mar 3: nothing spent$/),
+      ]);
+    });
+
+    it('opens on the day chart from a link, scrolled into view, without changing the remembered choice', () => {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      const { unmount } = show({ showDays: true });
+      expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+      expect(scroll).toHaveBeenCalledWith({ block: 'center' });
+      unmount();
+      show();
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('marks today', () => {
+      show({ startOpen: true });
+      expect(days()[1]).toHaveAttribute('aria-current', 'date');
+      expect(days()[0]).not.toHaveAttribute('aria-current');
+    });
+
+    it('adds Before the trip and After the trip bars only when there was spending then', () => {
+      const { unmount } = show({ startOpen: true });
+      expect(screen.queryByText(/Before the trip/)).toBeNull();
+      expect(screen.queryByText(/After the trip/)).toBeNull();
+      unmount();
+
+      show({
+        startOpen: true,
+        stats: { ...stats, before: bucket('200.00', '0.00'), after: bucket('0.00', '15.00') },
+      });
+      expect(days()).toHaveLength(5);
+      expect(days()[0]).toHaveTextContent(/Before the trip: €200\.00$/);
+      expect(days()[4]).toHaveTextContent(
+        /After the trip: €15\.00, of which €15\.00 left out of the budget$/,
+      );
+    });
+
+    it('draws the budget line, and says which days went over it', () => {
+      show({ startOpen: true, stats: { ...stats, budgetPerDay: '250.00' } });
+      expect(screen.getByText('Budget line: €250.00 a day')).toBeInTheDocument();
+      expect(days()[0]).toHaveTextContent(
+        /€940\.00, of which €640\.00 left out of the budget, over the line$/,
+      );
+      expect(days()[1]).toHaveTextContent(/Tue, Mar 2: €120\.00$/);
+    });
+
+    it('has no budget line without a budget', () => {
+      show({ startOpen: true });
+      expect(screen.queryByText(/Budget line/)).toBeNull();
+    });
   });
 });

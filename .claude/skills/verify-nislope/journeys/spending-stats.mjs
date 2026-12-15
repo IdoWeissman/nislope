@@ -4,17 +4,39 @@
 // seed: the €640 flight left out of the budget still counts), is remembered after a reload,
 // `?stats=open` opens it, and tapping a bar filters the list. Then the Mine tab: its stats match
 // `mySpending.stats` (the viewer's share, totalling "My trip"), and a bar filters the Mine list.
-// Leaves the section collapsed.
+// The day chart (both tabs): a bar per trip day plus the seed's Before the trip bar, today marked,
+// the budget line (the group's on Group, Ido's Personal budget on Mine) and `?stats=day` scrolled
+// to it. Leaves the section collapsed.
 // Usage: node .claude/skills/verify-nislope/journeys/spending-stats.mjs [mobile|desktop]
 import { openSession } from '../scripts/session.mjs';
 
 const viewport = process.argv[2] ?? 'desktop';
 const s = await openSession({ run: 'spending-stats', viewport });
 const { page } = s;
-const STATS = `query($id: ID!) { trip(id: $id) {
-  expenseSummary { total stats { total byCategory { category amount percent } } } } }`;
-const MINE = `query($id: ID!) { trip(id: $id) {
-  mySpending { total stats { total byCategory { category amount percent } } } } }`;
+const FIELDS = `total byCategory { category amount percent } today budgetPerDay
+  byDay { day counted leftOut } before { counted leftOut } after { counted leftOut }`;
+const STATS = `query($id: ID!) { trip(id: $id) { expenseSummary { total stats { ${FIELDS} } } } }`;
+const MINE = `query($id: ID!) { trip(id: $id) { mySpending { total stats { ${FIELDS} } } } }`;
+
+/** The day chart on screen agrees with the API's stats: bars, Before/After, today, the line. */
+async function checkDays(section, stats, label) {
+  const bars = section.getByRole('list', { name: 'Spending by day' }).getByRole('listitem');
+  const want = stats.byDay.length + (stats.before ? 1 : 0) + (stats.after ? 1 : 0);
+  const got = await bars.count();
+  if (got !== want) throw new Error(`${label}: ${got} day bars, expected ${want}`);
+  const texts = await bars.allTextContents();
+  if (stats.before && !texts[0].includes('Before the trip: '))
+    throw new Error(`${label}: no Before the trip bar (${texts[0]})`);
+  const today = section.locator('li[aria-current="date"]');
+  if ((await today.count()) !== 1) throw new Error(`${label}: today not marked once`);
+  const line = section.getByText(/^Budget line: /);
+  if (stats.budgetPerDay === null) {
+    if (await line.count()) throw new Error(`${label}: a budget line without a budget`);
+  } else if (!(await line.innerText()).includes(euro(stats.budgetPerDay))) {
+    throw new Error(`${label}: line reads "${await line.innerText()}"`);
+  }
+  s.note(`${label} days`, texts);
+}
 const euro = (d) => `€${Number(d).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
 let verdict = 'fail';
 try {
@@ -45,6 +67,12 @@ try {
   }
   await section.scrollIntoViewIfNeeded();
   await s.shot('02-open');
+  if (!stats.before) throw new Error('the seed has no spending before the trip');
+  await checkDays(section, stats, 'group');
+  await page.goto(`${s.base}/trips/${trip.id}/expenses?stats=day`);
+  await section.getByRole('list', { name: 'Spending by day' }).waitFor({ timeout: 10_000 });
+  await page.waitForTimeout(300);
+  await s.shot('02b-by-day');
 
   await page.reload();
   await section.getByRole('button', { name: /^Food/ }).waitFor({ timeout: 10_000 });
@@ -88,6 +116,11 @@ try {
       throw new Error(`Mine bar ${c.category} reads "${text}"`);
   }
   await s.shot('05-mine-open');
+  await checkDays(section, mine.stats, 'mine');
+  await page.goto(`${s.base}/trips/${trip.id}/expenses?tab=mine&stats=day`);
+  await section.getByRole('list', { name: 'Spending by day' }).waitFor({ timeout: 10_000 });
+  await page.waitForTimeout(300);
+  await s.shot('05b-mine-by-day');
 
   // Ido's personal "Other" expenses: tapping Other leaves only them in My expenses.
   const other = section.getByRole('button', { name: /^Other/ });
