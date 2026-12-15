@@ -1,5 +1,6 @@
 import { convertShares } from './fx.js';
 import { daysBetween } from './time.js';
+import type { StatsExpense } from './stats.js';
 
 export interface BudgetInput {
   budgetCents: number;
@@ -62,6 +63,7 @@ export interface MyExpense {
   /** The expense in the trip's currency. */
   tripCents: number;
   personal: boolean;
+  category: string;
   excludeFromBudget: boolean;
   /** Each member's share, in the expense's own currency. */
   shares: { userId: string; cents: number }[];
@@ -74,6 +76,8 @@ export interface MyCosts {
   groupShareCents: number;
   /** What counts against the viewer's personal budget (expenses left out of the budget aren't). */
   spending: { day: string; cents: number }[];
+  /** What each expense costs the viewer, for the Mine tab's `spendingStats` (so they match "My trip"). */
+  counted: StatsExpense[];
 }
 
 /**
@@ -85,6 +89,7 @@ export function tallyMyCosts(expenses: MyExpense[], viewerId: string): MyCosts {
   let personalCents = 0;
   let groupShareCents = 0;
   const spending: { day: string; cents: number }[] = [];
+  const counted: StatsExpense[] = [];
   for (const e of expenses) {
     const sharesTotal = e.shares.reduce((a, s) => a + s.cents, 0);
     const shares = sharesTotal === e.tripCents ? e.shares : convertShares(e.shares, e.tripCents);
@@ -93,6 +98,7 @@ export function tallyMyCosts(expenses: MyExpense[], viewerId: string): MyCosts {
     if (e.personal) personalCents += cents;
     else groupShareCents += cents;
     if (!e.excludeFromBudget) spending.push({ day: e.day, cents });
+    counted.push({ day: e.day, cents, category: e.category, countsForBudget: !e.excludeFromBudget });
   }
-  return { personalCents, groupShareCents, spending };
+  return { personalCents, groupShareCents, spending, counted };
 }

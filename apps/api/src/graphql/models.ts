@@ -30,6 +30,7 @@ export interface MySpendingModel {
   personalCents: number;
   groupShareCents: number;
   budget: BudgetStatusModel | null;
+  stats: SpendingStatsModel;
 }
 export interface ProposalCountsModel {
   proposed: number;

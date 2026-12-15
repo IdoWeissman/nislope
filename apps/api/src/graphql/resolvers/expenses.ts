@@ -278,6 +278,7 @@ export const expenseResolvers: Resolvers = {
           day: isoDay(e.spentAt),
           tripCents: decimalToCents(e.tripAmount),
           personal: e.personal,
+          category: e.category,
           excludeFromBudget: e.excludeFromBudget,
           shares: (e.splits ?? []).map((s) => ({
             userId: s.userId,
@@ -289,6 +290,7 @@ export const expenseResolvers: Resolvers = {
       return {
         personalCents: mine.personalCents,
         groupShareCents: mine.groupShareCents,
+        stats: spendingStats({ expenses: mine.counted }),
         budget: budget
           ? budgetStatus({
               budgetCents: decimalToCents(budget),
