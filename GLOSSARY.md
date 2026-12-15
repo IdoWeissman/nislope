@@ -81,3 +81,11 @@ _Avoid_: My expenses (as a tab name), Personal tab
 **Personal budget**:
 One member's own budget for a trip, in the trip's currency. Their personal expenses plus their share of shared ones count against it, minus expenses left out of the budget. Only they see it; any member, viewers included, can set one.
 _Avoid_: Private budget, my group budget
+
+**Spending stats**:
+Where the money went on a trip: spending by category and by day, and the average per day against the budget. Each Expenses tab shows its own: the Group tab's count shared expenses at their full amount, the Mine tab's count the viewer's share. Settlements never count. Expenses left out of the budget still count, except in the comparison with the budget.
+_Avoid_: Analytics, reports, insights
+
+**Before the trip / After the trip**:
+In spending by day, the spending dated before the trip's first day, or after its last, each shown as one bar instead of a bar per day.
+_Avoid_: Pre-trip, post-trip
