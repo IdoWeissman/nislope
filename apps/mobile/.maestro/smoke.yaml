@@ -394,10 +394,12 @@ appId: ${APP_ID}
 
 # The Mine tab: the demo account's personal expenses and its share of shared ones, then the form
 # opened from it, which starts on Personal (no Paid by, no split). Nothing is saved.
+# Back up from the new expense to the tabs: at 1.6x, with the Spending stats card above the list,
+# this is as long a scroll as the one down to it (over 30s at Maestro's speed 40).
 - scrollUntilVisible:
     element: Mine
     direction: UP
-    timeout: 30000
+    timeout: 60000
 - tapOn: Mine
 - extendedWaitUntil:
     visible: My trip
