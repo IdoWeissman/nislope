@@ -98,7 +98,12 @@ export function tallyMyCosts(expenses: MyExpense[], viewerId: string): MyCosts {
     if (e.personal) personalCents += cents;
     else groupShareCents += cents;
     if (!e.excludeFromBudget) spending.push({ day: e.day, cents });
-    counted.push({ day: e.day, cents, category: e.category, countsForBudget: !e.excludeFromBudget });
+    counted.push({
+      day: e.day,
+      cents,
+      category: e.category,
+      countsForBudget: !e.excludeFromBudget,
+    });
   }
   return { personalCents, groupShareCents, spending, counted };
 }
