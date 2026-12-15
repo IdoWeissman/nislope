@@ -1,10 +1,14 @@
-import { Pressable, StyleSheet, View } from 'react-native';
-import { colors, font, space, TOUCH } from '../theme/tokens';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { useReduceMotion } from '../lib/useReduceMotion';
+import { colors, font, motion, space, TOUCH } from '../theme/tokens';
 import { Text } from './Text';
 
 /**
  * A setting that is on or off (rules §2 · 12 on a phone): the title and its muted line, then the
  * web's 44×26 track in a 56×44 hit area. The whole row toggles it, and reads as one switch.
+ * The knob slides across and the track fades to `accent` on `motion.slide`, or jumps there when the
+ * phone asks for reduced motion.
  */
 export function SwitchRow({
   title,
@@ -24,6 +28,31 @@ export function SwitchRow({
   first?: boolean;
   testID?: string;
 }) {
+  const reduceMotion = useReduceMotion();
+  const [progress] = useState(() => new Animated.Value(value ? 1 : 0));
+  const shown = useRef(value);
+  useEffect(() => {
+    if (shown.current === value) return;
+    shown.current = value;
+    const to = value ? 1 : 0;
+    if (reduceMotion.current) {
+      progress.setValue(to);
+      return;
+    }
+    const run = Animated.timing(progress, {
+      toValue: to,
+      duration: motion.slide.duration,
+      easing: SLIDE_EASING,
+      useNativeDriver: false,
+    });
+    run.start();
+    return () => run.stop();
+  }, [value, progress, reduceMotion]);
+  const backgroundColor = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [colors.borderInput, colors.accent],
+  });
+  const translateX = progress.interpolate({ inputRange: [0, 1], outputRange: [0, KNOB_TRAVEL] });
   return (
     <Pressable
       accessibilityRole="switch"
@@ -46,13 +75,23 @@ export function SwitchRow({
         ) : null}
       </View>
       <View style={styles.hit}>
-        <View style={[styles.track, value ? styles.trackOn : styles.trackOff]}>
-          <View style={styles.knob} />
-        </View>
+        <Animated.View testID="switch-track" style={[styles.track, { backgroundColor }]}>
+          <Animated.View
+            testID="switch-knob"
+            style={[styles.knob, { transform: [{ translateX }] }]}
+          />
+        </Animated.View>
       </View>
     </Pressable>
   );
 }
+
+const SLIDE_EASING = Easing.bezier(...motion.slide.easing);
+const TRACK_WIDTH = 44;
+const TRACK_PADDING = 3;
+const KNOB = 20;
+/** From the off end of the track to the on end: 44 − 2·3 − 20. */
+const KNOB_TRAVEL = TRACK_WIDTH - 2 * TRACK_PADDING - KNOB;
 
 const styles = StyleSheet.create({
   row: {
@@ -67,13 +106,11 @@ const styles = StyleSheet.create({
   label: { flex: 1, gap: 2 },
   title: { fontFamily: font.semibold },
   hit: { width: 56, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
-  track: { width: 44, height: 26, borderRadius: 999, padding: 3, flexDirection: 'row' },
-  trackOn: { backgroundColor: colors.accent, justifyContent: 'flex-end' },
-  trackOff: { backgroundColor: colors.borderInput, justifyContent: 'flex-start' },
+  track: { width: TRACK_WIDTH, height: 26, borderRadius: 999, padding: TRACK_PADDING },
   // the one shadow a segment may have (shadow-segment: 0 1px 2px ink/8%)
   knob: {
-    width: 20,
-    height: 20,
+    width: KNOB,
+    height: KNOB,
     borderRadius: 999,
     backgroundColor: colors.surface,
     boxShadow: '0 1px 2px rgba(17, 20, 24, 0.08)',
