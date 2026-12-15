@@ -1,3 +1,5 @@
+import { daysBetween } from './time.js';
+
 /** One expense on a tab, as the stats count it: its day, trip-currency cents and category. */
 export interface StatsExpense {
   /** "YYYY-MM-DD", the day it was spent in the trip's time zone. */
@@ -12,6 +14,12 @@ export interface StatsExpense {
 export interface StatsInput {
   /** The tab's spending, settlements already left out. */
   expenses: StatsExpense[];
+  /** The trip's first and last day and today, as "YYYY-MM-DD" (today in the trip's time zone). */
+  startDate: string;
+  endDate: string;
+  today: string;
+  /** The tab's budget (the group's on Group, the viewer's Personal budget on Mine), or null. */
+  budgetCents: number | null;
 }
 
 export interface CategorySpending {
@@ -21,17 +29,38 @@ export interface CategorySpending {
   percent: number;
 }
 
+/** A day's spending: what counts against the budget, and what's left out of it. */
+export interface DaySpending {
+  countedCents: number;
+  leftOutCents: number;
+}
+
 export interface SpendingStats {
   totalCents: number;
   /** Every category, biggest first. */
   byCategory: CategorySpending[];
+  /** One entry per trip day, first to last, spent or not. */
+  byDay: (DaySpending & { day: string })[];
+  /** Spending dated before the first trip day / after the last, or null when there's none. */
+  before: DaySpending | null;
+  after: DaySpending | null;
+  /** The budget line: the budget over every trip day, rounded down. Null without a budget. */
+  budgetPerDayCents: number | null;
+  /** Today in the trip's time zone, where the day chart opens. */
+  today: string;
 }
 
 /**
  * Where a tab's money went (the API's `SpendingStats`). Pure, like `budgetStatus`: the resolver
  * picks the tab's expenses (Group: shared ones whole; Mine: the viewer's share) and this sums them.
  */
-export function spendingStats({ expenses }: StatsInput): SpendingStats {
+export function spendingStats({
+  expenses,
+  startDate,
+  endDate,
+  today,
+  budgetCents,
+}: StatsInput): SpendingStats {
   const totals = new Map<string, number>();
   let totalCents = 0;
   for (const e of expenses) {
@@ -45,5 +74,32 @@ export function spendingStats({ expenses }: StatsInput): SpendingStats {
       percent: totalCents > 0 ? Math.round((cents * 100) / totalCents) : 0,
     }))
     .sort((a, b) => b.cents - a.cents || a.category.localeCompare(b.category));
-  return { totalCents, byCategory };
+  const tripDays = daysBetween(startDate, endDate) + 1;
+  const byDay = Array.from({ length: tripDays }, (_, i) => ({
+    day: addDays(startDate, i),
+    countedCents: 0,
+    leftOutCents: 0,
+  }));
+  const before = { countedCents: 0, leftOutCents: 0 };
+  const after = { countedCents: 0, leftOutCents: 0 };
+  for (const e of expenses) {
+    const bucket =
+      e.day < startDate ? before : e.day > endDate ? after : byDay[daysBetween(startDate, e.day)];
+    if (!bucket) continue;
+    if (e.countsForBudget) bucket.countedCents += e.cents;
+    else bucket.leftOutCents += e.cents;
+  }
+  const orNull = (b: DaySpending) => (b.countedCents || b.leftOutCents ? b : null);
+  return {
+    totalCents,
+    byCategory,
+    byDay,
+    before: orNull(before),
+    after: orNull(after),
+    budgetPerDayCents: budgetCents === null ? null : Math.floor(budgetCents / tripDays),
+    today,
+  };
 }
+
+const addDays = (day: string, n: number) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);

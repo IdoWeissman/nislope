@@ -18,6 +18,13 @@ const user = async (ctx: Context, id: string) => {
 
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
+/** The trip's first and last day and today in its time zone, as the stats and budget take them. */
+const tripDays = (trip: { startDate: Date; endDate: Date; timeZone: string }) => ({
+  startDate: dateKey(trip.startDate),
+  endDate: dateKey(trip.endDate),
+  today: localDate(new Date(), trip.timeZone),
+});
+
 /** The rate into the trip's currency: the one given, or the day's reference rate. */
 async function rateFor(
   ctx: Context,
@@ -290,7 +297,11 @@ export const expenseResolvers: Resolvers = {
       return {
         personalCents: mine.personalCents,
         groupShareCents: mine.groupShareCents,
-        stats: spendingStats({ expenses: mine.counted }),
+        stats: spendingStats({
+          expenses: mine.counted,
+          ...tripDays(trip),
+          budgetCents: budget ? decimalToCents(budget) : null,
+        }),
         budget: budget
           ? budgetStatus({
               budgetCents: decimalToCents(budget),
@@ -329,6 +340,8 @@ export const expenseResolvers: Resolvers = {
             category: e.category,
             countsForBudget: !e.excludeFromBudget,
           })),
+          ...tripDays(trip),
+          budgetCents: trip.budget ? decimalToCents(trip.budget) : null,
         }),
       };
     },
@@ -381,6 +394,15 @@ export const expenseResolvers: Resolvers = {
   },
   SpendingStats: {
     total: (s) => fromCents(s.totalCents),
+    budgetPerDay: (s) => (s.budgetPerDayCents === null ? null : fromCents(s.budgetPerDayCents)),
+  },
+  DaySpending: {
+    counted: (d) => fromCents(d.countedCents),
+    leftOut: (d) => fromCents(d.leftOutCents),
+  },
+  SpendingBucket: {
+    counted: (d) => fromCents(d.countedCents),
+    leftOut: (d) => fromCents(d.leftOutCents),
   },
   CategorySpending: {
     amount: (c) => fromCents(c.cents),

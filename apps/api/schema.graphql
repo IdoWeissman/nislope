@@ -555,6 +555,32 @@ type SpendingStats {
   total: String!
   "One entry per category (custom ones included), biggest first."
   byCategory: [CategorySpending!]!
+  "One entry per trip day, first to last, counted on the day it was spent in the trip's time zone."
+  byDay: [DaySpending!]!
+  "Spending dated before the trip's first day; null when there's none."
+  before: SpendingBucket
+  "Spending dated after the trip's last day; null when there's none."
+  after: SpendingBucket
+  "The budget line: the tab's budget over every trip day (Group: the trip's; Mine: the Personal budget). Null without one."
+  budgetPerDay: String
+  "Today in the trip's time zone (YYYY-MM-DD), where the day chart opens."
+  today: String!
+}
+
+"One trip day's spending."
+type DaySpending {
+  "YYYY-MM-DD."
+  day: String!
+  "What counts against the budget."
+  counted: String!
+  "What's left out of the budget."
+  leftOut: String!
+}
+
+"Spending outside the trip's days (Before the trip / After the trip)."
+type SpendingBucket {
+  counted: String!
+  leftOut: String!
 }
 
 type CategorySpending {

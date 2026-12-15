@@ -219,6 +219,91 @@ describe.runIf(run)('Spending stats', () => {
     );
   });
 
+  const DAYS = `query($id: ID!) { trip(id: $id) { startDate endDate budget
+    expenseSummary { stats { ...Days } }
+    mySpending { stats { ...Days } } } }
+    fragment Days on SpendingStats { total today budgetPerDay
+      byDay { day counted leftOut } before { counted leftOut } after { counted leftOut } }`;
+  interface DayStats {
+    total: string;
+    today: string;
+    budgetPerDay: string | null;
+    byDay: { day: string; counted: string; leftOut: string }[];
+    before: { counted: string; leftOut: string } | null;
+    after: { counted: string; leftOut: string } | null;
+  }
+  const byDay = async (agent = owner) => {
+    const res = await gql(DAYS, { id: tripId }, agent);
+    expect(res.errors).toBeUndefined();
+    return res.data.trip as {
+      startDate: string;
+      endDate: string;
+      budget: string | null;
+      expenseSummary: { stats: DayStats };
+      mySpending: { stats: DayStats };
+    };
+  };
+  const cents = (d: string) => Math.round(Number(d) * 100);
+  const sum = (s: DayStats) =>
+    [...s.byDay, s.before, s.after].reduce(
+      (a, d) => a + (d ? cents(d.counted) + cents(d.leftOut) : 0),
+      0,
+    );
+
+  it('gives the Group tab a bar per trip day, the budget line, and today', async () => {
+    const trip = await byDay();
+    const { stats } = trip.expenseSummary;
+    expect(stats.byDay.map((d) => d.day)).toEqual(
+      Array.from({ length: 6 }, (_, i) =>
+        new Date(Date.parse(`${trip.startDate}T00:00:00Z`) + i * 86_400_000)
+          .toISOString()
+          .slice(0, 10),
+      ),
+    );
+    // The seed makes today the trip's third day.
+    expect(stats.today).toBe(stats.byDay[2]!.day);
+    // Every cent lands on a day or in Before / After.
+    expect(sum(stats)).toBe(cents(stats.total));
+    // €2,500 over 6 days, rounded down.
+    expect(trip.budget).toBe('2500.00');
+    expect(stats.budgetPerDay).toBe('416.66');
+    // The seeded flight is left out of the budget, so some day has a lighter part.
+    expect(stats.byDay.some((d) => cents(d.leftOut) > 0)).toBe(true);
+  });
+
+  it('puts spending dated before the trip in one Before the trip bar, not on a day', async () => {
+    const [a, b] = members as [string, string];
+    const startBefore = await byDay();
+    const was = startBefore.expenseSummary.stats;
+    await add({
+      description: 'Stats test: early booking',
+      category: 'Stay',
+      amount: '120.00',
+      paidById: a,
+      splitMethod: 'EQUAL',
+      splits: [{ userId: a }, { userId: b }],
+      spentAt: new Date(
+        Date.parse(`${startBefore.startDate}T12:00:00Z`) - 20 * 86_400_000,
+      ).toISOString(),
+    });
+    const now = (await byDay()).expenseSummary.stats;
+    expect(now.byDay).toEqual(was.byDay);
+    expect(cents(now.before!.counted)).toBe(cents(was.before?.counted ?? '0') + 12_000);
+    expect(now.after).toEqual(was.after);
+  });
+
+  it("draws Mine's line from the viewer's Personal budget, and none without one, even when the group has a budget", async () => {
+    const ido = (await byDay()).mySpending.stats;
+    // Ido's €800 over 6 days.
+    expect(ido.budgetPerDay).toBe('133.33');
+    expect(sum(ido)).toBe(cents(ido.total));
+
+    const mayas = await byDay(maya);
+    expect(mayas.budget).not.toBeNull();
+    expect(mayas.expenseSummary.stats.budgetPerDay).toBe('416.66');
+    expect(mayas.mySpending.stats.budgetPerDay).toBeNull();
+  });
+
   it("leaves settlements out of both members' Mine stats", async () => {
     const [me] = members as [string];
     const ownerBefore = (await mine()).mySpending.stats;
