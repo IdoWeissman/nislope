@@ -1,9 +1,10 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDownIcon } from '../../components/Icons';
 import { categoryLabel } from '../../lib/expenseFilters';
 import { formatMoney, toNumber } from '../../lib/format';
 import { inHome, type HomeRate } from '../../lib/home';
 import { loadStatsOpen, saveStatsOpen } from '../../lib/statsSection';
+import { DayChart } from './DayChart';
 import type { ExpensesTrip } from './queries';
 
 type Stats = ExpensesTrip['expenseSummary']['stats'];
@@ -11,7 +12,8 @@ type Stats = ExpensesTrip['expenseSummary']['stats'];
 /**
  * §2 · 05 · Spending stats: where the tab's money went, at the top of the tab. Collapsed it names
  * the top category; open it has a bar per category that filters the list below. Open or closed is
- * remembered on this device; `startOpen` (the page's `?stats=open`) opens it without changing that.
+ * remembered on this device; `startOpen` (the page's `?stats=open`) opens it without changing that,
+ * and `showDays` (`?stats=day`) also scrolls the page to the day chart.
  */
 export function SpendingStats({
   stats,
@@ -20,6 +22,7 @@ export function SpendingStats({
   category,
   onCategory,
   startOpen = false,
+  showDays = false,
 }: {
   stats: Stats;
   currency: string;
@@ -29,9 +32,15 @@ export function SpendingStats({
   category: string;
   onCategory: (category: string) => void;
   startOpen?: boolean;
+  /** Open with the day chart scrolled into view (links and PR screenshots). */
+  showDays?: boolean;
 }) {
-  const [open, setOpen] = useState(() => startOpen || loadStatsOpen());
+  const [open, setOpen] = useState(() => startOpen || showDays || loadStatsOpen());
   const bodyId = useId();
+  const days = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (showDays) days.current?.scrollIntoView?.({ block: 'center' });
+  }, [showDays]);
   const top = stats.byCategory[0];
   if (!top) return null;
 
@@ -105,6 +114,9 @@ export function SpendingStats({
               })}
             </ul>
             <p className="text-xs text-ink-muted">Tap a category to show only its expenses.</p>
+          </div>
+          <div ref={days}>
+            <DayChart stats={stats} currency={currency} />
           </div>
         </div>
       )}

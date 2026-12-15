@@ -43,10 +43,12 @@ export function ExpensesPage() {
   // ?add opens the dialog, so Today (and others) can link straight to it; ?edit=<id> edits an
   // expense and ?budget sets the budget (?my-budget the viewer's own), so Back closes them too.
   // ?tab=mine is the Mine tab, kept while a dialog is open over it. ?stats=open opens Spending
-  // stats without changing the choice remembered on this device.
+  // stats without changing the choice remembered on this device; ?stats=day also scrolls to its
+  // day chart.
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get('tab') === 'mine' ? 'mine' : 'group';
   const statsOpen = params.get('stats') === 'open';
+  const statsDays = params.get('stats') === 'day';
   const inTab = (rest: Record<string, string> = {}) =>
     tab === 'mine' ? { tab: 'mine', ...rest } : rest;
   const adding = params.has('add');
@@ -331,6 +333,7 @@ export function ExpensesPage() {
           category={filters.mine.category}
           onCategory={(category) => setFilters({ ...filters, mine: { ...filters.mine, category } })}
           startOpen={statsOpen}
+          showDays={statsDays}
         />
         <div className="flex flex-wrap items-start gap-6">
           <div className="min-w-0 flex-[999_1_460px]">
@@ -410,6 +413,7 @@ export function ExpensesPage() {
         category={filter.category}
         onCategory={(category) => setFilter({ ...filter, category })}
         startOpen={statsOpen}
+        showDays={statsDays}
       />
 
       <div className="flex flex-wrap items-start gap-6">
