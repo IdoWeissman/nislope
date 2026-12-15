@@ -89,3 +89,7 @@ _Avoid_: Analytics, reports, insights
 **Before the trip / After the trip**:
 In spending by day, the spending dated before the trip's first day, or after its last, each shown as one bar instead of a bar per day.
 _Avoid_: Pre-trip, post-trip
+
+**Average per day**:
+In spending stats, the spending that counts against the budget on trip days so far, divided by the trip days so far, today included. There is none before the trip starts; after it ends, it covers every trip day. It is compared with the budget divided by all the trip's days: the group budget on the Group tab, the viewer's personal budget on the Mine tab.
+_Avoid_: Daily average, burn rate
