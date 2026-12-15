@@ -13,6 +13,7 @@ const NO_DAYS = {
   before: null,
   after: null,
   budgetPerDay: null,
+  averagePerDay: null,
   today: '2027-03-02',
 };
 

@@ -395,6 +395,7 @@ export const expenseResolvers: Resolvers = {
   SpendingStats: {
     total: (s) => fromCents(s.totalCents),
     budgetPerDay: (s) => (s.budgetPerDayCents === null ? null : fromCents(s.budgetPerDayCents)),
+    averagePerDay: (s) => (s.averagePerDayCents === null ? null : fromCents(s.averagePerDayCents)),
   },
   DaySpending: {
     counted: (d) => fromCents(d.countedCents),

@@ -6,14 +6,15 @@
 // `mySpending.stats` (the viewer's share, totalling "My trip"), and a bar filters the Mine list.
 // The day chart (both tabs): a bar per trip day plus the seed's Before the trip bar, today marked,
 // the budget line (the group's on Group, Ido's Personal budget on Mine) and `?stats=day` scrolled
-// to it. Leaves the section collapsed.
+// to it. Average per day on both tabs matches the API and is compared with that tab's line.
+// Leaves the section collapsed.
 // Usage: node .claude/skills/verify-nislope/journeys/spending-stats.mjs [mobile|desktop]
 import { openSession } from '../scripts/session.mjs';
 
 const viewport = process.argv[2] ?? 'desktop';
 const s = await openSession({ run: 'spending-stats', viewport });
 const { page } = s;
-const FIELDS = `total byCategory { category amount percent } today budgetPerDay
+const FIELDS = `total byCategory { category amount percent } today budgetPerDay averagePerDay
   byDay { day counted leftOut } before { counted leftOut } after { counted leftOut }`;
 const STATS = `query($id: ID!) { trip(id: $id) { expenseSummary { total stats { ${FIELDS} } } } }`;
 const MINE = `query($id: ID!) { trip(id: $id) { mySpending { total stats { ${FIELDS} } } } }`;
@@ -36,6 +37,22 @@ async function checkDays(section, stats, label) {
     throw new Error(`${label}: line reads "${await line.innerText()}"`);
   }
   s.note(`${label} days`, texts);
+}
+/** Average per day agrees with the API, and is compared with the budget line when there is one. */
+async function checkAverage(section, stats, label) {
+  const avg = section.getByRole('group', { name: 'Average per day' });
+  if (stats.averagePerDay === null) {
+    if (await avg.count()) throw new Error(`${label}: an average before the trip`);
+    return;
+  }
+  const text = await avg.innerText();
+  if (!text.includes(euro(stats.averagePerDay))) throw new Error(`${label}: average reads "${text}"`);
+  const compares = /(under|over) the budget’s|Right on the budget’s/.test(text);
+  if (compares !== (stats.budgetPerDay !== null))
+    throw new Error(`${label}: average comparison wrong for line ${stats.budgetPerDay}: "${text}"`);
+  if (stats.budgetPerDay !== null && !text.includes(euro(stats.budgetPerDay)))
+    throw new Error(`${label}: average not compared with ${euro(stats.budgetPerDay)}: "${text}"`);
+  s.note(`${label} average`, text);
 }
 const euro = (d) => `€${Number(d).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
 let verdict = 'fail';
@@ -69,6 +86,7 @@ try {
   await s.shot('02-open');
   if (!stats.before) throw new Error('the seed has no spending before the trip');
   await checkDays(section, stats, 'group');
+  await checkAverage(section, stats, 'group');
   await page.goto(`${s.base}/trips/${trip.id}/expenses?stats=day`);
   await section.getByRole('list', { name: 'Spending by day' }).waitFor({ timeout: 10_000 });
   await page.waitForTimeout(300);
@@ -117,6 +135,7 @@ try {
   }
   await s.shot('05-mine-open');
   await checkDays(section, mine.stats, 'mine');
+  await checkAverage(section, mine.stats, 'mine');
   await page.goto(`${s.base}/trips/${trip.id}/expenses?tab=mine&stats=day`);
   await section.getByRole('list', { name: 'Spending by day' }).waitFor({ timeout: 10_000 });
   await page.waitForTimeout(300);

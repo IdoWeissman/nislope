@@ -11,6 +11,8 @@ import { Text } from '../Text';
 export interface StatsFigures extends DaysFigures {
   total: string;
   byCategory: { category: string; amount: string; percent: number }[];
+  /** Average per day so far (counted spending on trip days); null before the trip. */
+  averagePerDay: string | null;
 }
 
 /**
@@ -70,6 +72,9 @@ export function SpendingStats({
           <Text variant="meta" color={colors.inkSecondary}>
             {money(stats.total)} in all{totalInHome ? ` · ${totalInHome}` : ''}
           </Text>
+          {stats.averagePerDay !== null && (
+            <AveragePerDay average={stats.averagePerDay} line={stats.budgetPerDay} money={money} />
+          )}
           <Text variant="label" color={colors.inkMuted}>
             BY CATEGORY
           </Text>
@@ -129,7 +134,61 @@ export function SpendingStats({
   );
 }
 
+/**
+ * Average per day (counted spending on trip days so far), next to the budget line's per-day
+ * amount when the tab has a budget. Not shown before the trip (the API sends null then).
+ */
+function AveragePerDay({
+  average,
+  line,
+  money,
+}: {
+  average: string;
+  line: string | null;
+  money: (decimal: string) => string;
+}) {
+  const cents = (decimal: string) => Math.round(toNumber(decimal) * 100);
+  const diff = line === null ? 0 : cents(average) - cents(line);
+  const gap = money((Math.abs(diff) / 100).toFixed(2));
+  const compare =
+    line === null
+      ? null
+      : diff > 0
+        ? `${gap} over the budget’s ${money(line)} a day`
+        : diff < 0
+          ? `${gap} under the budget’s ${money(line)} a day`
+          : `Right on the budget’s ${money(line)} a day`;
+  return (
+    <View
+      testID="stats-average"
+      accessible
+      accessibilityLabel={`Average per day: ${money(average)}${compare ? `, ${compare}` : ''}`}
+      style={styles.average}
+    >
+      <View style={styles.averageRow}>
+        <Text variant="ui" style={[{ flex: 1 }, styles.semibold]}>
+          Average per day
+        </Text>
+        <Text variant="title">{money(average)}</Text>
+      </View>
+      {compare && (
+        <Text variant="meta" color={diff > 0 ? colors.negativeInk : colors.inkSecondary}>
+          {compare}
+        </Text>
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  average: {
+    gap: space.xs,
+    paddingHorizontal: space.s + 4,
+    paddingVertical: space.s,
+    borderRadius: radius.control,
+    backgroundColor: colors.bg,
+  },
+  averageRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
   bold: { fontFamily: font.bold },
   semibold: { fontFamily: font.semibold },
   card: {

@@ -225,6 +225,13 @@ appId: ${APP_ID}
     element: Tap a category to show only its expenses.
     direction: DOWN
     timeout: 30000
+# Average per day sits above the categories, so it's in the same shot (at 1x; 1.6x may push it up).
+- runFlow:
+    when:
+      true: ${FONT == '1x'}
+    commands:
+      - assertVisible:
+          id: stats-average
 - takeScreenshot: expenses-stats-${FONT}
 # Further down: the day chart (its legend is its last line, so the whole chart is on screen).
 - scrollUntilVisible:
@@ -407,6 +414,13 @@ appId: ${APP_ID}
     element: Tap a category to show only its expenses.
     direction: DOWN
     timeout: 30000
+# Average per day sits above the categories, so it's in the same shot (at 1x; 1.6x may push it up).
+- runFlow:
+    when:
+      true: ${FONT == '1x'}
+    commands:
+      - assertVisible:
+          id: stats-average
 - takeScreenshot: expenses-mine-stats-${FONT}
 # Further down: the day chart (its legend is its last line, so the whole chart is on screen).
 - scrollUntilVisible:

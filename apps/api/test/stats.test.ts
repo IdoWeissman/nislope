@@ -65,6 +65,7 @@ describe('spendingStats', () => {
       before: null,
       after: null,
       budgetPerDayCents: null,
+      averagePerDayCents: 0,
       today: '2027-03-02',
     });
   });
@@ -126,5 +127,75 @@ describe('spendingStats by day', () => {
 
   it('has no line without a budget', () => {
     expect(spendingStats({ ...trip, expenses: [] }).budgetPerDayCents).toBeNull();
+  });
+});
+
+describe('spendingStats average per day', () => {
+  it('averages the counted spending over the trip days so far, today included', () => {
+    const s = spendingStats({
+      ...trip,
+      expenses: [
+        spent('Stay', 9_000, true, '2027-03-01'),
+        spent('Food', 1_001, true, '2027-03-02'),
+      ],
+    });
+    expect(s.averagePerDayCents).toBe(5_001);
+  });
+
+  it('has no average before the trip starts', () => {
+    const s = spendingStats({
+      ...trip,
+      today: '2027-02-27',
+      expenses: [spent('Flights', 50_000, true, '2027-02-20')],
+    });
+    expect(s.averagePerDayCents).toBeNull();
+  });
+
+  it('covers every trip day once the trip is over', () => {
+    const s = spendingStats({
+      ...trip,
+      today: '2027-04-10',
+      expenses: [
+        spent('Stay', 9_000, true, '2027-03-01'),
+        spent('Food', 3_000, true, '2027-03-03'),
+      ],
+    });
+    expect(s.averagePerDayCents).toBe(4_000);
+  });
+
+  it('counts today’s spending in the average', () => {
+    const s = spendingStats({
+      ...trip,
+      today: '2027-03-01',
+      expenses: [
+        spent('Food', 2_500, true, '2027-03-01'),
+        spent('Food', 7_000, true, '2027-03-02'),
+      ],
+    });
+    expect(s.averagePerDayCents).toBe(2_500);
+  });
+
+  it('leaves expenses left out of the budget out of the average', () => {
+    const s = spendingStats({
+      ...trip,
+      expenses: [
+        spent('Food', 4_000, true, '2027-03-01'),
+        spent('Flights', 60_000, false, '2027-03-02'),
+      ],
+    });
+    expect(s.averagePerDayCents).toBe(2_000);
+  });
+
+  it('never counts Before / After the trip spending in the average', () => {
+    const s = spendingStats({
+      ...trip,
+      today: '2027-03-05',
+      expenses: [
+        spent('Stay', 30_000, true, '2027-02-01'),
+        spent('Food', 6_000, true, '2027-03-02'),
+        spent('Taxi', 9_000, true, '2027-03-04'),
+      ],
+    });
+    expect(s.averagePerDayCents).toBe(2_000);
   });
 });
