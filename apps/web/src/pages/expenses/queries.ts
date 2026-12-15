@@ -31,29 +31,22 @@ export const ExpensesDocument = graphql(`
         }
       }
       expenses {
-        id
-        description
-        category
-        amount
-        currency
-        exchangeRate
-        tripAmount
-        homeAmount
-        splitMethod
-        spentAt
-        viewerShare
-        isSettlement
-        paidBy {
-          id
-          name
-        }
-        splits {
-          amount
-          percent
-          user {
-            id
-            name
-          }
+        ...ExpenseRowFields
+      }
+      myExpenses {
+        ...ExpenseRowFields
+      }
+      mySpending {
+        personal
+        groupShare
+        total
+        budget {
+          total
+          spent
+          remaining
+          daysLeft
+          perDay
+          leftToday
         }
       }
       balances {
@@ -73,6 +66,35 @@ export const ExpensesDocument = graphql(`
           id
           name
         }
+      }
+    }
+  }
+
+  fragment ExpenseRowFields on Expense {
+    id
+    description
+    category
+    amount
+    currency
+    exchangeRate
+    tripAmount
+    homeAmount
+    splitMethod
+    spentAt
+    viewerShare
+    isSettlement
+    personal
+    excludeFromBudget
+    paidBy {
+      id
+      name
+    }
+    splits {
+      amount
+      percent
+      user {
+        id
+        name
       }
     }
   }
@@ -108,6 +130,20 @@ export const SetTripBudgetDocument = graphql(`
     setTripBudget(tripId: $tripId, budget: $budget) {
       id
       budget
+    }
+  }
+`);
+
+export const SetMyBudgetDocument = graphql(`
+  mutation SetMyBudget($tripId: ID!, $budget: String) {
+    setMyBudget(tripId: $tripId, budget: $budget) {
+      id
+      mySpending {
+        total
+        budget {
+          total
+        }
+      }
     }
   }
 `);

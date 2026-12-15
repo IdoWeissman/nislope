@@ -45,16 +45,24 @@ const context: TripContext = {
 function renderDialog(
   mocks: MockLink.MockedResponse[],
   expense?: EditableExpense & { id: string },
+  { startPersonal = false, ctx = context }: { startPersonal?: boolean; ctx?: TripContext } = {},
 ) {
   const onSaved = vi.fn();
   render(
     <MockedProvider mocks={mocks}>
       <MemoryRouter>
         <Routes>
-          <Route element={<Outlet context={context} />}>
+          <Route element={<Outlet context={ctx} />}>
             <Route
               index
-              element={<AddExpenseDialog expense={expense} onClose={() => {}} onSaved={onSaved} />}
+              element={
+                <AddExpenseDialog
+                  expense={expense}
+                  startPersonal={startPersonal}
+                  onClose={() => {}}
+                  onSaved={onSaved}
+                />
+              }
             />
           </Route>
         </Routes>
@@ -69,6 +77,163 @@ const pickCurrency = async (code: string) => {
   fireEvent.keyDown(trigger, { key: 'Enter' });
   fireEvent.click(await screen.findByRole('option', { name: new RegExp(`^${code} ·`) }));
 };
+
+const savesWith = (sent: { input: Record<string, unknown> | null }) => ({
+  request: {
+    query: AddExpenseDocument,
+    variables: (v: { input: Record<string, unknown> }) => ((sent.input = v.input), true),
+  },
+  result: { data: { addExpense: { __typename: 'Expense', id: 'e1' } } },
+});
+
+describe('AddExpenseDialog · Shared | Personal', () => {
+  it('starts on Shared from the Group tab, with Paid by and the split', () => {
+    renderDialog([]);
+    expect(screen.getByRole('radio', { name: 'Shared' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('combobox', { name: 'Paid by' })).toBeInTheDocument();
+    expect(screen.getByText('Split equally, everyone')).toBeInTheDocument();
+  });
+
+  it('starts on Personal from the Mine tab, hides Paid by and the split, and saves it personal', async () => {
+    const sent = { input: null as Record<string, unknown> | null };
+    const { onSaved } = renderDialog([savesWith(sent)], undefined, { startPersonal: true });
+    expect(screen.getByRole('radio', { name: 'Personal' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByRole('combobox', { name: 'Paid by' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Split equally, everyone')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: '7.40' } });
+    fireEvent.change(screen.getByLabelText(/Description/), { target: { value: 'Nata' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save expense' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(sent.input).toMatchObject({ tripId: 't1', amount: '7.40', personal: true });
+    expect(sent.input).not.toHaveProperty('paidById');
+    expect(sent.input).not.toHaveProperty('splits');
+  });
+
+  it('switches to Personal and back', () => {
+    renderDialog([]);
+    fireEvent.click(screen.getByRole('radio', { name: 'Personal' }));
+    expect(screen.queryByRole('combobox', { name: 'Paid by' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Shared' }));
+    expect(screen.getByRole('combobox', { name: 'Paid by' })).toBeInTheDocument();
+  });
+
+  it('hides Leave out of budget on Personal and never sends it on', async () => {
+    const sent = { input: null as Record<string, unknown> | null };
+    const { onSaved } = renderDialog([savesWith(sent)]);
+    fireEvent.click(screen.getByRole('switch', { name: 'Leave out of budget' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Personal' }));
+    expect(screen.queryByRole('switch', { name: 'Leave out of budget' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: '3' } });
+    fireEvent.change(screen.getByLabelText(/Description/), { target: { value: 'Tiles' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save expense' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(sent.input).toMatchObject({ personal: true, excludeFromBudget: false });
+  });
+
+  it('only offers Personal to a viewer, who can’t add shared expenses', () => {
+    renderDialog([], undefined, { ctx: { ...context, canEdit: false, isOwner: false } });
+    expect(screen.queryByRole('radio', { name: 'Shared' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Only you see this expense/)).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Paid by' })).not.toBeInTheDocument();
+  });
+});
+
+const sharedByMaya: EditableExpense & { id: string } = {
+  id: 'e5',
+  description: 'Dinner',
+  category: 'Food',
+  amount: '60.00',
+  currency: 'EUR',
+  exchangeRate: '1',
+  splitMethod: 'EQUAL',
+  spentAt: '2026-12-10T12:00:00.000Z',
+  paidBy: { id: 'u2' },
+  splits: [
+    { amount: '30.00', user: { id: 'u1' } },
+    { amount: '30.00', user: { id: 'u2' } },
+  ],
+  personal: false,
+};
+const sharedByMe = { ...sharedByMaya, paidBy: { id: 'u1' } };
+const personalOfMine: EditableExpense & { id: string } = {
+  ...sharedByMaya,
+  id: 'e6',
+  description: 'Taxi',
+  amount: '20.00',
+  splitMethod: 'EXACT',
+  paidBy: { id: 'u1' },
+  splits: [{ amount: '20.00', user: { id: 'u1' } }],
+  personal: true,
+};
+
+const updatesWith = (sent: { input: Record<string, unknown> | null }) => ({
+  request: {
+    query: UpdateExpenseDocument,
+    variables: (v: { input: Record<string, unknown> }) => ((sent.input = v.input), true),
+  },
+  result: { data: { updateExpense: { __typename: 'Expense', id: 'e5' } } },
+});
+
+describe('AddExpenseDialog · switching an edited expense', () => {
+  it('locks Shared | Personal when someone else paid, the owner included', () => {
+    renderDialog([], sharedByMaya);
+    expect(screen.getByRole('radio', { name: 'Shared' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Personal' })).toBeDisabled();
+    expect(screen.getByText('Only Maya, who paid, can make this personal.')).toBeInTheDocument();
+  });
+
+  it('asks before making a shared expense personal, then saves it personal', async () => {
+    const sent = { input: null as Record<string, unknown> | null };
+    const { onSaved } = renderDialog([updatesWith(sent)], sharedByMe);
+    fireEvent.click(screen.getByRole('radio', { name: 'Personal' }));
+    expect(screen.queryByRole('combobox', { name: 'Paid by' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Make this expense personal?' }),
+    ).toBeInTheDocument();
+    expect(sent.input).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Make personal' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(sent.input).toMatchObject({ id: 'e5', personal: true, excludeFromBudget: false });
+    expect(sent.input).not.toHaveProperty('paidById');
+  });
+
+  it('keeps the expense shared when the confirmation is cancelled', async () => {
+    const sent = { input: null as Record<string, unknown> | null };
+    const { onSaved } = renderDialog([updatesWith(sent)], sharedByMe);
+    fireEvent.click(screen.getByRole('radio', { name: 'Personal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('heading', { name: 'Make this expense personal?' })).toBeNull();
+    expect(sent.input).toBeNull();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it('shows Paid by and an everyone-equally split when a personal expense becomes shared', async () => {
+    const sent = { input: null as Record<string, unknown> | null };
+    const { onSaved } = renderDialog([updatesWith(sent)], personalOfMine);
+    expect(screen.getByRole('radio', { name: 'Personal' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByRole('combobox', { name: 'Paid by' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Shared' }));
+    expect(screen.getByRole('combobox', { name: 'Paid by' })).toBeInTheDocument();
+    expect(screen.getByText('Split equally, everyone')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(sent.input).toMatchObject({
+      id: 'e6',
+      personal: false,
+      paidById: 'u1',
+      splitMethod: 'EQUAL',
+      splits: [{ userId: 'u1' }, { userId: 'u2' }],
+    });
+  });
+
+  it('locks a viewer’s personal expense to Personal: sharing needs an editor', () => {
+    renderDialog([], personalOfMine, { ctx: { ...context, canEdit: false, isOwner: false } });
+    expect(screen.getByRole('radio', { name: 'Shared' })).toBeDisabled();
+    expect(screen.getByText('Only editors can share an expense.')).toBeInTheDocument();
+  });
+});
 
 describe('AddExpenseDialog', () => {
   it('saves in the trip currency by default, with no rate', async () => {
@@ -207,7 +372,53 @@ describe('AddExpenseDialog', () => {
       ],
       spentAt: '2026-12-10T12:00:00.000Z',
       currency: 'USD',
+      excludeFromBudget: false,
       exchangeRate: '0.95',
     });
+  });
+
+  it('leaves an expense out of the budget with the switch row, and edits it back in', async () => {
+    let sent: Record<string, unknown> | null = null;
+    const { onSaved } = renderDialog([
+      {
+        request: {
+          query: AddExpenseDocument,
+          variables: (v: { input: Record<string, unknown> }) => ((sent = v.input), true),
+        },
+        result: { data: { addExpense: { __typename: 'Expense', id: 'e1' } } },
+      },
+    ]);
+    const toggle = screen.getByRole('switch', { name: 'Leave out of budget' });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: '640' } });
+    fireEvent.change(screen.getByLabelText(/Description/), { target: { value: 'Flights' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save expense' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(sent).toMatchObject({ amount: '640.00', excludeFromBudget: true });
+  });
+
+  it('starts an edit with the saved budget choice', () => {
+    renderDialog([], {
+      id: 'e9',
+      description: 'Flights',
+      category: 'Transport',
+      amount: '640.00',
+      currency: 'EUR',
+      exchangeRate: '1',
+      splitMethod: 'EQUAL',
+      spentAt: '2026-12-10T12:00:00.000Z',
+      paidBy: { id: 'u2' },
+      splits: [
+        { amount: '320.00', user: { id: 'u1' } },
+        { amount: '320.00', user: { id: 'u2' } },
+      ],
+      excludeFromBudget: true,
+    });
+    expect(screen.getByRole('switch', { name: 'Leave out of budget' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
   });
 });

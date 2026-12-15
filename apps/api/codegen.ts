@@ -29,6 +29,7 @@ const config: CodegenConfig = {
           Settlement: `${models}#SettlementModel`,
           ExpenseSummary: `${models}#ExpenseSummaryModel`,
           BudgetStatus: `${models}#BudgetStatusModel`,
+          MySpending: `${models}#MySpendingModel`,
           ProposalCounts: `${models}#ProposalCountsModel`,
           Booking: `${models}#BookingModel`,
           BookingSegment: `${prisma}#BookingSegment as BookingSegmentModel`,

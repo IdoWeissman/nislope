@@ -35,7 +35,7 @@ import {
   untilTime,
   type AgendaState,
 } from '../lib/bookings';
-import { budgetLine } from '../lib/budget';
+import { budgetLine, myBudgetLine } from '../lib/budget';
 import { formatMoney, nowHHMM, todayIn, toNumber } from '../lib/format';
 import { useTrip } from '../lib/trip';
 import { loadSnapshot, saveSnapshot } from '../lib/overviewSnapshot';
@@ -104,6 +104,13 @@ const TripOverviewDocument = graphql(`
         viewerBalance
         viewerPaid
         expenseCount
+        budget {
+          remaining
+          perDay
+          leftToday
+        }
+      }
+      mySpending {
         budget {
           remaining
           perDay
@@ -291,6 +298,9 @@ export function OverviewPage() {
   const t = view.trip;
   const balance = toNumber(t.expenseSummary.viewerBalance);
   const budget = budgetLine(t.expenseSummary.budget, trip.currency);
+  // The viewer's own budget sits under the group's, or alone when the group has none.
+  const myBudget = myBudgetLine(t.mySpending.budget, trip.currency);
+  const budgetLines = [budget, myBudget].filter((l) => l !== null);
   const showSetup = isOwner && !t.setup.hidden;
   // The server already drops spent reminders; a page left open must too.
   const reminders = t.reminders.filter((r) => Date.parse(r.targetAt) > nowMs);
@@ -459,7 +469,7 @@ export function OverviewPage() {
               to="../expenses"
               relative="path"
               aria-labelledby="ov-bal"
-              aria-describedby={`ov-bal-amount ov-bal-note${budget ? ' ov-bal-budget' : ''}`}
+              aria-describedby={`ov-bal-amount ov-bal-note${budgetLines.length ? ' ov-bal-budget' : ''}`}
               className={`flex flex-col gap-1 rounded-card px-6 py-5 text-white no-underline hover:text-white ${
                 balance < 0 ? 'bg-negative-ink' : 'bg-money'
               }`}
@@ -479,14 +489,18 @@ export function OverviewPage() {
                 {balance < 0 ? 'You owe' : balance > 0 ? 'You are owed' : 'All settled'} · Group
                 spent {formatMoney(toNumber(t.expenseSummary.total), trip.currency)}
               </span>
-              {budget && (
-                // The budget's one number for today, so nobody has to open Expenses for it.
+              {budgetLines.length > 0 && (
+                // The budgets' one number for today, so nobody has to open Expenses for it.
                 <span
                   id="ov-bal-budget"
-                  className="mt-2 flex items-baseline justify-between gap-3 border-t border-white/30 pt-2.5 text-sm"
+                  className="mt-2 flex flex-col gap-1 border-t border-white/30 pt-2.5 text-sm"
                 >
-                  <span className="font-semibold">{budget.label}</span>
-                  <span className="figures text-[17px] font-extrabold">{budget.value}</span>
+                  {budgetLines.map((line) => (
+                    <span key={line.label} className="flex items-baseline justify-between gap-3">
+                      <span className="font-semibold">{line.label}</span>
+                      <span className="figures text-[17px] font-extrabold">{line.value}</span>
+                    </span>
+                  ))}
                 </span>
               )}
             </Link>

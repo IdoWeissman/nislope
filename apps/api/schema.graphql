@@ -203,7 +203,15 @@ type Trip {
   outsideBookings: [Booking!]!
   "The smallest dates that keep the trip and every near miss; null when they already fit."
   datesToFit: DateRange
+  "The group's expenses, newest first. Never holds anyone's personal expenses, the viewer's included."
   expenses: [Expense!]!
+  """
+  The viewer's personal expenses plus the shared expenses they have a share in, newest first.
+  Settlements are left out.
+  """
+  myExpenses: [Expense!]!
+  "What this trip costs the viewer, and their personal budget."
+  mySpending: MySpending!
   expenseSummary: ExpenseSummary!
   """
   Today's rate from the trip's currency into the viewer's home currency, for showing totals,
@@ -520,6 +528,10 @@ type Expense {
   viewerShare: String!
   "True for 'Mark paid' settlement entries."
   isSettlement: Boolean!
+  "A personal expense: only the member who logged it (its sole payer and participant) sees it."
+  personal: Boolean!
+  "A shared expense left out of the group budget: still split, in totals and settled."
+  excludeFromBudget: Boolean!
 }
 
 type ExpenseSummary {
@@ -529,6 +541,23 @@ type ExpenseSummary {
   viewerBalance: String!
   expenseCount: Int!
   "How the spending compares with the trip's budget; null when there's no budget."
+  budget: BudgetStatus
+}
+
+"""
+What a trip costs the viewer, in the trip's currency (decimal strings). Settlements are left out.
+"""
+type MySpending {
+  "The viewer's personal expenses."
+  personal: String!
+  "The viewer's share of shared expenses."
+  groupShare: String!
+  "`personal` plus `groupShare`."
+  total: String!
+  """
+  The viewer's personal budget against their personal expenses plus their share of shared ones,
+  leaving out expenses left out of the budget. Null when they haven't set one.
+  """
   budget: BudgetStatus
 }
 
@@ -908,10 +937,21 @@ input UpdateExpenseInput {
   and day stay the same, or to use the day's reference rate when either changes.
   """
   exchangeRate: String
-  paidById: ID!
-  splitMethod: SplitMethod!
-  splits: [SplitInput!]!
+  "Required for a shared expense; ignored for a personal one (the viewer pays)."
+  paidById: ID
+  "Required for a shared expense; ignored for a personal one."
+  splitMethod: SplitMethod
+  splits: [SplitInput!]
   spentAt: DateTime
+  """
+  Personal or shared. Leave it out to keep it as it is. Only the payer may switch it (the owner
+  can't), and making a personal expense shared needs the editor role and a payer and split.
+  Editing a shared expense needs the editor role, so a payer who has become a viewer can't make
+  it personal either.
+  """
+  personal: Boolean
+  "Leave it out of the group budget. Leave the field out to keep the saved choice."
+  excludeFromBudget: Boolean
 }
 
 input AddExpenseInput {
@@ -927,11 +967,20 @@ input AddExpenseInput {
   use the day's reference rate (see `Query.exchangeRate`); required for currencies it doesn't cover.
   """
   exchangeRate: String
-  paidById: ID!
-  splitMethod: SplitMethod!
-  "Participants. For EQUAL, the amount is divided between them."
-  splits: [SplitInput!]!
+  "Required for a shared expense; ignored for a personal one (the viewer pays)."
+  paidById: ID
+  "Required for a shared expense; ignored for a personal one."
+  splitMethod: SplitMethod
+  "Participants. For EQUAL, the amount is divided between them. Required for a shared expense."
+  splits: [SplitInput!]
   spentAt: DateTime
+  """
+  A personal expense only the viewer sees (any member, viewers included, may log one). The viewer
+  is its sole payer and participant; `paidById`, `splitMethod` and `splits` are ignored.
+  """
+  personal: Boolean
+  "Leave it out of the group budget (default false). Settlements can't be."
+  excludeFromBudget: Boolean
 }
 
 "A place someone might travel to — a destination suggestion for the trip form."
@@ -1041,8 +1090,9 @@ type Mutation {
   person just completed) from the Google account linked to it, and signs out
   every session. Accounts without a password must use Google.
   Trips where nobody else is a member are deleted with their files. In shared trips the
-  account leaves (ownership passes to the member who joined next) and what it added stays for
-  the group, shown as "Deleted user"; name, email and password are erased.
+  account leaves (ownership passes to the member who joined next), its personal expenses are
+  deleted, and what it shared stays for the group, shown as "Deleted user"; name, email and
+  password are erased.
   Error codes: BAD_USER_INPUT (wrong password, a different or stale Google sign-in, an unsettled
   balance, or the Demo account), GOOGLE_SIGN_IN_FAILED, GOOGLE_UNAVAILABLE.
   """
@@ -1061,13 +1111,19 @@ type Mutation {
   "Owner only."
   declineActivity(activityId: ID!): Activity!
   moveActivity(input: MoveActivityInput!): Activity!
+  "Editors and owners add shared expenses; any member adds their own personal ones."
   addExpense(input: AddExpenseInput!): Expense!
-  "Payer or owner. Replaces every field and the split; settlements can't be edited."
+  """
+  Payer or owner (a personal expense: only its payer). Replaces every field and the split;
+  settlements can't be edited.
+  """
   updateExpense(input: UpdateExpenseInput!): Expense!
-  "Payer or owner."
+  "Payer or owner (a personal expense: only its payer)."
   deleteExpense(id: ID!): Boolean!
   "Editors and owners. Sets the trip's budget (decimal string in its currency); null removes it."
   setTripBudget(tripId: ID!, budget: String): Trip!
+  "Any member. Sets the viewer's own budget for the trip (decimal string in its currency); null removes it."
+  setMyBudget(tripId: ID!, budget: String): Trip!
   "The signed-in person's home currency (ISO 4217); null stops showing amounts in it."
   setHomeCurrency(currency: String): User!
   """
@@ -1083,7 +1139,7 @@ type Mutation {
   joinTrip(token: String!): Trip!
   "Owner only."
   updateMemberRole(tripId: ID!, userId: ID!, role: TripRole!): TripMember!
-  "Owner only, or yourself (leave trip)."
+  "Owner only, or yourself (leave trip). Deletes the member's personal expenses on the trip with the membership."
   removeMember(tripId: ID!, userId: ID!): Boolean!
   "Editors and owners. Links any uploaded attachments to the new booking."
   createBooking(

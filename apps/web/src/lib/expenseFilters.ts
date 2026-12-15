@@ -18,8 +18,8 @@ export interface FilterableExpense {
 }
 
 /**
- * `category`: '' for every category. `whose`: 'all', 'mine' (you paid or have a share) or
- * `paid:<userId>`.
+ * `category`: '' for every category. `whose`: 'all' or `paid:<userId>` (what's yours is the Mine
+ * tab, not a filter).
  */
 export interface ExpenseFilter {
   query: string;
@@ -43,9 +43,8 @@ export const isFiltered = (f: ExpenseFilter) =>
 /** Lower case without accents, so "cafe" finds "Café" and "lisboa" finds "Lisboa". */
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
 
-function matchesWhose(e: FilterableExpense, whose: string, viewerId: string) {
+function matchesWhose(e: FilterableExpense, whose: string) {
   if (whose === 'all') return true;
-  if (whose === 'mine') return e.paidBy.id === viewerId || (parseCents(e.viewerShare) ?? 0) > 0;
   if (whose.startsWith('paid:')) return e.paidBy.id === whose.slice(5);
   return true;
 }
@@ -56,7 +55,7 @@ function matchesWhose(e: FilterableExpense, whose: string, viewerId: string) {
  */
 export function matchesFilter(e: FilterableExpense, f: ExpenseFilter, viewerId: string) {
   if (f.category && e.category !== f.category) return false;
-  if (!matchesWhose(e, f.whose, viewerId)) return false;
+  if (!matchesWhose(e, f.whose)) return false;
   const words = fold(f.query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return true;
   const payer = e.paidBy.id === viewerId ? `you ${e.paidBy.name}` : e.paidBy.name;
@@ -108,8 +107,8 @@ export function categoryOptions(
 }
 
 /**
- * The "Whose expenses" choices: everyone's, the ones you're in, then by who paid — you first, then everyone
- * else who paid something, by name.
+ * The "Whose expenses" choices: everyone's, then by who paid — you first, then everyone else who
+ * paid something, by name.
  */
 export function whoseOptions(
   expenses: readonly FilterableExpense[],
@@ -119,7 +118,6 @@ export function whoseOptions(
   for (const e of expenses) if (e.paidBy.id !== viewerId) payers.set(e.paidBy.id, e.paidBy.name);
   return [
     { value: 'all', label: 'Everyone’s expenses' },
-    { value: 'mine', label: 'Ones you’re in' },
     { value: `paid:${viewerId}`, label: 'Paid by you' },
     ...[...payers]
       .sort(([, a], [, b]) => a.localeCompare(b))

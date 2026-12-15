@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@apollo/client/react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { DateField } from '../../components/DateField';
 import { Dialog } from '../../components/Dialog';
 import { SelectField, TextField } from '../../components/Fields';
@@ -9,6 +10,7 @@ import { Segmented } from '../../components/Segmented';
 import type { SplitMethod } from '../../gql/graphql';
 import { currencyOptions } from '../../lib/currencies';
 import { messageFromError } from '../../lib/errors';
+import { switchLockReason } from '../../lib/expensePermissions';
 import { currencySymbol, formatDay, formatMoney, todayIn } from '../../lib/format';
 import {
   centsToDecimal,
@@ -19,6 +21,7 @@ import {
 } from '../../lib/money';
 import { useTrip } from '../../lib/trip';
 import { formFromExpense, type EditableExpense } from './editing';
+import { OutOfBudgetSwitch } from './OutOfBudget';
 import { AddExpenseDocument, ExchangeRateDocument, UpdateExpenseDocument } from './queries';
 
 const CATEGORIES = ['Food', 'Stay', 'Transport', 'Activities', 'Other'];
@@ -28,30 +31,65 @@ const METHODS: { value: SplitMethod; label: string }[] = [
   { value: 'EXACT', label: 'Exact' },
 ];
 
+const KINDS: { value: 'shared' | 'personal'; label: string }[] = [
+  { value: 'shared', label: 'Shared' },
+  { value: 'personal', label: 'Personal' },
+];
+
 /**
- * M4 · Add expense — big amount, split method, live per-person shares and validation hint. Given
- * an `expense`, the same form edits it (§2 · 05 · Edit expense), starting from what was saved.
+ * M4 · Add expense — Shared | Personal first, then a big amount, split method, live per-person
+ * shares and validation hint. A personal expense has no Paid by or split: it's the viewer's alone
+ * (§2 · 05 · Mine tab). It starts on Personal from the Mine tab (`startPersonal`), and is the only
+ * kind a viewer can add. Given an `expense`, the same form edits it (§2 · 05 · Edit expense),
+ * starting from what was saved. Only its payer can switch it between Shared and Personal (an
+ * editor, to share it), and making a shared expense personal asks first (§2 · 05 · Switch kind).
  */
 export function AddExpenseDialog({
   expense,
+  startPersonal = false,
   onClose,
   onSaved,
 }: {
   expense?: (EditableExpense & { id: string }) | null;
+  startPersonal?: boolean;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { trip, viewerId } = useTrip();
-  const members = trip.members.map((m, index) => ({ ...m.user, index }));
-  const [start] = useState(() =>
-    expense
-      ? formFromExpense(
-          expense,
-          members.map((m) => m.id),
-          trip.currency,
-        )
-      : null,
+  const { trip, viewerId, canEdit } = useTrip();
+  /** Viewers add personal expenses only, so they get a note instead of the control. */
+  const kindFixed = !expense && !canEdit;
+  /** Why an edited expense can't switch kind, if it can't. */
+  const switchLocked = expense
+    ? switchLockReason(expense, {
+        viewerId,
+        canEdit,
+        payerName: (id) => trip.members.find((m) => m.user.id === id)?.user.name,
+      })
+    : null;
+  /** Shared to personal takes it out of everyone's balances, so saving asks first. */
+  const [confirming, setConfirming] = useState(false);
+  const [personal, setPersonal] = useState(
+    expense ? !!expense.personal : startPersonal || !canEdit,
   );
+  const members = trip.members.map((m, index) => ({ ...m.user, index }));
+  const [start] = useState(() => {
+    if (!expense) return null;
+    const saved = formFromExpense(
+      expense,
+      members.map((m) => m.id),
+      trip.currency,
+    );
+    // A personal expense's split is the viewer alone; sharing it starts from everyone, equally.
+    return expense.personal
+      ? {
+          ...saved,
+          method: 'EQUAL' as const,
+          included: new Set(members.map((m) => m.id)),
+          values: {},
+          splitOpen: false,
+        }
+      : saved;
+  });
   const [amount, setAmount] = useState(start?.amount ?? '');
   const [description, setDescription] = useState(start?.description ?? '');
   const [paidById, setPaidById] = useState(start?.paidById ?? viewerId);
@@ -76,6 +114,7 @@ export function AddExpenseDialog({
   const rateOk = !foreign || isValidRate(rate);
   /** The split stays a one-line summary until someone wants to change it (most expenses are "everyone, equally"). */
   const [splitOpen, setSplitOpen] = useState(start?.splitOpen ?? false);
+  const [excludeFromBudget, setExcludeFromBudget] = useState(start?.excludeFromBudget ?? false);
   const [add, addState] = useMutation(AddExpenseDocument);
   const [update, updateState] = useMutation(UpdateExpenseDocument);
   const { loading, error } = expense ? updateState : addState;
@@ -125,8 +164,14 @@ export function AddExpenseDialog({
     };
   }, [method, members, included, values, totalCents]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (expense && !expense.personal && personal) setConfirming(true);
+    else void save();
+  };
+
+  const save = async () => {
+    setConfirming(false);
     const splits =
       method === 'EQUAL'
         ? members.filter((m) => included.has(m.id)).map((m) => ({ userId: m.id }))
@@ -137,12 +182,20 @@ export function AddExpenseDialog({
       description,
       category,
       amount: centsToDecimal(totalCents),
-      paidById,
-      splitMethod: method,
-      splits,
+      // A personal expense is the viewer's alone: the server sets its payer and split.
+      ...(personal
+        ? { personal: true }
+        : {
+            paidById,
+            splitMethod: method,
+            splits,
+            ...(expense?.personal ? { personal: false } : {}),
+          }),
       // Noon UTC keeps the calendar day the same in every viewer's time zone.
       spentAt: `${date || todayIn(trip.timeZone)}T12:00:00.000Z`,
       currency,
+      // A personal expense isn't in the group budget at all, so it's never left out of it.
+      excludeFromBudget: !personal && excludeFromBudget,
       // The rate shown is the rate saved, even if the reference rate moves meanwhile.
       ...(foreign ? { exchangeRate: rate.trim() } : {}),
     };
@@ -158,6 +211,34 @@ export function AddExpenseDialog({
   return (
     <Dialog open onClose={onClose} title={expense ? 'Edit expense' : 'New expense'} wide>
       <form onSubmit={submit} className="flex flex-col gap-5">
+        {kindFixed ? (
+          personal && (
+            <p className="rounded-card bg-surface-muted px-3.5 py-3 text-[13px] text-ink-secondary">
+              <span className="font-semibold text-ink">Personal expense.</span> Only you see this
+              expense; it stays out of the group’s totals and balances.
+            </p>
+          )
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            <Segmented
+              label="Expense type"
+              kind="radio"
+              value={personal ? 'personal' : 'shared'}
+              onChange={(k) => setPersonal(k === 'personal')}
+              options={KINDS}
+              disabled={!!switchLocked}
+            />
+            {switchLocked ? (
+              <p className="text-[13px] text-ink-secondary">{switchLocked}</p>
+            ) : (
+              personal && (
+                <p className="text-[13px] text-ink-secondary">
+                  Only you see a personal expense. It stays out of the group’s totals and balances.
+                </p>
+              )
+            )}
+          </div>
+        )}
         <label className="flex flex-col items-center gap-1 py-2">
           <span className="text-[13px] font-semibold text-ink-muted">Amount ({currency})</span>
           <span className="flex max-w-full items-baseline justify-center gap-1">
@@ -225,16 +306,18 @@ export function AddExpenseDialog({
           onChange={(e) => setDescription(e.target.value)}
           placeholder="e.g. Dinner at Taberna da Rua"
         />
-        <div className="grid grid-cols-2 gap-3">
-          <SelectField
-            label="Paid by"
-            value={paidById}
-            onValueChange={setPaidById}
-            options={members.map((m) => ({
-              value: m.id,
-              label: m.id === viewerId ? 'You' : m.name,
-            }))}
-          />
+        <div className={`grid gap-3 ${personal ? '' : 'grid-cols-2'}`}>
+          {!personal && (
+            <SelectField
+              label="Paid by"
+              value={paidById}
+              onValueChange={setPaidById}
+              options={members.map((m) => ({
+                value: m.id,
+                label: m.id === viewerId ? 'You' : m.name,
+              }))}
+            />
+          )}
           <SelectField
             label="Category"
             value={category}
@@ -249,7 +332,7 @@ export function AddExpenseDialog({
           <DateField id="expense-date" value={date} onChange={setDate} placeholder="Today" />
         </div>
 
-        {!splitOpen && method === 'EQUAL' && included.size === members.length ? (
+        {personal ? null : !splitOpen && method === 'EQUAL' && included.size === members.length ? (
           <div className="flex min-h-14 items-center gap-3 rounded-card bg-surface-muted px-3.5 py-2">
             <span className="flex -space-x-2" aria-hidden="true">
               {members.map((m) => (
@@ -341,6 +424,10 @@ export function AddExpenseDialog({
           </fieldset>
         )}
 
+        {!personal && (
+          <OutOfBudgetSwitch value={excludeFromBudget} onChange={setExcludeFromBudget} />
+        )}
+
         {/* Sticky footer (M4): Save stays in reach however long the split list is. */}
         <div className="sticky bottom-0 -mx-5 -mb-5 flex flex-col gap-2 border-t border-border bg-surface px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
           {error && (
@@ -351,12 +438,27 @@ export function AddExpenseDialog({
           <Button
             type="submit"
             className="h-13 text-base"
-            disabled={loading || !preview.valid || !rateOk || !description.trim()}
+            disabled={
+              loading ||
+              !(personal ? totalCents > 0 : preview.valid) ||
+              !rateOk ||
+              !description.trim()
+            }
           >
             {loading ? 'Saving…' : expense ? 'Save changes' : 'Save expense'}
           </Button>
         </div>
       </form>
+      {confirming && (
+        <ConfirmDialog
+          title="Make this expense personal?"
+          body="Only you will see it. It leaves the group’s list, totals, balances and budget, so everyone it was split with stops sharing it."
+          confirmLabel="Make personal"
+          busy={loading}
+          onConfirm={() => void save()}
+          onClose={() => setConfirming(false)}
+        />
+      )}
     </Dialog>
   );
 }

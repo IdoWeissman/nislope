@@ -12,9 +12,10 @@ import {
 } from '../../lib/expenseFilters';
 
 /**
- * The expense list's toolbar (rules §2 · 05 · Filters): search, "Whose expenses" (everyone's, the ones
- * you're in, or by who paid) and the category pills, then — while anything is filtered — what the
- * list adds up to, with **Clear filters**. The live line tells screen readers how many match.
+ * The expense list's toolbar (rules §2 · 05 · Filters): search, "Whose expenses" (everyone's or by
+ * who paid; Group tab only) and the category pills, then — while anything is filtered — what the
+ * list adds up to (on the Mine tab only how many, as its rows show shares), with **Clear filters**.
+ * The live line tells screen readers how many match.
  */
 export function ExpenseFilters({
   expenses,
@@ -23,6 +24,7 @@ export function ExpenseFilters({
   onChange,
   viewerId,
   currency,
+  mine = false,
 }: {
   expenses: readonly FilterableExpense[];
   shown: readonly FilterableExpense[];
@@ -30,6 +32,8 @@ export function ExpenseFilters({
   onChange: (next: ExpenseFilter) => void;
   viewerId: string;
   currency: string;
+  /** The Mine tab: no "Whose expenses", and the summary only counts. */
+  mine?: boolean;
 }) {
   const searchId = useId();
   const set = (patch: Partial<ExpenseFilter>) => onChange({ ...filter, ...patch });
@@ -76,13 +80,15 @@ export function ExpenseFilters({
             </button>
           )}
         </div>
-        <Select
-          aria-label="Whose expenses"
-          value={filter.whose}
-          options={whoseOptions(expenses, viewerId)}
-          onValueChange={(whose) => set({ whose })}
-          className="flex-[1_1_180px] sm:max-w-60"
-        />
+        {!mine && (
+          <Select
+            aria-label="Whose expenses"
+            value={filter.whose}
+            options={whoseOptions(expenses, viewerId)}
+            onValueChange={(whose) => set({ whose })}
+            className="flex-[1_1_180px] sm:max-w-60"
+          />
+        )}
       </div>
 
       {showPills && (
@@ -125,7 +131,9 @@ export function ExpenseFilters({
       {filtered && (
         <div className="flex items-center justify-between gap-3">
           <p className="text-[13px] text-ink-secondary figures">
-            {filterSummary(shown, expenses.length, currency)}
+            {mine
+              ? `${shown.length} of ${expenses.length}`
+              : filterSummary(shown, expenses.length, currency)}
           </p>
           <button
             type="button"

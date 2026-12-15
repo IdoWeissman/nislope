@@ -108,8 +108,9 @@ export function PrivacyPage() {
           </Link>
           . Your name, email and password are erased and every session is signed out. Trips where
           you are the only member are deleted with their files. In trips you share, you leave the
-          trip, ownership passes to the next member, and what you added stays for the group, shown
-          as &ldquo;Deleted user&rdquo;. Settle any open balance first.
+          trip, ownership passes to the next member, your personal expenses there are deleted, and
+          what you shared stays for the group, shown as &ldquo;Deleted user&rdquo;. Settle any open
+          balance first.
         </p>
       </Section>
 

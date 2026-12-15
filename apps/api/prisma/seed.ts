@@ -77,7 +77,13 @@ async function main() {
       members: {
         create: [
           // The demo trip is fully set up, so its first-run checklist starts hidden.
-          { userId: ido.id, role: 'OWNER', setupHiddenAt: new Date() },
+          // Ido keeps his own budget too, so Mine shows its card and the Overview "Your budget" line.
+          {
+            userId: ido.id,
+            role: 'OWNER',
+            setupHiddenAt: new Date(),
+            personalBudget: '800.00',
+          },
           { userId: maya.id, role: 'EDITOR', setupHiddenAt: new Date() },
           { userId: noa.id, role: 'EDITOR', setupHiddenAt: new Date() },
           { userId: daniel.id, role: 'VIEWER', setupHiddenAt: new Date() },
@@ -244,6 +250,49 @@ async function main() {
       },
     });
   }
+
+  // Ido's personal expenses: only he sees them (on the Mine tab), never the group.
+  const personalExpenses: [string, string, string, number][] = [
+    ['Azulejo tiles for home', 'Other', '36.00', 1],
+    ['Pastéis de nata, solo run', 'Food', '7.40', 2],
+    ['Fado CD', 'Other', '18.00', 2],
+  ];
+  for (const [description, category, amount, dayIndex] of personalExpenses) {
+    await db.expense.create({
+      data: {
+        tripId: trip.id,
+        paidById: ido.id,
+        personal: true,
+        description,
+        category,
+        amount,
+        currency: 'EUR',
+        tripAmount: amount,
+        splitMethod: 'EXACT',
+        spentAt: new Date(start.getTime() + dayIndex * DAY + 10 * 60 * 60 * 1000),
+        splits: { create: [{ userId: ido.id, amount }] },
+      },
+    });
+  }
+  // A shared flight left out of the budget: it's split and settled, but the budget and "Left today"
+  // ignore it, so the list shows its "Not in budget" marker.
+  const flightShares = computeShares(toCents('640.00'), 'EQUAL', everyone);
+  await db.expense.create({
+    data: {
+      tripId: trip.id,
+      paidById: maya.id,
+      description: 'Flights to Lisbon',
+      category: 'Transport',
+      amount: '640.00',
+      currency: 'EUR',
+      tripAmount: '640.00',
+      excludeFromBudget: true,
+      spentAt: new Date(start.getTime() + 8 * 60 * 60 * 1000),
+      splits: {
+        create: flightShares.map((sh) => ({ userId: sh.userId, amount: fromCents(sh.cents) })),
+      },
+    },
+  });
 
   // Bookings (times are wall-clock in each place's zone)
   const LIS = 'Europe/Lisbon';

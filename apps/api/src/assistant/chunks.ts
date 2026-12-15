@@ -1,4 +1,5 @@
 import type { Db } from '../db.js';
+import { visibleExpenses } from '../graphql/loaders.js';
 import { instantToLocal } from '../lib/time.js';
 
 /** One searchable piece of a trip. `key` is stable, so unchanged chunks keep their embedding. */
@@ -52,7 +53,8 @@ export async function buildChunks(db: Db, tripId: string): Promise<Chunk[]> {
       days: { orderBy: { position: 'asc' } },
       bookings: { include: { segments: { orderBy: { position: 'asc' } } } },
       activities: { include: { _count: { select: { votes: true } } } },
-      expenses: { orderBy: { spentAt: 'desc' } },
+      // The assistant is shared by the whole trip: it never sees anyone's personal expenses.
+      expenses: { where: visibleExpenses(tripId), orderBy: { spentAt: 'desc' } },
       attachments: { select: { id: true, fileName: true, bookingId: true, extractedText: true } },
     },
   });

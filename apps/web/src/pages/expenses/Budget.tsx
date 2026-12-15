@@ -8,14 +8,44 @@ import { messageFromError } from '../../lib/errors';
 import { formatMoney, toNumber } from '../../lib/format';
 import { centsToDecimal, parseCents } from '../../lib/money';
 import { inHome, type HomeRate } from '../../lib/home';
-import { SetTripBudgetDocument, type ExpensesTrip } from './queries';
+import { SetMyBudgetDocument, SetTripBudgetDocument, type ExpensesTrip } from './queries';
 
 type BudgetStatus = NonNullable<ExpensesTrip['expenseSummary']['budget']>;
+
+/** What the group budget and the viewer's personal budget say on their card and in the dialog. */
+const COPY = {
+  group: {
+    title: 'Budget',
+    empty: 'Set what the group plans to spend, and see what’s left each day.',
+    set: 'Set a budget',
+    change: 'Change the budget',
+    hint: (c: string) =>
+      `For the whole group, in ${c}. Expenses in other currencies count at their converted amount.`,
+    saved: { set: 'Budget set.', updated: 'Budget updated.', removed: 'Budget removed.' },
+    remove: 'Remove budget',
+  },
+  personal: {
+    title: 'My budget',
+    empty:
+      'Set what you plan to spend: your personal expenses and your share of shared ones. Only you see it.',
+    set: 'Set my budget',
+    change: 'Change my budget',
+    hint: (c: string) =>
+      `Just for you, in ${c}. Your personal expenses and your share of shared ones count against it; nobody else sees it.`,
+    saved: {
+      set: 'Your budget is set.',
+      updated: 'Your budget is updated.',
+      removed: 'Your budget is removed.',
+    },
+    remove: 'Remove budget',
+  },
+};
 
 /**
  * §2 · 05 · Budget: what's left of the trip's budget, a bar of what's been spent, and what can
  * still be spent each day (and today, while the trip is on). Editors set or change it; viewers only
- * see the card once there is a budget.
+ * see the card once there is a budget. `personal` is the viewer's own budget on the Mine tab
+ * (§2 · 05 · Personal budget), which every member may set.
  */
 export function BudgetCard({
   budget,
@@ -23,6 +53,7 @@ export function BudgetCard({
   home,
   canEdit,
   onEdit,
+  personal = false,
 }: {
   budget: BudgetStatus | null | undefined;
   currency: string;
@@ -30,23 +61,23 @@ export function BudgetCard({
   home?: HomeRate | null;
   canEdit: boolean;
   onEdit: () => void;
+  personal?: boolean;
 }) {
+  const copy = COPY[personal ? 'personal' : 'group'];
   const money = (decimal: string) => formatMoney(toNumber(decimal), currency);
   if (!budget) {
     if (!canEdit) return null;
     return (
       <section
-        aria-label="Budget"
+        aria-label={copy.title}
         className="flex flex-col gap-3 rounded-card border border-border bg-surface p-5"
       >
         <div className="flex flex-col gap-1">
-          <h2 className="text-[17px] font-bold">Budget</h2>
-          <p className="text-[13px] text-ink-muted">
-            Set what the group plans to spend, and see what’s left each day.
-          </p>
+          <h2 className="text-[17px] font-bold">{copy.title}</h2>
+          <p className="text-[13px] text-ink-muted">{copy.empty}</p>
         </div>
         <Button variant="secondary" className="self-start px-3.5 text-sm" onClick={onEdit}>
-          Set a budget
+          {copy.set}
         </Button>
       </section>
     );
@@ -61,16 +92,16 @@ export function BudgetCard({
 
   return (
     <section
-      aria-label="Budget"
+      aria-label={copy.title}
       className="flex flex-col gap-3.5 rounded-card border border-border bg-surface p-5"
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[17px] font-bold">Budget</h2>
+        <h2 className="text-[17px] font-bold">{copy.title}</h2>
         {canEdit && (
           <Button
             variant="ghost"
             className="-my-2 -mr-3 px-3 text-sm"
-            aria-label="Change the budget"
+            aria-label={copy.change}
             onClick={onEdit}
           >
             <PencilIcon size={16} />
@@ -135,23 +166,31 @@ export function BudgetCard({
   );
 }
 
-/** Set, change or remove the trip's budget (one amount in the trip's currency, for everyone). */
+/**
+ * Set, change or remove the trip's budget (one amount in the trip's currency, for everyone), or with
+ * `personal` the viewer's own budget for the trip.
+ */
 export function BudgetDialog({
   tripId,
   currency,
   current,
   onClose,
   onSaved,
+  personal = false,
 }: {
   tripId: string;
   currency: string;
   current: string | null | undefined;
   onClose: () => void;
   onSaved: (message: string) => void;
+  personal?: boolean;
 }) {
+  const copy = COPY[personal ? 'personal' : 'group'];
   const [value, setValue] = useState(() => (current ? current.replace(/\.00$/, '') : ''));
   const [tried, setTried] = useState(false);
-  const [save, { loading, error }] = useMutation(SetTripBudgetDocument);
+  const group = useMutation(SetTripBudgetDocument);
+  const mine = useMutation(SetMyBudgetDocument);
+  const [save, { loading, error }] = personal ? mine : group;
   const cents = parseCents(value);
   const invalid = cents === null || cents <= 0;
 
@@ -166,11 +205,11 @@ export function BudgetDialog({
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (!invalid) void run(centsToDecimal(cents), current ? 'Budget updated.' : 'Budget set.');
+    if (!invalid) void run(centsToDecimal(cents), current ? copy.saved.updated : copy.saved.set);
   };
 
   return (
-    <Dialog open onClose={onClose} title={current ? 'Change the budget' : 'Set a budget'}>
+    <Dialog open onClose={onClose} title={current ? copy.change : copy.set}>
       <form onSubmit={submit} className="flex flex-col gap-5">
         <TextField
           label={`Budget (${currency})`}
@@ -179,7 +218,7 @@ export function BudgetDialog({
           value={value}
           onChange={(e) => setValue(e.target.value.replace(',', '.'))}
           error={tried && invalid ? 'Enter an amount like 2500.' : null}
-          hint={`For the whole group, in ${currency}. Expenses in other currencies count at their converted amount.`}
+          hint={copy.hint(currency)}
           autoFocus
         />
         {error && (
@@ -193,9 +232,9 @@ export function BudgetDialog({
               variant="ghost"
               className="text-negative-ink sm:mr-auto"
               disabled={loading}
-              onClick={() => void run(null, 'Budget removed.')}
+              onClick={() => void run(null, copy.saved.removed)}
             >
-              Remove budget
+              {copy.remove}
             </Button>
           )}
           <Button variant="secondary" onClick={onClose}>

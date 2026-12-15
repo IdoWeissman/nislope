@@ -55,3 +55,29 @@ _Avoid_: Social login, SSO (in product copy)
 **Reset link**:
 The one-time link in a password-reset email. It stops working after 30 minutes, or as soon as the password changes.
 _Avoid_: Reset token (in product copy), magic link
+
+## Expenses
+
+**Shared expense**:
+An expense split between trip members. It counts in the trip's total, its balances, settle-up and the group budget, and every member sees it. Every expense was shared before personal expenses existed.
+_Avoid_: Group expense (in product copy, say "Shared")
+
+**Personal expense**:
+An expense only the member who logged it can see. They are its sole payer and owe all of it, so it never appears in the group's list, totals, balances, settle-up or group budget. Any member, viewers included, can keep personal expenses on a trip.
+_Avoid_: Private expense, solo expense
+
+**My share**:
+What one member owes of an expense: their part of a shared expense's split, or all of a personal one.
+_Avoid_: My part, my portion
+
+**Group tab**:
+The Expenses page tab with the group's list: every shared expense, never anyone's personal ones.
+_Avoid_: All, Everyone
+
+**Mine tab**:
+The Expenses page tab with the viewer's own spending: their personal expenses plus the shared expenses they have a share in, each shown at their share.
+_Avoid_: My expenses (as a tab name), Personal tab
+
+**Personal budget**:
+One member's own budget for a trip, in the trip's currency. Their personal expenses plus their share of shared ones count against it, minus expenses left out of the budget. Only they see it; any member, viewers included, can set one.
+_Avoid_: Private budget, my group budget

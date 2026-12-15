@@ -15,6 +15,8 @@ import { Button } from './Button';
 import { CheckIcon } from './Icons';
 import { PickerField } from './PickerField';
 import { Segmented } from './Segmented';
+import { ConfirmSheet } from './Sheet';
+import { SwitchRow } from './Switch';
 import { Text } from './Text';
 import { TextField } from './TextField';
 import { useToast } from './Toast';
@@ -30,6 +32,7 @@ import {
   formFromExpense,
   isValidRate,
   parseCents,
+  switchLockReason,
   type EditableExpense,
 } from '../lib/shared';
 import { useTrip } from '../lib/trip';
@@ -43,7 +46,7 @@ const NewExpenseDocument = graphql(`
   }
 `);
 
-const ChangeExpenseDocument = graphql(`
+export const ChangeExpenseDocument = graphql(`
   mutation ChangeExpense($input: UpdateExpenseInput!) {
     updateExpense(input: $input) {
       id
@@ -65,6 +68,10 @@ const CATEGORIES = ['Food', 'Stay', 'Transport', 'Activities', 'Other'].map((c) 
   value: c,
   label: c,
 }));
+const KINDS: { value: 'shared' | 'personal'; label: string }[] = [
+  { value: 'shared', label: 'Shared' },
+  { value: 'personal', label: 'Personal' },
+];
 const METHODS: { value: SplitMethod; label: string }[] = [
   { value: 'EQUAL', label: 'Equally' },
   { value: 'PERCENT', label: 'Percent' },
@@ -79,16 +86,53 @@ const METHODS: { value: SplitMethod; label: string }[] = [
  * description, paid by, category and date, then the split, a one-line summary ("Split equally,
  * everyone") until **Change** opens Equally / Percent / Exact with live shares and a hint that
  * says when they add up. Save stays at the bottom.
+ *
+ * It opens with Shared | Personal (rules §2 · 05): a personal expense is the viewer's alone, so
+ * Paid by and the split are hidden. It starts on Personal from the Mine tab (`startPersonal`) and
+ * is Personal only for viewers. On an edit only the payer can switch the kind (an editor, to share
+ * it), and making a shared expense personal asks first (rules §2 · 05 · Switch kind).
  */
-export function ExpenseForm({ expense }: { expense?: (EditableExpense & { id: string }) | null }) {
-  const { trip, viewerId } = useTrip();
+export function ExpenseForm({
+  expense,
+  startPersonal = false,
+}: {
+  expense?: (EditableExpense & { id: string }) | null;
+  startPersonal?: boolean;
+}) {
+  const { trip, viewerId, canEdit } = useTrip();
+  /** Viewers add personal expenses only, so they get a note instead of the control. */
+  const kindFixed = !expense && !canEdit;
+  /** Why an edited expense can't switch kind, if it can't. */
+  const switchLocked = expense
+    ? switchLockReason(expense, {
+        viewerId,
+        canEdit,
+        payerName: (id) => trip.members.find((m) => m.user.id === id)?.user.name,
+      })
+    : null;
+  /** Shared to personal takes it out of everyone's balances, so saving asks first. */
+  const [confirming, setConfirming] = useState(false);
+  const [personal, setPersonal] = useState(
+    expense ? !!expense.personal : startPersonal || !canEdit,
+  );
   const client = useApolloClient();
   const toast = useToast();
   const members = trip.members.map((m, index) => ({ ...m.user, index }));
   const memberIds = members.map((m) => m.id);
-  const [start] = useState(() =>
-    expense ? formFromExpense(expense, memberIds, trip.currency) : null,
-  );
+  const [start] = useState(() => {
+    if (!expense) return null;
+    const saved = formFromExpense(expense, memberIds, trip.currency);
+    // A personal expense's split is the viewer alone; sharing it starts from everyone, equally.
+    return expense.personal
+      ? {
+          ...saved,
+          method: 'EQUAL' as const,
+          included: new Set(memberIds),
+          values: {},
+          splitOpen: false,
+        }
+      : saved;
+  });
   const [amount, setAmount] = useState(start?.amount ?? '');
   const [description, setDescription] = useState(start?.description ?? '');
   const [paidById, setPaidById] = useState(start?.paidById ?? viewerId);
@@ -104,6 +148,7 @@ export function ExpenseForm({ expense }: { expense?: (EditableExpense & { id: st
   );
   const [values, setValues] = useState<Record<string, string>>(start?.values ?? {});
   const [splitOpen, setSplitOpen] = useState(start?.splitOpen ?? false);
+  const [excludeFromBudget, setExcludeFromBudget] = useState(start?.excludeFromBudget ?? false);
   const [tried, setTried] = useState(false);
   const [add, addState] = useMutation(NewExpenseDocument);
   const [update, updateState] = useMutation(ChangeExpenseDocument);
@@ -144,19 +189,33 @@ export function ExpenseForm({ expense }: { expense?: (EditableExpense & { id: st
   const back = () =>
     router.dismissTo({ pathname: '/trips/[id]/expenses', params: { id: trip.id } });
 
-  async function save() {
+  function submit() {
     setTried(true);
-    if (!preview.valid || !rateOk || !description.trim()) return;
+    if (!(personal ? totalCents > 0 : preview.valid) || !rateOk || !description.trim()) return;
+    if (expense && !expense.personal && personal) setConfirming(true);
+    else void save();
+  }
+
+  async function save() {
+    setConfirming(false);
     const fields = {
       description: description.trim(),
       category,
       amount: centsToDecimal(totalCents),
-      paidById,
-      splitMethod: method,
-      splits: splitsFor(method, memberIds, included, values),
+      // A personal expense is the viewer's alone: the server sets its payer and split.
+      ...(personal
+        ? { personal: true }
+        : {
+            paidById,
+            splitMethod: method,
+            splits: splitsFor(method, memberIds, included, values),
+            ...(expense?.personal ? { personal: false } : {}),
+          }),
       // Noon UTC keeps the calendar day the same in every viewer's time zone (as the web).
       spentAt: `${date}T12:00:00.000Z`,
       currency,
+      // A personal expense isn't in the group budget at all, so it's never left out of it.
+      excludeFromBudget: !personal && excludeFromBudget,
       // The rate shown is the rate saved, even if the reference rate moves meanwhile.
       ...(foreign ? { exchangeRate: rate.trim() } : {}),
     };
@@ -179,7 +238,12 @@ export function ExpenseForm({ expense }: { expense?: (EditableExpense & { id: st
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View style={styles.head}>
-        <Pressable accessibilityRole="button" onPress={back} style={styles.headBtn}>
+        <Pressable
+          accessibilityRole="button"
+          testID="expense-cancel"
+          onPress={back}
+          style={styles.headBtn}
+        >
           <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
             Cancel
           </Text>
@@ -190,6 +254,40 @@ export function ExpenseForm({ expense }: { expense?: (EditableExpense & { id: st
         <View style={styles.headBtn} />
       </View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {kindFixed ? (
+          personal && (
+            <View style={styles.note}>
+              <Text variant="meta" color={colors.inkSecondary}>
+                <Text variant="meta" style={styles.bold}>
+                  Personal expense.
+                </Text>{' '}
+                Only you see this expense; it stays out of the group’s totals and balances.
+              </Text>
+            </View>
+          )
+        ) : (
+          <View style={{ gap: space.xs }}>
+            <Segmented
+              label="Expense type"
+              kind="radio"
+              value={personal ? 'personal' : 'shared'}
+              onChange={(k) => setPersonal(k === 'personal')}
+              options={KINDS}
+              disabled={!!switchLocked}
+            />
+            {switchLocked ? (
+              <Text variant="meta" color={colors.inkSecondary}>
+                {switchLocked}
+              </Text>
+            ) : (
+              personal && (
+                <Text variant="meta" color={colors.inkSecondary}>
+                  Only you see a personal expense. It stays out of the group’s totals and balances.
+                </Text>
+              )
+            )}
+          </View>
+        )}
         <View style={styles.amountWrap}>
           <Text variant="meta" color={colors.inkMuted} style={styles.semibold} nativeID="amount">
             Amount ({currency})
@@ -289,14 +387,16 @@ export function ExpenseForm({ expense }: { expense?: (EditableExpense & { id: st
           error={tried && !description.trim() ? 'Say what it was for.' : null}
         />
         <View style={styles.pair}>
-          <View style={styles.half}>
-            <PickerField
-              label="Paid by"
-              value={paidById}
-              options={members.map((m) => ({ value: m.id, label: nameOf(m) }))}
-              onChange={setPaidById}
-            />
-          </View>
+          {!personal && (
+            <View style={styles.half}>
+              <PickerField
+                label="Paid by"
+                value={paidById}
+                options={members.map((m) => ({ value: m.id, label: nameOf(m) }))}
+                onChange={setPaidById}
+              />
+            </View>
+          )}
           <View style={styles.half}>
             <PickerField
               label="Category"
@@ -313,7 +413,7 @@ export function ExpenseForm({ expense }: { expense?: (EditableExpense & { id: st
           onChange={setDate}
         />
 
-        {summary ? (
+        {personal ? null : summary ? (
           <View style={styles.summary}>
             <View style={styles.stack} accessibilityElementsHidden>
               {members.map((m) => (
@@ -350,7 +450,13 @@ export function ExpenseForm({ expense }: { expense?: (EditableExpense & { id: st
             <Text variant="strong" accessibilityRole="header">
               Split
             </Text>
-            <Segmented label="Split method" value={method} onChange={setMethod} options={METHODS} />
+            <Segmented
+              label="Split method"
+              kind="radio"
+              value={method}
+              onChange={setMethod}
+              options={METHODS}
+            />
             <View>
               {members.map((m) => {
                 const on = included.has(m.id);
@@ -409,15 +515,35 @@ export function ExpenseForm({ expense }: { expense?: (EditableExpense & { id: st
             </Text>
           </View>
         )}
+        {!personal && (
+          <SwitchRow
+            title="Leave out of budget"
+            description="Still split and settled, but the budget and Left today ignore it."
+            value={excludeFromBudget}
+            onChange={setExcludeFromBudget}
+            testID="expense-out-of-budget"
+          />
+        )}
       </ScrollView>
       <View style={styles.footer}>
         <Button
           label={loading ? 'Saving…' : expense ? 'Save changes' : 'Save expense'}
           busy={loading}
           disabled={tried && (!preview.valid || !rateOk || !description.trim())}
-          onPress={() => void save()}
+          onPress={submit}
         />
       </View>
+      {confirming && (
+        <ConfirmSheet
+          title="Make this expense personal?"
+          body="Only you will see it. It leaves the group’s list, totals, balances and budget, so everyone it was split with stops sharing it."
+          confirmLabel="Make personal"
+          busy={loading}
+          busyLabel="Saving…"
+          onConfirm={() => void save()}
+          onClose={() => setConfirming(false)}
+        />
+      )}
     </KeyboardAvoidingView>
   );
 }
@@ -463,6 +589,12 @@ const styles = StyleSheet.create({
   },
   rateField: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
   half: { flex: 1, minWidth: 0 },
+  note: {
+    paddingHorizontal: space.m - 2,
+    paddingVertical: space.m - 4,
+    borderRadius: radius.card,
+    backgroundColor: colors.surfaceMuted,
+  },
   summary: {
     minHeight: 56,
     flexDirection: 'row',

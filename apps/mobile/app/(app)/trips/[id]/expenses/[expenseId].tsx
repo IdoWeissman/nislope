@@ -18,11 +18,19 @@ export default function EditExpenseScreen() {
   const { data, loading, error, refetch } = useQuery(TripExpensesDocument, {
     variables: { id: trip.id },
   });
-  const expense = data?.trip?.expenses.find((e) => e.id === expenseId);
+  // A personal expense is only in Mine (`myExpenses`), never in the group's list.
+  const expense = [...(data?.trip?.expenses ?? []), ...(data?.trip?.myExpenses ?? [])].find(
+    (e) => e.id === expenseId,
+  );
+  const mayChange =
+    !!expense &&
+    (expense.personal
+      ? expense.paidBy.id === viewerId
+      : canEdit && (isOwner || expense.paidBy.id === viewerId));
   const back = () =>
     router.dismissTo({ pathname: '/trips/[id]/expenses', params: { id: trip.id } });
 
-  if (expense && !expense.isSettlement && canEdit && (isOwner || expense.paidBy.id === viewerId)) {
+  if (expense && !expense.isSettlement && mayChange) {
     return <ExpenseForm expense={expense} />;
   }
   return (

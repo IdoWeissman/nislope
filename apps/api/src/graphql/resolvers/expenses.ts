@@ -1,6 +1,6 @@
 import { GraphQLError } from 'graphql';
 import { convertCents, formatRate, normaliseCurrency, parseRate } from '../../lib/fx.js';
-import { budgetStatus } from '../../lib/budget.js';
+import { budgetStatus, tallyMyCosts } from '../../lib/budget.js';
 import { computeShares, decimalToCents, fromCents, MoneyError, toCents } from '../../lib/money.js';
 import { dateKey, localDate } from '../../lib/time.js';
 import type { AddExpenseInput, Resolvers } from '../__generated__/resolvers-types.js';
@@ -40,7 +40,26 @@ async function rateFor(
   return found.rate;
 }
 
-type ExpenseFields = Omit<AddExpenseInput, 'tripId'>;
+type ExpenseFields = Omit<AddExpenseInput, 'tripId' | 'personal' | 'excludeFromBudget'>;
+
+/**
+ * Who pays and shares an expense. A personal one is always the viewer's alone: they pay it and
+ * owe all of it (one EXACT split), whatever else the input says. A shared one needs all three.
+ */
+function payment(ctx: Context, input: ExpenseFields, personal: boolean) {
+  if (personal) {
+    const viewer = requireViewer(ctx);
+    return {
+      paidById: viewer,
+      splitMethod: 'EXACT' as const,
+      splits: [{ userId: viewer, value: input.amount }],
+    };
+  }
+  const { paidById, splitMethod, splits } = input;
+  if (!paidById) throw badInput('Choose who paid.');
+  if (!splitMethod || !splits?.length) throw badInput('Choose who the expense is split between.');
+  return { paidById, splitMethod, splits };
+}
 
 /**
  * Checks an added or edited expense and works out what's stored: the shares, the rate and the
@@ -50,11 +69,17 @@ type ExpenseFields = Omit<AddExpenseInput, 'tripId'>;
 async function prepareExpense(
   ctx: Context,
   tripId: string,
-  input: ExpenseFields,
+  fields: ExpenseFields,
+  personal: boolean,
   kept?: { currency: string; day: string; rate: string },
 ) {
-  const description = input.description.trim();
+  const description = fields.description.trim();
   if (!description) throw badInput('Description is required.');
+  const category = fields.category?.trim() || 'Other';
+  if (personal && category === SETTLEMENT_CATEGORY) {
+    throw badInput("A recorded payment can't be personal.");
+  }
+  const input = { ...fields, ...payment(ctx, fields, personal) };
 
   const memberIds = new Set(
     (await ctx.db.tripMember.findMany({ where: { tripId }, select: { userId: true } })).map(
@@ -88,13 +113,14 @@ async function prepareExpense(
     return {
       description,
       paidById: input.paidById,
-      category: input.category?.trim() || 'Other',
+      category,
       amount: fromCents(totalCents),
       currency,
       exchangeRate: rate,
       tripAmount: fromCents(tripCents),
       splitMethod: input.splitMethod,
       spentAt,
+      personal,
       splits: shares
         .filter((s) => s.cents > 0)
         .map((s) => ({
@@ -110,15 +136,73 @@ async function prepareExpense(
   }
 }
 
-/** Only the payer or the trip's owner may change or delete an expense. */
+/** A budget amount in cents (more than zero), or null when it's left empty to remove it. */
+function budgetCents(budget: string | null | undefined): number | null {
+  if (!budget?.trim()) return null;
+  let cents: number;
+  try {
+    cents = toCents(budget.trim());
+  } catch (err) {
+    if (err instanceof MoneyError) throw badInput('Enter the budget as a number, like 1500.');
+    throw err;
+  }
+  if (cents <= 0) throw badInput('The budget must be more than zero.');
+  return cents;
+}
+
+const expenseNotFound = () =>
+  new GraphQLError('Expense not found', { extensions: { code: 'NOT_FOUND' } });
+
+/**
+ * Refuses an expense left out of the group budget that can't be: recorded payments never are,
+ * and a personal expense is never in the group budget to begin with.
+ */
+function assertBudgetExclusionAllowed(e: {
+  category: string;
+  personal: boolean;
+  excludeFromBudget: boolean;
+}): void {
+  if (!e.excludeFromBudget) return;
+  if (e.category === SETTLEMENT_CATEGORY) {
+    throw badInput("A recorded payment can't be left out of the budget.");
+  }
+  if (e.personal) {
+    throw badInput("A personal expense can't be left out of the budget.");
+  }
+}
+
+/**
+ * Only the payer or the trip's owner may change or delete a shared expense; only its payer, at
+ * any role, a personal one. Someone else's personal expense reads as not found, never forbidden,
+ * so its existence isn't revealed.
+ */
 async function requireExpenseEditor(ctx: Context, id: string) {
   const expense = await ctx.db.expense.findUnique({ where: { id } });
-  if (!expense) throw new GraphQLError('Expense not found', { extensions: { code: 'NOT_FOUND' } });
+  if (!expense) throw expenseNotFound();
+  if (expense.personal) {
+    if (!ctx.viewerId || expense.paidById !== ctx.viewerId) throw expenseNotFound();
+    await requireTripRole(ctx, expense.tripId);
+    return expense;
+  }
   const role = await requireTripRole(ctx, expense.tripId, 'EDITOR');
   if (role !== 'OWNER' && expense.paidById !== ctx.viewerId) {
     throw forbidden('Only the payer or the trip owner can change this expense.');
   }
   return expense;
+}
+
+/**
+ * Only an expense's payer may switch it between shared and personal, never the trip's owner on
+ * their behalf. Sharing a personal expense creates a group expense, so it needs an editor.
+ */
+async function requireSwitch(
+  ctx: Context,
+  expense: { tripId: string; paidById: string; personal: boolean },
+) {
+  if (expense.paidById !== ctx.viewerId) {
+    throw forbidden('Only the payer can switch this expense between shared and personal.');
+  }
+  if (expense.personal) await requireTripRole(ctx, expense.tripId, 'EDITOR');
 }
 
 /** The viewer's home currency, when it differs from the trip's (null otherwise). */
@@ -182,6 +266,39 @@ export const expenseResolvers: Resolvers = {
         : null;
     },
     expenses: async (trip, _a, ctx) => (await ctx.loaders.ledgerByTrip.load(trip.id)).expenses,
+    myExpenses: (trip, _a, ctx) => ctx.loaders.myExpensesByTrip.load(trip.id),
+    mySpending: async (trip, _a, ctx) => {
+      const [expenses, budget] = await Promise.all([
+        ctx.loaders.myExpensesByTrip.load(trip.id),
+        ctx.loaders.myBudgetByTrip.load(trip.id),
+      ]);
+      const mine = tallyMyCosts(
+        expenses.map((e) => ({
+          day: isoDay(e.spentAt),
+          tripCents: decimalToCents(e.tripAmount),
+          personal: e.personal,
+          excludeFromBudget: e.excludeFromBudget,
+          shares: (e.splits ?? []).map((s) => ({
+            userId: s.userId,
+            cents: decimalToCents(s.amount),
+          })),
+        })),
+        ctx.viewerId ?? '',
+      );
+      return {
+        personalCents: mine.personalCents,
+        groupShareCents: mine.groupShareCents,
+        budget: budget
+          ? budgetStatus({
+              budgetCents: decimalToCents(budget),
+              spending: mine.spending,
+              startDate: dateKey(trip.startDate),
+              endDate: dateKey(trip.endDate),
+              today: localDate(new Date(), trip.timeZone),
+            })
+          : null,
+      };
+    },
     expenseSummary: async (trip, _a, ctx) => {
       const ledger = await ctx.loaders.ledgerByTrip.load(trip.id);
       const viewer = ctx.viewerId ?? '';
@@ -194,7 +311,7 @@ export const expenseResolvers: Resolvers = {
           ? budgetStatus({
               budgetCents: decimalToCents(trip.budget),
               spending: ledger.expenses
-                .filter((e) => e.category !== SETTLEMENT_CATEGORY)
+                .filter((e) => e.category !== SETTLEMENT_CATEGORY && !e.excludeFromBudget)
                 .map((e) => ({ day: isoDay(e.spentAt), cents: decimalToCents(e.tripAmount) })),
               startDate: dateKey(trip.startDate),
               endDate: dateKey(trip.endDate),
@@ -245,6 +362,11 @@ export const expenseResolvers: Resolvers = {
     perDay: (b) => (b.perDayCents === null ? null : fromCents(b.perDayCents)),
     leftToday: (b) => (b.leftTodayCents === null ? null : fromCents(b.leftTodayCents)),
   },
+  MySpending: {
+    personal: (s) => fromCents(s.personalCents),
+    groupShare: (s) => fromCents(s.groupShareCents),
+    total: (s) => fromCents(s.personalCents + s.groupShareCents),
+  },
   ExpenseSummary: {
     total: (s) => fromCents(s.totalCents),
     viewerPaid: (s) => fromCents(s.viewerPaidCents),
@@ -261,42 +383,69 @@ export const expenseResolvers: Resolvers = {
   },
 
   Mutation: {
-    addExpense: async (_p, { input }, ctx) => {
-      await requireTripRole(ctx, input.tripId, 'EDITOR');
-      const { splits, ...fields } = await prepareExpense(ctx, input.tripId, input);
+    addExpense: async (_p, { input: { tripId, personal, excludeFromBudget, ...input } }, ctx) => {
+      // Any member keeps their own personal expenses; shared ones need an editor.
+      await requireTripRole(ctx, tripId, personal ? undefined : 'EDITOR');
+      const { splits, ...prepared } = await prepareExpense(ctx, tripId, input, !!personal);
+      const fields = { ...prepared, excludeFromBudget: excludeFromBudget ?? false };
+      assertBudgetExclusionAllowed(fields);
       // Expense + splits are written atomically.
       const expense = await ctx.db.expense.create({
-        data: { tripId: input.tripId, ...fields, splits: { create: splits } },
+        data: { tripId, ...fields, splits: { create: splits } },
         include: { splits: true },
       });
-      await publishTripEvent(input.tripId, 'EXPENSE_CHANGED', { actorId: ctx.viewerId });
+      // A personal expense changes nothing the group sees, so the group isn't told.
+      if (!expense.personal) {
+        await publishTripEvent(tripId, 'EXPENSE_CHANGED', { actorId: ctx.viewerId });
+      }
       return expense;
     },
 
-    updateExpense: async (_p, { input: { id, ...input } }, ctx) => {
+    updateExpense: async (_p, { input: { id, personal, excludeFromBudget, ...input } }, ctx) => {
       const existing = await requireExpenseEditor(ctx, id);
       if (existing.category === SETTLEMENT_CATEGORY) {
         throw badInput("A recorded payment can't be edited. Delete it and record it again.");
       }
-      const { splits, ...fields } = await prepareExpense(ctx, existing.tripId, input, {
-        currency: existing.currency,
-        day: isoDay(existing.spentAt),
-        rate: formatRate(parseRate(existing.exchangeRate.toFixed(8))),
-      });
+      const becomesPersonal = personal ?? existing.personal;
+      const switching = becomesPersonal !== existing.personal;
+      if (switching) await requireSwitch(ctx, existing);
+      const { splits, ...prepared } = await prepareExpense(
+        ctx,
+        existing.tripId,
+        input,
+        becomesPersonal,
+        {
+          currency: existing.currency,
+          day: isoDay(existing.spentAt),
+          rate: formatRate(parseRate(existing.exchangeRate.toFixed(8))),
+        },
+      );
+      // Unsent, it stays as it was; a switch to personal clears it.
+      const fields = {
+        ...prepared,
+        excludeFromBudget:
+          excludeFromBudget ?? (becomesPersonal ? false : existing.excludeFromBudget),
+      };
+      assertBudgetExclusionAllowed(fields);
       // The expense and its new split replace the old ones in one write.
       const expense = await ctx.db.expense.update({
         where: { id },
         data: { ...fields, splits: { deleteMany: {}, create: splits } },
         include: { splits: true },
       });
-      await publishTripEvent(existing.tripId, 'EXPENSE_CHANGED', { actorId: ctx.viewerId });
+      // A switch adds or removes a group expense, so the group hears about it either way.
+      if (!expense.personal || switching) {
+        await publishTripEvent(existing.tripId, 'EXPENSE_CHANGED', { actorId: ctx.viewerId });
+      }
       return expense;
     },
 
     deleteExpense: async (_p, { id }, ctx) => {
       const expense = await requireExpenseEditor(ctx, id);
       await ctx.db.expense.delete({ where: { id } });
-      await publishTripEvent(expense.tripId, 'EXPENSE_CHANGED', { actorId: ctx.viewerId });
+      if (!expense.personal) {
+        await publishTripEvent(expense.tripId, 'EXPENSE_CHANGED', { actorId: ctx.viewerId });
+      }
       return true;
     },
 
@@ -321,22 +470,28 @@ export const expenseResolvers: Resolvers = {
 
     setTripBudget: async (_p, { tripId, budget }, ctx) => {
       await requireTripRole(ctx, tripId, 'EDITOR');
-      let cents: number | null = null;
-      if (budget?.trim()) {
-        try {
-          cents = toCents(budget.trim());
-        } catch (err) {
-          if (err instanceof MoneyError) throw badInput('Enter the budget as a number, like 1500.');
-          throw err;
-        }
-        if (cents <= 0) throw badInput('The budget must be more than zero.');
-      }
+      const cents = budgetCents(budget);
       const trip = await ctx.db.trip.update({
         where: { id: tripId },
         data: { budget: cents === null ? null : fromCents(cents) },
       });
       ctx.loaders.tripById.clear(tripId);
       await publishTripEvent(tripId, 'EXPENSE_CHANGED', { actorId: ctx.viewerId });
+      return trip;
+    },
+
+    setMyBudget: async (_p, { tripId, budget }, ctx) => {
+      // Any member keeps their own budget; nobody else sees it, so the group isn't told.
+      await requireTripRole(ctx, tripId);
+      const userId = requireViewer(ctx);
+      const cents = budgetCents(budget);
+      await ctx.db.tripMember.update({
+        where: { tripId_userId: { tripId, userId } },
+        data: { personalBudget: cents === null ? null : fromCents(cents) },
+      });
+      ctx.loaders.myBudgetByTrip.clear(tripId);
+      const trip = await ctx.loaders.tripById.load(tripId);
+      if (!trip) throw new GraphQLError('Trip not found', { extensions: { code: 'NOT_FOUND' } });
       return trip;
     },
   },

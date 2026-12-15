@@ -196,7 +196,8 @@ describe.runIf(run)('Editing expenses and the budget', () => {
   });
 
   it('sets, reports and removes the budget', async () => {
-    const SUMMARY = `query($id: ID!) { trip(id: $id) { budget expenseSummary { total
+    const SUMMARY = `query($id: ID!) { trip(id: $id) { budget
+      expenses { tripAmount excludeFromBudget } expenseSummary { total
       budget { total spent remaining daysLeft perDay leftToday } } } }`;
 
     expect((await gql(BUDGET, { t: tripId, b: '0' })).errors?.[0]?.message).toContain(
@@ -214,8 +215,13 @@ describe.runIf(run)('Editing expenses and the budget', () => {
     expect(t.budget).toBe('2500.00');
     const s = t.expenseSummary.budget;
     expect(s.total).toBe('2500.00');
-    expect(s.spent).toBe(t.expenseSummary.total);
-    expect(Number(s.remaining)).toBeCloseTo(2500 - Number(t.expenseSummary.total), 2);
+    // The seeded flight is left out of the budget, so the budget counts less than the total.
+    const outOfBudget = t.expenses
+      .filter((e: { excludeFromBudget: boolean }) => e.excludeFromBudget)
+      .reduce((sum: number, e: { tripAmount: string }) => sum + Number(e.tripAmount), 0);
+    expect(outOfBudget).toBeGreaterThan(0);
+    expect(Number(s.spent)).toBeCloseTo(Number(t.expenseSummary.total) - outOfBudget, 2);
+    expect(Number(s.remaining)).toBeCloseTo(2500 - Number(s.spent), 2);
     expect(Number.isInteger(s.daysLeft)).toBe(true);
 
     const cleared = await gql(BUDGET, { t: tripId, b: null });

@@ -1,6 +1,7 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import * as ReactNative from 'react-native';
+import * as ExpoRouter from 'expo-router';
 import { router } from 'expo-router';
 import ExpensesScreen, { TripExpensesDocument } from '../../app/(app)/trips/[id]/expenses/index';
 import type { TripExpensesQuery } from '../gql/graphql';
@@ -29,6 +30,14 @@ const expenses = (overrides: Partial<Expenses> = {}, homeCurrency: string | null
           budget: null,
         },
         expenses: [],
+        myExpenses: [],
+        mySpending: {
+          __typename: 'MySpending',
+          personal: '0.00',
+          groupShare: '0.00',
+          total: '0.00',
+          budget: null,
+        },
         balances: [],
         settlements: [],
         ...overrides,
@@ -51,6 +60,8 @@ const dinner: Expenses['expenses'][number] = {
   spentAt: '2030-05-02T20:00:00.000Z',
   viewerShare: '84.50',
   isSettlement: false,
+  personal: false,
+  excludeFromBudget: false,
   paidBy: { __typename: 'User', id: 'user-1', name: 'Maya Cohen' },
   splits: [
     {
@@ -61,6 +72,142 @@ const dinner: Expenses['expenses'][number] = {
     },
   ],
 };
+
+describe('Expenses · Group | Mine', () => {
+  const nata: Expenses['expenses'][number] = {
+    ...dinner,
+    id: 'expense-9',
+    description: 'Pastéis de nata',
+    amount: '7.40',
+    tripAmount: '7.40',
+    viewerShare: '7.40',
+    splitMethod: 'EXACT',
+    personal: true,
+  };
+  const shared = { ...dinner, viewerShare: '21.13', paidBy: { ...dinner.paidBy, id: 'user-2' } };
+
+  test('a link with ?tab=mine opens Mine, also when Expenses is already open', async () => {
+    let params: Record<string, string> = { id: trip.id };
+    const linkParams = jest.mocked(ExpoRouter.useLocalSearchParams);
+    linkParams.mockImplementation(() => params);
+    const mocks = [expenses({ expenses: [shared], myExpenses: [nata, shared] })];
+    const view = await renderScreen(<ExpensesScreen />, { inTrip: true, mocks });
+    expect(await screen.findByText('Your balance')).toBeTruthy();
+    params = { id: trip.id, tab: 'mine' };
+    await view.rerender(<ExpensesScreen />);
+    expect(await screen.findByText('My expenses')).toBeTruthy();
+    linkParams.mockImplementation(() => ({ id: trip.id }));
+  });
+
+  test('Mine lists my personal expenses and my share of shared ones, full amount under it', async () => {
+    await renderScreen(<ExpensesScreen />, {
+      inTrip: true,
+      mocks: [expenses({ expenses: [shared], myExpenses: [nata, shared] })],
+    });
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Mine' }));
+    expect(await screen.findByText('My expenses')).toBeTruthy();
+    expect(screen.getByText('Pastéis de nata')).toBeTruthy();
+    expect(screen.getByText(/^Personal ·/)).toBeTruthy();
+    expect(screen.getByText('€21.13')).toBeTruthy();
+    expect(screen.getByText('of €84.50')).toBeTruthy();
+    expect(screen.queryByText('Your balance')).toBeNull();
+    expect(screen.queryByLabelText(/^Whose expenses/)).toBeNull();
+  });
+
+  test('Mine shows my share of a shared expense in my home currency too', async () => {
+    await renderScreen(<ExpensesScreen />, {
+      inTrip: true,
+      mocks: [
+        expenses(
+          {
+            homeRate: { __typename: 'HomeRate', currency: 'ILS', rate: '4', date: '2030-05-02' },
+            expenses: [{ ...shared, homeAmount: '338.00' }],
+            myExpenses: [{ ...shared, homeAmount: '338.00' }],
+          },
+          'ILS',
+        ),
+      ],
+    });
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Mine' }));
+    expect(await screen.findByText('of €84.50')).toBeTruthy();
+    expect(screen.getByText('≈ ₪84.52')).toBeTruthy();
+  });
+
+  test('Mine empty: invites a first personal expense, and + Expense opens the form on Personal', async () => {
+    await renderScreen(<ExpensesScreen />, { inTrip: true, mocks: [expenses()] });
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Mine' }));
+    expect(await screen.findByText(/Nothing of yours yet/)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Add personal expense'));
+    expect(router.push).toHaveBeenLastCalledWith(
+      expect.objectContaining({ params: { id: trip.id, personal: '1' } }),
+    );
+  });
+
+  test('Mine adds up what the trip costs me, and offers my own budget', async () => {
+    await renderScreen(<ExpensesScreen />, {
+      inTrip: true,
+      mocks: [
+        expenses({
+          myExpenses: [nata],
+          mySpending: {
+            __typename: 'MySpending',
+            personal: '7.40',
+            groupShare: '21.13',
+            total: '28.53',
+            budget: null,
+          },
+        }),
+      ],
+    });
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Mine' }));
+    expect(await screen.findByText('My trip')).toBeTruthy();
+    expect(screen.getByText('€28.53')).toBeTruthy();
+    expect(screen.getByText('My share of group')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Set my budget'));
+    expect(router.push).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pathname: '/trips/[id]/expenses/my-budget' }),
+    );
+  });
+
+  test('Mine shows my budget card with what is left today', async () => {
+    await renderScreen(<ExpensesScreen />, {
+      inTrip: true,
+      mocks: [
+        expenses({
+          mySpending: {
+            __typename: 'MySpending',
+            personal: '7.40',
+            groupShare: '21.13',
+            total: '28.53',
+            budget: {
+              __typename: 'BudgetStatus',
+              total: '800.00',
+              spent: '28.53',
+              remaining: '771.47',
+              daysLeft: 4,
+              perDay: '192.86',
+              leftToday: '185.46',
+            },
+          },
+        }),
+      ],
+    });
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Mine' }));
+    expect(await screen.findByText('My budget')).toBeTruthy();
+    expect(screen.getByText('€771.47 left')).toBeTruthy();
+    expect(screen.getByText('€185.46')).toBeTruthy();
+    expect(screen.getByLabelText('Change my budget')).toBeTruthy();
+  });
+
+  test('Group never shows a personal expense of mine in its list', async () => {
+    await renderScreen(<ExpensesScreen />, {
+      inTrip: true,
+      mocks: [expenses({ expenses: [shared], myExpenses: [nata, shared] })],
+    });
+    expect(await screen.findByText('Dinner at Taberna')).toBeTruthy();
+    expect(screen.queryByText('Pastéis de nata')).toBeNull();
+  });
+});
 
 describe('Expenses', () => {
   test('loading: skeletons and no error', async () => {
@@ -94,6 +241,16 @@ describe('Expenses', () => {
     });
     expect(await screen.findByText('Dinner at Taberna')).toBeTruthy();
     expect(screen.getByText('1 total')).toBeTruthy();
+  });
+
+  test('an expense left out of the budget is marked "Not in budget"', async () => {
+    const flight = { ...dinner, id: 'expense-2', description: 'Flights', excludeFromBudget: true };
+    await renderScreen(<ExpensesScreen />, {
+      inTrip: true,
+      mocks: [expenses({ expenses: [dinner, flight] })],
+    });
+    expect(await screen.findByText('Flights')).toBeTruthy();
+    expect(screen.getAllByText('Not in budget')).toHaveLength(1);
   });
 
   test('large text: the amount goes under the title, so a long title never breaks mid-word', async () => {
