@@ -14,7 +14,7 @@ import { openSession } from '../scripts/session.mjs';
 const viewport = process.argv[2] ?? 'desktop';
 const s = await openSession({ run: 'spending-stats', viewport });
 const { page } = s;
-const FIELDS = `total byCategory { category amount percent } today budgetPerDay averagePerDay
+const FIELDS = `total byCategory { category amount percent } today budgetPerDay averagePerDay averageVsBudget
   byDay { day counted leftOut } before { counted leftOut } after { counted leftOut }`;
 const STATS = `query($id: ID!) { trip(id: $id) { expenseSummary { total stats { ${FIELDS} } } } }`;
 const MINE = `query($id: ID!) { trip(id: $id) { mySpending { total stats { ${FIELDS} } } } }`;
@@ -28,6 +28,17 @@ async function checkDays(section, stats, label) {
   const texts = await bars.allTextContents();
   if (stats.before && !texts[0].includes('Before the trip: '))
     throw new Error(`${label}: no Before the trip bar (${texts[0]})`);
+  // With a line, every spent trip day says where it stands against it (Before/After never do).
+  if (stats.budgetPerDay !== null) {
+    stats.byDay.forEach((d, i) => {
+      const text = texts[i + (stats.before ? 1 : 0)];
+      const spent = Number(d.counted) + Number(d.leftOut) > 0;
+      if (spent && !/(over|under|on) the line$/.test(text))
+        throw new Error(`${label}: ${d.day} doesn't read against the line: "${text}"`);
+    });
+    if (stats.before && /the line$/.test(texts[0]))
+      throw new Error(`${label}: Before the trip reads against the line`);
+  }
   const today = section.locator('li[aria-current="date"]');
   if ((await today.count()) !== 1) throw new Error(`${label}: today not marked once`);
   const line = section.getByText(/^Budget line: /);
@@ -52,6 +63,15 @@ async function checkAverage(section, stats, label) {
     throw new Error(`${label}: average comparison wrong for line ${stats.budgetPerDay}: "${text}"`);
   if (stats.budgetPerDay !== null && !text.includes(euro(stats.budgetPerDay)))
     throw new Error(`${label}: average not compared with ${euro(stats.budgetPerDay)}: "${text}"`);
+  // The gap is the API's averageVsBudget, signed: over when positive, under when negative.
+  if (stats.averageVsBudget !== null) {
+    const gap = Number(stats.averageVsBudget);
+    const want =
+      gap === 0
+        ? 'Right on the budget’s'
+        : `${euro(Math.abs(gap))} ${gap > 0 ? 'over' : 'under'} the budget’s`;
+    if (!text.includes(want)) throw new Error(`${label}: average gap should read "${want}": "${text}"`);
+  }
   s.note(`${label} average`, text);
 }
 const euro = (d) => `€${Number(d).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
