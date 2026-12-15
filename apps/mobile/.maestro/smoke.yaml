@@ -212,6 +212,32 @@ appId: ${APP_ID}
 - runFlow: tab-bar.yaml
 - takeScreenshot: expenses-${FONT}
 
+# Spending stats: open the section, show its category bars, then close it again (the choice is
+# remembered on the phone) and go back up to the header.
+- scrollUntilVisible:
+    element:
+      id: spending-stats
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: spending-stats
+- scrollUntilVisible:
+    element: Tap a category to show only its expenses.
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: expenses-stats-${FONT}
+- scrollUntilVisible:
+    element:
+      id: spending-stats
+    direction: UP
+    timeout: 30000
+- tapOn:
+    id: spending-stats
+- scrollUntilVisible:
+    element: Add expense
+    direction: UP
+    timeout: 30000
+
 # Add an expense: the one step that writes. The description carries the font run's name, because
 # both runs share one database.
 - tapOn: Add expense

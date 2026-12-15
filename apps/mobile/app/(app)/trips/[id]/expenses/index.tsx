@@ -15,6 +15,7 @@ import { ChevronRightIcon } from '../../../../../src/components/Icons';
 import { BudgetCard } from '../../../../../src/components/expenses/BudgetCard';
 import { ExpenseRow } from '../../../../../src/components/expenses/ExpenseRow';
 import { MineList } from '../../../../../src/components/expenses/MineList';
+import { SpendingStats } from '../../../../../src/components/expenses/SpendingStats';
 import { ExpenseFilters } from '../../../../../src/components/ExpenseFilters';
 import { Segmented } from '../../../../../src/components/Segmented';
 import { ConfirmSheet } from '../../../../../src/components/Sheet';
@@ -64,6 +65,14 @@ export const TripExpensesDocument = graphql(`
           daysLeft
           perDay
           leftToday
+        }
+        stats {
+          total
+          byCategory {
+            category
+            amount
+            percent
+          }
         }
       }
       expenses {
@@ -175,8 +184,9 @@ export default function ExpensesScreen() {
   const [remove, { loading: removing }] = useMutation(RemoveExpenseDocument);
   const [deleting, setDeleting] = useState<Expense | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  // ?tab=mine opens the Mine tab (rules §2 · 05 · Group | Mine tabs).
-  const params = useLocalSearchParams<{ tab?: string }>();
+  // ?tab=mine opens the Mine tab (rules §2 · 05 · Group | Mine tabs); ?stats=open opens Spending
+  // stats without changing the choice remembered on the phone.
+  const params = useLocalSearchParams<{ tab?: string; stats?: string }>();
   const [tab, setTab] = useState<Tab>(params.tab === 'mine' ? 'mine' : 'group');
   // A link to the screen that is already open changes its params without remounting it.
   const [linkedTab, setLinkedTab] = useState(params.tab);
@@ -375,6 +385,14 @@ export default function ExpensesScreen() {
               aren’t shown in {homeCurrency}.
             </Text>
           )}
+          <SpendingStats
+            stats={t.expenseSummary.stats}
+            currency={trip.currency}
+            home={home}
+            category={filter.category}
+            onCategory={(category) => setFilter({ ...filter, category })}
+            startOpen={params.stats === 'open'}
+          />
 
           {budget ? (
             <BudgetCard
