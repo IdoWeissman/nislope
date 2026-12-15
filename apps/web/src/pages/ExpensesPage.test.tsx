@@ -27,7 +27,7 @@ const context = {
 } as unknown as TripContext;
 
 const budget = {
-  __typename: 'Budget' as const,
+  __typename: 'BudgetStatus' as const,
   total: '500.00',
   spent: '120.00',
   remaining: '380.00',
