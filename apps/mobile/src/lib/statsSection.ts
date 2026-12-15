@@ -1,6 +1,5 @@
-import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { readPref, writePref } from './devicePrefs';
 
 /**
  * Whether the Spending stats section is open (rules §2 · 05 · Spending stats): one choice on this
@@ -9,23 +8,8 @@ import { Platform } from 'react-native';
  */
 const KEY = 'nislope.spendingStats';
 
-async function loadOpen(): Promise<boolean> {
-  try {
-    const stored =
-      Platform.OS === 'web'
-        ? (globalThis.localStorage?.getItem(KEY) ?? null)
-        : await SecureStore.getItemAsync(KEY);
-    return stored === 'open';
-  } catch {
-    return false;
-  }
-}
-
-async function saveOpen(open: boolean): Promise<void> {
-  const value = open ? 'open' : 'closed';
-  if (Platform.OS === 'web') globalThis.localStorage?.setItem(KEY, value);
-  else await SecureStore.setItemAsync(KEY, value);
-}
+const loadOpen = async () => (await readPref(KEY)) === 'open';
+const saveOpen = (open: boolean) => writePref(KEY, open ? 'open' : 'closed');
 
 /** `startOpen` (a link's `?stats=open`) opens it without changing the remembered choice. */
 export function useStatsOpen(startOpen: boolean): [boolean, () => void] {

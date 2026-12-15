@@ -1,10 +1,10 @@
 import { useQuery } from '@apollo/client/react';
 import Constants from 'expo-constants';
-import * as SecureStore from 'expo-secure-store';
 import * as Updates from 'expo-updates';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
 import { graphql } from '../gql';
+import { readPref, writePref } from './devicePrefs';
 import { otaRefresher } from './otaRefresh';
 import { updateState, type UpdateState } from './versions';
 
@@ -73,19 +73,8 @@ export function useRefreshOnForeground(recheckVersions: () => void) {
 
 const DISMISSED_KEY = 'nislope.updateDismissed';
 
-async function loadDismissed(): Promise<string | null> {
-  try {
-    if (Platform.OS === 'web') return globalThis.localStorage?.getItem(DISMISSED_KEY) ?? null;
-    return await SecureStore.getItemAsync(DISMISSED_KEY);
-  } catch {
-    return null;
-  }
-}
-
-async function saveDismissed(version: string): Promise<void> {
-  if (Platform.OS === 'web') globalThis.localStorage?.setItem(DISMISSED_KEY, version);
-  else await SecureStore.setItemAsync(DISMISSED_KEY, version);
-}
+const loadDismissed = () => readPref(DISMISSED_KEY);
+const saveDismissed = (version: string) => writePref(DISMISSED_KEY, version);
 
 type Dismissed = { kind: 'loading' } | { kind: 'loaded'; version: string | null };
 
