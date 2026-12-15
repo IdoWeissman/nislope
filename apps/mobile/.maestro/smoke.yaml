@@ -388,6 +388,27 @@ appId: ${APP_ID}
     timeout: 30000
 - assertNotVisible: Try again
 - takeScreenshot: expenses-mine-${FONT}
+# Mine's Spending stats (my share), opened under "My trip", then closed again (the choice is
+# remembered on the phone).
+- scrollUntilVisible:
+    element:
+      id: spending-stats
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: spending-stats
+- scrollUntilVisible:
+    element: Tap a category to show only its expenses.
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: expenses-mine-stats-${FONT}
+- scrollUntilVisible:
+    element:
+      id: spending-stats
+    direction: UP
+    timeout: 30000
+- tapOn:
+    id: spending-stats
 # The list sits under the totals and the budget card.
 - scrollUntilVisible:
     element: My expenses

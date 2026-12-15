@@ -1,5 +1,5 @@
 /**
- * Spending stats on the Group tab, end to end against the seeded database. Run with:
+ * Spending stats on the Group and Mine tabs, end to end against the seeded database. Run with:
  *   pnpm db:seed && pnpm --filter @nislope/api test:integration
  */
 import 'dotenv/config';
@@ -21,12 +21,15 @@ describe.runIf(run)('Spending stats', () => {
   let db: Db;
   let server: App;
   let owner: ReturnType<typeof request.agent>;
+  /** Another member of the demo trip, for the privacy checks. */
+  let maya: ReturnType<typeof request.agent>;
   let tripId = '';
   let members: string[] = [];
+  let mayaId = '';
   const created: string[] = [];
 
-  const gql = async (query: string, variables: Record<string, unknown> = {}) =>
-    (await owner.post('/graphql').send({ query, variables })).body as {
+  const gql = async (query: string, variables: Record<string, unknown> = {}, agent = owner) =>
+    (await agent.post('/graphql').send({ query, variables })).body as {
       data?: any;
       errors?: { message: string }[];
     };
@@ -44,8 +47,23 @@ describe.runIf(run)('Spending stats', () => {
       expenseSummary: { total: string; stats: Stats };
     };
   };
-  const add = async (input: Record<string, unknown>) => {
-    const res = await gql(ADD, { i: { tripId, spentAt: new Date().toISOString(), ...input } });
+  const MINE = `query($id: ID!) { trip(id: $id) {
+    myExpenses { category currency viewerShare }
+    mySpending { total stats { total byCategory { category amount percent } } } } }`;
+  const mine = async (agent = owner) => {
+    const res = await gql(MINE, { id: tripId }, agent);
+    expect(res.errors).toBeUndefined();
+    return res.data.trip as {
+      myExpenses: { category: string; currency: string; viewerShare: string }[];
+      mySpending: { total: string; stats: Stats };
+    };
+  };
+  const add = async (input: Record<string, unknown>, agent = owner) => {
+    const res = await gql(
+      ADD,
+      { i: { tripId, spentAt: new Date().toISOString(), ...input } },
+      agent,
+    );
     expect(res.errors).toBeUndefined();
     created.push(res.data.addExpense.id);
   };
@@ -59,12 +77,18 @@ describe.runIf(run)('Spending stats', () => {
       query: 'mutation($i: SignInInput!) { signIn(input: $i) { user { id } } }',
       variables: { i: { email: 'demo@nislope.app', password: 'nislope-demo' } },
     });
+    maya = request.agent(server.app);
+    await maya.post('/graphql').send({
+      query: 'mutation($i: SignInInput!) { signIn(input: $i) { user { id } } }',
+      variables: { i: { email: 'maya@nislope.app', password: 'nislope-demo' } },
+    });
     const trip = await db.trip.findFirstOrThrow({
       where: { name: 'Lisbon with the crew' },
       include: { members: { orderBy: { joinedAt: 'asc' } } },
     });
     tripId = trip.id;
     members = trip.members.map((m) => m.userId);
+    mayaId = (await db.user.findUniqueOrThrow({ where: { email: 'maya@nislope.app' } })).id;
   });
 
   afterAll(async () => {
@@ -123,5 +147,91 @@ describe.runIf(run)('Spending stats', () => {
     expect(stats.byCategory).toContainEqual(
       expect.objectContaining({ category: 'Surf lessons', amount: '30.00' }),
     );
+  });
+
+  it("sums the Mine tab's share of each expense by category and agrees with My trip", async () => {
+    const { myExpenses, mySpending } = await mine();
+    // The seeded trip is all in euros, so each share is already in the trip's currency.
+    expect(myExpenses.every((e) => e.currency === 'EUR')).toBe(true);
+    const cents = new Map<string, number>();
+    for (const e of myExpenses) {
+      const share = Math.round(Number(e.viewerShare) * 100);
+      if (share > 0) cents.set(e.category, (cents.get(e.category) ?? 0) + share);
+    }
+
+    const { stats } = mySpending;
+    expect(stats.total).toBe(mySpending.total);
+    expect(stats.byCategory.map((c) => [c.category, Math.round(Number(c.amount) * 100)])).toEqual(
+      [...cents].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
+    );
+  });
+
+  it('counts my share of a shared expense and my personal expense whole on Mine', async () => {
+    const [me] = members as [string];
+    const groupBefore = (await group()).expenseSummary.stats;
+    await add({
+      description: 'Stats test: kayak',
+      category: 'Kayak',
+      amount: '90.00',
+      paidById: me,
+      splitMethod: 'EQUAL',
+      splits: [
+        { userId: me },
+        { userId: mayaId },
+        { userId: members.find((m) => m !== me && m !== mayaId) },
+      ],
+    });
+    await add({
+      description: 'Stats test: book',
+      category: 'Books',
+      amount: '12.00',
+      personal: true,
+    });
+
+    const { mySpending } = await mine();
+    expect(mySpending.stats.total).toBe(mySpending.total);
+    expect(mySpending.stats.byCategory).toContainEqual(
+      expect.objectContaining({ category: 'Kayak', amount: '30.00' }),
+    );
+    expect(mySpending.stats.byCategory).toContainEqual(
+      expect.objectContaining({ category: 'Books', amount: '12.00' }),
+    );
+    const groupAfter = (await group()).expenseSummary.stats;
+    expect(groupAfter.byCategory).toContainEqual(
+      expect.objectContaining({ category: 'Kayak', amount: '90.00' }),
+    );
+    expect(groupAfter.byCategory.map((c) => c.category)).not.toContain('Books');
+    expect(Number(groupAfter.total) - Number(groupBefore.total)).toBeCloseTo(90);
+  });
+
+  it("never shows one member's personal expense in another's Mine stats or the Group stats", async () => {
+    const ownerBefore = (await mine()).mySpending.stats;
+    const groupBefore = (await group()).expenseSummary.stats;
+    await add(
+      { description: 'Stats test: secret', category: 'Secret', amount: '25.00', personal: true },
+      maya,
+    );
+
+    expect((await mine()).mySpending.stats).toEqual(ownerBefore);
+    expect((await group()).expenseSummary.stats).toEqual(groupBefore);
+    expect((await mine(maya)).mySpending.stats.byCategory).toContainEqual(
+      expect.objectContaining({ category: 'Secret', amount: '25.00' }),
+    );
+  });
+
+  it("leaves settlements out of both members' Mine stats", async () => {
+    const [me] = members as [string];
+    const ownerBefore = (await mine()).mySpending.stats;
+    const mayaBefore = (await mine(maya)).mySpending.stats;
+    await add({
+      description: 'Stats test: paying Maya back',
+      category: 'Settlement',
+      amount: '40.00',
+      paidById: me,
+      splitMethod: 'EXACT',
+      splits: [{ userId: mayaId, value: '40.00' }],
+    });
+    expect((await mine()).mySpending.stats).toEqual(ownerBefore);
+    expect((await mine(maya)).mySpending.stats).toEqual(mayaBefore);
   });
 });

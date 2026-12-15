@@ -324,6 +324,14 @@ export function ExpensesPage() {
             />
           </div>
         </div>
+        <SpendingStats
+          stats={t.mySpending.stats}
+          currency={trip.currency}
+          home={home}
+          category={filters.mine.category}
+          onCategory={(category) => setFilters({ ...filters, mine: { ...filters.mine, category } })}
+          startOpen={statsOpen}
+        />
         <div className="flex flex-wrap items-start gap-6">
           <div className="min-w-0 flex-[999_1_460px]">
             <MineList

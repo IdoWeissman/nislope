@@ -44,6 +44,7 @@ const expenses = (overrides: Partial<Expenses> = {}, homeCurrency: string | null
         myExpenses: [],
         mySpending: {
           __typename: 'MySpending',
+          stats: NO_STATS,
           personal: '0.00',
           groupShare: '0.00',
           total: '0.00',
@@ -162,6 +163,7 @@ describe('Expenses · Group | Mine', () => {
           myExpenses: [nata],
           mySpending: {
             __typename: 'MySpending',
+            stats: NO_STATS,
             personal: '7.40',
             groupShare: '21.13',
             total: '28.53',
@@ -187,6 +189,7 @@ describe('Expenses · Group | Mine', () => {
         expenses({
           mySpending: {
             __typename: 'MySpending',
+            stats: NO_STATS,
             personal: '7.40',
             groupShare: '21.13',
             total: '28.53',
@@ -501,5 +504,67 @@ describe('Expenses · Spending stats', () => {
     await renderScreen(<ExpensesScreen />, { inTrip: true, mocks: [expenses()] });
     expect(await screen.findByText(/No expenses yet/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Spending stats/ })).toBeNull();
+  });
+
+  test('on Mine it counts my share, and a category bar filters my list', async () => {
+    const souvenir = {
+      ...dinner,
+      id: 'expense-4',
+      description: 'Fridge magnet',
+      category: 'Souvenirs',
+      amount: '12.00',
+      tripAmount: '12.00',
+      viewerShare: '12.00',
+      personal: true,
+    };
+    const linkParams = jest.mocked(ExpoRouter.useLocalSearchParams);
+    linkParams.mockImplementation(() => ({ id: trip.id, tab: 'mine', stats: 'open' }));
+    try {
+      await renderScreen(<ExpensesScreen />, {
+        inTrip: true,
+        mocks: [
+          expenses({
+            expenses: [dinner],
+            myExpenses: [{ ...dinner, viewerShare: '30.00' }, souvenir],
+            mySpending: {
+              __typename: 'MySpending',
+              personal: '12.00',
+              groupShare: '30.00',
+              total: '42.00',
+              budget: null,
+              stats: {
+                __typename: 'SpendingStats',
+                total: '42.00',
+                byCategory: [
+                  {
+                    __typename: 'CategorySpending',
+                    category: 'FOOD',
+                    amount: '30.00',
+                    percent: 71,
+                  },
+                  {
+                    __typename: 'CategorySpending',
+                    category: 'Souvenirs',
+                    amount: '12.00',
+                    percent: 29,
+                  },
+                ],
+              },
+            },
+          }),
+        ],
+      });
+      expect(await screen.findByText('My expenses')).toBeTruthy();
+      expect(screen.getByText('Most on FOOD, 71%')).toBeTruthy();
+      expect(screen.getByText('€42.00 in all')).toBeTruthy();
+      expect(screen.getByText('Dinner at Taberna')).toBeTruthy();
+      await fireEvent.press(
+        screen.getByRole('button', { name: /^Souvenirs, €12\.00, 29% of spending/ }),
+      );
+      expect(screen.queryByText('Dinner at Taberna')).toBeNull();
+      expect(screen.getByText('Fridge magnet')).toBeTruthy();
+    } finally {
+      linkParams.mockImplementation(() => ({ id: trip.id }));
+    }
   });
 });

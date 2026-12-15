@@ -58,6 +58,7 @@ test('picks the screens a change shows', () => {
   assert.deepEqual(webScreens(['apps/web/src/pages/expenses/SpendingStats.tsx'], ''), [
     '/trips/:trip/expenses',
     '/trips/:trip/expenses?stats=open',
+    '/trips/:trip/expenses?tab=mine&stats=open',
   ]);
   assert.deepEqual(webScreens(['apps/web/src/pages/bookings/CalendarDialog.tsx'], ''), [
     '/trips/:trip/bookings',
@@ -194,11 +195,20 @@ test('maps app files to their screens', () => {
   assert.deepEqual(appScreens(['apps/mobile/app/(app)/trips/[id]/expenses/index.tsx'], ''), [
     '/trips/:trip/expenses',
     '/trips/:trip/expenses?stats=open',
+    '/trips/:trip/expenses?tab=mine&stats=open',
   ]);
   assert.deepEqual(appScreens(['apps/mobile/src/components/expenses/SpendingStats.tsx'], ''), [
     '/trips/:trip/expenses',
     '/trips/:trip/expenses?stats=open',
+    '/trips/:trip/expenses?tab=mine&stats=open',
   ]);
+  assert.deepEqual(appScreens(['apps/mobile/src/components/expenses/MineList.tsx'], ''), [
+    '/trips/:trip/expenses?tab=mine&stats=open',
+  ]);
+  assert.equal(
+    screenName('/trips/:trip/expenses?tab=mine&stats=open'),
+    'expenses-tab-mine-stats-open',
+  );
   assert.deepEqual(appScreens([], 'Screens: /privacy\nApp screens: /trips/:trip/members'), [
     '/trips/:trip/members',
   ]);

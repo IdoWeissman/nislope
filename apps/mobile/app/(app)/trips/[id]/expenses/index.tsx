@@ -67,12 +67,7 @@ export const TripExpensesDocument = graphql(`
           leftToday
         }
         stats {
-          total
-          byCategory {
-            category
-            amount
-            percent
-          }
+          ...TripSpendingStats
         }
       }
       expenses {
@@ -93,6 +88,9 @@ export const TripExpensesDocument = graphql(`
           perDay
           leftToday
         }
+        stats {
+          ...TripSpendingStats
+        }
       }
       balances {
         amount
@@ -112,6 +110,15 @@ export const TripExpensesDocument = graphql(`
           name
         }
       }
+    }
+  }
+
+  fragment TripSpendingStats on SpendingStats {
+    total
+    byCategory {
+      category
+      amount
+      percent
     }
   }
 
@@ -344,6 +351,16 @@ export default function ExpensesScreen() {
           row={row}
           onAdd={add}
           onSetBudget={setMyBudget}
+          stats={
+            <SpendingStats
+              stats={t.mySpending.stats}
+              currency={trip.currency}
+              home={home}
+              category={filter.category}
+              onCategory={(category) => setFilter({ ...filter, category })}
+              startOpen={params.stats === 'open'}
+            />
+          }
         />
       ) : (
         <>

@@ -45,8 +45,11 @@ const PAGE_SCREENS = [
   [/^DeleteAccountPage\.tsx$/, ['/delete-account']],
   [/^NotFoundPage\.tsx$/, ['/no-such-page']],
   [/^expenses\/AddExpenseDialog\.tsx$/, ['/trips/:trip/expenses?add']],
-  // Spending stats open from the link, so the screenshot shows them expanded.
-  [/^(ExpensesPage\.tsx|expenses\/SpendingStats\.tsx)$/, ['/trips/:trip/expenses?stats=open']],
+  // Spending stats open from the link, so the screenshot shows them expanded (Group and Mine).
+  [
+    /^(ExpensesPage\.tsx|expenses\/SpendingStats\.tsx)$/,
+    ['/trips/:trip/expenses?stats=open', '/trips/:trip/expenses?tab=mine&stats=open'],
+  ],
   [/^bookings\/(AddBookingDialog|BookingForm)\.tsx$/, ['/trips/:trip/bookings?add']],
   [/^bookings\/CalendarDialog\.tsx$/, ['/trips/:trip/bookings?calendar']],
 ];
@@ -134,13 +137,16 @@ export function appRoute(file) {
 
 /**
  * App files that also show a screen opened by a link with a parameter (the app has no clicks in
- * its PR flow either): an expanded Spending stats section opens from `?stats=open`.
+ * its PR flow either): an expanded Spending stats section opens from `?stats=open`, on Mine with
+ * `?tab=mine&stats=open`.
  */
+const MINE_STATS = '/trips/:trip/expenses?tab=mine&stats=open';
 const APP_LINK_SCREENS = [
   [
     /^apps\/mobile\/(app\/\(app\)\/trips\/\[id\]\/expenses\/index|src\/components\/expenses\/SpendingStats)\.tsx$/,
-    ['/trips/:trip/expenses', '/trips/:trip/expenses?stats=open'],
+    ['/trips/:trip/expenses', '/trips/:trip/expenses?stats=open', MINE_STATS],
   ],
+  [/^apps\/mobile\/src\/components\/expenses\/MineList\.tsx$/, [MINE_STATS]],
 ];
 
 /** The app screens to take for a change: its screens, or the main screens for a shared change. */

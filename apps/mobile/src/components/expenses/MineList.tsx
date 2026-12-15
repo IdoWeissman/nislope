@@ -18,8 +18,8 @@ import { BudgetCard, type BudgetFigures } from './BudgetCard';
 
 /**
  * The Mine tab (rules §2 · 05 · Mine tab): what the trip costs the viewer (personal plus their share
- * of group), their own budget or an offer to set one, then their personal expenses and the shared
- * ones they have a share in, newest first. Each row is drawn by `row` (an `ExpenseRow` on Mine).
+ * of group), its Spending stats, their own budget or an offer to set one, then their personal
+ * expenses and the shared ones they have a share in, newest first. Each row is drawn by `row` (an `ExpenseRow` on Mine).
  */
 export function MineList({
   expenses,
@@ -32,6 +32,7 @@ export function MineList({
   row,
   onAdd,
   onSetBudget,
+  stats,
 }: {
   expenses: readonly TripExpenseRowFragment[];
   /** The API's `mySpending`. */
@@ -45,6 +46,8 @@ export function MineList({
   row: (e: TripExpenseRowFragment) => ReactNode;
   onAdd: () => void;
   onSetBudget: () => void;
+  /** The Mine tab's Spending stats section, under "My trip" (rules §2 · 05 · Spending stats). */
+  stats?: ReactNode;
 }) {
   const money = (decimal: string) => formatMoney(toNumber(decimal), currency);
   const my = spending;
@@ -75,6 +78,7 @@ export function MineList({
           />
         </View>
       </View>
+      {stats}
       {my.budget ? (
         <BudgetCard
           personal

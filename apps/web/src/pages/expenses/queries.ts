@@ -30,12 +30,7 @@ export const ExpensesDocument = graphql(`
           leftToday
         }
         stats {
-          total
-          byCategory {
-            category
-            amount
-            percent
-          }
+          ...SpendingStatsFields
         }
       }
       expenses {
@@ -56,6 +51,9 @@ export const ExpensesDocument = graphql(`
           perDay
           leftToday
         }
+        stats {
+          ...SpendingStatsFields
+        }
       }
       balances {
         amount
@@ -75,6 +73,15 @@ export const ExpensesDocument = graphql(`
           name
         }
       }
+    }
+  }
+
+  fragment SpendingStatsFields on SpendingStats {
+    total
+    byCategory {
+      category
+      amount
+      percent
     }
   }
 
