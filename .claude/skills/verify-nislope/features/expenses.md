@@ -2,7 +2,7 @@
 
 ## Sub-features
 - **Group | Mine** tabs (`role="tab"`, tablist "Expenses to show"; `?tab=mine` opens Mine). Group is the group's list and never holds a personal expense. Mine ("My expenses" section) lists the viewer's personal expenses ("Personal · date · category") and their share of shared ones ("of €X" under the share).
-- Mine totals: stat tiles **Personal**, **My share of group**, **My trip** (`Trip.mySpending`), and the **My budget** card (region "My budget", **Change my budget** / **Set my budget**; dialog "Change my budget" at `?tab=mine&mybudget`, toasts "Your budget is set/updated/removed."). Overview's balance panel adds "Your budget" · "€N left today" under the group's Left today (alone without a group budget).
+- Mine totals: stat tiles **Personal**, **My share of group**, **My trip** (`Trip.mySpending`), and the **My budget** card (region "My budget", **Change my budget** / **Set my budget**; dialog "Change my budget" at `?tab=mine&my-budget`, toasts "Your budget is set/updated/removed."). Overview's balance panel adds "Your budget" · "€N left today" under the group's Left today (alone without a group budget).
 - Add expense dialog opens with **Shared | Personal** (`role="radio"`, group "Expense type"); it starts on Personal from Mine. Personal hides Paid by and the split. Viewers only get Personal.
 - Add expense dialog: Amount, Paid in (currency), Description, Paid by, Category, Split method.
 - Edit (`Edit <description>`) and delete (`Delete <description>`, then confirm **Delete** in "Delete expense?").

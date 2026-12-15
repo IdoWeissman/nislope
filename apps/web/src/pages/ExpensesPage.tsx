@@ -40,7 +40,7 @@ export function ExpensesPage() {
   const avatarIndex = useMemberIndexOf();
   const toast = useToast();
   // ?add opens the dialog, so Today (and others) can link straight to it; ?edit=<id> edits an
-  // expense and ?budget sets the budget (?mybudget the viewer's own), so Back closes them too.
+  // expense and ?budget sets the budget (?my-budget the viewer's own), so Back closes them too.
   // ?tab=mine is the Mine tab, kept while a dialog is open over it.
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get('tab') === 'mine' ? 'mine' : 'group';
@@ -49,9 +49,9 @@ export function ExpensesPage() {
   const adding = params.has('add');
   const editingId = params.get('edit');
   const budgeting = params.has('budget');
-  const budgetingMine = params.has('mybudget');
+  const budgetingMine = params.has('my-budget');
   const choosingHome = params.has('currency');
-  const open = (key: 'edit' | 'budget' | 'mybudget' | 'currency', value = '') =>
+  const open = (key: 'edit' | 'budget' | 'my-budget' | 'currency', value = '') =>
     setParams(inTab({ [key]: value }));
   const closeDialog = () => setParams(inTab(), { replace: true });
   const fromSetup = params.get('from') === 'setup';
@@ -347,7 +347,7 @@ export function ExpensesPage() {
               currency={trip.currency}
               home={home}
               canEdit
-              onEdit={() => open('mybudget')}
+              onEdit={() => open('my-budget')}
             />
           </div>
         </div>
