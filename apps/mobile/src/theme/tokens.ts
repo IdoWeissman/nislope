@@ -79,7 +79,7 @@ export const radius = {
   card: 12,
 } as const;
 
-/** Motion (rules §1.8). `slide`: a segmented control's highlight moving to the chosen segment. */
+/** Motion (rules §1.8). `slide`: a segmented control's highlight moving to the chosen segment, and a switch's knob. */
 export const motion = {
   slide: { duration: 200, easing: [0.2, 0.8, 0.2, 1] },
 } as const;

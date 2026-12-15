@@ -100,7 +100,7 @@
       transform: scale(0.6);
     }
   }
-  /* a segmented control's selected highlight sliding to the chosen segment: ease-out, no overshoot */
+  /* a segmented control's selected highlight sliding to the chosen segment, and a switch's knob: ease-out, no overshoot */
   --duration-slide: 200ms;
   --ease-slide: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* the departure board's row turning over, like a split-flap: short, mechanical, no bounce */

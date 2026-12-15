@@ -1,30 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { useReduceMotion } from '../lib/useReduceMotion';
 import { colors, font, motion, radius } from '../theme/tokens';
 import { Text } from './Text';
 
 type Box = { x: number; width: number };
 
 const SLIDE_EASING = Easing.bezier(...motion.slide.easing);
-
-/** Follows the phone's reduce-motion setting (rules §1.8). */
-function useReduceMotion() {
-  const reduce = useRef(false);
-  useEffect(() => {
-    let live = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((on) => {
-      if (live) reduce.current = on;
-    });
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (on) => {
-      reduce.current = on;
-    });
-    return () => {
-      live = false;
-      sub?.remove();
-    };
-  }, []);
-  return reduce;
-}
 
 /**
  * Segmented control (rules §1.5): muted track, 44px segments, the chosen one white and lifted.
