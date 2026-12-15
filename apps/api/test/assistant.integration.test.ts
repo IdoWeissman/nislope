@@ -162,13 +162,21 @@ describe.runIf(run)('Trip assistant', () => {
     };
   };
 
+  /** What the tools handed back to Claude in these requests (not the question or tool calls). */
+  const toolResults = (sent: ClaudeRequest[]) =>
+    sent
+      .flatMap((r) => r.messages.flatMap((m) => (Array.isArray(m.content) ? m.content : [])))
+      .filter((block: { type: string }) => block.type === 'tool_result')
+      .map((block: { content: unknown }) => JSON.stringify(block.content))
+      .join('\n');
+
   beforeAll(async () => {
     const env = loadEnv({
       ...process.env,
       NODE_ENV: 'test',
       ANTHROPIC_API_KEY: 'test-key',
       VOYAGE_API_KEY: 'test-key',
-      ASSISTANT_DAILY_QUESTIONS: '5',
+      ASSISTANT_DAILY_QUESTIONS: '6',
     });
     db = createDb(env.DATABASE_URL);
     server = await createApp(env, db, new MemoryStorage(), { fetch: fakeFetch });
@@ -188,7 +196,7 @@ describe.runIf(run)('Trip assistant', () => {
   it('reports status and protects the endpoints', async () => {
     const owner = await signIn('demo@nislope.app');
     const status = await owner.get(`/api/trips/${tripId}/assistant`);
-    expect(status.body).toEqual({ enabled: true, semantic: true, remaining: 5, limit: 5 });
+    expect(status.body).toEqual({ enabled: true, semantic: true, remaining: 6, limit: 6 });
     expect((await request(server.app).get(`/api/trips/${tripId}/assistant`)).status).toBe(401);
     expect(
       (await owner.get('/api/trips/00000000-0000-4000-8000-000000000000/assistant')).status,
@@ -278,6 +286,22 @@ describe.runIf(run)('Trip assistant', () => {
     expect(sneaky.status).toBe(400);
   });
 
+  it("never finds anyone's personal expenses, nor hands them to Claude", async () => {
+    const owner = await signIn('demo@nislope.app');
+    const personal = await db.expense.findMany({ where: { tripId, personal: true } });
+    expect(personal.map((e) => e.description)).toContain('Azulejo tiles for home');
+    const leaked = (text: string) => personal.filter((e) => text.includes(e.description));
+
+    const from = requests.length;
+    const res = await ask(owner, 'Azulejo tiles for home, Fado CD, solo run');
+    const sources = res.events.filter((e) => e.type === 'source');
+    expect(leaked(sources.map((s) => s.title).join('\n'))).toEqual([]);
+    expect(leaked(toolResults(requests.slice(from)))).toEqual([]);
+    // Earlier questions used the live expenses tool: it left them out as well.
+    expect(requests.some((r) => /settlements/.test(toolResults([r])))).toBe(true);
+    expect(leaked(toolResults(requests))).toEqual([]);
+  });
+
   it('makes uploaded confirmations searchable', async () => {
     const owner = await signIn('demo@nislope.app');
     const eml = [
@@ -304,7 +328,7 @@ describe.runIf(run)('Trip assistant', () => {
     const used =
       (await owner.get(`/api/trips/${tripId}/assistant`)).body.limit -
       (await owner.get(`/api/trips/${tripId}/assistant`)).body.remaining;
-    for (let i = used; i < 5; i++) expect((await ask(owner, 'surf')).status).toBe(200);
+    for (let i = used; i < 6; i++) expect((await ask(owner, 'surf')).status).toBe(200);
     const blocked = await ask(owner, 'surf');
     expect(blocked.status).toBe(429);
     const usage = await db.assistantUsage.findMany();

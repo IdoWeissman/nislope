@@ -40,86 +40,8 @@ import { formatMoney, nowHHMM, todayIn, toNumber } from '../lib/format';
 import { useTrip } from '../lib/trip';
 import { loadSnapshot, saveSnapshot } from '../lib/overviewSnapshot';
 import { useNow } from '../lib/useNow';
+import { TripOverviewDocument } from './overview/queries';
 import { SetupChecklist } from './overview/SetupChecklist';
-
-const TripOverviewDocument = graphql(`
-  query TripOverview($id: ID!) {
-    trip(id: $id) {
-      id
-      days {
-        id
-        date
-        position
-      }
-      upNext {
-        startsAt
-        booking {
-          id
-          type
-          title
-          provider
-          confirmationCode
-          bookingUrl
-          startLocal
-          endLocal
-          location
-          address
-          travellers
-          attachments {
-            id
-          }
-        }
-        segment {
-          id
-          number
-          fromCode
-          fromName
-          toCode
-          toName
-          departsAt
-          arrivesAt
-          departLocal
-          arriveLocal
-        }
-      }
-      reminders(limit: 6) {
-        key
-        kind
-        title
-        body
-        fireAt
-        targetAt
-        booking {
-          id
-        }
-      }
-      setup {
-        hasBookings
-        hasInvited
-        hasExpenses
-        hidden
-      }
-      expenseSummary {
-        total
-        viewerBalance
-        viewerPaid
-        expenseCount
-        budget {
-          remaining
-          perDay
-          leftToday
-        }
-      }
-      mySpending {
-        budget {
-          remaining
-          perDay
-          leftToday
-        }
-      }
-    }
-  }
-`);
 
 const DayAgendaDocument = graphql(`
   query DayAgenda($id: ID!, $dayId: ID!) {
