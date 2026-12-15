@@ -325,6 +325,29 @@ describe.runIf(run)('Spending stats', () => {
     expect((await byDay(maya)).mySpending.stats.averageVsBudget).toBeNull();
   });
 
+  it("counts an expense added without a date on today in the trip's time zone", async () => {
+    const [a] = members as [string];
+    const res = await gql(
+      `mutation($i: AddExpenseInput!) { addExpense(input: $i) { id spentAt } }`,
+      {
+        i: {
+          tripId,
+          description: 'Stats test: no date',
+          category: 'Food',
+          amount: '4.00',
+          paidById: a,
+          splitMethod: 'EQUAL',
+          splits: [{ userId: a }],
+        },
+      },
+    );
+    expect(res.errors).toBeUndefined();
+    created.push(res.data.addExpense.id);
+    const { today } = (await byDay()).expenseSummary.stats;
+    // Stored like the apps store a picked date: the calendar day at noon UTC.
+    expect(res.data.addExpense.spentAt).toBe(`${today}T12:00:00.000Z`);
+  });
+
   it("leaves settlements out of both members' Mine stats", async () => {
     const [me] = members as [string];
     const ownerBefore = (await mine()).mySpending.stats;

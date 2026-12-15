@@ -109,7 +109,10 @@ async function prepareExpense(
 
   const trip = await ctx.loaders.tripById.load(tripId);
   if (!trip) throw new GraphQLError('Trip not found', { extensions: { code: 'NOT_FOUND' } });
-  const spentAt = input.spentAt ?? new Date();
+  // A spending day is stored as that calendar day at noon UTC (as the apps send a picked date),
+  // so the budget and stats read it back with `isoDay`. No date: today in the trip's time zone.
+  const spentAt =
+    input.spentAt ?? new Date(`${localDate(new Date(), trip.timeZone)}T12:00:00.000Z`);
 
   try {
     const totalCents = toCents(input.amount);
