@@ -65,6 +65,7 @@ const expenses = {
           groupShare: '0.00',
           total: '120.00',
           budget,
+          stats: { __typename: 'SpendingStats', total: '0.00', byCategory: [] },
         },
         balances: [],
         settlements: [],
@@ -140,7 +141,38 @@ const spent = {
   },
 };
 
-function openAt(search: string, mock: typeof expenses | typeof spent = expenses) {
+/** The same trip seen from Mine: my personal souvenir whole and my share of dinner. */
+const mineSpent = {
+  ...spent,
+  result: {
+    data: {
+      ...spent.result.data,
+      trip: {
+        ...spent.result.data.trip,
+        myExpenses: [
+          { ...row('e1', 'Dinner', 'Food', '60.00'), viewerShare: '30.00' },
+          { ...row('e3', 'Fridge magnet', 'Souvenirs', '12.00'), personal: true },
+        ],
+        mySpending: {
+          ...spent.result.data.trip.mySpending,
+          personal: '12.00',
+          groupShare: '30.00',
+          total: '42.00',
+          stats: {
+            __typename: 'SpendingStats' as const,
+            total: '42.00',
+            byCategory: [category('Food', '30.00', 71), category('Souvenirs', '12.00', 29)],
+          },
+        },
+      },
+    } satisfies ExpensesQuery,
+  },
+};
+
+function openAt(
+  search: string,
+  mock: typeof expenses | typeof spent | typeof mineSpent = expenses,
+) {
   render(
     <MockedProvider mocks={[mock]}>
       <ToastProvider>
@@ -212,6 +244,27 @@ describe('Spending stats on the Group tab', () => {
   it('is left out while the tab has no expenses', async () => {
     openAt('');
     expect(await screen.findByText('No expenses yet')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Spending stats' })).toBeNull();
+  });
+});
+
+describe('Spending stats on the Mine tab', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('shows my share by category, and a category bar filters my list', async () => {
+    openAt('?tab=mine&stats=open', mineSpent);
+    const section = await screen.findByRole('region', { name: 'Spending stats' });
+    expect(within(section).getByText('Most on Food, 71%')).toBeTruthy();
+    expect(within(section).queryByRole('button', { name: /^Stay/ })).toBeNull();
+    expect(screen.getAllByText('Dinner').length).toBeGreaterThan(0);
+    fireEvent.click(within(section).getByRole('button', { name: /^Souvenirs/ }));
+    expect(screen.queryAllByText('Dinner')).toHaveLength(0);
+    expect(screen.getAllByText('Fridge magnet').length).toBeGreaterThan(0);
+  });
+
+  it('is left out while I have no expenses', async () => {
+    openAt('?tab=mine&stats=open');
+    expect(await screen.findByText('My trip')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Spending stats' })).toBeNull();
   });
 });
