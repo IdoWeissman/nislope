@@ -31,7 +31,8 @@ const stats = {
   ],
   before: null,
   after: null,
-  budgetPerDay: null,
+  budgetPerDay: null as string | null,
+  averagePerDay: '210.00' as string | null,
   today: '2027-03-02',
 };
 
@@ -172,6 +173,39 @@ describe('SpendingStats', () => {
     it('has no budget line without a budget', () => {
       show({ startOpen: true });
       expect(screen.queryByText(/Budget line/)).toBeNull();
+    });
+  });
+
+  describe('average per day', () => {
+    const open = (patch: Partial<typeof stats>) => {
+      show({ stats: { ...stats, ...patch }, startOpen: true });
+      return screen.getByRole('group', { name: 'Average per day' });
+    };
+
+    it('shows the average on its own without a budget', () => {
+      const avg = open({});
+      expect(avg).toHaveTextContent('Average per day€210.00');
+      expect(avg).not.toHaveTextContent(/budget/i);
+    });
+
+    it('compares it with the budget line when it is under', () => {
+      const avg = open({ budgetPerDay: '416.66' });
+      expect(within(avg).getByText('€206.66 under the budget’s €416.66 a day')).toBeInTheDocument();
+    });
+
+    it('compares it with the budget line when it is over', () => {
+      const avg = open({ budgetPerDay: '133.33' });
+      expect(within(avg).getByText('€76.67 over the budget’s €133.33 a day')).toBeInTheDocument();
+    });
+
+    it('says when it is right on the budget line', () => {
+      const avg = open({ budgetPerDay: '210.00' });
+      expect(within(avg).getByText('Right on the budget’s €210.00 a day')).toBeInTheDocument();
+    });
+
+    it('shows nothing before the trip starts', () => {
+      show({ stats: { ...stats, averagePerDay: null, budgetPerDay: '416.66' }, startOpen: true });
+      expect(screen.queryByRole('group', { name: 'Average per day' })).not.toBeInTheDocument();
     });
   });
 });
