@@ -7,7 +7,7 @@ One file per user-facing feature: how a person reaches it, how to drive it with 
 | Sign in (demo account, email and password) | [sign-in.md](sign-in.md) | `journeys/sign-in.mjs` |
 | Trips: list and create | [trips.md](trips.md) | `journeys/create-trip.mjs` |
 | Expenses: add, edit, delete, budget, home currency, filters | [expenses.md](expenses.md) | `journeys/add-expense.mjs` |
-| Expenses: Spending stats (Group and Mine tabs, by category and by day; remembered open/closed, `?stats=open` / `?stats=day`, a bar filters the list) | [spending-stats.md](spending-stats.md) | `journeys/spending-stats.mjs` |
+| Expenses: Spending stats (Group and Mine tabs, by category, by day and average per day; remembered open/closed, `?stats=open` / `?stats=day`, a bar filters the list) | [spending-stats.md](spending-stats.md) | `journeys/spending-stats.mjs` |
 | Bookings: list, add, import a confirmation | [bookings.md](bookings.md) | `journeys/import-booking.mjs` |
 | Settings: name and currency | [settings.md](settings.md) | `journeys/settings-currency.mjs` |
 | Members: Remove confirmation (says the member's personal expenses on the trip will be deleted; settles Daniel first, cancels, cleans up) | (this row) | `journeys/remove-member.mjs` |
