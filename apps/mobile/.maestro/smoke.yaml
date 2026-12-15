@@ -302,10 +302,13 @@ appId: ${APP_ID}
     visible: Your balance.*
     timeout: 30000
 - assertNotVisible: Couldn't save the expense.*
+# The coffee is the third row of the list, under the balance, Spending stats, budget, Settle up,
+# Balances and the filters: at 1x the scroll there takes about 17s, at 1.6x the same content is
+# much taller and 30s ran out before reaching it.
 - scrollUntilVisible:
     element: Smoke test coffee ${FONT}
     direction: DOWN
-    timeout: 30000
+    timeout: 60000
 - takeScreenshot: expense-added-${FONT}
 
 # Its payer switches it to Personal (1x only): saving asks first. The confirmation is closed with
