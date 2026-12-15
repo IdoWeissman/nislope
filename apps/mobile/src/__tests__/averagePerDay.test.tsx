@@ -14,6 +14,7 @@ const stats: StatsFigures = {
   after: null,
   budgetPerDay: null,
   averagePerDay: '210.00',
+  averageVsBudget: null,
   today: '2027-03-02',
 };
 
@@ -38,11 +39,11 @@ describe('Spending stats · average per day (app)', () => {
   });
 
   it('compares it with the budget line, under or over', async () => {
-    const { unmount } = await show({ budgetPerDay: '416.66' });
+    const { unmount } = await show({ budgetPerDay: '416.66', averageVsBudget: '-206.66' });
     expect(screen.getByText('€206.66 under the budget’s €416.66 a day')).toBeTruthy();
     expect(average()).toBe('Average per day: €210.00, €206.66 under the budget’s €416.66 a day');
     unmount();
-    await show({ budgetPerDay: '133.33' });
+    await show({ budgetPerDay: '133.33', averageVsBudget: '76.67' });
     expect(screen.getByText('€76.67 over the budget’s €133.33 a day')).toBeTruthy();
   });
 

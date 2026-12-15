@@ -15,6 +15,7 @@ const stats: StatsFigures = {
   after: null,
   budgetPerDay: null,
   averagePerDay: null,
+  averageVsBudget: null,
   today: '2027-03-02',
 };
 
@@ -53,14 +54,35 @@ describe('Spending stats · by day (app)', () => {
     expect(all[4]).toBe('After the trip: €15.00, of which €15.00 left out of the budget');
   });
 
-  it('draws the budget line and says which days went over it; none without a budget', async () => {
+  it('draws the budget line and says which days went over it and which stayed under; none without a budget', async () => {
     const { unmount } = await show({ budgetPerDay: '250.00' });
     expect(screen.getByText('Budget line: €250.00 a day')).toBeTruthy();
     expect(bars()[0]).toBe(
       'Mon, Mar 1: €940.00, of which €640.00 left out of the budget, over the line',
     );
+    expect(bars()[1]).toBe('Tue, Mar 2, today: €120.00, under the line');
     await unmount();
     await show();
     expect(screen.queryByText(/Budget line/)).toBeNull();
+  });
+
+  it('caps a Before the trip bar taller than the trip days and writes its amount under it', async () => {
+    await show({ before: { counted: '2000.00', leftOut: '0.00' } });
+    expect(bars()[0]).toBe('Before the trip: €2,000.00');
+    expect(screen.getByText('€2,000.00')).toBeTruthy();
+    // Both the capped bar and the tallest trip day fill the 128px plot.
+    const heights = screen
+      .getAllByTestId('stats-bar')
+      .map((b) => [b.props.style].flat().find((st) => st && 'height' in st)?.height);
+    expect(heights[0]).toBe(128);
+    expect(heights[1]).toBe(128);
+  });
+
+  it('labels the days at the small text size', async () => {
+    await show();
+    const label = screen.getByText('1');
+    expect(
+      [label.props.style].flat(3).find((st) => st && 'fontSize' in st && st.fontSize === 12),
+    ).toBeTruthy();
   });
 });

@@ -89,3 +89,13 @@ export { inHome, shareInHome, type HomeRate } from '../../../web/src/lib/home';
 
 /** Every currency an expense can be paid in, the trip's common ones first. */
 export { currencyOptions } from '../../../web/src/lib/currencies';
+
+/** Spending stats' day chart and Average per day wording, the same as the web's. */
+export {
+  averageCompare,
+  barReads,
+  dayChart,
+  type ChartBucket,
+  type ChartDays,
+  type DayBar,
+} from '../../../web/src/lib/spendingStats';
