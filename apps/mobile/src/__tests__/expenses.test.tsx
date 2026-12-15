@@ -1,6 +1,7 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import * as ReactNative from 'react-native';
+import * as ExpoRouter from 'expo-router';
 import { router } from 'expo-router';
 import ExpensesScreen, { TripExpensesDocument } from '../../app/(app)/trips/[id]/expenses/index';
 import type { TripExpensesQuery } from '../gql/graphql';
@@ -84,6 +85,19 @@ describe('Expenses · Group | Mine', () => {
     personal: true,
   };
   const shared = { ...dinner, viewerShare: '21.13', paidBy: { ...dinner.paidBy, id: 'user-2' } };
+
+  test('a link with ?tab=mine opens Mine, also when Expenses is already open', async () => {
+    let params: Record<string, string> = { id: trip.id };
+    const linkParams = jest.mocked(ExpoRouter.useLocalSearchParams);
+    linkParams.mockImplementation(() => params);
+    const mocks = [expenses({ expenses: [shared], myExpenses: [nata, shared] })];
+    const view = await renderScreen(<ExpensesScreen />, { inTrip: true, mocks });
+    expect(await screen.findByText('Your balance')).toBeTruthy();
+    params = { id: trip.id, tab: 'mine' };
+    await view.rerender(<ExpensesScreen />);
+    expect(await screen.findByText('My expenses')).toBeTruthy();
+    linkParams.mockImplementation(() => ({ id: trip.id }));
+  });
 
   test('Mine lists my personal expenses and my share of shared ones, full amount under it', async () => {
     await renderScreen(<ExpensesScreen />, {

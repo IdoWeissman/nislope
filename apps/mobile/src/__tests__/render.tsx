@@ -2,7 +2,7 @@ import type { MockLink } from '@apollo/client/testing';
 import { MockedProvider } from '@apollo/client/testing/react';
 import { render } from '@testing-library/react-native';
 import type { DocumentNode } from 'graphql';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '../components/Toast';
 import { TripDatesCheckDocument } from '../components/TripDates';
@@ -52,14 +52,21 @@ export function renderScreen(
     context = tripContext,
   }: { mocks?: MockLink.MockedResponse[]; inTrip?: boolean; context?: TripContextValue } = {},
 ) {
-  const screen = inTrip ? <TripContext.Provider value={context}>{ui}</TripContext.Provider> : ui;
-  return render(
+  // A wrapper, so `rerender(ui)` keeps the providers.
+  const wrapper = ({ children }: { children: ReactNode }) => (
     <SafeAreaProvider initialMetrics={metrics}>
       <MockedProvider mocks={mocks}>
-        <ToastProvider>{screen}</ToastProvider>
+        <ToastProvider>
+          {inTrip ? (
+            <TripContext.Provider value={context}>{children}</TripContext.Provider>
+          ) : (
+            children
+          )}
+        </ToastProvider>
       </MockedProvider>
-    </SafeAreaProvider>,
+    </SafeAreaProvider>
   );
+  return render(ui, { wrapper });
 }
 
 /** A response that fails the way a dropped connection does. */

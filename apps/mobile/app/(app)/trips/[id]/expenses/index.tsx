@@ -178,6 +178,12 @@ export default function ExpensesScreen() {
   // ?tab=mine opens the Mine tab (rules §2 · 05 · Group | Mine tabs).
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Tab>(params.tab === 'mine' ? 'mine' : 'group');
+  // A link to the screen that is already open changes its params without remounting it.
+  const [linkedTab, setLinkedTab] = useState(params.tab);
+  if (params.tab !== linkedTab) {
+    setLinkedTab(params.tab);
+    if (params.tab === 'mine' || params.tab === 'group') setTab(params.tab);
+  }
   // Each tab keeps its own search and category.
   const [filters, setFilters] = useState({ group: NO_FILTER, mine: NO_FILTER });
   const filter = filters[tab];
