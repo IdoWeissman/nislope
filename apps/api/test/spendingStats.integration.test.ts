@@ -222,13 +222,14 @@ describe.runIf(run)('Spending stats', () => {
   const DAYS = `query($id: ID!) { trip(id: $id) { startDate endDate budget
     expenseSummary { stats { ...Days } }
     mySpending { stats { ...Days } } } }
-    fragment Days on SpendingStats { total today budgetPerDay averagePerDay
+    fragment Days on SpendingStats { total today budgetPerDay averagePerDay averageVsBudget
       byDay { day counted leftOut } before { counted leftOut } after { counted leftOut } }`;
   interface DayStats {
     total: string;
     today: string;
     budgetPerDay: string | null;
     averagePerDay: string | null;
+    averageVsBudget: string | null;
     byDay: { day: string; counted: string; leftOut: string }[];
     before: { counted: string; leftOut: string } | null;
     after: { counted: string; leftOut: string } | null;
@@ -313,6 +314,15 @@ describe.runIf(run)('Spending stats', () => {
       const counted = stats.byDay.slice(0, 3).reduce((a, d) => a + cents(d.counted), 0);
       expect(stats.averagePerDay).toBe((Math.round(counted / 3) / 100).toFixed(2));
     }
+  });
+
+  it('says how far the average is from the line, and nothing on a tab without a budget', async () => {
+    const trip = await byDay();
+    const group = trip.expenseSummary.stats;
+    expect(cents(group.averageVsBudget!)).toBe(
+      cents(group.averagePerDay!) - cents(group.budgetPerDay!),
+    );
+    expect((await byDay(maya)).mySpending.stats.averageVsBudget).toBeNull();
   });
 
   it("leaves settlements out of both members' Mine stats", async () => {

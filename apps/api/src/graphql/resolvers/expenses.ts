@@ -1,7 +1,7 @@
 import { GraphQLError } from 'graphql';
 import { convertCents, formatRate, normaliseCurrency, parseRate } from '../../lib/fx.js';
-import { budgetStatus, tallyMyCosts } from '../../lib/budget.js';
-import { spendingStats } from '../../lib/stats.js';
+import { budgetSpending, budgetStatus, tallyMyCosts } from '../../lib/budget.js';
+import { spendingStats, type SpendingBucket, type StatsExpense } from '../../lib/stats.js';
 import { computeShares, decimalToCents, fromCents, MoneyError, toCents } from '../../lib/money.js';
 import { dateKey, localDate } from '../../lib/time.js';
 import type { AddExpenseInput, Resolvers } from '../__generated__/resolvers-types.js';
@@ -17,6 +17,14 @@ const user = async (ctx: Context, id: string) => {
 };
 
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+
+const orNullCents = (cents: number | null) => (cents === null ? null : fromCents(cents));
+
+/** A day's or Before / After's spending as decimal strings (`DaySpending` and `SpendingBucket`). */
+const bucketFields = {
+  counted: (b: SpendingBucket) => fromCents(b.countedCents),
+  leftOut: (b: SpendingBucket) => fromCents(b.leftOutCents),
+};
 
 /** The trip's first and last day and today in its time zone, as the stats and budget take them. */
 const tripDays = (trip: { startDate: Date; endDate: Date; timeZone: string }) => ({
@@ -294,55 +302,41 @@ export const expenseResolvers: Resolvers = {
         })),
         ctx.viewerId ?? '',
       );
+      const days = tripDays(trip);
+      const budgetCents = budget ? decimalToCents(budget) : null;
       return {
         personalCents: mine.personalCents,
         groupShareCents: mine.groupShareCents,
-        stats: spendingStats({
-          expenses: mine.counted,
-          ...tripDays(trip),
-          budgetCents: budget ? decimalToCents(budget) : null,
-        }),
-        budget: budget
-          ? budgetStatus({
-              budgetCents: decimalToCents(budget),
-              spending: mine.spending,
-              startDate: dateKey(trip.startDate),
-              endDate: dateKey(trip.endDate),
-              today: localDate(new Date(), trip.timeZone),
-            })
-          : null,
+        stats: spendingStats({ expenses: mine.expenses, ...days, budgetCents }),
+        budget:
+          budgetCents === null
+            ? null
+            : budgetStatus({ budgetCents, spending: budgetSpending(mine.expenses), ...days }),
       };
     },
     expenseSummary: async (trip, _a, ctx) => {
       const ledger = await ctx.loaders.ledgerByTrip.load(trip.id);
       const viewer = ctx.viewerId ?? '';
-      const spent = ledger.expenses.filter((e) => e.category !== SETTLEMENT_CATEGORY);
+      const spent: StatsExpense[] = ledger.expenses
+        .filter((e) => e.category !== SETTLEMENT_CATEGORY)
+        .map((e) => ({
+          day: isoDay(e.spentAt),
+          cents: decimalToCents(e.tripAmount),
+          category: e.category,
+          countsForBudget: !e.excludeFromBudget,
+        }));
+      const days = tripDays(trip);
+      const budgetCents = trip.budget ? decimalToCents(trip.budget) : null;
       return {
         totalCents: ledger.totalCents,
         viewerPaidCents: ledger.paidCentsByUser.get(viewer) ?? 0,
         viewerBalanceCents: ledger.balances.get(viewer) ?? 0,
         expenseCount: spent.length,
-        budget: trip.budget
-          ? budgetStatus({
-              budgetCents: decimalToCents(trip.budget),
-              spending: spent
-                .filter((e) => !e.excludeFromBudget)
-                .map((e) => ({ day: isoDay(e.spentAt), cents: decimalToCents(e.tripAmount) })),
-              startDate: dateKey(trip.startDate),
-              endDate: dateKey(trip.endDate),
-              today: localDate(new Date(), trip.timeZone),
-            })
-          : null,
-        stats: spendingStats({
-          expenses: spent.map((e) => ({
-            day: isoDay(e.spentAt),
-            cents: decimalToCents(e.tripAmount),
-            category: e.category,
-            countsForBudget: !e.excludeFromBudget,
-          })),
-          ...tripDays(trip),
-          budgetCents: trip.budget ? decimalToCents(trip.budget) : null,
-        }),
+        budget:
+          budgetCents === null
+            ? null
+            : budgetStatus({ budgetCents, spending: budgetSpending(spent), ...days }),
+        stats: spendingStats({ expenses: spent, ...days, budgetCents }),
       };
     },
     balances: async (trip, _a, ctx) => {
@@ -394,17 +388,12 @@ export const expenseResolvers: Resolvers = {
   },
   SpendingStats: {
     total: (s) => fromCents(s.totalCents),
-    budgetPerDay: (s) => (s.budgetPerDayCents === null ? null : fromCents(s.budgetPerDayCents)),
-    averagePerDay: (s) => (s.averagePerDayCents === null ? null : fromCents(s.averagePerDayCents)),
+    budgetPerDay: (s) => orNullCents(s.budgetPerDayCents),
+    averagePerDay: (s) => orNullCents(s.averagePerDayCents),
+    averageVsBudget: (s) => orNullCents(s.averageVsBudgetCents),
   },
-  DaySpending: {
-    counted: (d) => fromCents(d.countedCents),
-    leftOut: (d) => fromCents(d.leftOutCents),
-  },
-  SpendingBucket: {
-    counted: (d) => fromCents(d.countedCents),
-    leftOut: (d) => fromCents(d.leftOutCents),
-  },
+  DaySpending: bucketFields,
+  SpendingBucket: bucketFields,
   CategorySpending: {
     amount: (c) => fromCents(c.cents),
   },
