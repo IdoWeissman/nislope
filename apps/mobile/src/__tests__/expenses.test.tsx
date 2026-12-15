@@ -9,6 +9,16 @@ import { failing, renderScreen, trip } from './render';
 
 type Expenses = NonNullable<TripExpensesQuery['trip']>;
 
+jest.mock('expo-secure-store', () => {
+  const store = new Map<string, string>();
+  return {
+    getItemAsync: async (k: string) => store.get(k) ?? null,
+    setItemAsync: async (k: string, v: string) => void store.set(k, v),
+  };
+});
+
+const NO_STATS = { __typename: 'SpendingStats' as const, total: '0.00', byCategory: [] };
+
 const expenses = (overrides: Partial<Expenses> = {}, homeCurrency: string | null = null) => ({
   request: { query: TripExpensesDocument, variables: { id: trip.id } },
   result: {
@@ -23,6 +33,7 @@ const expenses = (overrides: Partial<Expenses> = {}, homeCurrency: string | null
         homeRate: null,
         expenseSummary: {
           __typename: 'ExpenseSummary',
+          stats: NO_STATS,
           total: '0.00',
           viewerPaid: '0.00',
           viewerBalance: '0.00',
@@ -230,6 +241,7 @@ describe('Expenses', () => {
           expenses: [dinner],
           expenseSummary: {
             __typename: 'ExpenseSummary',
+            stats: NO_STATS,
             total: '84.50',
             viewerPaid: '84.50',
             viewerBalance: '0.00',
@@ -353,6 +365,7 @@ describe('Expenses', () => {
           budget: '2500.00',
           expenseSummary: {
             __typename: 'ExpenseSummary',
+            stats: NO_STATS,
             total: '1000.00',
             viewerPaid: '0.00',
             viewerBalance: '0.00',
@@ -395,6 +408,7 @@ describe('Expenses', () => {
             ],
             expenseSummary: {
               __typename: 'ExpenseSummary',
+              stats: NO_STATS,
               total: '84.50',
               viewerPaid: '84.50',
               viewerBalance: '10.00',
@@ -429,5 +443,63 @@ describe('Expenses', () => {
     });
     expect(await screen.findByText("We couldn't load expenses.")).toBeTruthy();
     expect(screen.getByText('Try again')).toBeTruthy();
+  });
+});
+
+describe('Expenses · Spending stats', () => {
+  const stay = { ...dinner, id: 'expense-3', description: 'Hostel', category: 'Stay' };
+  const withStats = () =>
+    expenses({
+      expenses: [dinner, stay],
+      expenseSummary: {
+        __typename: 'ExpenseSummary',
+        total: '169.00',
+        viewerPaid: '169.00',
+        viewerBalance: '0.00',
+        expenseCount: 2,
+        budget: null,
+        stats: {
+          __typename: 'SpendingStats',
+          total: '169.00',
+          byCategory: [
+            { __typename: 'CategorySpending', category: 'FOOD', amount: '84.50', percent: 50 },
+            { __typename: 'CategorySpending', category: 'Stay', amount: '84.50', percent: 50 },
+          ],
+        },
+      },
+    });
+
+  test('collapsed it names the top category; opened, a category bar filters the list', async () => {
+    await renderScreen(<ExpensesScreen />, { inTrip: true, mocks: [withStats()] });
+    const toggle = await screen.findByRole('button', { name: /^Spending stats/ });
+    expect(screen.getByText('Most on FOOD, 50%')).toBeTruthy();
+    expect(toggle.props.accessibilityState).toMatchObject({ expanded: false });
+    await fireEvent.press(toggle);
+    const bar = screen.getByRole('button', { name: /^Stay, €84\.50, 50% of spending/ });
+    expect(screen.getByText('Dinner at Taberna')).toBeTruthy();
+    await fireEvent.press(bar);
+    expect(screen.queryByText('Dinner at Taberna')).toBeNull();
+    expect(screen.getByText('Hostel')).toBeTruthy();
+    // Collapse again: the choice is remembered on the phone for the next tests.
+    await fireEvent.press(screen.getByRole('button', { name: /^Spending stats/ }));
+  });
+
+  test('a link with ?stats=open opens it', async () => {
+    const linkParams = jest.mocked(ExpoRouter.useLocalSearchParams);
+    linkParams.mockImplementation(() => ({ id: trip.id, stats: 'open' }));
+    try {
+      await renderScreen(<ExpensesScreen />, { inTrip: true, mocks: [withStats()] });
+      const toggle = await screen.findByRole('button', { name: /^Spending stats/ });
+      expect(toggle.props.accessibilityState).toMatchObject({ expanded: true });
+      expect(screen.getByText('€169.00 in all')).toBeTruthy();
+    } finally {
+      linkParams.mockImplementation(() => ({ id: trip.id }));
+    }
+  });
+
+  test('left out while the tab has no expenses', async () => {
+    await renderScreen(<ExpensesScreen />, { inTrip: true, mocks: [expenses()] });
+    expect(await screen.findByText(/No expenses yet/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Spending stats/ })).toBeNull();
   });
 });

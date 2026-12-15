@@ -1,6 +1,7 @@
 import { GraphQLError } from 'graphql';
 import { convertCents, formatRate, normaliseCurrency, parseRate } from '../../lib/fx.js';
 import { budgetStatus, tallyMyCosts } from '../../lib/budget.js';
+import { spendingStats } from '../../lib/stats.js';
 import { computeShares, decimalToCents, fromCents, MoneyError, toCents } from '../../lib/money.js';
 import { dateKey, localDate } from '../../lib/time.js';
 import type { AddExpenseInput, Resolvers } from '../__generated__/resolvers-types.js';
@@ -302,22 +303,31 @@ export const expenseResolvers: Resolvers = {
     expenseSummary: async (trip, _a, ctx) => {
       const ledger = await ctx.loaders.ledgerByTrip.load(trip.id);
       const viewer = ctx.viewerId ?? '';
+      const spent = ledger.expenses.filter((e) => e.category !== SETTLEMENT_CATEGORY);
       return {
         totalCents: ledger.totalCents,
         viewerPaidCents: ledger.paidCentsByUser.get(viewer) ?? 0,
         viewerBalanceCents: ledger.balances.get(viewer) ?? 0,
-        expenseCount: ledger.expenses.filter((e) => e.category !== SETTLEMENT_CATEGORY).length,
+        expenseCount: spent.length,
         budget: trip.budget
           ? budgetStatus({
               budgetCents: decimalToCents(trip.budget),
-              spending: ledger.expenses
-                .filter((e) => e.category !== SETTLEMENT_CATEGORY && !e.excludeFromBudget)
+              spending: spent
+                .filter((e) => !e.excludeFromBudget)
                 .map((e) => ({ day: isoDay(e.spentAt), cents: decimalToCents(e.tripAmount) })),
               startDate: dateKey(trip.startDate),
               endDate: dateKey(trip.endDate),
               today: localDate(new Date(), trip.timeZone),
             })
           : null,
+        stats: spendingStats({
+          expenses: spent.map((e) => ({
+            day: isoDay(e.spentAt),
+            cents: decimalToCents(e.tripAmount),
+            category: e.category,
+            countsForBudget: !e.excludeFromBudget,
+          })),
+        }),
       };
     },
     balances: async (trip, _a, ctx) => {
@@ -366,6 +376,12 @@ export const expenseResolvers: Resolvers = {
     personal: (s) => fromCents(s.personalCents),
     groupShare: (s) => fromCents(s.groupShareCents),
     total: (s) => fromCents(s.personalCents + s.groupShareCents),
+  },
+  SpendingStats: {
+    total: (s) => fromCents(s.totalCents),
+  },
+  CategorySpending: {
+    amount: (c) => fromCents(c.cents),
   },
   ExpenseSummary: {
     total: (s) => fromCents(s.totalCents),

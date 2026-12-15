@@ -23,7 +23,8 @@ const PUBLIC =
 
 /**
  * A changed page file (under apps/web/src/pages/) → the screens it shows; every matching line
- * counts. Dialogs that open from the URL (`?add`, `?calendar`) are screens too.
+ * counts. Dialogs and sections that open from the URL (`?add`, `?calendar`, `?stats=open`) are
+ * screens too.
  */
 const PAGE_SCREENS = [
   [/^(TripsPage|CreateTripDialog)\.tsx$|^trips\//, ['/']],
@@ -44,6 +45,8 @@ const PAGE_SCREENS = [
   [/^DeleteAccountPage\.tsx$/, ['/delete-account']],
   [/^NotFoundPage\.tsx$/, ['/no-such-page']],
   [/^expenses\/AddExpenseDialog\.tsx$/, ['/trips/:trip/expenses?add']],
+  // Spending stats open from the link, so the screenshot shows them expanded.
+  [/^(ExpensesPage\.tsx|expenses\/SpendingStats\.tsx)$/, ['/trips/:trip/expenses?stats=open']],
   [/^bookings\/(AddBookingDialog|BookingForm)\.tsx$/, ['/trips/:trip/bookings?add']],
   [/^bookings\/CalendarDialog\.tsx$/, ['/trips/:trip/bookings?calendar']],
 ];
@@ -129,15 +132,28 @@ export function appRoute(file) {
   return `/${route.join('/')}`;
 }
 
+/**
+ * App files that also show a screen opened by a link with a parameter (the app has no clicks in
+ * its PR flow either): an expanded Spending stats section opens from `?stats=open`.
+ */
+const APP_LINK_SCREENS = [
+  [
+    /^apps\/mobile\/(app\/\(app\)\/trips\/\[id\]\/expenses\/index|src\/components\/expenses\/SpendingStats)\.tsx$/,
+    ['/trips/:trip/expenses', '/trips/:trip/expenses?stats=open'],
+  ],
+];
+
 /** The app screens to take for a change: its screens, or the main screens for a shared change. */
 export function appScreens(files, body) {
   const screens = new Set();
   let shared = false;
   const routes = [];
   for (const file of files.filter(isAppUi)) {
+    const linked = APP_LINK_SCREENS.filter(([re]) => re.test(file)).flatMap(([, r]) => r);
     const route = appRoute(file);
     if (route) routes.push(route);
-    else shared = true;
+    else if (linked.length === 0) shared = true;
+    routes.push(...linked);
   }
   routes.sort().forEach((s) => screens.add(s));
   if (shared && screens.size === 0) MAIN_APP_SCREENS.forEach((s) => screens.add(s));

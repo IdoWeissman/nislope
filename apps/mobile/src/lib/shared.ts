@@ -51,6 +51,7 @@ export { spread } from '../../../web/src/pages/itinerary/mapPins';
 
 /** The expense list's filters and search, the same as the web's. */
 export {
+  categoryLabel,
   categoryOptions,
   filterExpenses,
   filterSummary,

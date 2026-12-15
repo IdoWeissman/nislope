@@ -542,6 +542,26 @@ type ExpenseSummary {
   expenseCount: Int!
   "How the spending compares with the trip's budget; null when there's no budget."
   budget: BudgetStatus
+  "Where the group's money went: shared expenses at their full amount."
+  stats: SpendingStats!
+}
+
+"""
+Where a tab's money went, in the trip's currency (decimal strings). Settlements never count;
+expenses left out of the budget do.
+"""
+type SpendingStats {
+  "All of the tab's spending."
+  total: String!
+  "One entry per category (custom ones included), biggest first."
+  byCategory: [CategorySpending!]!
+}
+
+type CategorySpending {
+  category: String!
+  amount: String!
+  "Of the tab's whole spending, rounded to a whole percent."
+  percent: Int!
 }
 
 """

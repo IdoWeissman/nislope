@@ -1,7 +1,7 @@
 import { MockedProvider } from '@apollo/client/testing/react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Outlet, Route, Routes, useLocation } from 'react-router';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ToastProvider } from '../components/Toast';
 import type { ExpensesQuery } from '../gql/graphql';
 import { buildMemberIndex, type TripContext } from '../lib/trip';
@@ -55,6 +55,7 @@ const expenses = {
           viewerBalance: '0.00',
           expenseCount: 0,
           budget: null,
+          stats: { __typename: 'SpendingStats', total: '0.00', byCategory: [] },
         },
         expenses: [],
         myExpenses: [],
@@ -88,9 +89,60 @@ function Address() {
   return <output aria-label="Address">{search}</output>;
 }
 
-function openAt(search: string) {
+const row = (id: string, description: string, category: string, amount: string) => ({
+  __typename: 'Expense' as const,
+  id,
+  description,
+  category,
+  amount,
+  currency: 'EUR',
+  exchangeRate: '1',
+  tripAmount: amount,
+  homeAmount: null,
+  splitMethod: 'EQUAL' as const,
+  spentAt: '2030-05-02T12:00:00.000Z',
+  viewerShare: amount,
+  isSettlement: false,
+  personal: false,
+  excludeFromBudget: false,
+  paidBy: me,
+  splits: [],
+});
+
+const category = (name: string, amount: string, percent: number) => ({
+  __typename: 'CategorySpending' as const,
+  category: name,
+  amount,
+  percent,
+});
+
+/** A trip with two shared expenses, so the Group tab has stats. */
+const spent = {
+  ...expenses,
+  result: {
+    data: {
+      ...expenses.result.data,
+      trip: {
+        ...expenses.result.data.trip,
+        expenseSummary: {
+          ...expenses.result.data.trip.expenseSummary,
+          total: '100.00',
+          expenseCount: 2,
+          stats: {
+            __typename: 'SpendingStats' as const,
+            total: '100.00',
+            byCategory: [category('Food', '60.00', 60), category('Stay', '40.00', 40)],
+          },
+        },
+        expenses: [row('e1', 'Dinner', 'Food', '60.00'), row('e2', 'Hostel', 'Stay', '40.00')],
+      },
+    } satisfies ExpensesQuery,
+  },
+};
+
+function openAt(search: string, mock: typeof expenses | typeof spent = expenses) {
   render(
-    <MockedProvider mocks={[expenses]}>
+    <MockedProvider mocks={[mock]}>
       <ToastProvider>
         <MemoryRouter initialEntries={[`/trips/${TRIP_ID}/expenses${search}`]}>
           <Routes>
@@ -137,5 +189,29 @@ describe('Expenses page links', () => {
     expect(screen.getByRole('status', { name: 'Address' }).textContent).toBe('?tab=mine');
     fireEvent.click(screen.getByRole('tab', { name: 'Group' }));
     expect(screen.getByRole('status', { name: 'Address' }).textContent).toBe('');
+  });
+});
+
+describe('Spending stats on the Group tab', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('opens from ?stats=open, and a category bar filters the list', async () => {
+    openAt('?stats=open', spent);
+    const section = await screen.findByRole('region', { name: 'Spending stats' });
+    const stay = within(section).getByRole('button', { name: /^Stay/ });
+    expect(screen.getByRole('button', { name: /Spending stats/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(screen.getAllByText('Dinner').length).toBeGreaterThan(0);
+    fireEvent.click(stay);
+    expect(screen.queryAllByText('Dinner')).toHaveLength(0);
+    expect(screen.getAllByText('Hostel').length).toBeGreaterThan(0);
+  });
+
+  it('is left out while the tab has no expenses', async () => {
+    openAt('');
+    expect(await screen.findByText('No expenses yet')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Spending stats' })).toBeNull();
   });
 });
