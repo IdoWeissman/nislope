@@ -98,6 +98,7 @@ export const ExpensesDocument = graphql(`
     }
     budgetPerDay
     averagePerDay
+    averageVsBudget
     today
   }
 

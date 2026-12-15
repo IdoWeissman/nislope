@@ -1,65 +1,19 @@
 import { useLayoutEffect, useRef } from 'react';
-import { formatDay, formatMoney, toNumber } from '../../lib/format';
-import type { ExpensesTrip } from './queries';
+import { formatMoney, toNumber } from '../../lib/format';
+import { barReads, dayChart, type ChartDays } from '../../lib/spendingStats';
 
-type Stats = ExpensesTrip['expenseSummary']['stats'];
-interface Bar {
-  key: string;
-  /** What the bar is, for screen readers ("Mon, Mar 1", "Before the trip"). */
-  name: string;
-  /** Under the bar ("1", "Before"). */
-  label: string;
-  counted: number;
-  leftOut: number;
-  /** A trip day (the budget line only judges those). */
-  tripDay: boolean;
-  today?: boolean;
-}
+const pct = (fraction: number) => `${fraction * 100}%`;
 
 /**
  * §2 · 05 · Spending stats · By day: a bar per trip day, what counts against the budget solid and
  * what's left out stacked on it in the tint, with the budget's per-day line over the trip days.
- * Before / After the trip bars sit at the ends when there's such spending. Wider than the card, it
+ * Before / After the trip bars sit at the ends when there's such spending; one taller than the
+ * trip days is capped at full height with its amount written on it. Wider than the card, it
  * scrolls sideways and opens on today (or the last day once the trip is over). Bars aren't buttons.
  */
-export function DayChart({ stats, currency }: { stats: Stats; currency: string }) {
+export function DayChart({ stats, currency }: { stats: ChartDays; currency: string }) {
   const scroller = useRef<HTMLDivElement>(null);
-  const money = (n: number) => formatMoney(n, currency);
-  const line = stats.budgetPerDay === null ? null : toNumber(stats.budgetPerDay);
-  const first = stats.byDay[0]?.day ?? '';
-  const last = stats.byDay[stats.byDay.length - 1]?.day ?? '';
-  // Where it opens: today, the last day after the trip, the first before it.
-  const focus = stats.today > last ? last : stats.today < first ? first : stats.today;
-
-  const outside = (key: string, name: string, b: Stats['before']): Bar[] =>
-    b
-      ? [
-          {
-            key,
-            name,
-            label: name.split(' ')[0]!,
-            counted: toNumber(b.counted),
-            leftOut: toNumber(b.leftOut),
-            tripDay: false,
-          },
-        ]
-      : [];
-  const bars: Bar[] = [
-    ...outside('before', 'Before the trip', stats.before),
-    ...stats.byDay.map((d) => ({
-      key: d.day,
-      name: formatDay(d.day),
-      label: String(Number(d.day.slice(8, 10))),
-      counted: toNumber(d.counted),
-      leftOut: toNumber(d.leftOut),
-      tripDay: true,
-      today: d.day === stats.today,
-    })),
-    ...outside('after', 'After the trip', stats.after),
-  ];
-  const top = Math.max(1, line ?? 0, ...bars.map((b) => b.counted + b.leftOut));
-  const pct = (n: number) => `${(n / top) * 100}%`;
-  const anyLeftOut = bars.some((b) => b.leftOut > 0);
+  const { bars, focus, line, anyLeftOut } = dayChart(stats);
 
   useLayoutEffect(() => {
     const box = scroller.current;
@@ -67,15 +21,6 @@ export function DayChart({ stats, currency }: { stats: Stats; currency: string }
     if (!box || !bar || box.scrollWidth <= box.clientWidth) return;
     box.scrollLeft = bar.offsetLeft - box.clientWidth / 2 + bar.offsetWidth / 2;
   }, [focus]);
-
-  const reads = (b: Bar) => {
-    const spent = b.counted + b.leftOut;
-    if (spent === 0) return `${b.name}: nothing spent`;
-    let text = `${b.name}: ${money(spent)}`;
-    if (b.leftOut > 0) text += `, of which ${money(b.leftOut)} left out of the budget`;
-    if (b.tripDay && line !== null && b.counted > line) text += ', over the line';
-    return text;
-  };
 
   return (
     <div className="flex flex-col gap-2">
@@ -97,8 +42,9 @@ export function DayChart({ stats, currency }: { stats: Stats; currency: string }
                   />
                 )}
                 <span
-                  className="mx-auto flex w-full max-w-8 flex-col overflow-hidden rounded-t-chip"
-                  style={{ height: pct(b.counted + b.leftOut) }}
+                  data-bar
+                  className="relative mx-auto flex w-full max-w-8 flex-col overflow-hidden rounded-t-chip"
+                  style={{ height: pct(b.height) }}
                 >
                   {b.leftOut > 0 && (
                     <span
@@ -117,7 +63,12 @@ export function DayChart({ stats, currency }: { stats: Stats; currency: string }
               >
                 {b.label}
               </span>
-              <span className="sr-only">{reads(b)}</span>
+              {b.capped && (
+                <span aria-hidden="true" className="text-xs font-semibold text-ink figures">
+                  {formatMoney(b.counted + b.leftOut, currency)}
+                </span>
+              )}
+              <span className="sr-only">{barReads(b, stats.budgetPerDay, currency)}</span>
             </li>
           ))}
         </ul>
@@ -136,13 +87,13 @@ export function DayChart({ stats, currency }: { stats: Stats; currency: string }
             Left out of the budget
           </li>
         )}
-        {line !== null && (
+        {stats.budgetPerDay !== null && (
           <li className="flex items-center gap-1.5">
             <span
               aria-hidden="true"
               className="w-4 border-t-2 border-dashed border-ink-secondary"
             />
-            {`Budget line: ${money(line)} a day`}
+            {`Budget line: ${formatMoney(toNumber(stats.budgetPerDay), currency)} a day`}
           </li>
         )}
       </ul>
