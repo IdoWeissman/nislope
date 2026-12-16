@@ -85,3 +85,11 @@ _Avoid_: Private budget, my group budget
 **Captured payment**:
 A card payment Nislope read from the phone's wallet (Google Wallet's payment notification, or Apple Pay through a Shortcuts automation) that is not an expense yet. It stays on that phone until its owner files it as a shared or personal expense, or dismisses it as not a trip expense, which deletes it. Only payments made during one of the owner's trips are captured.
 _Avoid_: Wallet payment, card payment, transaction, pending expense
+
+**To review**:
+The list on the Mine tab of a trip's captured payments that are not filed yet. It lives on the phone that captured them, and empties itself 7 days after the trip ends.
+_Avoid_: Inbox, pending, unconfirmed
+
+**Auto-confirm**:
+A per-phone setting that files each captured payment as soon as it arrives, as shared or personal by the same suggestion the confirmation would show. Payments it can't be sure of (an unclear currency, a likely duplicate, overlapping trips) wait in To review instead.
+_Avoid_: Auto-add, automatic mode
