@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { answerInBackground } from './notifications';
+import { tidyThisPhone } from './toReviewReminders';
 
 /**
  * The background task the confirmation's buttons run in when the app is closed or in the
@@ -13,6 +14,8 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(
   CONFIRMATION_TASK,
   async ({ data }) => {
     await answerInBackground(data).catch(() => undefined);
+    // A payment filed or dismissed here changes its trip's reminder (or cancels it).
+    await tidyThisPhone();
   },
 );
 

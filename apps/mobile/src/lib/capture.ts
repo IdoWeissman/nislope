@@ -121,7 +121,7 @@ export function readWalletNotification(n: WalletNotification): WalletReading {
 /** A trip as the phone keeps it for capture, so a payment can be placed without the network. */
 export interface CaptureTrip {
   id: string;
-  /** For asking "Which trip?"; absent in a copy kept before names were. */
+  /** For asking "Which trip?" and the after-trip reminder; absent in a copy kept before names were. */
   name?: string;
   /** "YYYY-MM-DD", in the trip's own time zone. */
   startDate: string;
