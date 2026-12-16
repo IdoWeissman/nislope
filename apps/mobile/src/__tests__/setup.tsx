@@ -58,3 +58,19 @@ void [
   RN.TextInput,
   RN.View,
 ];
+
+// The phone's notifications (expo-notifications): permission given, nothing shown. Tests read
+// what was posted from the mocks' calls, and set `useLastNotificationResponse` to a tap.
+jest.mock('expo-notifications', () => ({
+  setNotificationHandler: jest.fn(),
+  setNotificationChannelAsync: jest.fn(async () => null),
+  setNotificationCategoryAsync: jest.fn(async () => null),
+  scheduleNotificationAsync: jest.fn(async () => 'id'),
+  dismissNotificationAsync: jest.fn(async () => undefined),
+  getPermissionsAsync: jest.fn(async () => ({ granted: false, canAskAgain: true })),
+  requestPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
+  useLastNotificationResponse: jest.fn(() => undefined),
+  clearLastNotificationResponse: jest.fn(),
+  DEFAULT_ACTION_IDENTIFIER: 'expo.modules.notifications.actions.DEFAULT',
+  AndroidImportance: { HIGH: 4 },
+}));

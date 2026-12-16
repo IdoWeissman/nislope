@@ -133,6 +133,40 @@ export interface CaptureTrip {
 export interface CaptureContext {
   trips: readonly CaptureTrip[];
   homeCurrency: string | null;
+  /** My last choice at each merchant on each trip (rememberChoice); none yet when absent. */
+  memory?: MerchantMemory;
+}
+
+/** What I last filed a payment at a merchant as, on one trip. */
+export interface MerchantChoice {
+  personal: boolean;
+  category: Category;
+}
+
+/** Last choices by trip + merchant, kept on the phone only (keys from rememberChoice). */
+export type MerchantMemory = Readonly<Record<string, MerchantChoice>>;
+
+/** "Café  Roma " and "CAFÉ ROMA" are the same merchant. */
+const memoryKey = (tripId: string, merchant: string) =>
+  `${tripId}|${merchant.trim().replace(/\s+/g, ' ').toLocaleLowerCase()}`;
+
+/** My last choice at this merchant on this trip, if I've filed a payment there. */
+export function recall(
+  memory: MerchantMemory | undefined,
+  tripId: string,
+  merchant: string,
+): MerchantChoice | undefined {
+  return memory?.[memoryKey(tripId, merchant)];
+}
+
+/** The memory with this filing as the last choice at the merchant on the trip. */
+export function rememberChoice(
+  memory: MerchantMemory,
+  tripId: string,
+  merchant: string,
+  choice: MerchantChoice,
+): MerchantMemory {
+  return { ...memory, [memoryKey(tripId, merchant)]: choice };
 }
 
 /** What a captured payment would be filed as: the confirmation's first choice and the form's start. */
@@ -180,8 +214,15 @@ const KEYWORDS: [Category, RegExp][] = [
   ],
 ];
 
-/** The category a merchant's name suggests by keywords, else Other. Nothing leaves the phone. */
-export function guessCategory(merchant: string): Category {
+/** The categories, for checking a category typed elsewhere (the form) before remembering it. */
+export const CATEGORIES: readonly Category[] = ['Food', 'Stay', 'Transport', 'Activities', 'Other'];
+
+/**
+ * The category for a merchant: my last one there (`remembered`), else what its name suggests by
+ * keywords, else Other. Nothing leaves the phone.
+ */
+export function guessCategory(merchant: string, remembered?: MerchantChoice): Category {
+  if (remembered) return remembered.category;
   return KEYWORDS.find(([, words]) => words.test(merchant))?.[0] ?? 'Other';
 }
 
@@ -266,11 +307,13 @@ export function placeCapture(n: WalletNotification, context: CaptureContext): Pl
   if (reading.kind === 'unreadable')
     return { kind: 'toReview', tripId: trip.id, reason: 'unreadable', suggestion: unread(trip, n) };
   const currency = currencyOf(reading.money, trip, context.homeCurrency);
+  // My last choice at this merchant on this trip, else Personal; viewers only add personal ones.
+  const remembered = recall(context.memory, trip.id, reading.merchant);
   const suggestion: Suggestion = {
-    personal: true,
+    personal: trip.role === 'VIEWER' || (remembered?.personal ?? true),
     amount: reading.amount,
     currency,
-    category: guessCategory(reading.merchant),
+    category: guessCategory(reading.merchant, remembered),
     description: reading.merchant,
     date: dayIn(trip.timeZone, n.postedAt),
   };

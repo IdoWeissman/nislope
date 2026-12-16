@@ -4,6 +4,7 @@ import SettingsScreen, { SettingsScreenDocument } from '../../app/(app)/settings
 import type { SettingsScreenQuery } from '../gql/graphql';
 import { createCaptureStore, memoryKeyValue } from '../lib/capturedPayments';
 import * as DevTools from '../lib/devTools';
+import * as Notifications from 'expo-notifications';
 import { renderScreen } from './render';
 
 jest.mock('../lib/devTools', () => ({ canSimulatePayments: jest.fn(() => true) }));
@@ -52,6 +53,26 @@ describe('Settings · Simulate a payment (development builds)', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Simulate a payment' }));
     expect(await screen.findByText(/Captured €23\.40 at Café Roma/)).toBeTruthy();
     await waitFor(async () => expect(await store.list('trip-1')).toHaveLength(1));
+  });
+
+  test('asks to show notifications, then asks what the payment was', async () => {
+    const store = await phoneOnATrip();
+    await renderScreen(<SettingsScreen />, { mocks: [settings], captureStore: store });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Simulate a payment' }));
+    await waitFor(() => expect(Notifications.scheduleNotificationAsync).toHaveBeenCalled());
+    expect(Notifications.requestPermissionsAsync).toHaveBeenCalled();
+    const [payment] = await store.list('trip-1');
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        identifier: `captured-${payment!.id}`,
+        content: expect.objectContaining({
+          title: '€23.40 at Café Roma',
+          body: 'Personal, Shared, or Not a trip expense?',
+          data: { capturedId: payment!.id, tripId: 'trip-1' },
+          categoryIdentifier: 'captured-personalFirst',
+        }),
+      }),
+    );
   });
 
   test('says so when no trip is on today', async () => {

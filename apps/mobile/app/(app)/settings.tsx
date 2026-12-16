@@ -29,6 +29,7 @@ import { captureNotification, simulatedPayment } from '../../src/lib/capturedPay
 import { useCaptureStore } from '../../src/lib/captureStore';
 import { canSimulatePayments } from '../../src/lib/devTools';
 import { walletCaptureSupported } from '../../src/lib/walletListener';
+import { askNotificationPermission, confirmOnThisPhone } from '../../src/lib/notifications';
 import { formatMoney, toNumber } from '../../src/lib/format';
 import { currencyOptions } from '../../src/lib/shared';
 import { colors, radius, space, TOUCH } from '../../src/theme/tokens';
@@ -232,7 +233,8 @@ function SettingsForm({ me }: { me: Me }) {
 
 /**
  * Development builds only (rules M1–M4 · App settings): feeds a made-up Google Wallet payment
- * through the same capture path real payments take, into the trip's To review.
+ * through the same capture path real payments take, into the trip's To review, and posts the
+ * confirmation notification for it (after asking to show notifications, as turning capture on does).
  */
 function DeveloperSection() {
   const store = useCaptureStore();
@@ -247,7 +249,13 @@ function DeveloperSection() {
         .query({ query: CaptureTripsDocument, fetchPolicy: 'network-only' })
         .catch(() => null);
       if (fresh?.data) await store.saveContext(captureContextOf(fresh.data));
-      const placed = await captureNotification(simulatedPayment(), store);
+      // As turning capture on does: ask to show notifications, so the confirmation can appear.
+      await askNotificationPermission();
+      const placed = await captureNotification(
+        simulatedPayment(),
+        store,
+        confirmOnThisPhone(store),
+      );
       if (placed.kind === 'ignore') toast('No trip is on today, so nothing was captured.');
       else {
         const s = placed.suggestion;

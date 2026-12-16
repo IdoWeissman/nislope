@@ -1,10 +1,11 @@
-import { useApolloClient, useMutation } from '@apollo/client/react';
+import { useApolloClient } from '@apollo/client/react';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { graphql } from '../../gql';
 import type { CapturedPayment } from '../../lib/capturedPayments';
 import { useCaptureStore } from '../../lib/captureStore';
+import { fileCapturedPayment } from '../../lib/filing';
+import { clearConfirmation } from '../../lib/notifications';
 import { formatMoney, toNumber } from '../../lib/format';
 import { useTrip } from '../../lib/trip';
 import { colors, font, radius, space } from '../../theme/tokens';
@@ -13,15 +14,6 @@ import { ChevronRightIcon } from '../Icons';
 import { ErrorBlock } from '../States';
 import { Text } from '../Text';
 import { useToast } from '../Toast';
-
-/** Files a captured payment in one tap (the same add-expense mutation as the form). */
-export const FileCapturedPaymentDocument = graphql(`
-  mutation FileCapturedPayment($input: AddExpenseInput!) {
-    addExpense(input: $input) {
-      id
-    }
-  }
-`);
 
 /** "Thu 2 May, 13:30" at the destination. */
 function whenPaid(postedAt: string, timeZone: string) {
@@ -61,7 +53,6 @@ export function ToReview({
   const store = useCaptureStore();
   const client = useApolloClient();
   const toast = useToast();
-  const [file] = useMutation(FileCapturedPaymentDocument);
   const [busy, setBusy] = useState<string | null>(null);
 
   if (failed)
@@ -78,27 +69,12 @@ export function ToReview({
     if (!s.currency) return;
     setBusy(`${p.id}:${personal ? 'Personal' : 'Shared'}`);
     try {
-      await file({
-        variables: {
-          input: {
-            tripId: trip.id,
-            description: s.description,
-            category: s.category,
-            amount: s.amount,
-            currency: s.currency,
-            // Noon UTC keeps the calendar day the same in every viewer's time zone (as the form).
-            spentAt: `${s.date}T12:00:00.000Z`,
-            ...(personal
-              ? { personal: true }
-              : {
-                  paidById: viewerId,
-                  splitMethod: 'EQUAL' as const,
-                  splits: trip.members.map((m) => ({ userId: m.user.id })),
-                }),
-          },
-        },
+      // The same filing as the confirmation notification's buttons; the trip is known here.
+      await fileCapturedPayment({ client, store }, p, personal ? 'personal' : 'shared', {
+        payerId: viewerId,
+        memberIds: trip.members.map((m) => m.user.id),
       });
-      await store.remove(p.id);
+      void clearConfirmation(p.id);
       toast(`Added ${s.description} as ${personal ? 'personal' : 'shared'}.`);
       void client.refetchQueries({ include: 'active' });
     } catch {
@@ -188,7 +164,7 @@ export function ToReview({
                 variant="destructive"
                 label="Not a trip expense"
                 disabled={busy !== null}
-                onPress={() => void store.remove(p.id)}
+                onPress={() => void store.remove(p.id).then(() => clearConfirmation(p.id))}
                 style={styles.action}
               />
             </View>

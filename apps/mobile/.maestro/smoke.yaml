@@ -6,7 +6,8 @@
 # default font size and (when the app changed) at the largest one the app allows. The large run
 # (FONT=large) checks only what the font size can break: sign-in, every tab with its tab bar, the
 # calendar screen, and adding an expense. Forgot password, search and the pills run at 1x only.
-# Settings also simulates a Google Wallet payment, which waits in To review on the Mine tab.
+# Settings also simulates a Google Wallet payment: its confirmation notification shows (1x), and
+# unanswered it waits in To review on the Mine tab.
 # Screenshots are named <screen>-<FONT> so both runs can be compared in the workflow's artifacts.
 #
 # Run it yourself against a connected phone or emulator with the app installed:
@@ -106,6 +107,23 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: Captured €23\.40 at Café Roma.*
     timeout: 30000
+# The confirmation it posts shows as a heads-up banner over the app (launchApp grants the
+# notification permission). Best effort, at 1x: a banner Android doesn't show in time only skips
+# the screenshot, it never fails the run (the shade isn't opened, so nothing needs closing). It's
+# left unanswered, so the payment waits in To review below.
+- runFlow:
+    when:
+      true: ${FONT == '1x'}
+    commands:
+      - extendedWaitUntil:
+          visible: Personal, Shared, or Not a trip expense\?
+          timeout: 10000
+          optional: true
+      - runFlow:
+          when:
+            visible: Personal, Shared, or Not a trip expense\?
+          commands:
+            - takeScreenshot: payment-confirmation-${FONT}
 - scrollUntilVisible:
     element: Back to your trips
     direction: UP
