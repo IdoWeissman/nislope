@@ -1,5 +1,10 @@
-import type { Placement } from './capture';
-import { captureNotification, type CaptureStore, type Confirmer } from './capturedPayments';
+import {
+  captureNotification,
+  simulatedPayment,
+  type Captured,
+  type CaptureStore,
+  type Confirmer,
+} from './capturedPayments';
 
 /**
  * Real capture (Android): the native listener (modules/wallet-listener) passes on each
@@ -31,6 +36,12 @@ function isPosted(data: unknown): data is PostedNotification {
   );
 }
 
+/** "Simulate a payment" (development builds): the made-up payment as the native listener hands it. */
+export function simulatedPosting(now = new Date()): PostedNotification {
+  const { title, text } = simulatedPayment(now);
+  return { title, text, postedAt: now.getTime() };
+}
+
 /**
  * A Google Wallet notification: placed through the capture path while this phone's "Add payments
  * from Google Wallet" is on; dropped otherwise (access can outlive the switch, e.g. after
@@ -41,7 +52,7 @@ export async function onWalletNotification(
   data: unknown,
   store: CaptureStore,
   confirm?: Confirmer,
-): Promise<Placement | null> {
+): Promise<Captured | null> {
   if (!isPosted(data)) return null;
   if (!(await store.settings()).walletCapture) return null;
   return captureNotification(

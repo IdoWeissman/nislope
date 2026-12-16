@@ -532,7 +532,7 @@ describe('auto-confirm (Confirm each payment automatically)', () => {
 
   it('files the payment as the suggestion straight away and says so, with Undo and Change', async () => {
     const { store, shown, added, placed } = await autoPaid();
-    expect(placed.kind).toBe('autoFile');
+    expect(placed).toMatchObject({ kind: 'autoFile', filed: true });
     expect(added).toEqual([
       expect.objectContaining({ personal: true, amount: '23.40', currency: 'EUR' }),
     ]);
@@ -588,7 +588,8 @@ describe('auto-confirm (Confirm each payment automatically)', () => {
   });
 
   it('offline, keeps it in To review and says it couldn’t add it', async () => {
-    const { store, shown } = await autoPaid({ online: api({ offline: true }) });
+    const { store, shown, placed } = await autoPaid({ online: api({ offline: true }) });
+    expect(placed).not.toHaveProperty('filed');
     expect(await store.list('trip-1')).toHaveLength(1);
     expect(onlyNotice(shown)).toMatchObject({
       title: 'Couldn’t add €23.40 at Café Roma',

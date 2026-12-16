@@ -9,6 +9,7 @@ import {
   type Suggestion,
   type WalletNotification,
 } from './capture';
+import { formatMoney, toNumber } from './format';
 
 /**
  * The on-phone store of captured payments (ADR 0003: they stay on the phone until filed). The
@@ -217,6 +218,9 @@ export function createCaptureStore(kv: KeyValue): CaptureStore {
  */
 export type Confirmer = (payment: CapturedPayment, how?: 'ask' | 'auto') => Promise<void>;
 
+/** Where a captured payment was placed, and `filed` when auto-confirm filed it straight away. */
+export type Captured = Placement & { filed?: true };
+
 const keyOf = (n: WalletNotification) =>
   n.notificationKey ? { notificationKey: n.notificationKey } : {};
 
@@ -225,14 +229,14 @@ const keyOf = (n: WalletNotification) =>
  * memory, and keeps it in To review unless the rules ignore it. A payment that can be filed in one
  * tap is then handed to `confirm` (the confirmation notification, or with auto-confirm on, filing
  * it straight away); it stays in To review until it's answered or filed, also when the
- * confirmation can't be shown or filing fails. Real capture (the native listener,
+ * confirmation can't be shown or filing fails (then it isn't `filed`). Real capture (the native listener,
  * through onWalletNotification) and "Simulate a payment" both come through here.
  */
 export async function captureNotification(
   notification: WalletNotification,
   store: CaptureStore,
   confirm?: Confirmer,
-): Promise<Placement> {
+): Promise<Captured> {
   const context = await store.context();
   if (!context) return { kind: 'ignore' };
   const withMemory = { ...context, memory: await store.memory() };
@@ -264,9 +268,10 @@ export async function captureNotification(
     reason: placed.kind === 'toReview' ? placed.reason : null,
     suggestion: placed.suggestion,
   });
-  if (placed.kind !== 'toReview' && confirm)
-    await confirm(saved, placed.kind === 'autoFile' ? 'auto' : 'ask').catch(() => undefined);
-  return placed;
+  if (placed.kind === 'toReview' || !confirm) return placed;
+  await confirm(saved, placed.kind === 'autoFile' ? 'auto' : 'ask').catch(() => undefined);
+  // Auto-confirm filed it (it left the phone), or it waits in To review.
+  return (await store.get(saved.id)) ? placed : { ...placed, filed: true };
 }
 
 /**
@@ -328,6 +333,11 @@ export async function chooseCurrency(
   };
   await store.put(chosen);
   return chosen;
+}
+
+/** A captured payment's amount as shown ("€23.40"); the bare figure while its currency is unclear. */
+export function amountOf({ suggestion: s }: Pick<CapturedPayment, 'suggestion'>): string {
+  return s.currency ? formatMoney(toNumber(s.amount), s.currency) : s.amount;
 }
 
 /** A made-up English Wallet payment for "Simulate a payment" (development builds only). */

@@ -1,6 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, View } from 'react-native';
+import type { CaptureSettings } from '../lib/capturedPayments';
 import { useCaptureStore } from '../lib/captureStore';
 import { askNotificationPermission } from '../lib/notifications';
 import { isAccessGranted, openAccessSettings } from '../lib/walletListener';
@@ -66,32 +67,30 @@ export function WalletCaptureSetting() {
     return () => sub.remove();
   }, [check]);
 
-  const turnOff = async () => {
+  /** Saves this phone's choice; false (and says so) when the phone couldn't keep it. */
+  const save = async (change: Partial<CaptureSettings>) => {
     try {
-      await store.saveSettings({ walletCapture: false });
+      await store.saveSettings(change);
+      return true;
     } catch {
       toast("Couldn't change this on the phone. Please try again.", 'error');
+      return false;
     }
+  };
+
+  const turnOff = async () => {
+    await save({ walletCapture: false });
     await check();
   };
 
   const setAutoConfirm = async (autoConfirm: boolean) => {
-    try {
-      await store.saveSettings({ autoConfirm });
-    } catch {
-      toast("Couldn't change this on the phone. Please try again.", 'error');
-    }
+    await save({ autoConfirm });
     await check();
   };
 
   const turnOn = async () => {
     setDisclosing(false);
-    try {
-      await store.saveSettings({ walletCapture: true });
-    } catch {
-      toast("Couldn't change this on the phone. Please try again.", 'error');
-      return;
-    }
+    if (!(await save({ walletCapture: true }))) return;
     // The confirmation right after paying is a notification: ask to show them while turning on.
     await askNotificationPermission();
     if (!(await check())) await openAccessSettings();

@@ -28,9 +28,10 @@ const settings = {
   },
 };
 
-/** A phone that knows one trip, under way today in Lisbon. */
+/** A phone capturing payments made with Google Wallet, that knows one trip, under way today in Lisbon. */
 async function phoneOnATrip() {
   const store = createCaptureStore(memoryKeyValue());
+  await store.saveSettings({ walletCapture: true });
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(new Date());
   await store.saveContext({
     homeCurrency: 'ILS',
@@ -76,7 +77,7 @@ const filing = (filed: { input: Record<string, unknown> | null }) => [
 ];
 
 describe('Settings · Simulate a payment (development builds)', () => {
-  test('captures a made-up Wallet payment into the trip’s To review', async () => {
+  test('captures a made-up payment made with Google Wallet into the trip’s To review', async () => {
     const store = await phoneOnATrip();
     await renderScreen(<SettingsScreen />, { mocks: [settings], captureStore: store });
     await fireEvent.press(await screen.findByRole('button', { name: 'Simulate a payment' }));
@@ -126,11 +127,21 @@ describe('Settings · Simulate a payment (development builds)', () => {
     );
   });
 
+  test('captures nothing while Add payments from Google Wallet is off, as a real payment', async () => {
+    const store = await phoneOnATrip();
+    await store.saveSettings({ walletCapture: false });
+    await renderScreen(<SettingsScreen />, { mocks: [settings], captureStore: store });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Simulate a payment' }));
+    expect(
+      await screen.findByText('Add payments from Google Wallet is off, so nothing was captured.'),
+    ).toBeTruthy();
+    expect(await store.list('trip-1')).toEqual([]);
+  });
+
   test('says so when no trip is on today', async () => {
-    await renderScreen(<SettingsScreen />, {
-      mocks: [settings],
-      captureStore: createCaptureStore(memoryKeyValue()),
-    });
+    const store = createCaptureStore(memoryKeyValue());
+    await store.saveSettings({ walletCapture: true });
+    await renderScreen(<SettingsScreen />, { mocks: [settings], captureStore: store });
     await fireEvent.press(await screen.findByRole('button', { name: 'Simulate a payment' }));
     expect(await screen.findByText(/No trip is on today/)).toBeTruthy();
   });

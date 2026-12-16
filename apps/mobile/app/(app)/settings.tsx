@@ -25,12 +25,12 @@ import type { SettingsScreenQuery } from '../../src/gql/graphql';
 import { WEB_URL } from '../../src/lib/config';
 import { messageFromError } from '../../src/lib/errors';
 import { captureContextOf, CaptureTripsDocument } from '../../src/lib/captureContext';
-import { captureNotification, simulatedPayment } from '../../src/lib/capturedPayments';
+import { amountOf } from '../../src/lib/capturedPayments';
 import { useCaptureStore } from '../../src/lib/captureStore';
 import { canSimulatePayments } from '../../src/lib/devTools';
+import { onWalletNotification, simulatedPosting } from '../../src/lib/walletCapture';
 import { walletCaptureSupported } from '../../src/lib/walletListener';
 import { askNotificationPermission, confirmOnThisPhone } from '../../src/lib/notifications';
-import { formatMoney, toNumber } from '../../src/lib/format';
 import { currencyOptions } from '../../src/lib/shared';
 import { colors, radius, space, TOUCH } from '../../src/theme/tokens';
 
@@ -232,8 +232,9 @@ function SettingsForm({ me }: { me: Me }) {
 }
 
 /**
- * Development builds only (rules M1–M4 · App settings): feeds a made-up Google Wallet payment
- * through the same capture path real payments take, into the trip's To review, and posts the
+ * Development builds only (rules M1–M4 · App settings): feeds a made-up payment made with Google
+ * Wallet through the same way in as real ones (onWalletNotification: only while "Add payments
+ * from Google Wallet" is on), into the trip's To review, and posts the
  * confirmation notification for it (after asking to show notifications, as turning capture on does).
  * With auto-confirm on it is filed straight away and the notice says "Added …" with Undo and Change.
  */
@@ -249,29 +250,26 @@ function DeveloperSection() {
       const fresh = await client
         .query({ query: CaptureTripsDocument, fetchPolicy: 'network-only' })
         .catch(() => null);
-      if (fresh?.data) await store.saveContext(captureContextOf(fresh.data));
+      if (fresh?.data)
+        await store.saveContext({ ...captureContextOf(fresh.data), refreshed: true });
       // As turning capture on does: ask to show notifications, so the confirmation can appear.
       await askNotificationPermission();
-      const payment = simulatedPayment();
-      // With auto-confirm on (this phone's switch) it's filed straight away, as a real one is.
-      const placed = await captureNotification(payment, store, confirmOnThisPhone(store, client));
-      if (placed.kind === 'ignore') toast('No trip is on today, so nothing was captured.');
+      // The same way in as a real one: the switch, the reading, and auto-confirm if it's on.
+      const placed = await onWalletNotification(
+        simulatedPosting(),
+        store,
+        confirmOnThisPhone(store, client),
+      );
+      if (!placed) toast('Add payments from Google Wallet is off, so nothing was captured.');
+      else if (placed.kind === 'ignore') toast('No trip is on today, so nothing was captured.');
       else if (placed.kind === 'askTrip')
         toast("Captured a payment on a day your trips overlap. It's in To review on each of them.");
       else {
-        const s = placed.suggestion;
-        const amount = s.currency ? formatMoney(toNumber(s.amount), s.currency) : s.amount;
-        const waiting = (await store.list(placed.tripId)).some(
-          (p) => p.postedAt === payment.postedAt,
-        );
-        if (waiting)
-          toast(
-            `Captured ${amount} at ${s.description}. It's in To review on the trip's Mine tab.`,
-          );
-        else {
-          toast(`Added ${amount} at ${s.description}. It's on the trip's Mine tab.`);
+        const paid = `${amountOf(placed)} at ${placed.suggestion.description}`;
+        if (placed.filed) {
+          toast(`Added ${paid}. It's on the trip's Mine tab.`);
           void client.refetchQueries({ include: 'active' });
-        }
+        } else toast(`Captured ${paid}. It's in To review on the trip's Mine tab.`);
       }
     } catch {
       toast("Couldn't capture the payment on this phone.", 'error');

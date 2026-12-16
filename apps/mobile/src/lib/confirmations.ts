@@ -1,5 +1,10 @@
-import { formatDay, formatMoney, toNumber } from './format';
-import type { CapturedPayment, CaptureStore, Confirmer } from './capturedPayments';
+import { formatDay } from './format';
+import {
+  amountOf,
+  type CapturedPayment,
+  type CaptureStore,
+  type Confirmer,
+} from './capturedPayments';
 import {
   fileCaptured,
   filedExpenseState,
@@ -88,11 +93,6 @@ export interface Notifier {
 
 /** The notification about a captured payment (to replace or clear it from anywhere). */
 export const confirmationId = (capturedId: string) => `captured-${capturedId}`;
-
-const amountOf = (p: CapturedPayment) => {
-  const s = p.suggestion;
-  return s.currency ? formatMoney(toNumber(s.amount), s.currency) : s.amount;
-};
 
 /** The button row for a payment: a viewer's, else the suggestion first. */
 export function actionRowOf(payment: CapturedPayment, viewer: boolean): ActionRow {

@@ -3,11 +3,16 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { CaptureTrip } from '../../lib/capture';
-import { chooseCurrency, chooseTrip, type CapturedPayment } from '../../lib/capturedPayments';
+import {
+  amountOf,
+  chooseCurrency,
+  chooseTrip,
+  type CapturedPayment,
+} from '../../lib/capturedPayments';
 import { useCaptureStore } from '../../lib/captureStore';
 import { fileCapturedPayment, type Filing } from '../../lib/filing';
 import { clearConfirmation } from '../../lib/notifications';
-import { formatDateRange, formatMoney, toNumber } from '../../lib/format';
+import { formatDateRange } from '../../lib/format';
 import { currencyOptions } from '../../lib/shared';
 import { useTrip } from '../../lib/trip';
 import { colors, font, radius, space } from '../../theme/tokens';
@@ -170,7 +175,7 @@ export function ToReview({
         const whichCurrency = !unread && !whichTrip && !s.currency;
         const duplicate = duplicates[p.id];
         const name = unread ? "A payment we couldn't read" : s.description;
-        const amount = s.currency ? formatMoney(toNumber(s.amount), s.currency) : s.amount;
+        const amount = amountOf(p);
         const when = whenPaid(p.postedAt, trip.timeZone);
         const ready = p.reason === null && !!s.currency;
         const choices: { as: Filing; label: string }[] = ready
