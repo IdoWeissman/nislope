@@ -72,5 +72,8 @@ jest.mock('expo-notifications', () => ({
   useLastNotificationResponse: jest.fn(() => undefined),
   clearLastNotificationResponse: jest.fn(),
   DEFAULT_ACTION_IDENTIFIER: 'expo.modules.notifications.actions.DEFAULT',
-  AndroidImportance: { HIGH: 4 },
+  AndroidImportance: { DEFAULT: 3, HIGH: 4 },
+  getAllScheduledNotificationsAsync: jest.fn(async () => []),
+  cancelScheduledNotificationAsync: jest.fn(async () => undefined),
+  SchedulableTriggerInputTypes: { DATE: 'date' },
 }));

@@ -4,6 +4,7 @@ import { graphql } from '../gql';
 import type { CaptureTripsQuery } from '../gql/graphql';
 import type { CaptureContext } from './capture';
 import { useCaptureStore } from './captureStore';
+import { tidyThisPhone } from './toReviewReminders';
 
 /** What capture needs to place a payment without the network: every trip's dates, zone and role. */
 export const CaptureTripsDocument = graphql(`
@@ -14,6 +15,7 @@ export const CaptureTripsDocument = graphql(`
     }
     trips {
       id
+      name
       startDate
       endDate
       timeZone
@@ -28,6 +30,7 @@ export function captureContextOf(data: CaptureTripsQuery): CaptureContext {
     homeCurrency: data.me?.homeCurrency ?? null,
     trips: data.trips.map((t) => ({
       id: t.id,
+      name: t.name,
       startDate: t.startDate,
       endDate: t.endDate,
       timeZone: t.timeZone,
@@ -39,12 +42,18 @@ export function captureContextOf(data: CaptureTripsQuery): CaptureContext {
 
 /**
  * Keeps the phone's copy of the trips context fresh while signed in (loaded with the app and
- * whenever trips change in the cache), so a payment captured later can be placed offline.
+ * whenever trips change in the cache), so a payment captured later can be placed offline, and
+ * To review's after-trip reminders follow the trips' dates.
  */
 export function useKeepCaptureContext() {
   const store = useCaptureStore();
   const { data } = useQuery(CaptureTripsDocument, { fetchPolicy: 'cache-and-network' });
   useEffect(() => {
-    if (data) void store.saveContext(captureContextOf(data)).catch(() => undefined);
+    // New dates or trips move or drop To review's reminders (toReviewReminders.ts).
+    if (data)
+      void store
+        .saveContext(captureContextOf(data))
+        .then(() => tidyThisPhone(store))
+        .catch(() => undefined);
   }, [data, store]);
 }
