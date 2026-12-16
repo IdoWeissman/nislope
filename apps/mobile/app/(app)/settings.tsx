@@ -235,6 +235,7 @@ function SettingsForm({ me }: { me: Me }) {
  * Development builds only (rules M1–M4 · App settings): feeds a made-up Google Wallet payment
  * through the same capture path real payments take, into the trip's To review, and posts the
  * confirmation notification for it (after asking to show notifications, as turning capture on does).
+ * With auto-confirm on it is filed straight away and the notice says "Added …" with Undo and Change.
  */
 function DeveloperSection() {
   const store = useCaptureStore();
@@ -251,18 +252,26 @@ function DeveloperSection() {
       if (fresh?.data) await store.saveContext(captureContextOf(fresh.data));
       // As turning capture on does: ask to show notifications, so the confirmation can appear.
       await askNotificationPermission();
-      const placed = await captureNotification(
-        simulatedPayment(),
-        store,
-        confirmOnThisPhone(store),
-      );
+      const payment = simulatedPayment();
+      // With auto-confirm on (this phone's switch) it's filed straight away, as a real one is.
+      const placed = await captureNotification(payment, store, confirmOnThisPhone(store, client));
       if (placed.kind === 'ignore') toast('No trip is on today, so nothing was captured.');
       else if (placed.kind === 'askTrip')
         toast("Captured a payment on a day your trips overlap. It's in To review on each of them.");
       else {
         const s = placed.suggestion;
         const amount = s.currency ? formatMoney(toNumber(s.amount), s.currency) : s.amount;
-        toast(`Captured ${amount} at ${s.description}. It's in To review on the trip's Mine tab.`);
+        const waiting = (await store.list(placed.tripId)).some(
+          (p) => p.postedAt === payment.postedAt,
+        );
+        if (waiting)
+          toast(
+            `Captured ${amount} at ${s.description}. It's in To review on the trip's Mine tab.`,
+          );
+        else {
+          toast(`Added ${amount} at ${s.description}. It's on the trip's Mine tab.`);
+          void client.refetchQueries({ include: 'active' });
+        }
       }
     } catch {
       toast("Couldn't capture the payment on this phone.", 'error');

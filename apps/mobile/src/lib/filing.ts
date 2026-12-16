@@ -67,6 +67,13 @@ export type FilingClient = Pick<ApolloClient, 'mutate' | 'query'>;
 /** What filing did: filed it, or found I seem to have added it already and filed nothing. */
 export type FilingOutcome = 'filed' | 'duplicate';
 
+/** Deletes an expense filed from a captured payment (auto-confirm's Undo). */
+export const UndoCapturedFilingDocument = graphql(`
+  mutation UndoCapturedFiling($id: ID!) {
+    deleteExpense(id: $id)
+  }
+`);
+
 /**
  * Files a captured payment in one tap, the same way from every path (To review's buttons and the
  * confirmation notification's): Personal files a personal expense; Shared one paid by me, split
@@ -80,11 +87,21 @@ export type FilingOutcome = 'filed' | 'duplicate';
  * To review, remembering nothing) when it can't: offline, refused, or no currency yet.
  */
 export async function fileCapturedPayment(
+  deps: { client: FilingClient; store: CaptureStore },
+  payment: CapturedPayment,
+  as: Filing,
+  options: { group?: FilingGroup; anyway?: boolean } = {},
+): Promise<FilingOutcome> {
+  return (await fileCaptured(deps, payment, as, options)).outcome;
+}
+
+/** fileCapturedPayment, also telling the filed expense's id (auto-confirm's Undo and Change). */
+export async function fileCaptured(
   { client, store }: { client: FilingClient; store: CaptureStore },
   payment: CapturedPayment,
   as: Filing,
   { group, anyway = false }: { group?: FilingGroup; anyway?: boolean } = {},
-): Promise<FilingOutcome> {
+): Promise<{ outcome: 'duplicate' } | { outcome: 'filed'; expenseId: string }> {
   const s = payment.suggestion;
   if (!s.currency) throw new Error('Choose the currency before adding this payment.');
   if (payment.reason === 'overlappingTrips') throw new Error('Choose the trip first.');
@@ -99,10 +116,10 @@ export async function fileCapturedPayment(
     if (!data?.me || !data.trip) throw new Error('The trip is not there any more.');
     const known = [...data.trip.expenses, ...data.trip.myExpenses];
     const mine = { viewerId: data.me.id, tripCurrency: data.trip.currency };
-    if (!anyway && isLikelyDuplicate(s, known, mine)) return 'duplicate';
+    if (!anyway && isLikelyDuplicate(s, known, mine)) return { outcome: 'duplicate' };
     split ??= { payerId: data.me.id, memberIds: data.trip.members.map((m) => m.user.id) };
   }
-  await client.mutate({
+  const { data: filed } = await client.mutate({
     mutation: FileCapturedPaymentDocument,
     variables: {
       input: {
@@ -125,7 +142,7 @@ export async function fileCapturedPayment(
   });
   await store.remove(payment.id);
   await rememberFiling(store, payment, { personal, category: s.category });
-  return 'filed';
+  return { outcome: 'filed', expenseId: filed?.addExpense.id ?? '' };
 }
 
 /**

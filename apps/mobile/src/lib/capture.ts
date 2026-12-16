@@ -137,6 +137,11 @@ export interface CaptureContext {
   homeCurrency: string | null;
   /** My last choice at each merchant on each trip (rememberChoice); none yet when absent. */
   memory?: MerchantMemory;
+  /**
+   * Auto-confirm (this phone's "Confirm each payment automatically"): a payment that could be filed
+   * in one tap is filed straight away as the suggestion instead of asked about.
+   */
+  autoConfirm?: boolean;
 }
 
 /** What I last filed a payment at a merchant as, on one trip. */
@@ -192,14 +197,17 @@ export type ReviewReason = 'unclearCurrency' | 'overlappingTrips' | 'unreadable'
 
 /**
  * Where a notification goes: nowhere; a question of which trip it was on (trips that overlap on
- * the day it was paid, in date order); To review (with the reason); or a confirmation offering
- * the suggestion. A later rule adds `autoFile` (auto-confirm).
+ * the day it was paid, in date order); To review (with the reason); a confirmation offering the
+ * suggestion; or, with auto-confirm on, filed straight away as the suggestion (`autoFile`). Only a
+ * payment that could be filed in one tap is ever auto-filed: unclear currencies, unreadable
+ * payments and overlapping trips wait for me.
  */
 export type Placement =
   | { kind: 'ignore' }
   | { kind: 'askTrip'; tripIds: string[] }
   | { kind: 'toReview'; tripId: string; reason: ReviewReason; suggestion: Suggestion }
-  | { kind: 'confirm'; tripId: string; suggestion: Suggestion };
+  | { kind: 'confirm'; tripId: string; suggestion: Suggestion }
+  | { kind: 'autoFile'; tripId: string; suggestion: Suggestion };
 
 /** The expense categories the form offers (ExpenseForm). */
 export type Category = 'Food' | 'Stay' | 'Transport' | 'Activities' | 'Other';
@@ -344,7 +352,7 @@ export function placeCapture(
   };
   if (!currency)
     return { kind: 'toReview', tripId: trip.id, reason: 'unclearCurrency', suggestion };
-  return { kind: 'confirm', tripId: trip.id, suggestion };
+  return { kind: context.autoConfirm ? 'autoFile' : 'confirm', tripId: trip.id, suggestion };
 }
 
 /** An expense as the API sends it, as far as the duplicate check reads it. */

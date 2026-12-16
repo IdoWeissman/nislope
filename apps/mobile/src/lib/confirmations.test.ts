@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CaptureContext } from './capture';
+import { rememberChoice, type CaptureContext } from './capture';
 import {
   captureNotification,
   createCaptureStore,
@@ -43,11 +43,24 @@ function shade() {
 function api({
   offline = false,
   expenses = [],
-}: { offline?: boolean; expenses?: Record<string, unknown>[] } = {}) {
+  gone = false,
+}: {
+  offline?: boolean;
+  expenses?: Record<string, unknown>[];
+  /** The filed expense was deleted since: deleting it again is refused, as the API does. */
+  gone?: boolean;
+} = {}) {
   const added: Record<string, unknown>[] = [];
+  const deleted: string[] = [];
   const client: FilingClient = {
     mutate: (async ({ variables }: { variables?: unknown }) => {
       if (offline) throw new Error('Network request failed');
+      const { id } = variables as { id?: string };
+      if (id) {
+        if (gone) throw new Error('Expense not found');
+        deleted.push(id);
+        return { data: { deleteExpense: true } } as never;
+      }
       added.push((variables as { input: Record<string, unknown> }).input);
       return { data: { addExpense: { __typename: 'Expense', id: 'e1' } } } as never;
     }) as FilingClient['mutate'],
@@ -71,7 +84,7 @@ function api({
       } as never;
     },
   };
-  return { client, added };
+  return { client, added, deleted };
 }
 
 /** A phone on the Lisbon trip that just captured €23.40 at Café Roma and asked about it. */
@@ -447,5 +460,196 @@ describe('a likely duplicate (Looks like you already added this)', () => {
     expect(added).toEqual([]);
     expect(await store.list('trip-1')).toEqual([]);
     expect(shown.size).toBe(0);
+  });
+});
+
+describe('auto-confirm (Confirm each payment automatically)', () => {
+  /** A phone with capture and auto-confirm on that just captured €23.40 at Café Roma. */
+  async function autoPaid({
+    autoConfirm = true,
+    walletCapture = true,
+    context = {},
+    online = api(),
+    store = createCaptureStore(memoryKeyValue()),
+  }: {
+    autoConfirm?: boolean;
+    walletCapture?: boolean;
+    context?: Partial<CaptureContext>;
+    online?: ReturnType<typeof api>;
+    store?: CaptureStore;
+  } = {}) {
+    await store.saveContext({ homeCurrency: 'ILS', trips: [lisbon], ...context });
+    await store.saveSettings({ walletCapture, autoConfirm });
+    const { notifier, shown } = shade();
+    const placed = await captureNotification(
+      simulatedPayment(during),
+      store,
+      createConfirmer({ store, notifier, client: async () => online.client }),
+    );
+    return { store, notifier, shown, placed, ...online };
+  }
+  const onlyNotice = (shown: Map<string, ConfirmationNotice>) => {
+    expect(shown.size).toBe(1);
+    return [...shown.values()][0]!;
+  };
+
+  it('files the payment as the suggestion straight away and says so, with Undo and Change', async () => {
+    const { store, shown, added, placed } = await autoPaid();
+    expect(placed.kind).toBe('autoFile');
+    expect(added).toEqual([
+      expect.objectContaining({ personal: true, amount: '23.40', currency: 'EUR' }),
+    ]);
+    expect(await store.list('trip-1')).toEqual([]);
+    expect(onlyNotice(shown)).toMatchObject({
+      title: 'Added €23.40 at Café Roma as Personal',
+      body: 'Not right? Undo it, or Change it.',
+      actions: ['Undo', 'Change'],
+      data: { tripId: 'trip-1', expenseId: 'e1' },
+    });
+  });
+
+  it('files as Shared, split with everyone, after I chose Shared at that merchant', async () => {
+    const store = createCaptureStore(memoryKeyValue());
+    await store.remember('trip-1', 'Café Roma', { personal: false, category: 'Food' });
+    const { shown, added } = await autoPaid({ store });
+    expect(added[0]).toMatchObject({ paidById: 'user-1', splitMethod: 'EQUAL' });
+    expect(onlyNotice(shown).title).toBe('Added €23.40 at Café Roma as Shared');
+  });
+
+  it('files a viewer’s payment as Personal', async () => {
+    const store = createCaptureStore(memoryKeyValue());
+    await store.remember('trip-1', 'Café Roma', { personal: false, category: 'Food' });
+    const { shown, added } = await autoPaid({
+      store,
+      context: { trips: [{ ...lisbon, role: 'VIEWER' }] },
+    });
+    expect(added[0]).toMatchObject({ personal: true });
+    expect(onlyNotice(shown).title).toBe('Added €23.40 at Café Roma as Personal');
+  });
+
+  it('asks about a likely duplicate instead, and keeps it in To review', async () => {
+    const byHand = {
+      __typename: 'Expense',
+      id: 'e7',
+      amount: '23.40',
+      currency: 'EUR',
+      tripAmount: '23.40',
+      spentAt: '2030-05-02T12:00:00.000Z',
+      isSettlement: false,
+      paidBy: { __typename: 'User', id: 'user-1' },
+      viewerShare: '23.40',
+    };
+    const { store, shown, added } = await autoPaid({ online: api({ expenses: [byHand] }) });
+    expect(added).toEqual([]);
+    const [payment] = await store.list('trip-1');
+    expect(payment).toBeDefined();
+    expect(onlyNotice(shown)).toMatchObject({
+      title: 'Looks like you already added this',
+      actions: ['Skip', 'Add anyway'],
+      data: { capturedId: payment!.id, as: 'personal' },
+    });
+  });
+
+  it('offline, keeps it in To review and says it couldn’t add it', async () => {
+    const { store, shown } = await autoPaid({ online: api({ offline: true }) });
+    expect(await store.list('trip-1')).toHaveLength(1);
+    expect(onlyNotice(shown)).toMatchObject({
+      title: 'Couldn’t add €23.40 at Café Roma',
+      body: 'It’s waiting in To review on the trip’s Mine tab.',
+      actions: [],
+    });
+  });
+
+  it('leaves an unclear currency in To review, unasked and unfiled', async () => {
+    const store = createCaptureStore(memoryKeyValue());
+    await store.saveContext({ homeCurrency: 'ILS', trips: [lisbon] });
+    await store.saveSettings({ walletCapture: true, autoConfirm: true });
+    const { notifier, shown } = shade();
+    const { client, added } = api();
+    await captureNotification(
+      { title: 'Diner', text: '$12.00', postedAt: during.toISOString() },
+      store,
+      createConfirmer({ store, notifier, client }),
+    );
+    expect(added).toEqual([]);
+    expect(shown.size).toBe(0);
+    expect(await store.list('trip-1')).toMatchObject([{ reason: 'unclearCurrency' }]);
+  });
+
+  it('asks as usual while it is off, or while Google Wallet capture is off', async () => {
+    for (const settings of [{ autoConfirm: false }, { autoConfirm: true, walletCapture: false }]) {
+      const { shown, added } = await autoPaid(settings);
+      expect(added).toEqual([]);
+      expect(onlyNotice(shown).actions).toEqual(['Personal', 'Shared', 'Not a trip expense']);
+    }
+  });
+
+  describe('Undo', () => {
+    it('deletes the filed expense and puts the payment back in To review, once', async () => {
+      const { store, notifier, shown, client, deleted } = await autoPaid();
+      const added = onlyNotice(shown);
+      const undo = press(added, CONFIRM_ACTIONS.undo);
+      expect(await answerConfirmation(undo, { store, notifier, client })).toBe('undone');
+      expect(deleted).toEqual(['e1']);
+      expect(await store.list('trip-1')).toMatchObject([
+        {
+          tripId: 'trip-1',
+          reason: null,
+          postedAt: during.toISOString(),
+          suggestion: { amount: '23.40', currency: 'EUR', description: 'Café Roma' },
+        },
+      ]);
+      expect(shown.size).toBe(0);
+      expect(await answerConfirmation(undo, { store, notifier, client })).toBe('ignored');
+      expect(deleted).toEqual(['e1']);
+      expect(await store.list('trip-1')).toHaveLength(1);
+    });
+
+    it('leaves merchant memory alone', async () => {
+      const store = createCaptureStore(memoryKeyValue());
+      await store.remember('trip-1', 'Café Roma', { personal: false, category: 'Food' });
+      const { notifier, shown, client } = await autoPaid({ store });
+      await answerConfirmation(press(onlyNotice(shown), CONFIRM_ACTIONS.undo), {
+        store,
+        notifier,
+        client,
+      });
+      expect(await store.memory()).toEqual(
+        rememberChoice({}, 'trip-1', 'Café Roma', { personal: false, category: 'Food' }),
+      );
+    });
+
+    it('says so, and puts nothing back, when the expense is gone or the phone is offline', async () => {
+      for (const failing of [api({ gone: true }), api({ offline: true })]) {
+        const { store, notifier, shown } = await autoPaid();
+        const added = onlyNotice(shown);
+        expect(
+          await answerConfirmation(press(added, CONFIRM_ACTIONS.undo), {
+            store,
+            notifier,
+            client: failing.client,
+          }),
+        ).toBe('kept');
+        expect(await store.list('trip-1')).toEqual([]);
+        expect(onlyNotice(shown)).toMatchObject({
+          identifier: added.identifier,
+          title: 'Couldn’t undo €23.40 at Café Roma',
+          body: 'It may have been deleted already, or there’s no connection. Check the trip’s Mine tab.',
+          actions: [],
+        });
+      }
+    });
+  });
+
+  it('leaves Change to the app (it opens the filed expense)', async () => {
+    const { store, notifier, shown, client, deleted } = await autoPaid();
+    expect(
+      await answerConfirmation(press(onlyNotice(shown), CONFIRM_ACTIONS.change), {
+        store,
+        notifier,
+        client,
+      }),
+    ).toBe('ignored');
+    expect(deleted).toEqual([]);
   });
 });

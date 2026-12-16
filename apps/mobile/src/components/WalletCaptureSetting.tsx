@@ -19,14 +19,18 @@ export const WALLET_DISCLOSURE =
 type State =
   | { status: 'loading' }
   | { status: 'error' }
-  /** `wanted`: this phone's switch; `granted`: Android's notification access. */
-  | { status: 'ready'; wanted: boolean; granted: boolean };
+  /**
+   * `wanted`: this phone's switch; `granted`: Android's notification access; `autoConfirm`: this
+   * phone's "Confirm each payment automatically".
+   */
+  | { status: 'ready'; wanted: boolean; granted: boolean; autoConfirm: boolean };
 
 /**
  * "Add payments from Google Wallet" (rules M1–M4 · App settings · Payments): on only while this
  * phone wants capture and Android grants notification access, checked afresh whenever Settings is
  * focused or Nislope comes back to the front (e.g. from Android's access page). Turning it on
- * explains first, then opens the access page.
+ * explains first, then opens the access page. Under it, "Confirm each payment automatically"
+ * (auto-confirm), usable only while capture is on.
  */
 export function WalletCaptureSetting() {
   const store = useCaptureStore();
@@ -37,7 +41,12 @@ export function WalletCaptureSetting() {
   const check = useCallback(async () => {
     try {
       const [settings, granted] = await Promise.all([store.settings(), isAccessGranted()]);
-      setState({ status: 'ready', wanted: settings.walletCapture, granted });
+      setState({
+        status: 'ready',
+        wanted: settings.walletCapture,
+        granted,
+        autoConfirm: settings.autoConfirm,
+      });
       return granted;
     } catch {
       setState({ status: 'error' });
@@ -60,6 +69,15 @@ export function WalletCaptureSetting() {
   const turnOff = async () => {
     try {
       await store.saveSettings({ walletCapture: false });
+    } catch {
+      toast("Couldn't change this on the phone. Please try again.", 'error');
+    }
+    await check();
+  };
+
+  const setAutoConfirm = async (autoConfirm: boolean) => {
+    try {
+      await store.saveSettings({ autoConfirm });
     } catch {
       toast("Couldn't change this on the phone. Please try again.", 'error');
     }
@@ -96,6 +114,12 @@ export function WalletCaptureSetting() {
       : on
         ? 'Payments you make during a trip wait in To review on its Mine tab.'
         : 'Captures the payments you make with Google Wallet during a trip.';
+  const autoOn = on && state.autoConfirm;
+  const autoDescription = !on
+    ? 'Turn on Add payments from Google Wallet first.'
+    : autoOn
+      ? 'Payments are added straight away as suggested, with Undo. Unclear ones wait in To review.'
+      : 'Adds each payment as suggested, without asking. You can undo or change it.';
 
   return (
     <>
@@ -107,6 +131,14 @@ export function WalletCaptureSetting() {
         disabled={!ready}
         testID="wallet-capture"
         onChange={(next) => (next ? setDisclosing(true) : void turnOff())}
+      />
+      <SwitchRow
+        title="Confirm each payment automatically"
+        description={autoDescription}
+        value={autoOn}
+        disabled={!on}
+        testID="auto-confirm"
+        onChange={(next) => void setAutoConfirm(next)}
       />
       {disclosing && (
         <Sheet

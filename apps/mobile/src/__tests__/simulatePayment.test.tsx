@@ -4,6 +4,7 @@ import SettingsScreen, { SettingsScreenDocument } from '../../app/(app)/settings
 import type { SettingsScreenQuery } from '../gql/graphql';
 import { createCaptureStore, memoryKeyValue } from '../lib/capturedPayments';
 import * as DevTools from '../lib/devTools';
+import { FileCapturedPaymentDocument, FilingGroupDocument } from '../lib/filing';
 import * as Notifications from 'expo-notifications';
 import { renderScreen } from './render';
 
@@ -46,6 +47,33 @@ async function phoneOnATrip() {
   return store;
 }
 
+/** The API as filing a payment sees it: nothing like it added yet; records what's filed. */
+const filing = (filed: { input: Record<string, unknown> | null }) => [
+  {
+    request: { query: FilingGroupDocument, variables: { tripId: 'trip-1' } },
+    result: {
+      data: {
+        me: { __typename: 'User', id: 'user-1' },
+        trip: {
+          __typename: 'Trip',
+          id: 'trip-1',
+          currency: 'EUR',
+          members: [{ __typename: 'TripMember', user: { __typename: 'User', id: 'user-1' } }],
+          expenses: [],
+          myExpenses: [],
+        },
+      },
+    },
+  },
+  {
+    request: {
+      query: FileCapturedPaymentDocument,
+      variables: (v: { input: Record<string, unknown> }) => ((filed.input = v.input), true),
+    },
+    result: { data: { addExpense: { __typename: 'Expense', id: 'e9' } } },
+  },
+];
+
 describe('Settings · Simulate a payment (development builds)', () => {
   test('captures a made-up Wallet payment into the trip’s To review', async () => {
     const store = await phoneOnATrip();
@@ -70,6 +98,28 @@ describe('Settings · Simulate a payment (development builds)', () => {
           body: 'Personal, Shared, or Not a trip expense?',
           data: { capturedId: payment!.id, tripId: 'trip-1' },
           categoryIdentifier: 'captured-personalFirst',
+        }),
+      }),
+    );
+  });
+
+  test('with auto-confirm on, adds it straight away and says so, with Undo and Change', async () => {
+    const store = await phoneOnATrip();
+    await store.saveSettings({ walletCapture: true, autoConfirm: true });
+    const filed = { input: null as Record<string, unknown> | null };
+    await renderScreen(<SettingsScreen />, {
+      mocks: [settings, ...filing(filed)],
+      captureStore: store,
+    });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Simulate a payment' }));
+    expect(await screen.findByText(/Added €23\.40 at Café Roma/)).toBeTruthy();
+    expect(filed.input).toMatchObject({ personal: true, amount: '23.40', currency: 'EUR' });
+    expect(await store.list('trip-1')).toEqual([]);
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: expect.objectContaining({
+          title: 'Added €23.40 at Café Roma as Personal',
+          categoryIdentifier: 'captured-added',
         }),
       }),
     );

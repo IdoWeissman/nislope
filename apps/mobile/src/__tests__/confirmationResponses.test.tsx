@@ -139,3 +139,51 @@ describe('the confirmation notification, answered in the app', () => {
     expect(await store.list('trip-1')).toHaveLength(1);
   });
 });
+
+describe('“Added … as Personal” (auto-confirm), answered in the app', () => {
+  beforeEach(() => {
+    jest.mocked(router.push).mockClear();
+    Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
+  });
+
+  /** The notice for €23.40 at Café Roma, filed as expense e9, pressed. */
+  function pressedAdded(actionIdentifier: string) {
+    jest.mocked(Notifications.useLastNotificationResponse).mockReturnValue({
+      actionIdentifier,
+      notification: {
+        date: 0,
+        request: {
+          identifier: 'captured-cap-1',
+          trigger: null,
+          content: {
+            title: 'Added €23.40 at Café Roma as Personal',
+            subtitle: null,
+            body: 'Not right? Undo it, or Change it.',
+            data: { capturedId: 'cap-1', tripId: 'trip-1', expenseId: 'e9' },
+            sound: null,
+            categoryIdentifier: 'captured-added',
+          },
+        },
+      },
+    } as never);
+    return createCaptureStore(memoryKeyValue());
+  }
+
+  test.each([
+    ['Change', CONFIRM_ACTIONS.change],
+    ['its body', Notifications.DEFAULT_ACTION_IDENTIFIER],
+  ])('%s opens the filed expense’s edit form, once', async (_name, action) => {
+    const store = pressedAdded(action);
+    const first = await listen(store);
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith({
+        pathname: '/trips/[id]/expenses/[expenseId]',
+        params: { id: 'trip-1', expenseId: 'e9' },
+      }),
+    );
+    await first.unmount();
+    await listen(store);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(router.push).toHaveBeenCalledTimes(1);
+  });
+});

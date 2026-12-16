@@ -46,9 +46,14 @@ export interface KeyValue {
 export interface CaptureSettings {
   /** "Add payments from Google Wallet" (Settings · Payments, Android). */
   walletCapture: boolean;
+  /**
+   * "Confirm each payment automatically" (auto-confirm): each payment that could be filed in one
+   * tap is filed as the suggestion. Only while `walletCapture` is on.
+   */
+  autoConfirm: boolean;
 }
 
-const DEFAULT_SETTINGS: CaptureSettings = { walletCapture: false };
+const DEFAULT_SETTINGS: CaptureSettings = { walletCapture: false, autoConfirm: false };
 
 export interface CaptureStore {
   /** The trips and home currency last loaded, or null before the first load. */
@@ -186,14 +191,18 @@ export function createCaptureStore(kv: KeyValue): CaptureStore {
   };
 }
 
-/** Asks me right after I pay what a captured payment was (the confirmation notification). */
-export type Confirmer = (payment: CapturedPayment) => Promise<void>;
+/**
+ * Asks me right after I pay what a captured payment was (the confirmation notification), or with
+ * auto-confirm (`auto`) files it as the suggestion and says so.
+ */
+export type Confirmer = (payment: CapturedPayment, how?: 'ask' | 'auto') => Promise<void>;
 
 /**
  * The capture path: places a Wallet notification with the phone's trips context and merchant
  * memory, and keeps it in To review unless the rules ignore it. A payment that can be filed in one
- * tap is then handed to `confirm` (the confirmation notification); it stays in To review until
- * it's answered, also when the confirmation can't be shown. Real capture (the native listener,
+ * tap is then handed to `confirm` (the confirmation notification, or with auto-confirm on, filing
+ * it straight away); it stays in To review until it's answered or filed, also when the
+ * confirmation can't be shown or filing fails. Real capture (the native listener,
  * through captureOnThisPhone) and "Simulate a payment" both come through here.
  */
 export async function captureNotification(
@@ -204,7 +213,11 @@ export async function captureNotification(
   const context = await store.context();
   if (!context) return { kind: 'ignore' };
   const withMemory = { ...context, memory: await store.memory() };
-  const placed = placeCapture(notification, withMemory);
+  const settings = await store.settings();
+  const placed = placeCapture(notification, {
+    ...withMemory,
+    autoConfirm: settings.walletCapture && settings.autoConfirm,
+  });
   if (placed.kind === 'ignore') return placed;
   if (placed.kind === 'askTrip') {
     // Shown on each trip with the first one's reading until I choose (never confirmed or filed).
@@ -226,7 +239,8 @@ export async function captureNotification(
     reason: placed.kind === 'toReview' ? placed.reason : null,
     suggestion: placed.suggestion,
   });
-  if (placed.kind === 'confirm' && confirm) await confirm(saved).catch(() => undefined);
+  if (placed.kind !== 'toReview' && confirm)
+    await confirm(saved, placed.kind === 'autoFile' ? 'auto' : 'ask').catch(() => undefined);
   return placed;
 }
 

@@ -19,6 +19,7 @@ import {
   type ActionRow,
   type Notifier,
 } from './confirmations';
+import type { FilingClient } from './filing';
 import { loadToken } from './session';
 
 /**
@@ -68,8 +69,8 @@ export function setUpConfirmations(): Promise<void> {
         ACTION_ROWS[row].map((a) => ({
           identifier: CONFIRM_ACTIONS[a],
           buttonTitle: ACTION_LABELS[a],
-          // Filed in the background: the app stays closed.
-          options: { opensAppToForeground: false },
+          // Filed in the background: the app stays closed. Change opens the expense in the app.
+          options: { opensAppToForeground: a === 'change' },
         })),
       );
   })().catch((error: unknown) => {
@@ -112,12 +113,23 @@ export async function askNotificationPermission(): Promise<boolean> {
   }
 }
 
+/** An Apollo client signed in from the stored session (the app may be closed). */
+async function signedInClient(): Promise<FilingClient> {
+  const token = await loadToken();
+  if (!token) throw new Error('Signed out');
+  return createApolloClient(() => token);
+}
+
 /**
  * The confirmer for payments captured on this phone (captureNotification's third argument): the
- * native listener's headless capture and "Simulate a payment" pass it.
+ * native listener's headless capture and "Simulate a payment" pass it. With auto-confirm on it
+ * files with `client` (the open app's), else one signed in from the stored session.
  */
-export function confirmOnThisPhone(store: CaptureStore = deviceCaptureStore()): Confirmer {
-  return createConfirmer({ store, notifier: deviceNotifier });
+export function confirmOnThisPhone(
+  store: CaptureStore = deviceCaptureStore(),
+  client: FilingClient | (() => Promise<FilingClient>) = signedInClient,
+): Confirmer {
+  return createConfirmer({ store, notifier: deviceNotifier, client });
 }
 
 /** Clears a captured payment's notification once it's filed or dismissed elsewhere (To review, the form). */
@@ -135,18 +147,15 @@ export async function answerInBackground(response: unknown): Promise<void> {
   await answerConfirmation(answer, {
     store: deviceCaptureStore(),
     notifier: deviceNotifier,
-    client: async () => {
-      const token = await loadToken();
-      if (!token) throw new Error('Signed out');
-      return createApolloClient(() => token);
-    },
+    client: signedInClient,
   });
 }
 
 /**
- * While signed in: tapping a confirmation's body opens Add expense filled in from the payment, and
- * a button pressed with the app open files it here (in the background the task does). A press is
- * handled once, also when the phone reports it again at the next launch (store.claim).
+ * While signed in: tapping a confirmation's body opens Add expense filled in from the payment;
+ * Change (or the body) on auto-confirm's "Added …" opens the filed expense's edit form; and a
+ * button pressed with the app open files it (or undoes it) here (in the background the task does).
+ * A press is handled once, also when the phone reports it again at the next launch (store.claim).
  */
 export function useConfirmationResponses() {
   const client = useApolloClient();
@@ -157,6 +166,22 @@ export function useConfirmationResponses() {
     if (!answer) return;
     const captured = capturedOf(answer.data);
     if (!captured) return;
+    const opensExpense =
+      answer.actionIdentifier === CONFIRM_ACTIONS.change ||
+      (answer.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER && captured.expenseId);
+    if (opensExpense && captured.expenseId) {
+      const expenseId = captured.expenseId;
+      void store.claim(`${answer.notificationId}:open`).then((first) => {
+        if (!first) return;
+        Notifications.clearLastNotificationResponse();
+        void deviceNotifier.dismiss(answer.notificationId).catch(() => undefined);
+        router.push({
+          pathname: '/trips/[id]/expenses/[expenseId]',
+          params: { id: captured.tripId, expenseId },
+        });
+      });
+      return;
+    }
     if (answer.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER) {
       void store.claim(`${answer.notificationId}:open`).then((first) => {
         if (!first) return;
@@ -171,7 +196,8 @@ export function useConfirmationResponses() {
     // In the background the task files it; the app only answers what was pressed while open.
     if (AppState.currentState !== 'active') return;
     void answerConfirmation(answer, { store, notifier: deviceNotifier, client }).then((outcome) => {
-      if (outcome === 'filed') void client.refetchQueries({ include: 'active' });
+      if (outcome === 'filed' || outcome === 'undone')
+        void client.refetchQueries({ include: 'active' });
     });
   }, [response, store, client]);
 }

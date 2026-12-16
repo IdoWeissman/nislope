@@ -7,7 +7,8 @@
 # (FONT=large) checks only what the font size can break: sign-in, every tab with its tab bar, the
 # calendar screen, and adding an expense. Forgot password, search and the pills run at 1x only.
 # Settings also simulates a Google Wallet payment: its confirmation notification shows (1x), and
-# unanswered it waits in To review on the Mine tab.
+# unanswered it waits in To review on the Mine tab. Then (1x) it turns auto-confirm on and simulates
+# another, which is filed straight away and shows on Mine.
 # Screenshots are named <screen>-<FONT> so both runs can be compared in the workflow's artifacts.
 #
 # Run it yourself against a connected phone or emulator with the app installed:
@@ -124,6 +125,64 @@ appId: ${APP_ID}
             visible: Personal, Shared, or Not a trip expense\?
           commands:
             - takeScreenshot: payment-confirmation-${FONT}
+# Auto-confirm (1x only): with "Add payments from Google Wallet" on (ci.sh grants notification
+# access; without it Android's access page opens, and Back skips this part), "Confirm each payment
+# automatically" files a second simulated payment straight away as Personal. Its "Added" banner is
+# best effort, like the confirmation's; the filed expense shows on Mine below. The first payment
+# was simulated before, so it still waits in To review.
+- runFlow:
+    when:
+      true: ${FONT == '1x'}
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: wallet-capture
+          direction: UP
+          timeout: 30000
+      - tapOn:
+          id: wallet-capture
+      - tapOn:
+          id: wallet-capture-continue
+      - extendedWaitUntil:
+          visible:
+            id: auto-confirm
+            enabled: true
+          timeout: 10000
+          optional: true
+      - runFlow:
+          when:
+            notVisible:
+              id: auto-confirm
+          commands:
+            - back
+      - runFlow:
+          when:
+            visible:
+              id: auto-confirm
+              enabled: true
+          commands:
+            - tapOn:
+                id: auto-confirm
+            - scrollUntilVisible:
+                element:
+                  id: simulate-payment
+                direction: DOWN
+                timeout: 30000
+            - tapOn:
+                id: simulate-payment
+            - extendedWaitUntil:
+                visible: Added €23\.40 at Café Roma as Personal
+                timeout: 15000
+                optional: true
+            - runFlow:
+                when:
+                  visible: Added €23\.40 at Café Roma as Personal
+                commands:
+                  - takeScreenshot: payment-auto-confirmed-${FONT}
+            - extendedWaitUntil:
+                visible: Added €23\.40 at Café Roma\. It's on the trip's Mine tab\.
+                timeout: 30000
+                optional: true
 - scrollUntilVisible:
     element: Back to your trips
     direction: UP
@@ -406,6 +465,21 @@ appId: ${APP_ID}
     direction: DOWN
     timeout: 30000
 - takeScreenshot: expenses-mine-${FONT}
+# The payment auto-confirmed on Settings (1x, when that part ran): filed as a personal expense.
+- runFlow:
+    when:
+      true: ${FONT == '1x'}
+    commands:
+      - scrollUntilVisible:
+          element: Edit Café Roma, €23\.40
+          direction: DOWN
+          timeout: 60000
+          optional: true
+      - runFlow:
+          when:
+            visible: Edit Café Roma, €23\.40
+          commands:
+            - takeScreenshot: expenses-auto-confirmed-${FONT}
 # The list sits under the totals and the budget card.
 - scrollUntilVisible:
     element: My expenses

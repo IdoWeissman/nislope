@@ -95,7 +95,7 @@ describe('Settings · Payments (Android)', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
     expect(openAccess).toHaveBeenCalledTimes(1);
-    expect(await store.settings()).toEqual({ walletCapture: true });
+    expect(await store.settings()).toMatchObject({ walletCapture: true });
 
     // Back without granting it: still off, and says why.
     await appState('active');
@@ -138,7 +138,7 @@ describe('Settings · Payments (Android)', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Not now' }));
     expect(screen.queryByText(DISCLOSURE)).toBeNull();
     expect(openAccess).not.toHaveBeenCalled();
-    expect(await store.settings()).toEqual({ walletCapture: false });
+    expect(await store.settings()).toMatchObject({ walletCapture: false });
     expect(row).not.toBeChecked();
   });
 
@@ -149,7 +149,7 @@ describe('Settings · Payments (Android)', () => {
     await waitFor(() => expect(row).toBeChecked());
     await fireEvent.press(row);
     await waitFor(() => expect(row).not.toBeChecked());
-    expect(await store.settings()).toEqual({ walletCapture: false });
+    expect(await store.settings()).toMatchObject({ walletCapture: false });
   });
 
   test('says so when the phone can’t read its settings', async () => {
@@ -165,5 +165,43 @@ describe('Settings · Payments (Android)', () => {
     expect(await screen.findByText('maya@example.com')).toBeTruthy();
     expect(screen.queryByRole('switch', { name: 'Add payments from Google Wallet' })).toBeNull();
     expect(screen.queryByText('Payments')).toBeNull();
+  });
+});
+
+describe('Settings · Payments · Confirm each payment automatically', () => {
+  const autoConfirm = () =>
+    screen.findByRole('switch', { name: 'Confirm each payment automatically' });
+
+  test('sits under the Google Wallet switch, usable only while that is on', async () => {
+    await open(await phone(false));
+    const row = await autoConfirm();
+    expect(row).toBeDisabled();
+    expect(row).not.toBeChecked();
+    expect(screen.getByText(/Turn on Add payments from Google Wallet first/)).toBeTruthy();
+  });
+
+  test('turns on for this phone, and off again', async () => {
+    access.mockResolvedValue(true);
+    const store = await phone(true);
+    await open(store);
+    const row = await autoConfirm();
+    await waitFor(() => expect(row).toBeEnabled());
+    expect(row).not.toBeChecked();
+    await fireEvent.press(row);
+    await waitFor(() => expect(row).toBeChecked());
+    expect(await store.settings()).toEqual({ walletCapture: true, autoConfirm: true });
+    expect(screen.getByText(/added straight away/)).toBeTruthy();
+    await fireEvent.press(row);
+    await waitFor(() => expect(row).not.toBeChecked());
+    expect(await store.settings()).toEqual({ walletCapture: true, autoConfirm: false });
+  });
+
+  test('shows off while Google Wallet capture is off, even when it was turned on before', async () => {
+    const store = await phone(true);
+    await store.saveSettings({ autoConfirm: true });
+    await open(store);
+    const row = await autoConfirm();
+    await waitFor(() => expect(row).toBeDisabled());
+    expect(row).not.toBeChecked();
   });
 });

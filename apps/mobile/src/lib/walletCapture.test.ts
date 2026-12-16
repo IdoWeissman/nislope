@@ -81,10 +81,14 @@ describe('the phone’s capture switch', () => {
   it('is off until turned on, stays with the phone, and is forgotten on sign-out', async () => {
     const kv = memoryKeyValue();
     const store = createCaptureStore(kv);
-    expect(await store.settings()).toEqual({ walletCapture: false });
-    await store.saveSettings({ walletCapture: true });
-    expect(await createCaptureStore(kv).settings()).toEqual({ walletCapture: true });
+    const off = { walletCapture: false, autoConfirm: false };
+    expect(await store.settings()).toEqual(off);
+    await store.saveSettings({ walletCapture: true, autoConfirm: true });
+    expect(await createCaptureStore(kv).settings()).toEqual({
+      walletCapture: true,
+      autoConfirm: true,
+    });
     await store.clear();
-    expect(await store.settings()).toEqual({ walletCapture: false });
+    expect(await store.settings()).toEqual(off);
   });
 });

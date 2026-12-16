@@ -4,7 +4,7 @@
  * - the confirmation buttons' task (confirmationTask.ts), which files an answer with the app closed;
  * - the Google Wallet headless task (Android): the native listener (modules/wallet-listener) starts
  *   it for each Wallet notification, with the app open or closed, and each payment it captures
- *   posts its confirmation, then tidies To review (old trips' payments deleted, the after-trip
+ *   posts its confirmation (or, with auto-confirm on, is filed and says "Added …"), then tidies To review (old trips' payments deleted, the after-trip
  *   reminder scheduled).
  */
 import './src/lib/confirmationTask';

@@ -405,3 +405,61 @@ describe('isLikelyDuplicate', () => {
     expect(isLikelyDuplicate({ ...cafe, amount: '', currency: null }, [expense()], me)).toBe(false);
   });
 });
+
+describe('placeCapture with auto-confirm on', () => {
+  const auto = (over: Partial<CaptureContext> = {}) => context({ autoConfirm: true, ...over });
+  const place = (text: string, ctx: CaptureContext, merchant = 'Café Roma') =>
+    placeCapture({ title: merchant, text, postedAt: at }, ctx);
+
+  it('files a payment it can read, in a known currency, as the suggestion', () => {
+    expect(place('€23.40 with Visa •••• 4242', auto())).toEqual({
+      kind: 'autoFile',
+      tripId: 'trip-1',
+      suggestion: {
+        personal: true,
+        amount: '23.40',
+        currency: 'EUR',
+        category: 'Food',
+        description: 'Café Roma',
+        date: '2030-05-02',
+      },
+    });
+  });
+
+  it('files as Shared only when I chose Shared at that merchant on this trip before', () => {
+    const memory = rememberChoice({}, 'trip-1', 'Café Roma', { personal: false, category: 'Food' });
+    expect(place('€23.40', auto({ memory }))).toMatchObject({
+      kind: 'autoFile',
+      suggestion: { personal: false },
+    });
+  });
+
+  it('files a viewer’s payments as Personal, whatever was chosen at the merchant', () => {
+    const memory = rememberChoice({}, 'trip-1', 'Café Roma', { personal: false, category: 'Food' });
+    const viewer = auto({ memory, trips: [{ ...lisbon, role: 'VIEWER' }] });
+    expect(place('€23.40', viewer)).toMatchObject({
+      kind: 'autoFile',
+      suggestion: { personal: true },
+    });
+  });
+
+  it('keeps an unclear currency, an unreadable payment and overlapping trips for me to decide', () => {
+    expect(place('$12.00', auto(), 'Diner')).toMatchObject({
+      kind: 'toReview',
+      reason: 'unclearCurrency',
+    });
+    expect(place('Paid with Visa •••• 4242', auto(), 'Kiosk')).toMatchObject({
+      kind: 'toReview',
+      reason: 'unreadable',
+    });
+    const porto = { ...lisbon, id: 'trip-2' };
+    expect(place('€23.40', auto({ trips: [lisbon, porto] }))).toEqual({
+      kind: 'askTrip',
+      tripIds: ['trip-1', 'trip-2'],
+    });
+  });
+
+  it('asks instead while auto-confirm is off', () => {
+    expect(place('€23.40', context({ autoConfirm: false }))).toMatchObject({ kind: 'confirm' });
+  });
+});
