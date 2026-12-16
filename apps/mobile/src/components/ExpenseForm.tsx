@@ -98,13 +98,19 @@ export function ExpenseForm({
   startPersonal = false,
   prefill,
   onSaved,
+  onSavedFailed,
 }: {
   expense?: (EditableExpense & { id: string }) | null;
   startPersonal?: boolean;
-  /** A new expense's starting values (a captured payment's suggestion, from To review). */
-  prefill?: Suggestion;
+  /**
+   * A new expense's starting values (a captured payment's suggestion, from To review); the form's
+   * usual defaults for any left out.
+   */
+  prefill?: Partial<Suggestion>;
   /** After a successful save, before the form closes, with what it was saved as. */
   onSaved?: (saved: { personal: boolean; category: string }) => Promise<void>;
+  /** The toast when `onSaved` fails (the expense itself is saved, so it never says it wasn't). */
+  onSavedFailed?: string;
 }) {
   const { trip, viewerId, canEdit } = useTrip();
   /** Viewers add personal expenses only, so they get a note instead of the control. */
@@ -229,13 +235,21 @@ export function ExpenseForm({
     try {
       if (expense) await update({ variables: { input: { id: expense.id, ...fields } } });
       else await add({ variables: { input: { tripId: trip.id, ...fields } } });
-      await onSaved?.({ personal, category });
-      await client.refetchQueries({ include: 'active' });
-      toast(expense ? 'Expense updated.' : 'Expense added.');
-      back();
     } catch (err) {
       toast(messageFromError(err, "Couldn't save the expense. Please try again."), 'error');
+      return;
     }
+    // Saved: whatever fails from here on must not invite saving it a second time.
+    let note: string | null = null;
+    try {
+      await onSaved?.({ personal, category });
+    } catch {
+      note = onSavedFailed ?? null;
+    }
+    await client.refetchQueries({ include: 'active' }).catch(() => undefined);
+    if (note) toast(note, 'error');
+    else toast(expense ? 'Expense updated.' : 'Expense added.');
+    back();
   }
 
   const summary = !splitOpen && method === 'EQUAL' && included.size === members.length;

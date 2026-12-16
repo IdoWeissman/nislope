@@ -345,6 +345,97 @@ describe('Add expense from a captured payment', () => {
     jest.mocked(ExpoRouter.useLocalSearchParams).mockReturnValue({ id: trip.id });
   });
 
+  /** Opens Add expense from a captured payment by its id, with the API taking the new expense. */
+  async function openForm(store: CaptureStore, capturedId: string) {
+    jest
+      .mocked(ExpoRouter.useLocalSearchParams)
+      .mockReturnValue({ id: trip.id, captured: capturedId });
+    const sent = { input: null as Record<string, unknown> | null };
+    await renderScreen(<AddExpenseScreen />, {
+      inTrip: true,
+      context: crew,
+      captureStore: store,
+      mocks: [
+        {
+          request: {
+            query: NewExpenseDocument,
+            variables: (v: { input: Record<string, unknown> }) => ((sent.input = v.input), true),
+          },
+          result: { data: { addExpense: { __typename: 'Expense' as const, id: 'e9' } } },
+        },
+      ],
+    });
+    return sent;
+  }
+
+  test('shows no form while the phone reads the payment', async () => {
+    const store = await storeWith(roma);
+    const [saved] = await store.list(trip.id);
+    await openForm({ ...store, get: () => new Promise(() => undefined) }, saved!.id);
+    expect(await screen.findByText('Add expense')).toBeTruthy();
+    expect(screen.queryByTestId('expense-amount')).toBeNull();
+    jest.mocked(ExpoRouter.useLocalSearchParams).mockReturnValue({ id: trip.id });
+  });
+
+  test('says so when the phone can’t read the payment, and tries again', async () => {
+    const store = await storeWith(roma);
+    const [saved] = await store.list(trip.id);
+    let fail = true;
+    const flaky: CaptureStore = {
+      ...store,
+      get: (id) => (fail ? Promise.reject(new Error('disk')) : store.get(id)),
+    };
+    await openForm(flaky, saved!.id);
+    expect(await screen.findByText("We couldn't read this payment on the phone.")).toBeTruthy();
+    expect(screen.queryByTestId('expense-amount')).toBeNull();
+    fail = false;
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByDisplayValue('23.40')).toBeTruthy();
+    jest.mocked(ExpoRouter.useLocalSearchParams).mockReturnValue({ id: trip.id });
+  });
+
+  test('says a payment that no longer waits was already added or dismissed', async () => {
+    const store = await storeWith(roma);
+    const [saved] = await store.list(trip.id);
+    await store.remove(saved!.id);
+    await openForm(store, saved!.id);
+    expect(
+      await screen.findByText(
+        'This payment was already added or dismissed, so it’s not in To review.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('expense-amount')).toBeNull();
+    jest.mocked(ExpoRouter.useLocalSearchParams).mockReturnValue({ id: trip.id });
+  });
+
+  test('a failure after the expense is added says it was added, not that it failed', async () => {
+    const store = await storeWith(roma);
+    const [saved] = await store.list(trip.id);
+    const sent = await openForm(
+      { ...store, remove: () => Promise.reject(new Error('disk')) },
+      saved!.id,
+    );
+    await fireEvent.press(await screen.findByText('Save expense'));
+    await waitFor(() => expect(sent.input).not.toBeNull());
+    expect(
+      await screen.findByText(
+        'Expense added. It still shows in To review: choose Not a trip expense there.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Couldn't save/)).toBeNull();
+    expect(router.dismissTo).toHaveBeenCalled();
+    jest.mocked(ExpoRouter.useLocalSearchParams).mockReturnValue({ id: trip.id });
+  });
+
+  test("a payment we couldn't read starts the form with only its day: the form's usual defaults", async () => {
+    const store = await storeWith(unreadable);
+    const [saved] = await store.list(trip.id);
+    await openForm(store, saved!.id);
+    expect(await screen.findByRole('radio', { name: 'Shared', checked: true })).toBeTruthy();
+    expect(screen.getByText('Food')).toBeTruthy();
+    jest.mocked(ExpoRouter.useLocalSearchParams).mockReturnValue({ id: trip.id });
+  });
+
   test("a payment we couldn't read starts the form empty on the day it was paid", async () => {
     const store = await storeWith(unreadable);
     const [saved] = await store.list(trip.id);
