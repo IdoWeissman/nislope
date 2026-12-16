@@ -8,5 +8,13 @@
     "verbatimModuleSyntax": true,
     "types": ["node"]
   },
-  "include": ["app", "src", "app.config.ts", "codegen.ts", ".expo/types/**/*.ts", "expo-env.d.ts"]
+  "include": [
+    "index.ts",
+    "app",
+    "src",
+    "app.config.ts",
+    "codegen.ts",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
+  ]
 }

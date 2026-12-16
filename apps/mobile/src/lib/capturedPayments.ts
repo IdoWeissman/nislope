@@ -1,6 +1,9 @@
 import {
   placeCapture,
+  rememberChoice,
   type CaptureContext,
+  type MerchantChoice,
+  type MerchantMemory,
   type Placement,
   type ReviewReason,
   type Suggestion,
@@ -38,9 +41,20 @@ export interface CaptureStore {
   /** A trip's To review, newest first. */
   list(tripId: string): Promise<CapturedPayment[]>;
   add(payment: Omit<CapturedPayment, 'id'>): Promise<CapturedPayment>;
+  /** One captured payment, wherever it waits; null once it's filed or dismissed. */
+  get(id: string): Promise<CapturedPayment | null>;
   /** Filed or dismissed ("Not a trip expense"): gone from the phone. */
   remove(id: string): Promise<void>;
-  /** Sign-out: every captured payment and the trips context. */
+  /** My last choice at each merchant on each trip. */
+  memory(): Promise<MerchantMemory>;
+  /** Every filing (a button, To review, the form) makes its choice the merchant's last one. */
+  remember(tripId: string, merchant: string, choice: MerchantChoice): Promise<void>;
+  /**
+   * True the first time it's asked about a key, false after: a notification press is handled
+   * once, however often the phone reports it. Remembers the last 50 keys.
+   */
+  claim(key: string): Promise<boolean>;
+  /** Sign-out: every captured payment, the trips context and merchant memory. */
   clear(): Promise<void>;
   /** Called after every change; returns the unsubscribe. */
   subscribe(listener: () => void): () => void;
@@ -48,6 +62,8 @@ export interface CaptureStore {
 
 const PAYMENTS = 'captured-payments';
 const CONTEXT = 'capture-context';
+const MEMORY = 'merchant-memory';
+const CLAIMED = 'claimed-answers';
 
 /** Storage in memory: tests, and the fallback where the phone has none. */
 export function memoryKeyValue(): KeyValue {
@@ -100,11 +116,27 @@ export function createCaptureStore(kv: KeyValue): CaptureStore {
         await write([...(await all()), saved]);
         return saved;
       }),
+    get: async (id) => (await all()).find((p) => p.id === id) ?? null,
     remove: (id) => serial(async () => write((await all()).filter((p) => p.id !== id))),
+    memory: async () => parse<MerchantMemory>(await kv.getItem(MEMORY), {}),
+    remember: (tripId, merchant, choice) =>
+      serial(async () => {
+        const memory = parse<MerchantMemory>(await kv.getItem(MEMORY), {});
+        await kv.setItem(MEMORY, JSON.stringify(rememberChoice(memory, tripId, merchant, choice)));
+      }),
+    claim: (key) =>
+      serial(async () => {
+        const claimed = parse<string[]>(await kv.getItem(CLAIMED), []);
+        if (claimed.includes(key)) return false;
+        await kv.setItem(CLAIMED, JSON.stringify([...claimed, key].slice(-50)));
+        return true;
+      }),
     clear: () =>
       serial(async () => {
+        await kv.removeItem(CLAIMED);
         await kv.removeItem(PAYMENTS);
         await kv.removeItem(CONTEXT);
+        await kv.removeItem(MEMORY);
         changed();
       }),
     subscribe: (listener) => {
@@ -114,25 +146,32 @@ export function createCaptureStore(kv: KeyValue): CaptureStore {
   };
 }
 
+/** Asks me right after I pay what a captured payment was (the confirmation notification). */
+export type Confirmer = (payment: CapturedPayment) => Promise<void>;
+
 /**
- * The capture path: places a Wallet notification with the phone's trips context and keeps it in
- * To review unless the rules ignore it. Real capture (the native listener) and "Simulate a payment"
- * both come through here.
+ * The capture path: places a Wallet notification with the phone's trips context and merchant
+ * memory, and keeps it in To review unless the rules ignore it. A payment that can be filed in one
+ * tap is then handed to `confirm` (the confirmation notification); it stays in To review until
+ * it's answered, also when the confirmation can't be shown. Real capture (the native listener,
+ * through captureOnThisPhone) and "Simulate a payment" both come through here.
  */
 export async function captureNotification(
   notification: WalletNotification,
   store: CaptureStore,
+  confirm?: Confirmer,
 ): Promise<Placement> {
   const context = await store.context();
   if (!context) return { kind: 'ignore' };
-  const placed = placeCapture(notification, context);
+  const placed = placeCapture(notification, { ...context, memory: await store.memory() });
   if (placed.kind === 'ignore') return placed;
-  await store.add({
+  const saved = await store.add({
     tripId: placed.tripId,
     postedAt: notification.postedAt,
     reason: placed.kind === 'toReview' ? placed.reason : null,
     suggestion: placed.suggestion,
   });
+  if (placed.kind === 'confirm' && confirm) await confirm(saved).catch(() => undefined);
   return placed;
 }
 

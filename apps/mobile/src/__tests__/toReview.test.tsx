@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import AddExpenseScreen from '../../app/(app)/trips/[id]/expenses/add';
 import ExpensesScreen, { TripExpensesDocument } from '../../app/(app)/trips/[id]/expenses/index';
 import { NewExpenseDocument } from '../components/ExpenseForm';
-import { FileCapturedPaymentDocument } from '../components/expenses/ToReview';
+import { FileCapturedPaymentDocument } from '../lib/filing';
 import type { TripExpensesQuery } from '../gql/graphql';
 import {
   createCaptureStore,
@@ -12,8 +12,10 @@ import {
   type CaptureStore,
   type CapturedPayment,
 } from '../lib/capturedPayments';
+import { recall } from '../lib/capture';
 import { renderScreen, trip, tripContext } from './render';
 import * as ExpoRouter from 'expo-router';
+import * as Notifications from 'expo-notifications';
 
 const expenses = {
   request: { query: TripExpensesDocument, variables: { id: trip.id } },
@@ -256,5 +258,78 @@ describe('Add expense from a captured payment', () => {
     });
     await waitFor(async () => expect(await store.list(trip.id)).toEqual([]));
     jest.mocked(ExpoRouter.useLocalSearchParams).mockReturnValue({ id: trip.id });
+  });
+
+  test('saving it as Shared makes Shared the last choice at that merchant', async () => {
+    const store = await storeWith(roma);
+    const [saved] = await store.list(trip.id);
+    jest
+      .mocked(ExpoRouter.useLocalSearchParams)
+      .mockReturnValue({ id: trip.id, captured: saved!.id });
+    const sent = { input: null as Record<string, unknown> | null };
+    await renderScreen(<AddExpenseScreen />, {
+      inTrip: true,
+      context: crew,
+      captureStore: store,
+      mocks: [
+        {
+          request: {
+            query: NewExpenseDocument,
+            variables: (v: { input: Record<string, unknown> }) => ((sent.input = v.input), true),
+          },
+          result: { data: { addExpense: { __typename: 'Expense' as const, id: 'e9' } } },
+        },
+      ],
+    });
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Shared' }));
+    await fireEvent.press(screen.getByText('Save expense'));
+    await waitFor(() => expect(sent.input).not.toBeNull());
+    expect(sent.input).toMatchObject({ splitMethod: 'EQUAL' });
+    await waitFor(async () =>
+      expect(recall(await store.memory(), trip.id, 'Café Roma')).toEqual({
+        personal: false,
+        category: 'Food',
+      }),
+    );
+    expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith(`captured-${saved!.id}`);
+    jest.mocked(ExpoRouter.useLocalSearchParams).mockReturnValue({ id: trip.id });
+  });
+});
+
+describe('To review · merchant memory', () => {
+  test('a one-tap filing makes its choice the last one at that merchant', async () => {
+    const store = await storeWith(roma);
+    const sent = { input: null as Record<string, unknown> | null };
+    await openMine(store, { mocks: [files(sent)] });
+    await fireEvent.press(screen.getByRole('button', { name: 'Shared' }));
+    await waitFor(async () =>
+      expect(recall(await store.memory(), trip.id, 'Café Roma')).toEqual({
+        personal: false,
+        category: 'Food',
+      }),
+    );
+  });
+});
+
+describe('To review · the confirmation notification', () => {
+  test('filing a payment from To review clears its notification', async () => {
+    const store = await storeWith(roma);
+    const [p] = await store.list(trip.id);
+    const sent = { input: null as Record<string, unknown> | null };
+    await openMine(store, { mocks: [files(sent)] });
+    await fireEvent.press(screen.getByRole('button', { name: 'Personal' }));
+    await waitFor(() =>
+      expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith(`captured-${p!.id}`),
+    );
+  });
+
+  test('Not a trip expense clears its notification too', async () => {
+    const store = await storeWith(roma);
+    const [p] = await store.list(trip.id);
+    await openMine(store);
+    await fireEvent.press(screen.getByRole('button', { name: 'Not a trip expense' }));
+    await waitFor(() =>
+      expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith(`captured-${p!.id}`),
+    );
   });
 });

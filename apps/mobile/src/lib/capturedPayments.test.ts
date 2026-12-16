@@ -5,6 +5,7 @@ import {
   createCaptureStore,
   memoryKeyValue,
   simulatedPayment,
+  type CapturedPayment,
 } from './capturedPayments';
 
 const context: CaptureContext = {
@@ -86,5 +87,57 @@ describe('captured payments on the phone', () => {
     const later = createCaptureStore(kv);
     expect(await later.list('trip-1')).toEqual([]);
     expect(await later.context()).toBeNull();
+  });
+
+  it('remembers my last choice at a merchant and suggests it next time, even after a restart', async () => {
+    const kv = memoryKeyValue();
+    const store = createCaptureStore(kv);
+    await store.saveContext(context);
+    await store.remember('trip-1', 'Café Roma', { personal: false, category: 'Activities' });
+    const later = createCaptureStore(kv);
+    expect(await captureNotification(simulatedPayment(during), later)).toMatchObject({
+      kind: 'confirm',
+      suggestion: { personal: false, category: 'Activities' },
+    });
+  });
+
+  it('forgets merchant memory on sign-out too', async () => {
+    const kv = memoryKeyValue();
+    const store = createCaptureStore(kv);
+    await store.saveContext(context);
+    await store.remember('trip-1', 'Café Roma', { personal: false, category: 'Activities' });
+    await store.clear();
+    await store.saveContext(context);
+    expect(await captureNotification(simulatedPayment(during), store)).toMatchObject({
+      suggestion: { personal: true, category: 'Food' },
+    });
+  });
+
+  it('hands each payment it captures for a one-tap confirmation to the confirmer', async () => {
+    const store = createCaptureStore(memoryKeyValue());
+    await store.saveContext(context);
+    const confirmed: CapturedPayment[] = [];
+    await captureNotification(simulatedPayment(during), store, async (p) => {
+      confirmed.push(p);
+    });
+    expect(confirmed).toEqual(await store.list('trip-1'));
+    // A payment that can't be filed in one tap ("$" could be many dollars) only waits in To review.
+    await captureNotification(
+      { title: 'Diner', text: '$12.00', postedAt: during.toISOString() },
+      store,
+      async (p) => void confirmed.push(p),
+    );
+    expect(confirmed).toHaveLength(1);
+    expect(await store.list('trip-1')).toHaveLength(2);
+  });
+
+  it('keeps the payment in To review when the confirmation cannot be shown', async () => {
+    const store = createCaptureStore(memoryKeyValue());
+    await store.saveContext(context);
+    const placed = await captureNotification(simulatedPayment(during), store, async () => {
+      throw new Error('notifications are off');
+    });
+    expect(placed.kind).toBe('confirm');
+    expect(await store.list('trip-1')).toHaveLength(1);
   });
 });

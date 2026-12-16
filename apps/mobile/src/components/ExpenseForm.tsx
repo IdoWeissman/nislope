@@ -103,8 +103,8 @@ export function ExpenseForm({
   startPersonal?: boolean;
   /** A new expense's starting values (a captured payment's suggestion, from To review). */
   prefill?: Suggestion;
-  /** After a successful save, before the form closes. */
-  onSaved?: () => Promise<void>;
+  /** After a successful save, before the form closes, with what it was saved as. */
+  onSaved?: (saved: { personal: boolean; category: string }) => Promise<void>;
 }) {
   const { trip, viewerId, canEdit } = useTrip();
   /** Viewers add personal expenses only, so they get a note instead of the control. */
@@ -229,7 +229,7 @@ export function ExpenseForm({
     try {
       if (expense) await update({ variables: { input: { id: expense.id, ...fields } } });
       else await add({ variables: { input: { tripId: trip.id, ...fields } } });
-      await onSaved?.();
+      await onSaved?.({ personal, category });
       await client.refetchQueries({ include: 'active' });
       toast(expense ? 'Expense updated.' : 'Expense added.');
       back();

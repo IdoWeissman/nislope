@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { placeCapture, readWalletNotification, type CaptureContext } from './capture';
+import {
+  guessCategory,
+  placeCapture,
+  readWalletNotification,
+  recall,
+  rememberChoice,
+  type CaptureContext,
+} from './capture';
 
 // Made-up Google Wallet notifications (never real ones): the merchant is the title, the amount and
 // card are the text.
@@ -152,5 +159,65 @@ describe('placeCapture', () => {
         context({ trips: [lisbon, porto] }),
       ),
     ).toMatchObject({ kind: 'toReview', tripId: 'trip-0', reason: 'overlappingTrips' });
+  });
+});
+
+describe('merchant memory', () => {
+  const remembering = (
+    memory: CaptureContext['memory'],
+    trips: CaptureContext['trips'] = [lisbon],
+  ) => context({ trips, memory });
+
+  it('suggests my last choice and category at that merchant on this trip', () => {
+    const memory = rememberChoice({}, 'trip-1', 'Café Roma', {
+      personal: false,
+      category: 'Activities',
+    });
+    expect(
+      placeCapture({ title: 'Café Roma', text: '€9.00', postedAt: at }, remembering(memory)),
+    ).toMatchObject({ kind: 'confirm', suggestion: { personal: false, category: 'Activities' } });
+  });
+
+  it('recognises the merchant whatever its case and spacing', () => {
+    const memory = rememberChoice({}, 'trip-1', ' CAFÉ  ROMA ', {
+      personal: false,
+      category: 'Other',
+    });
+    expect(recall(memory, 'trip-1', 'Café Roma')).toEqual({ personal: false, category: 'Other' });
+  });
+
+  it('remembers per trip: another trip at the same merchant starts from Personal and keywords', () => {
+    const memory = rememberChoice({}, 'trip-9', 'Café Roma', {
+      personal: false,
+      category: 'Other',
+    });
+    expect(
+      placeCapture({ title: 'Café Roma', text: '€9.00', postedAt: at }, remembering(memory)),
+    ).toMatchObject({ suggestion: { personal: true, category: 'Food' } });
+  });
+
+  it('never suggests Shared to a viewer, but keeps the remembered category', () => {
+    const memory = rememberChoice({}, 'trip-1', 'Café Roma', { personal: false, category: 'Stay' });
+    expect(
+      placeCapture(
+        { title: 'Café Roma', text: '€9.00', postedAt: at },
+        remembering(memory, [{ ...lisbon, role: 'VIEWER' }]),
+      ),
+    ).toMatchObject({ suggestion: { personal: true, category: 'Stay' } });
+  });
+
+  it('guesses the category from memory before keywords', () => {
+    expect(guessCategory('Taxi Lisboa', { personal: true, category: 'Food' })).toBe('Food');
+    expect(guessCategory('Taxi Lisboa')).toBe('Transport');
+  });
+
+  it('replaces the last choice with the newest one', () => {
+    const first = rememberChoice({}, 'trip-1', 'Bolt', { personal: true, category: 'Transport' });
+    const second = rememberChoice(first, 'trip-1', 'Bolt', {
+      personal: false,
+      category: 'Transport',
+    });
+    expect(recall(second, 'trip-1', 'Bolt')).toEqual({ personal: false, category: 'Transport' });
+    expect(recall(first, 'trip-1', 'Bolt')).toEqual({ personal: true, category: 'Transport' });
   });
 });
