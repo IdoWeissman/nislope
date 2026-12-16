@@ -5,6 +5,7 @@ import { AppState, Platform } from 'react-native';
 import { deviceCaptureStore } from './captureDevice';
 import type { CaptureStore } from './capturedPayments';
 import { useCaptureStore } from './captureStore';
+import { confirmationId } from './confirmations';
 import { clearConfirmation } from './notifications';
 import { reviewTripOf, tidyToReview, type ReminderScheduler } from './toReviewExpiry';
 
@@ -52,6 +53,34 @@ export const deviceReminders: ReminderScheduler = {
   },
   cancel: (tripId) => Notifications.cancelScheduledNotificationAsync(`${PREFIX}${tripId}`),
 };
+
+/**
+ * Sign-out: forgets everything capture keeps on this phone (CaptureStore.clear), cancels To
+ * review's reminders and clears the captured-payment notifications still in the shade, so nothing
+ * of the person who signed out is left. Never throws: what fails stays for the next sign-in's tidy.
+ */
+export async function forgetCaptureOnThisPhone(
+  store: CaptureStore = deviceCaptureStore(),
+): Promise<void> {
+  await store.clear().catch(() => undefined);
+  try {
+    for (const tripId of await deviceReminders.scheduled()) await deviceReminders.cancel(tripId);
+  } catch {
+    // Without a trips context the next tidy cancels them too.
+  }
+  const ours = (id: string) => id.startsWith(confirmationId('')) || id.startsWith(PREFIX);
+  try {
+    const shown = await Notifications.getPresentedNotificationsAsync();
+    await Promise.all(
+      shown
+        .map((n) => n.request.identifier)
+        .filter(ours)
+        .map((id) => Notifications.dismissNotificationAsync(id)),
+    );
+  } catch {
+    // Nothing more to do: they stay in the shade until swiped away.
+  }
+}
 
 const running = new WeakMap<CaptureStore, { run: Promise<void>; again: boolean }>();
 

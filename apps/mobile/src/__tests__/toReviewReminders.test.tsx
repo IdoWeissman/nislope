@@ -5,7 +5,7 @@ import * as Notifications from 'expo-notifications';
 import type { CaptureTrip } from '../lib/capture';
 import { createCaptureStore, memoryKeyValue, type CaptureStore } from '../lib/capturedPayments';
 import { CaptureStoreProvider } from '../lib/captureStore';
-import { useTidyToReview } from '../lib/toReviewReminders';
+import { forgetCaptureOnThisPhone, useTidyToReview } from '../lib/toReviewReminders';
 
 function Tidying() {
   useTidyToReview();
@@ -110,5 +110,40 @@ describe('To review after the trip, in the app', () => {
     await open(store);
     await new Promise((r) => setTimeout(r, 20));
     expect(router.push).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('signing out', () => {
+  const shown = (identifier: string) => ({ request: { identifier } }) as never;
+
+  test('forgets the captured payments, cancels their reminders and clears their notifications', async () => {
+    const store = await phoneWith([trip('t1', '2999-01-05')]);
+    jest
+      .mocked(Notifications.getAllScheduledNotificationsAsync)
+      .mockResolvedValueOnce([{ identifier: 'to-review-t1' }, { identifier: 'other' }] as never);
+    jest
+      .mocked(Notifications.getPresentedNotificationsAsync)
+      .mockResolvedValueOnce([
+        shown('captured-cap-1'),
+        shown('to-review-t0'),
+        shown('trip-update'),
+      ]);
+    await forgetCaptureOnThisPhone(store);
+    expect(await store.list('t1')).toEqual([]);
+    expect(await store.context()).toBeNull();
+    expect(Notifications.cancelScheduledNotificationAsync).toHaveBeenCalledWith('to-review-t1');
+    expect(Notifications.cancelScheduledNotificationAsync).not.toHaveBeenCalledWith('other');
+    expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith('captured-cap-1');
+    expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith('to-review-t0');
+    expect(Notifications.dismissNotificationAsync).not.toHaveBeenCalledWith('trip-update');
+  });
+
+  test('still forgets them when the notifications can’t be read', async () => {
+    const store = await phoneWith([trip('t1', '2999-01-05')]);
+    jest
+      .mocked(Notifications.getPresentedNotificationsAsync)
+      .mockRejectedValueOnce(new Error('native'));
+    await forgetCaptureOnThisPhone(store);
+    expect(await store.list('t1')).toEqual([]);
   });
 });

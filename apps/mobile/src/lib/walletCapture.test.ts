@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { CaptureContext } from './capture';
 import { createCaptureStore, memoryKeyValue, type CapturedPayment } from './capturedPayments';
-import { onWalletNotification, WALLET_NOTIFICATION_TASK } from './walletCapture';
+import { onWalletNotification, runWalletTask, WALLET_NOTIFICATION_TASK } from './walletCapture';
 
 const context: CaptureContext = {
   homeCurrency: 'ILS',
@@ -105,6 +105,25 @@ describe('a Google Wallet notification reaching the phone', () => {
     await onWalletNotification({ title: 'Café Roma' }, store);
     await onWalletNotification(null, store);
     expect(await store.list('trip-1')).toEqual([]);
+  });
+});
+
+describe('the headless task for each notification', () => {
+  it('always tidies To review afterwards, and never rejects', async () => {
+    const store = await phone();
+    await store.saveSettings({ walletCapture: true });
+    const tidied: string[] = [];
+    const failing = { ...store, add: () => Promise.reject(new Error('disk full')) };
+    await expect(
+      runWalletTask(posted, failing, {
+        tidy: async () => void tidied.push('tidy'),
+      }),
+    ).resolves.toBeUndefined();
+    expect(tidied).toEqual(['tidy']);
+
+    await runWalletTask(posted, store, { tidy: async () => void tidied.push('tidy') });
+    expect(await store.list('trip-1')).toHaveLength(1);
+    expect(tidied).toEqual(['tidy', 'tidy']);
   });
 });
 

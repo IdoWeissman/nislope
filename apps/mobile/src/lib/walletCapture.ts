@@ -55,3 +55,22 @@ export async function onWalletNotification(
     confirm,
   );
 }
+
+/**
+ * The headless task's whole run for one notification (index.ts): captures it, then tidies To
+ * review (old trips' payments deleted, the after-trip reminder scheduled) whatever happened. Never
+ * rejects: a failed capture loses only that payment, and the next run tries the tidy again.
+ */
+export async function runWalletTask(
+  data: unknown,
+  store: CaptureStore,
+  { confirm, tidy }: { confirm?: Confirmer; tidy: (store: CaptureStore) => Promise<void> },
+): Promise<void> {
+  try {
+    await onWalletNotification(data, store, confirm);
+  } catch {
+    // Nothing to tell: the payment simply isn't captured.
+  } finally {
+    await tidy(store).catch(() => undefined);
+  }
+}
