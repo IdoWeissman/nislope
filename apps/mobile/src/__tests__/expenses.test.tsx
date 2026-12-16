@@ -408,7 +408,7 @@ describe('Expenses', () => {
     });
     expect(await screen.findByText('€1,500.00 left')).toBeTruthy();
     expect(screen.getByText('€1,000.00 spent of €2,500.00')).toBeTruthy();
-    expect(screen.getByText('€500.00 a day · 3 days left')).toBeTruthy();
+    expect(screen.getByText('€500.00 a day for the 3 days left')).toBeTruthy();
     expect(screen.getByText('−€20.00')).toBeTruthy();
     expect(screen.getByLabelText('Change the budget')).toBeTruthy();
   });
@@ -540,6 +540,9 @@ describe('Expenses · Spending stats', () => {
   });
 
   test('after a category tap it says what the list below shows, with a way to get there', async () => {
+    const focusList = jest
+      .spyOn(ReactNative.AccessibilityInfo, 'sendAccessibilityEvent')
+      .mockImplementation(() => undefined);
     const linkParams = jest.mocked(ExpoRouter.useLocalSearchParams);
     linkParams.mockImplementation(() => ({ id: trip.id, stats: 'open' }));
     try {
@@ -550,7 +553,14 @@ describe('Expenses · Spending stats', () => {
       expect(screen.getByText('1 Stay expense in the list below')).toBeTruthy();
       expect(screen.queryByText('Tap a category to show only its expenses.')).toBeNull();
       await fireEvent.press(screen.getByRole('button', { name: 'Show them' }));
+      expect(focusList).toHaveBeenCalledWith(expect.anything(), 'focus');
+      // A search that hides the category gets a way out.
+      await fireEvent.changeText(screen.getByLabelText('Search expenses'), 'dinner');
+      expect(screen.getByText('Your search or filters hide every Stay expense')).toBeTruthy();
+      await fireEvent.press(screen.getByRole('button', { name: 'Clear search and filters' }));
+      expect(screen.getByText('1 Stay expense in the list below')).toBeTruthy();
     } finally {
+      focusList.mockRestore();
       linkParams.mockImplementation(() => ({ id: trip.id }));
     }
   });

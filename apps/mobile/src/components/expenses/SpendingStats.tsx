@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { formatMoney, toNumber } from '../../lib/format';
-import { averagePlan, categoryLabel, leftOutNote, statsSummary } from '../../lib/shared';
+import {
+  averageBasis,
+  categoryLabel,
+  evenSplit,
+  leftOutNote,
+  statsSummary,
+} from '../../lib/shared';
 import { useStatsOpen } from '../../lib/statsSection';
 import { useReduceMotion } from '../../lib/useReduceMotion';
 import { colors, font, motion, radius, space, TOUCH } from '../../theme/tokens';
@@ -36,6 +42,7 @@ export function SpendingStats({
   onCategory,
   matching = 0,
   onShowList,
+  onClearFilters,
   mine = false,
   startOpen = false,
 }: {
@@ -48,6 +55,8 @@ export function SpendingStats({
   matching?: number;
   /** Scroll the list into view (after choosing a category). */
   onShowList?: () => void;
+  /** Clear the list's search and other filters, keeping the category. */
+  onClearFilters?: () => void;
   /** The Mine tab: the budget and plan are the viewer's own. */
   mine?: boolean;
   startOpen?: boolean;
@@ -156,28 +165,21 @@ export function SpendingStats({
             })}
           </View>
           {chosen ? (
-            <View
-              testID="stats-category-result"
-              accessibilityLiveRegion="polite"
-              style={styles.result}
-            >
-              <Text variant="meta" color={colors.inkSecondary} style={{ flexShrink: 1 }}>
+            <View testID="stats-category-result" style={styles.result}>
+              {/* The sentence alone is announced; its button sits beside it. */}
+              <Text
+                variant="meta"
+                color={colors.inkSecondary}
+                accessibilityLiveRegion="polite"
+                style={{ flexShrink: 1 }}
+              >
                 {matching === 0
-                  ? `No ${chosen} expenses in the list below`
+                  ? `Your search or filters hide every ${chosen} expense`
                   : `${matching} ${chosen} ${matching === 1 ? 'expense' : 'expenses'} in the list below`}
               </Text>
-              {matching > 0 && onShowList && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Show them"
-                  onPress={onShowList}
-                  hitSlop={8}
-                  style={styles.show}
-                >
-                  <Text variant="meta" color={colors.accent} style={styles.bold}>
-                    Show them
-                  </Text>
-                </Pressable>
+              {matching > 0 && onShowList && <LinkButton label="Show them" onPress={onShowList} />}
+              {matching === 0 && onClearFilters && (
+                <LinkButton label="Clear search and filters" onPress={onClearFilters} />
               )}
             </View>
           ) : (
@@ -199,6 +201,22 @@ export function SpendingStats({
   );
 }
 
+function LinkButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={8}
+      style={styles.show}
+    >
+      <Text variant="meta" color={colors.accent} style={styles.bold}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 /**
  * Average per day (counted spending on trip days so far) with the plan, the budget shared over
  * the trip days, under it. Two plain figures, no verdict: Left today on the budget card is the
@@ -214,18 +232,22 @@ function AveragePerDay({
   mine: boolean;
 }) {
   const average = formatMoney(toNumber(stats.averagePerDay), currency);
-  const plan = averagePlan(stats.budgetPerDay, currency, mine);
+  const plan = evenSplit(stats.budgetPerDay, currency, mine);
+  const basis = averageBasis(stats);
   return (
     <View
       testID="stats-average"
       accessible
-      accessibilityLabel={`Average per day: ${average}${plan ? `. ${plan}` : ''}`}
+      accessibilityLabel={`Average per day: ${average}. ${basis}${plan ? `. ${plan}` : ''}`}
       style={styles.average}
     >
       <Text variant="label" color={colors.inkMuted}>
         AVERAGE PER DAY
       </Text>
       <Text variant="title">{average}</Text>
+      <Text variant="meta" color={colors.inkMuted}>
+        {basis}
+      </Text>
       {plan && (
         <Text variant="meta" color={colors.inkSecondary}>
           {plan}
@@ -271,7 +293,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: colors.surfaceMuted,
   },
-  fill: { height: 8, borderRadius: 999, backgroundColor: colors.money },
+  // Neutral: in the day chart solid green means "in the budget", and a category mixes both.
+  fill: { height: 8, borderRadius: 999, backgroundColor: colors.inkSecondary },
   result: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.s },
   show: { minHeight: TOUCH, justifyContent: 'center' },
 });

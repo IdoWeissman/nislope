@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
+import type { Text as RNText } from 'react-native';
 import { StyleSheet, View } from 'react-native';
 import type { TripExpenseRowFragment } from '../../gql/graphql';
 import { formatMoney, toNumber } from '../../lib/format';
@@ -33,6 +34,7 @@ export function MineList({
   onAdd,
   onSetBudget,
   onListLayout,
+  listHeadRef,
   stats,
 }: {
   expenses: readonly TripExpenseRowFragment[];
@@ -49,6 +51,8 @@ export function MineList({
   onSetBudget: () => void;
   /** Where the list card sits in the scroll view, for the stats' "Show them". */
   onListLayout?: (y: number) => void;
+  /** The list's heading, where "Show them" moves screen-reader focus. */
+  listHeadRef?: Ref<ComponentRef<typeof RNText>>;
   /** The Mine tab's Spending stats section, right above the list (rules §2 · 05 · Spending stats). */
   stats?: ReactNode;
 }) {
@@ -114,7 +118,7 @@ export function MineList({
         onLayout={(e) => onListLayout?.(e.nativeEvent.layout.y)}
       >
         <View style={styles.listHead}>
-          <Text variant="title" accessibilityRole="header">
+          <Text ref={listHeadRef} variant="title" accessibilityRole="header">
             My expenses
           </Text>
           <Text variant="meta" color={colors.inkMuted}>

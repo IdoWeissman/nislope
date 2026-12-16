@@ -45,19 +45,17 @@ describe('Spending stats · by day (app)', () => {
   it('shows a day’s amount above the chart, today first, and another day’s when it is tapped', async () => {
     await show({ budgetPerDay: '250.00' });
     const readout = () => screen.getByTestId('day-readout').props.children;
-    expect(readout()).toBe('Today, Tue, Mar 2: €120.00, under the line');
+    expect(readout()).toBe('Today, Tue, Mar 2: €120.00');
     const monday = screen.getByTestId('stats-day-2027-03-01');
-    expect(monday.props.accessibilityRole).toBe('button');
+    expect(monday.props.accessibilityRole).toBe('radio');
     await fireEvent.press(monday);
     expect(screen.getByTestId('stats-day-2027-03-01').props.accessibilityState).toMatchObject({
-      selected: true,
+      checked: true,
     });
-    expect(readout()).toBe(
-      'Mon, Mar 1: €940.00, of which €640.00 left out of the budget, over the line',
-    );
+    expect(readout()).toBe('Mon, Mar 1: €940.00, of which €640.00 left out of the budget');
   });
 
-  it('calls the line yours on Mine', async () => {
+  it('calls the line your budget’s even split on Mine', async () => {
     await render(
       <SpendingStats
         stats={{ ...stats, budgetPerDay: '133.33' }}
@@ -68,7 +66,7 @@ describe('Spending stats · by day (app)', () => {
         startOpen
       />,
     );
-    expect(screen.getByText('Your budget line: €133.33 a day')).toBeTruthy();
+    expect(screen.getByText('Even split of your budget: €133.33 a day')).toBeTruthy();
   });
 
   it('adds Before the trip and After the trip bars only when there was spending then', async () => {
@@ -82,16 +80,14 @@ describe('Spending stats · by day (app)', () => {
     expect(all[4]).toBe('After the trip: €15.00, of which €15.00 left out of the budget');
   });
 
-  it('draws the budget line and says which days went over it and which stayed under; none without a budget', async () => {
+  it('draws the even split as a line with no verdict on a day; none without a budget', async () => {
     const { unmount } = await show({ budgetPerDay: '250.00' });
-    expect(screen.getByText('Budget line: €250.00 a day')).toBeTruthy();
-    expect(bars()[0]).toBe(
-      'Mon, Mar 1: €940.00, of which €640.00 left out of the budget, over the line',
-    );
-    expect(bars()[1]).toBe('Today, Tue, Mar 2: €120.00, under the line');
+    expect(screen.getByText('Even split of the budget: €250.00 a day')).toBeTruthy();
+    expect(bars()[0]).toBe('Mon, Mar 1: €940.00, of which €640.00 left out of the budget');
+    expect(bars()[1]).toBe('Today, Tue, Mar 2: €120.00');
     await unmount();
     await show();
-    expect(screen.queryByText(/Budget line/)).toBeNull();
+    expect(screen.queryByText(/Even split/)).toBeNull();
   });
 
   it('caps a Before the trip bar taller than the trip days and writes its amount under it', async () => {

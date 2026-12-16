@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { formatMoney } from '../../lib/format';
-import { barReads, dayChart, lineLegend, type ChartDays } from '../../lib/shared';
+import { barReads, dayChart, evenSplit, type ChartDays } from '../../lib/shared';
 import { colors, font, radius, scale, space, TOUCH } from '../../theme/tokens';
 import { Text } from '../Text';
 
@@ -13,9 +13,9 @@ const PLOT = 128;
 /**
  * Spending stats · By day on a phone (rules §2 · 05 · Spending stats, App spending stats): a bar
  * per trip day, the part that counts against the budget solid and the left-out part in the tint on
- * top, the budget's per-day line over the trip days, and Before / After the trip bars when there's
+ * top, the budget's even split as a line over the trip days (never a verdict on a day), and Before / After the trip bars when there's
  * such spending (one taller than the trip days capped, with its amount written). Bars, scale and
- * what each reads are the web's (`dayChart`, `barReads`). Each bar is a button: the chosen day's
+ * what each reads are the web's (`dayChart`, `barReads`). The bars are radio buttons: the chosen day's
  * amount shows above the chart (today's to start with). Today carries the signal mark; days still
  * to come sit on a dotted baseline. Wider than the card, it scrolls sideways and opens on today
  * (or the last day once the trip is over).
@@ -47,13 +47,8 @@ export function DayChart({
       <Text variant="label" color={colors.inkMuted}>
         BY DAY
       </Text>
-      <Text
-        testID="day-readout"
-        variant="ui"
-        accessibilityLiveRegion="polite"
-        style={styles.readout}
-      >
-        {chosen ? barReads(chosen, stats.budgetPerDay, currency) : ''}
+      <Text testID="day-readout" variant="ui" style={styles.readout}>
+        {chosen ? barReads(chosen, currency) : ''}
       </Text>
       <ScrollView
         ref={scroller}
@@ -71,9 +66,9 @@ export function DayChart({
             <Pressable
               key={b.key}
               testID={`stats-day-${b.key}`}
-              accessibilityRole="button"
-              accessibilityLabel={barReads(b, stats.budgetPerDay, currency)}
-              accessibilityState={{ selected: active }}
+              accessibilityRole="radio"
+              accessibilityLabel={barReads(b, currency)}
+              accessibilityState={{ checked: active }}
               onPress={() => setPicked(b.key)}
               style={[b.tripDay ? styles.day : styles.outside, active && styles.active]}
               onLayout={
@@ -87,13 +82,14 @@ export function DayChart({
               }
             >
               <View style={[styles.plot, b.future && styles.future]}>
-                {b.tripDay && line !== null && (
-                  <View style={[styles.line, { bottom: line * PLOT }]} />
-                )}
                 <View testID="stats-bar" style={[styles.stack, { height: b.height * PLOT }]}>
                   {b.leftOut > 0 && <View style={[styles.leftOut, { flexGrow: b.leftOut }]} />}
                   {b.counted > 0 && <View style={[styles.counted, { flexGrow: b.counted }]} />}
                 </View>
+                {/* Over the bars, so where a bar crosses it stays visible. */}
+                {b.tripDay && line !== null && (
+                  <View style={[styles.line, { bottom: line * PLOT }]} />
+                )}
               </View>
               <Text
                 variant="meta"
@@ -116,7 +112,7 @@ export function DayChart({
         <Key swatch={styles.countedKey} text="In the budget" />
         {anyLeftOut && <Key swatch={styles.leftOutKey} text="Left out of the budget" />}
         {stats.budgetPerDay !== null && (
-          <Key swatch={styles.lineKey} text={lineLegend(stats.budgetPerDay, currency, mine)} />
+          <Key swatch={styles.lineKey} text={evenSplit(stats.budgetPerDay, currency, mine)!} />
         )}
         <Key swatch={styles.markKey} text="Today" />
       </View>

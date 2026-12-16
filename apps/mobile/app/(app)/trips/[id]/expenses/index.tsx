@@ -1,7 +1,9 @@
 import { useMutation, useQuery } from '@apollo/client/react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import type { Text as RNText } from 'react-native';
 import {
+  AccessibilityInfo,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -217,11 +219,15 @@ export default function ExpensesScreen() {
   const scroller = useRef<ScrollViewInstance>(null);
   const listY = useRef(0);
   const reduceMotion = useReduceMotion();
-  const showList = () =>
+  const listHead = useRef<ComponentRef<typeof RNText>>(null);
+  const showList = () => {
     scroller.current?.scrollTo({
       y: Math.max(0, listY.current - space.m),
       animated: !reduceMotion.current,
     });
+    // Screen readers follow: focus moves to the list's heading.
+    if (listHead.current) AccessibilityInfo.sendAccessibilityEvent(listHead.current, 'focus');
+  };
   const [tab, setTab] = useState<Tab>(params.tab === 'mine' ? 'mine' : 'group');
   // A link to the screen that is already open changes its params without remounting it.
   const [linkedTab, setLinkedTab] = useState(params.tab);
@@ -384,6 +390,7 @@ export default function ExpensesScreen() {
           onAdd={add}
           onSetBudget={setMyBudget}
           onListLayout={(y) => (listY.current = y)}
+          listHeadRef={listHead}
           stats={
             <SpendingStats
               stats={t.mySpending.stats}
@@ -393,6 +400,7 @@ export default function ExpensesScreen() {
               onCategory={(category) => setFilter({ ...filter, category })}
               matching={shown.length}
               onShowList={showList}
+              onClearFilters={() => setFilter({ ...NO_FILTER, category: filter.category })}
               startOpen={params.stats === 'open'}
             />
           }
@@ -564,6 +572,7 @@ export default function ExpensesScreen() {
             onCategory={(category) => setFilter({ ...filter, category })}
             matching={shown.length}
             onShowList={showList}
+            onClearFilters={() => setFilter({ ...NO_FILTER, category: filter.category })}
             startOpen={params.stats === 'open'}
           />
 
@@ -572,7 +581,7 @@ export default function ExpensesScreen() {
             onLayout={(e) => (listY.current = e.nativeEvent.layout.y)}
           >
             <View style={styles.listHead}>
-              <Text variant="title" accessibilityRole="header">
+              <Text ref={listHead} variant="title" accessibilityRole="header">
                 Recent
               </Text>
               <Text variant="meta" color={colors.inkMuted}>

@@ -33,17 +33,21 @@ const average = () => screen.queryByTestId('stats-average')?.props.accessibility
 describe('Spending stats · average per day (app)', () => {
   it('shows the average on its own without a budget', async () => {
     await show();
-    expect(average()).toBe('Average per day: €210.00');
+    expect(average()).toBe(
+      'Average per day: €210.00. Spending in the budget, over the trip days so far',
+    );
     expect(screen.getByText('€210.00')).toBeTruthy();
+    expect(screen.getByText('Spending in the budget, over the trip days so far')).toBeTruthy();
   });
 
-  it('sets it beside the plan, never a verdict that could argue with Left today', async () => {
+  it('sets it beside the even split, never a verdict that could argue with Left today', async () => {
     await show({ budgetPerDay: '416.66' });
-    expect(screen.getByText('Plan: €416.66 a day')).toBeTruthy();
-    expect(average()).toBe('Average per day: €210.00. Plan: €416.66 a day');
+    expect(average()).toBe(
+      'Average per day: €210.00. Spending in the budget, over the trip days so far. Even split of the budget: €416.66 a day',
+    );
   });
 
-  it('calls the plan yours on Mine', async () => {
+  it('calls the even split your budget’s on Mine', async () => {
     await render(
       <SpendingStats
         stats={{ ...stats, budgetPerDay: '133.33' }}
@@ -54,7 +58,7 @@ describe('Spending stats · average per day (app)', () => {
         startOpen
       />,
     );
-    expect(screen.getByText('Your plan: €133.33 a day')).toBeTruthy();
+    expect(average()).toMatch(/Even split of your budget: €133\.33 a day$/);
   });
 
   it('shows nothing before the trip starts', async () => {
