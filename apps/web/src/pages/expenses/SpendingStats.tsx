@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDownIcon } from '../../components/Icons';
 import { categoryLabel } from '../../lib/expenseFilters';
 import { formatMoney, toNumber } from '../../lib/format';
-import { averagePlan, leftOutNote, statsSummary } from '../../lib/spendingStats';
+import { averageBasis, evenSplit, leftOutNote, statsSummary } from '../../lib/spendingStats';
 import { loadStatsOpen, saveStatsOpen } from '../../lib/statsSection';
 import { DayChart, statsLabel } from './DayChart';
 import type { ExpensesTrip } from './queries';
@@ -12,7 +12,7 @@ type Stats = ExpensesTrip['expenseSummary']['stats'];
 /**
  * §2 · 05 · Spending stats: where the tab's money went. Collapsed it gives the pace while the trip
  * is on (else the top category); open it has a bar per category that filters the list, Average
- * per day beside the plan, and the day chart. Open or closed is remembered on this device;
+ * per day beside the even split of the budget, and the day chart. Open or closed is remembered on this device;
  * `startOpen` (the page's `?stats=open`) opens it without changing that, and `showDays`
  * (`?stats=day`) also scrolls the page to the day chart.
  */
@@ -23,6 +23,7 @@ export function SpendingStats({
   onCategory,
   matching = 0,
   onShowList,
+  onClearFilters,
   mine = false,
   startOpen = false,
   showDays = false,
@@ -36,7 +37,9 @@ export function SpendingStats({
   matching?: number;
   /** Bring the list into view (after choosing a category). */
   onShowList?: () => void;
-  /** The Mine tab: the budget and plan are the viewer's own. */
+  /** Clear the list's search and other filters, keeping the category. */
+  onClearFilters?: () => void;
+  /** The Mine tab: the budget is the viewer’s own. */
   mine?: boolean;
   startOpen?: boolean;
   /** Open with the day chart scrolled into view (links and PR screenshots). */
@@ -122,7 +125,7 @@ export function SpendingStats({
                           className="h-2.5 overflow-hidden rounded-full bg-surface-muted"
                         >
                           <span
-                            className="block h-full rounded-full bg-money"
+                            className="block h-full rounded-full bg-ink-secondary"
                             style={{ width: `${(toNumber(c.amount) / largest) * 100}%` }}
                           />
                         </span>
@@ -135,24 +138,31 @@ export function SpendingStats({
                   );
                 })}
               </ul>
-              <div role="status" className="text-meta">
-                {chosen && (
-                  <p className="flex flex-wrap items-center gap-x-2">
-                    <span className="text-ink-secondary">
-                      {matching === 0
-                        ? `No ${chosen} expenses in the list below`
-                        : `${matching} ${chosen} ${matching === 1 ? 'expense' : 'expenses'} in the list below`}
-                    </span>
-                    {matching > 0 && onShowList && (
-                      <button
-                        type="button"
-                        onClick={onShowList}
-                        className="min-h-11 font-semibold text-accent underline-offset-2 hover:underline"
-                      >
-                        Show them
-                      </button>
-                    )}
-                  </p>
+              {/* The sentence alone is announced; its button sits beside it. */}
+              <div className="flex flex-wrap items-center gap-x-2 text-meta">
+                <p role="status" className="text-ink-secondary">
+                  {chosen &&
+                    (matching === 0
+                      ? `Your search or filters hide every ${chosen} expense`
+                      : `${matching} ${chosen} ${matching === 1 ? 'expense' : 'expenses'} in the list below`)}
+                </p>
+                {chosen && matching > 0 && onShowList && (
+                  <button
+                    type="button"
+                    onClick={onShowList}
+                    className="min-h-11 font-semibold text-accent underline-offset-2 hover:underline"
+                  >
+                    Show them
+                  </button>
+                )}
+                {chosen && matching === 0 && onClearFilters && (
+                  <button
+                    type="button"
+                    onClick={onClearFilters}
+                    className="min-h-11 font-semibold text-accent underline-offset-2 hover:underline"
+                  >
+                    Clear search and filters
+                  </button>
                 )}
               </div>
               {!chosen && (
@@ -173,8 +183,8 @@ export function SpendingStats({
 }
 
 /**
- * Average per day (counted spending on trip days so far) with the plan, the budget shared over
- * the trip days, under it. Two plain figures, no verdict: Left today on the Budget card is the
+ * Average per day (counted spending on trip days so far), what it counts, and the even split of
+ * the budget under it. Two plain figures, no verdict: Left today on the Budget card is the
  * one that says how the budget is doing. The API leaves the average null before the trip.
  */
 function AveragePerDay({
@@ -186,13 +196,14 @@ function AveragePerDay({
   currency: string;
   mine: boolean;
 }) {
-  const plan = averagePlan(stats.budgetPerDay, currency, mine);
+  const plan = evenSplit(stats.budgetPerDay, currency, mine);
   return (
     <div role="group" aria-label="Average per day" className="flex flex-col">
       <h3 className={statsLabel}>Average per day</h3>
       <span className="text-card-title font-bold figures">
         {formatMoney(toNumber(stats.averagePerDay), currency)}
       </span>
+      <p className="text-meta text-ink-muted">{averageBasis(stats)}</p>
       {plan && <p className="text-meta text-ink-secondary figures">{plan}</p>}
     </div>
   );

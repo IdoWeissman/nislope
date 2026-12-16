@@ -1,7 +1,7 @@
 /**
  * Spending stats rules shared by the web and the phone app (rules §2 · 05 · Spending stats): the
- * day chart's bars and scale, what each bar reads, the collapsed line, and how Average per day
- * is set against the plan. Amounts come from the API; nothing here adds money up.
+ * day chart's bars and scale, what each bar reads, the collapsed line, and the even split of the
+ * budget that Average per day sits beside. Amounts come from the API; nothing here adds money up.
  */
 import { categoryLabel } from './expenseFilters';
 import { formatDay, formatMoney, toNumber } from './format';
@@ -109,41 +109,38 @@ export function dayChart(stats: ChartDays): DayChartModel {
   };
 }
 
-/** What a bar reads to a screen reader: its amount, any left-out part, and against the line. */
-export function barReads(bar: DayBar, budgetPerDay: string | null, currency: string): string {
+/**
+ * What a bar reads (its name, and the readout above the chart): the amount and any part left out
+ * of the budget. No verdict against the even split: Left today on the Budget card is the one
+ * judgement on the budget, so the two can never disagree.
+ */
+export function barReads(bar: DayBar, currency: string): string {
   const money = (n: number) => formatMoney(n, currency);
   const spent = bar.counted + bar.leftOut;
   if (spent === 0) return `${bar.name}: nothing spent`;
   let text = `${bar.name}: ${money(spent)}`;
   if (bar.leftOut > 0) text += `, of which ${money(bar.leftOut)} left out of the budget`;
-  if (bar.tripDay && budgetPerDay !== null) {
-    const line = toNumber(budgetPerDay);
-    text +=
-      bar.counted > line
-        ? ', over the line'
-        : bar.counted < line
-          ? ', under the line'
-          : ', on the line';
-  }
   return text;
 }
 
 /**
- * The plan Average per day is set beside: the budget shared over every trip day. A plain figure,
- * not a verdict, so it never argues with the Budget card's Left today. Null without a budget.
+ * The budget shared over every trip day, under one name wherever it shows (beside Average per
+ * day and in the day chart's legend). A plain figure, not a verdict. Null without a budget.
  */
-export function averagePlan(
+export function evenSplit(
   budgetPerDay: string | null,
   currency: string,
   mine: boolean,
 ): string | null {
   if (budgetPerDay === null) return null;
-  return `${mine ? 'Your plan' : 'Plan'}: ${formatMoney(toNumber(budgetPerDay), currency)} a day`;
+  const amount = formatMoney(toNumber(budgetPerDay), currency);
+  return `Even split of ${mine ? 'your' : 'the'} budget: ${amount} a day`;
 }
 
-/** The day chart's legend for the budget line ("Your budget line" on Mine). */
-export function lineLegend(budgetPerDay: string, currency: string, mine: boolean): string {
-  return `${mine ? 'Your budget line' : 'Budget line'}: ${formatMoney(toNumber(budgetPerDay), currency)} a day`;
+/** What Average per day counts, said under it so it reconciles with the totals above. */
+export function averageBasis(stats: Pick<ChartDays, 'byDay' | 'today'>): string {
+  const last = stats.byDay[stats.byDay.length - 1]?.day ?? '';
+  return `Spending in the budget, over ${stats.today > last ? 'every trip day' : 'the trip days so far'}`;
 }
 
 /** What the collapsed section says: the pace while the trip is on, else the top category. */
@@ -160,7 +157,7 @@ export function statsSummary(
     const pace = `${formatMoney(toNumber(stats.averagePerDay), currency)} a day so far`;
     if (stats.budgetPerDay === null) return pace;
     const plan = formatMoney(toNumber(stats.budgetPerDay), currency);
-    return `${pace} · ${mine ? 'your plan' : 'plan'} ${plan}`;
+    return `${pace} · ${mine ? 'your even split' : 'even split'} ${plan}`;
   }
   const top = stats.byCategory[0];
   return top ? `Most on ${categoryLabel(top.category)}, ${top.percent}%` : '';

@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import { barReads, dayChart, lineLegend, type ChartDays } from '../../lib/spendingStats';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { barReads, dayChart, evenSplit, type ChartDays } from '../../lib/spendingStats';
 import { formatMoney } from '../../lib/format';
 
 /** A small label over a part of the stats, like the other section labels in the app. */
@@ -9,10 +9,12 @@ const pct = (fraction: number) => `${fraction * 100}%`;
 
 /**
  * §2 · 05 · Spending stats · By day: a bar per trip day, what counts against the budget solid and
- * what's left out stacked on it in the tint, with the budget's per-day line over the trip days.
+ * what's left out stacked on it in the tint, with the budget's even split as a line over the trip
+ * days (drawn over the bars, and never turned into a verdict on a day).
  * Before / After the trip bars sit at the ends when there's such spending; one taller than the
- * trip days is capped at full height with its amount written on it. Each bar is a button: the
- * chosen day's amount shows above the chart (today's to start with). Today carries the signal
+ * trip days is capped at full height with its amount written on it. The bars are one radio group
+ * (one Tab stop; arrows, Home and End move): the chosen day's amount shows above the chart
+ * (today's to start with). Today carries the signal
  * mark; days still to come sit on a dotted baseline. Wider than the card, it scrolls sideways
  * (by keyboard too) and opens on today, or the last day once the trip is over.
  */
@@ -30,6 +32,25 @@ export function DayChart({
   const [picked, setPicked] = useState<string | null>(null);
   const [scrolls, setScrolls] = useState(false);
   const chosen = bars.find((b) => b.key === (picked ?? focus)) ?? bars[0];
+  const pick = (index: number) => {
+    const bar = bars[Math.max(0, Math.min(bars.length - 1, index))];
+    if (!bar) return;
+    setPicked(bar.key);
+    scroller.current?.querySelector<HTMLElement>(`[data-key="${bar.key}"]`)?.focus();
+  };
+  const onKey = (e: KeyboardEvent, index: number) => {
+    const to = {
+      ArrowRight: index + 1,
+      ArrowDown: index + 1,
+      ArrowLeft: index - 1,
+      ArrowUp: index - 1,
+      Home: 0,
+      End: bars.length - 1,
+    }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    pick(to);
+  };
 
   useLayoutEffect(() => {
     const box = scroller.current;
@@ -44,12 +65,8 @@ export function DayChart({
   return (
     <div className="flex flex-col gap-2">
       <h3 className={statsLabel}>By day</h3>
-      <p
-        data-testid="day-readout"
-        aria-live="polite"
-        className="min-h-5 text-sm font-semibold figures"
-      >
-        {chosen && barReads(chosen, stats.budgetPerDay, currency)}
+      <p data-testid="day-readout" className="min-h-5 text-sm font-semibold figures">
+        {chosen && barReads(chosen, currency)}
       </p>
       <div
         ref={scroller}
@@ -59,34 +76,32 @@ export function DayChart({
           'aria-label': 'Spending by day, scrolls sideways',
           tabIndex: 0,
         })}
-        className="-mx-1 overflow-x-auto rounded-control px-1 pb-1"
+        className="-mx-1 overflow-x-auto rounded-control px-1 pt-1 pb-1"
       >
-        <ul aria-label="Spending by day" className="flex min-w-full">
-          {bars.map((b) => {
+        <div role="radiogroup" aria-label="Spending by day" className="flex min-w-full">
+          {bars.map((b, index) => {
             const active = b.key === chosen?.key;
             return (
-              <li
+              <div
                 key={b.key}
                 data-day={b.tripDay ? b.key : undefined}
-                aria-current={b.today ? 'date' : undefined}
                 className={`relative flex ${b.tripDay ? 'min-w-11 flex-1' : 'w-14 flex-none'}`}
               >
                 <button
                   type="button"
-                  aria-pressed={active}
+                  role="radio"
+                  aria-checked={active}
+                  aria-current={b.today ? 'date' : undefined}
+                  tabIndex={active ? 0 : -1}
+                  data-key={b.key}
                   onClick={() => setPicked(b.key)}
+                  onKeyDown={(e) => onKey(e, index)}
                   className={`flex w-full flex-col items-center gap-1 rounded-control px-0.5 pt-1 ${active ? 'bg-bg' : 'hover:bg-bg'}`}
                 >
                   <span
                     aria-hidden="true"
                     className={`relative flex h-32 w-full flex-col justify-end ${b.future ? 'border-b border-dotted border-border-input' : ''}`}
                   >
-                    {b.tripDay && line !== null && (
-                      <span
-                        className="absolute inset-x-0 border-t-2 border-dashed border-ink-secondary"
-                        style={{ bottom: pct(line) }}
-                      />
-                    )}
                     <span
                       data-bar
                       className="relative mx-auto flex w-full max-w-8 flex-col overflow-hidden rounded-t-chip"
@@ -102,6 +117,12 @@ export function DayChart({
                         <span className="block bg-money" style={{ flexGrow: b.counted }} />
                       )}
                     </span>
+                    {b.tripDay && line !== null && (
+                      <span
+                        className="absolute inset-x-0 z-10 border-t-2 border-dashed border-ink-secondary"
+                        style={{ bottom: pct(line) }}
+                      />
+                    )}
                   </span>
                   <span
                     aria-hidden="true"
@@ -117,14 +138,14 @@ export function DayChart({
                       {formatMoney(b.counted + b.leftOut, currency)}
                     </span>
                   )}
-                  <span className="sr-only">{barReads(b, stats.budgetPerDay, currency)}</span>
+                  <span className="sr-only">{barReads(b, currency)}</span>
                 </button>
-              </li>
+              </div>
             );
           })}
-        </ul>
+        </div>
       </div>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-secondary">
+      <ul aria-label="Key" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-secondary">
         <li className="flex items-center gap-1.5">
           <span aria-hidden="true" className="size-2.5 rounded-chip bg-money" />
           In the budget
@@ -144,7 +165,7 @@ export function DayChart({
               aria-hidden="true"
               className="w-4 border-t-2 border-dashed border-ink-secondary"
             />
-            {lineLegend(stats.budgetPerDay, currency, mine)}
+            {evenSplit(stats.budgetPerDay, currency, mine)}
           </li>
         )}
         <li className="flex items-center gap-1.5">

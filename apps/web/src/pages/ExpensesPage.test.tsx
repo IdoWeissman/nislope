@@ -310,6 +310,23 @@ describe('Spending stats on the Group tab', () => {
     expect(screen.getAllByText('Hostel').length).toBeGreaterThan(0);
   });
 
+  it('takes keyboard focus to the list with Show them, and clears a search that hides the category', async () => {
+    openAt('?stats=open', spent);
+    const section = await screen.findByRole('region', { name: 'Spending stats' });
+    fireEvent.change(screen.getByPlaceholderText('Search expenses'), {
+      target: { value: 'Dinner' },
+    });
+    fireEvent.click(within(section).getByRole('button', { name: /^Stay/ }));
+    expect(within(section).getByRole('status')).toHaveTextContent(
+      'Your search or filters hide every Stay expense',
+    );
+    fireEvent.click(within(section).getByRole('button', { name: 'Clear search and filters' }));
+    expect(screen.getByPlaceholderText('Search expenses')).toHaveValue('');
+    expect(screen.getAllByText('Hostel').length).toBeGreaterThan(0);
+    fireEvent.click(within(section).getByRole('button', { name: 'Show them' }));
+    expect(screen.getByRole('region', { name: 'Expense list' })).toHaveFocus();
+  });
+
   it('keeps describing the whole tab while the list is searched or filtered to a category', async () => {
     openAt('?stats=open', spent);
     const section = await screen.findByRole('region', { name: 'Spending stats' });

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  averagePlan,
+  averageBasis,
   barReads,
   dayChart,
+  evenSplit,
   leftOutNote,
-  lineLegend,
   statsSummary,
   type ChartDays,
 } from './spendingStats';
@@ -82,31 +82,20 @@ describe('barReads', () => {
     stats({ before: { counted: '640.00', leftOut: '0.00' } }),
   ).bars;
 
-  it('says a trip day is under or over the line', () => {
-    expect(barReads(first!, '30.00', 'EUR')).toBe('Mon, Mar 1: €20.00, under the line');
-    expect(barReads(second!, '30.00', 'EUR')).toBe(
-      'Today, Tue, Mar 2: €55.00, of which €10.00 left out of the budget, over the line',
+  it('gives a day its amount and the part left out, never a verdict against the even split', () => {
+    expect(barReads(first!, 'EUR')).toBe('Mon, Mar 1: €20.00');
+    expect(barReads(second!, 'EUR')).toBe(
+      'Today, Tue, Mar 2: €55.00, of which €10.00 left out of the budget',
     );
   });
 
-  it('says nothing about a line there isn’t', () => {
-    expect(barReads(first!, null, 'EUR')).toBe('Mon, Mar 1: €20.00');
-  });
-
   it('says when nothing was spent', () => {
-    expect(barReads(third!, '30.00', 'EUR')).toBe('Wed, Mar 3, still to come: nothing spent');
+    expect(barReads(third!, 'EUR')).toBe('Wed, Mar 3, still to come: nothing spent');
   });
 
-  it('gives a capped Before the trip bar its real amount, with no line', () => {
+  it('gives a capped Before the trip bar its real amount', () => {
     const before = dayChart(stats({ before: { counted: '640.00', leftOut: '0.00' } })).bars[0]!;
-    expect(barReads(before, '30.00', 'EUR')).toBe('Before the trip: €640.00');
-  });
-
-  it('says right on the line', () => {
-    const [day] = dayChart(
-      stats({ byDay: [{ day: '2027-03-01', counted: '30.00', leftOut: '0.00' }] }),
-    ).bars;
-    expect(barReads(day!, '30.00', 'EUR')).toBe('Mon, Mar 1: €30.00, on the line');
+    expect(barReads(before, 'EUR')).toBe('Before the trip: €640.00');
   });
 });
 
@@ -131,30 +120,42 @@ describe('today and the days still to come', () => {
         ],
       }),
     ).bars;
-    expect(barReads(later!, '30.00', 'EUR')).toBe(
-      'Wed, Mar 3, still to come: €80.00, over the line',
-    );
+    expect(barReads(later!, 'EUR')).toBe('Wed, Mar 3, still to come: €80.00');
   });
 });
 
-describe('averagePlan', () => {
-  it('names the plan, not a verdict: the budget shared over every trip day', () => {
-    expect(averagePlan('416.66', 'EUR', false)).toBe('Plan: €416.66 a day');
+describe('evenSplit', () => {
+  it('has one name for the budget shared over every trip day, wherever it shows', () => {
+    expect(evenSplit('416.66', 'EUR', false)).toBe('Even split of the budget: €416.66 a day');
   });
 
-  it('says it is yours on Mine', () => {
-    expect(averagePlan('133.33', 'EUR', true)).toBe('Your plan: €133.33 a day');
+  it('says it is your budget on Mine', () => {
+    expect(evenSplit('133.33', 'EUR', true)).toBe('Even split of your budget: €133.33 a day');
   });
 
   it('says nothing without a budget', () => {
-    expect(averagePlan(null, 'EUR', false)).toBeNull();
+    expect(evenSplit(null, 'EUR', false)).toBeNull();
   });
 });
 
-describe('lineLegend', () => {
-  it('labels the budget line, yours on Mine', () => {
-    expect(lineLegend('416.66', 'EUR', false)).toBe('Budget line: €416.66 a day');
-    expect(lineLegend('133.33', 'EUR', true)).toBe('Your budget line: €133.33 a day');
+describe('averageBasis', () => {
+  const trip = stats({
+    byDay: [
+      { day: '2027-03-01', counted: '0.00', leftOut: '0.00' },
+      { day: '2027-03-02', counted: '0.00', leftOut: '0.00' },
+    ],
+  });
+
+  it('says what the average counts while the trip is on', () => {
+    expect(averageBasis({ ...trip, today: '2027-03-02' })).toBe(
+      'Spending in the budget, over the trip days so far',
+    );
+  });
+
+  it('counts every trip day once the trip is over', () => {
+    expect(averageBasis({ ...trip, today: '2027-03-09' })).toBe(
+      'Spending in the budget, over every trip day',
+    );
   });
 });
 
@@ -173,9 +174,9 @@ describe('statsSummary (the collapsed line)', () => {
     );
 
   it('gives the pace while the trip is on', () => {
-    expect(summary()).toBe('€372.10 a day so far · plan €416.66');
+    expect(summary()).toBe('€372.10 a day so far · even split €416.66');
     expect(summary({ budgetPerDay: '133.33' }, true)).toBe(
-      '€372.10 a day so far · your plan €133.33',
+      '€372.10 a day so far · your even split €133.33',
     );
     expect(summary({ budgetPerDay: null })).toBe('€372.10 a day so far');
   });

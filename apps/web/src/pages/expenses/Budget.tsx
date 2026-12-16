@@ -143,7 +143,7 @@ export function BudgetCard({
             <span className="flex flex-col">
               <span className="text-sm font-semibold">Left today</span>
               <span className="text-[13px] text-ink-secondary figures">
-                {money(budget.perDay)} a day · {days(budget.daysLeft)} left
+                {money(budget.perDay)} a day for the {days(budget.daysLeft)} left
                 {budget.leftToday !== null && inHome(budget.leftToday, home)
                   ? ` · ${inHome(budget.leftToday, home, leftToday! < 0)} today`
                   : ''}

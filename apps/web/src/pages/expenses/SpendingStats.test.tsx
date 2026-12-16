@@ -50,7 +50,7 @@ describe('SpendingStats', () => {
   it('starts collapsed; mid-trip it gives the pace against the plan', () => {
     show({ stats: { ...stats, budgetPerDay: '250.00' } });
     expect(toggle()).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.getByText('€210.00 a day so far · plan €250.00')).toBeInTheDocument();
+    expect(screen.getByText('€210.00 a day so far · even split €250.00')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Stay/ })).not.toBeInTheDocument();
   });
 
@@ -124,10 +124,24 @@ describe('SpendingStats', () => {
   it('says what a category tap did to the list below, with a way to get there', () => {
     const onShowList = vi.fn();
     show({ startOpen: true, category: 'Stay', matching: 2, onShowList });
-    const result = screen.getByRole('status');
-    expect(result).toHaveTextContent('2 Stay expenses in the list below');
-    fireEvent.click(within(result).getByRole('button', { name: 'Show them' }));
+    expect(screen.getByRole('status')).toHaveTextContent('2 Stay expenses in the list below');
+    fireEvent.click(screen.getByRole('button', { name: 'Show them' }));
     expect(onShowList).toHaveBeenCalled();
+  });
+
+  it('offers a way out when the search or filters hide every expense of the chosen category', () => {
+    const onClearFilters = vi.fn();
+    show({ startOpen: true, category: 'Stay', matching: 0, onClearFilters });
+    const result = screen.getByRole('status');
+    expect(result).toHaveTextContent('Your search or filters hide every Stay expense');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }));
+    expect(onClearFilters).toHaveBeenCalled();
+  });
+
+  it('keeps the Show them button out of the announcement', () => {
+    show({ startOpen: true, category: 'Stay', matching: 2, onShowList: vi.fn() });
+    expect(screen.getByRole('status')).toHaveTextContent(/^2 Stay expenses in the list below$/);
+    expect(screen.getByRole('button', { name: 'Show them' })).toBeInTheDocument();
   });
 
   it('asks to choose a category, which works with a mouse as well as a tap', () => {
@@ -142,12 +156,12 @@ describe('SpendingStats', () => {
 
   describe('by day', () => {
     const days = () =>
-      within(screen.getByRole('list', { name: 'Spending by day' })).getAllByRole('listitem');
+      within(screen.getByRole('radiogroup', { name: 'Spending by day' })).getAllByRole('radio');
 
     it('has a bar per trip day that reads its spending, left-out part included', () => {
       show({ startOpen: true });
       expect(days().map((d) => d.textContent)).toEqual([
-        expect.stringMatching(/Mon, Mar 1: €940\.00, of which €640\.00 left out of the budget/),
+        expect.stringMatching(/Mon, Mar 1: €940\.00, of which €640\.00 left out of the budget$/),
         expect.stringMatching(/Today, Tue, Mar 2: €120\.00$/),
         expect.stringMatching(/Wed, Mar 3, still to come: nothing spent$/),
       ]);
@@ -187,29 +201,53 @@ describe('SpendingStats', () => {
       );
     });
 
-    it('draws the budget line, and says which days went over it and which stayed under', () => {
+    const legend = () => screen.getByRole('list', { name: 'Key' });
+
+    it('draws the even split as a line and names it like Average per day does, with no verdict on a day', () => {
       show({ startOpen: true, stats: { ...stats, budgetPerDay: '250.00' } });
-      expect(screen.getByText('Budget line: €250.00 a day')).toBeInTheDocument();
+      expect(
+        within(legend()).getByText('Even split of the budget: €250.00 a day'),
+      ).toBeInTheDocument();
       expect(days()[0]).toHaveTextContent(
-        /€940\.00, of which €640\.00 left out of the budget, over the line$/,
+        /Mon, Mar 1: €940\.00, of which €640\.00 left out of the budget$/,
       );
-      expect(days()[1]).toHaveTextContent(/Today, Tue, Mar 2: €120\.00, under the line$/);
+      expect(days()[1]).toHaveTextContent(/Today, Tue, Mar 2: €120\.00$/);
     });
 
-    it('calls the line yours on Mine', () => {
+    it('calls the line your budget’s on Mine', () => {
       show({ startOpen: true, mine: true, stats: { ...stats, budgetPerDay: '133.33' } });
-      expect(screen.getByText('Your budget line: €133.33 a day')).toBeInTheDocument();
+      expect(
+        within(legend()).getByText('Even split of your budget: €133.33 a day'),
+      ).toBeInTheDocument();
     });
 
     it('shows a day’s amount above the chart, today first, and another day’s when it is chosen', () => {
       show({ startOpen: true, stats: { ...stats, budgetPerDay: '250.00' } });
       const readout = screen.getByTestId('day-readout');
-      expect(readout).toHaveTextContent('Today, Tue, Mar 2: €120.00, under the line');
-      const monday = screen.getByRole('button', { name: /^Mon, Mar 1/ });
+      expect(readout).toHaveTextContent('Today, Tue, Mar 2: €120.00');
+      const monday = screen.getByRole('radio', { name: /^Mon, Mar 1/ });
       fireEvent.click(monday);
-      expect(monday).toHaveAttribute('aria-pressed', 'true');
+      expect(monday).toHaveAttribute('aria-checked', 'true');
       expect(readout).toHaveTextContent(
-        'Mon, Mar 1: €940.00, of which €640.00 left out of the budget, over the line',
+        'Mon, Mar 1: €940.00, of which €640.00 left out of the budget',
+      );
+    });
+
+    it('is one keyboard stop: the arrow keys move between days', () => {
+      show({ startOpen: true });
+      const [monday, today, wednesday] = days();
+      expect(days().map((d) => d.tabIndex)).toEqual([-1, 0, -1]);
+      fireEvent.keyDown(today!, { key: 'ArrowRight' });
+      expect(wednesday).toHaveAttribute('aria-checked', 'true');
+      expect(wednesday).toHaveFocus();
+      fireEvent.keyDown(wednesday!, { key: 'Home' });
+      expect(monday).toHaveFocus();
+      fireEvent.keyDown(monday!, { key: 'ArrowLeft' });
+      expect(monday).toHaveAttribute('aria-checked', 'true');
+      fireEvent.keyDown(monday!, { key: 'End' });
+      expect(wednesday).toHaveFocus();
+      expect(screen.getByTestId('day-readout')).toHaveTextContent(
+        'Wed, Mar 3, still to come: nothing spent',
       );
     });
 
@@ -242,7 +280,7 @@ describe('SpendingStats', () => {
 
     it('has no budget line without a budget', () => {
       show({ startOpen: true });
-      expect(screen.queryByText(/Budget line/)).toBeNull();
+      expect(screen.queryByText(/Even split/)).toBeNull();
     });
   });
 
@@ -254,21 +292,27 @@ describe('SpendingStats', () => {
 
     it('shows the average on its own without a budget', () => {
       const avg = open({});
-      expect(avg).toHaveTextContent('Average per day€210.00');
-      expect(avg).not.toHaveTextContent(/budget/i);
+      expect(avg).toHaveTextContent(/^Average per day€210\.00/);
+      expect(avg).not.toHaveTextContent(/even split/i);
     });
 
-    it('sets it beside the plan, never a verdict that could argue with Left today', () => {
+    it('says what it counts, so it reconciles with the totals above', () => {
+      expect(
+        within(open({})).getByText('Spending in the budget, over the trip days so far'),
+      ).toBeInTheDocument();
+    });
+
+    it('sets it beside the even split, never a verdict that could argue with Left today', () => {
       const avg = open({ budgetPerDay: '416.66' });
-      expect(avg).toHaveTextContent('Average per day€210.00');
-      expect(within(avg).getByText('Plan: €416.66 a day')).toBeInTheDocument();
-      expect(avg).not.toHaveTextContent(/under|over/);
+      expect(avg).toHaveTextContent(/^Average per day€210\.00/);
+      expect(within(avg).getByText('Even split of the budget: €416.66 a day')).toBeInTheDocument();
+      expect(avg).not.toHaveTextContent(/under|over the (line|budget)/);
     });
 
-    it('calls the plan yours on Mine', () => {
+    it('calls the even split your budget’s on Mine', () => {
       show({ stats: { ...stats, budgetPerDay: '133.33' }, startOpen: true, mine: true });
       const avg = screen.getByRole('group', { name: 'Average per day' });
-      expect(within(avg).getByText('Your plan: €133.33 a day')).toBeInTheDocument();
+      expect(within(avg).getByText('Even split of your budget: €133.33 a day')).toBeInTheDocument();
     });
 
     it('shows nothing before the trip starts', () => {

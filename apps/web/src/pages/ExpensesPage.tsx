@@ -160,8 +160,12 @@ export function ExpensesPage() {
 
   const t = data.trip;
   const shown = filterExpenses(t.expenses, filter, viewerId);
-  const showList = () =>
-    document.getElementById('expense-list')?.scrollIntoView?.({ block: 'start' });
+  // "Show them" under the stats: bring the list into view and keyboard focus with it.
+  const showList = () => {
+    const list = document.getElementById('expense-list');
+    list?.scrollIntoView?.({ block: 'start' });
+    list?.focus({ preventScroll: true });
+  };
   const balance = toNumber(t.expenseSummary.viewerBalance);
   const maxAbs = Math.max(1, ...t.balances.map((b) => Math.abs(toNumber(b.amount))));
   const who = { viewerId, canEdit, isOwner };
@@ -343,11 +347,18 @@ export function ExpensesPage() {
               }
               matching={filterExpenses(t.myExpenses, filters.mine, viewerId).length}
               onShowList={showList}
+              onClearFilters={() =>
+                setFilters({ ...filters, mine: { ...NO_FILTER, category: filters.mine.category } })
+              }
               startOpen={statsOpen}
               showDays={statsDays}
             />
           </div>
-          <div id="expense-list" className="min-w-0 flex-[999_1_460px] scroll-mt-4">
+          <div
+            id="expense-list"
+            tabIndex={-1}
+            className="min-w-0 flex-[999_1_460px] scroll-mt-4 focus:outline-none"
+          >
             <MineList
               expenses={t.myExpenses}
               filter={filters.mine}
@@ -428,14 +439,16 @@ export function ExpensesPage() {
             onCategory={(category) => setFilter({ ...filter, category })}
             matching={shown.length}
             onShowList={showList}
+            onClearFilters={() => setFilter({ ...NO_FILTER, category: filter.category })}
             startOpen={statsOpen}
             showDays={statsDays}
           />
         </div>
         <section
           id="expense-list"
+          tabIndex={-1}
           aria-label="Expense list"
-          className="scroll-mt-4 min-w-0 flex-[999_1_460px] rounded-card border border-border bg-surface py-2"
+          className="scroll-mt-4 focus:outline-none min-w-0 flex-[999_1_460px] rounded-card border border-border bg-surface py-2"
         >
           <div className="flex items-center justify-between px-5 py-3">
             <h2 className="text-card-title font-bold">Expenses</h2>
