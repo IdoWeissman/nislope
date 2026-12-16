@@ -19,7 +19,15 @@ import {
 /** A captured payment waiting in its trip's To review. */
 export interface CapturedPayment {
   id: string;
+  /** Its trip; the first of `tripIds` while it's not known which. */
   tripId: string;
+  /**
+   * Trips that overlap on the day it was paid (reason `overlappingTrips`): it waits once, in To
+   * review on each of them, until I choose one (chooseTrip).
+   */
+  tripIds?: string[];
+  /** The notification as Wallet posted it, kept to place it again on the chosen trip. */
+  notification?: WalletNotification;
   /** When Wallet posted it (ISO instant). */
   postedAt: string;
   /** Why it can't be filed in one tap; null when the suggestion is complete. */
@@ -51,6 +59,8 @@ export interface CaptureStore {
   add(payment: Omit<CapturedPayment, 'id'>): Promise<CapturedPayment>;
   /** One captured payment, wherever it waits; null once it's filed or dismissed. */
   get(id: string): Promise<CapturedPayment | null>;
+  /** Replaces a payment that still waits (same id); nothing when it's gone. */
+  put(payment: CapturedPayment): Promise<void>;
   /** Filed or dismissed ("Not a trip expense"): gone from the phone. */
   remove(id: string): Promise<void>;
   settings(): Promise<CaptureSettings>;
@@ -126,7 +136,7 @@ export function createCaptureStore(kv: KeyValue): CaptureStore {
     saveContext: (context) => serial(() => kv.setItem(CONTEXT, JSON.stringify(context))),
     list: async (tripId) =>
       (await all())
-        .filter((p) => p.tripId === tripId)
+        .filter((p) => p.tripId === tripId || p.tripIds?.includes(tripId))
         .sort((a, b) => b.postedAt.localeCompare(a.postedAt)),
     add: (payment) =>
       serial(async () => {
@@ -140,6 +150,12 @@ export function createCaptureStore(kv: KeyValue): CaptureStore {
         kv.setItem(SETTINGS, JSON.stringify({ ...(await settings()), ...change })),
       ),
     get: async (id) => (await all()).find((p) => p.id === id) ?? null,
+    put: (payment) =>
+      serial(async () => {
+        const payments = await all();
+        if (!payments.some((p) => p.id === payment.id)) return;
+        await write(payments.map((p) => (p.id === payment.id ? payment : p)));
+      }),
     remove: (id) => serial(async () => write((await all()).filter((p) => p.id !== id))),
     memory: async () => parse<MerchantMemory>(await kv.getItem(MEMORY), {}),
     remember: (tripId, merchant, choice) =>
@@ -187,8 +203,23 @@ export async function captureNotification(
 ): Promise<Placement> {
   const context = await store.context();
   if (!context) return { kind: 'ignore' };
-  const placed = placeCapture(notification, { ...context, memory: await store.memory() });
+  const withMemory = { ...context, memory: await store.memory() };
+  const placed = placeCapture(notification, withMemory);
   if (placed.kind === 'ignore') return placed;
+  if (placed.kind === 'askTrip') {
+    // Shown on each trip with the first one's reading until I choose (never confirmed or filed).
+    const first = placeCapture(notification, withMemory, placed.tripIds[0]);
+    if (first.kind !== 'toReview' && first.kind !== 'confirm') return { kind: 'ignore' };
+    await store.add({
+      tripId: first.tripId,
+      tripIds: placed.tripIds,
+      notification,
+      postedAt: notification.postedAt,
+      reason: 'overlappingTrips',
+      suggestion: first.suggestion,
+    });
+    return placed;
+  }
   const saved = await store.add({
     tripId: placed.tripId,
     postedAt: notification.postedAt,
@@ -197,6 +228,67 @@ export async function captureNotification(
   });
   if (placed.kind === 'confirm' && confirm) await confirm(saved).catch(() => undefined);
   return placed;
+}
+
+/**
+ * A payment from overlapping trips as it would wait on one of them: placed again on that trip
+ * alone (its currency, time zone, my role and memory there). Null when it isn't one of its trips.
+ */
+export function placedOn(
+  payment: CapturedPayment,
+  context: CaptureContext,
+  tripId: string,
+): CapturedPayment | null {
+  if (!payment.notification || !payment.tripIds?.includes(tripId)) return null;
+  const placed = placeCapture(payment.notification, context, tripId);
+  if (placed.kind !== 'toReview' && placed.kind !== 'confirm') return null;
+  return {
+    id: payment.id,
+    tripId,
+    postedAt: payment.postedAt,
+    reason: placed.kind === 'toReview' ? placed.reason : null,
+    suggestion: placed.suggestion,
+  };
+}
+
+/**
+ * "Which trip?" answered for a payment from overlapping trips: placed again on that trip and kept
+ * in its To review only. Returns the payment as it now waits, or null when it's gone or wasn't on
+ * that trip's dates.
+ */
+export async function chooseTrip(
+  store: CaptureStore,
+  id: string,
+  tripId: string,
+): Promise<CapturedPayment | null> {
+  const payment = await store.get(id);
+  const context = await store.context();
+  if (!payment || !context) return null;
+  const moved = placedOn(payment, { ...context, memory: await store.memory() }, tripId);
+  if (moved) await store.put(moved);
+  return moved;
+}
+
+/**
+ * "Which currency?" answered for a payment whose symbol could be several: it can now be filed in
+ * one tap. Returns the payment as it now waits, or null when it's gone.
+ */
+export async function chooseCurrency(
+  store: CaptureStore,
+  id: string,
+  currency: string,
+): Promise<CapturedPayment | null> {
+  const payment = await store.get(id);
+  if (!payment || payment.reason === 'unreadable' || payment.reason === 'overlappingTrips')
+    return null;
+  const { currencies: _asked, ...suggestion } = payment.suggestion;
+  const chosen: CapturedPayment = {
+    ...payment,
+    reason: null,
+    suggestion: { ...suggestion, currency },
+  };
+  await store.put(chosen);
+  return chosen;
 }
 
 /** A made-up English Wallet payment for "Simulate a payment" (development builds only). */

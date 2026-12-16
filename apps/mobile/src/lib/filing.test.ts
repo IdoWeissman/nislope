@@ -24,7 +24,10 @@ const context: CaptureContext = {
 const during = new Date('2030-05-02T12:30:00.000Z');
 
 /** The API as far as filing sees it: records what was added, or fails like a dropped connection. */
-function api({ offline = false } = {}) {
+function api({
+  offline = false,
+  expenses = [],
+}: { offline?: boolean; expenses?: Record<string, unknown>[] } = {}) {
   const added: Record<string, unknown>[] = [];
   const client: FilingClient = {
     mutate: (async ({ variables }: { variables?: unknown }) => {
@@ -40,6 +43,9 @@ function api({ offline = false } = {}) {
           trip: {
             __typename: 'Trip',
             id: 'trip-1',
+            currency: 'EUR',
+            expenses,
+            myExpenses: [],
             members: [
               { __typename: 'TripMember', user: { __typename: 'User', id: 'user-1' } },
               { __typename: 'TripMember', user: { __typename: 'User', id: 'user-2' } },
@@ -95,8 +101,7 @@ describe('fileCapturedPayment', () => {
     const { store, payment } = await phoneWithAPayment();
     const { client, added } = api();
     await fileCapturedPayment({ client, store }, payment, 'shared', {
-      payerId: 'user-1',
-      memberIds: ['user-1', 'user-3'],
+      group: { payerId: 'user-1', memberIds: ['user-1', 'user-3'] },
     });
     expect(added[0]).toMatchObject({ splits: [{ userId: 'user-1' }, { userId: 'user-3' }] });
   });
@@ -129,6 +134,45 @@ describe('fileCapturedPayment', () => {
     const { client, added } = api();
     await expect(fileCapturedPayment({ client, store }, payment!, 'personal')).rejects.toThrow();
     expect(added).toEqual([]);
+  });
+});
+
+describe('the duplicate check before filing', () => {
+  /** €23.40 I added by hand on the day I paid it. */
+  const byHand = {
+    __typename: 'Expense',
+    id: 'e7',
+    amount: '23.40',
+    currency: 'EUR',
+    tripAmount: '23.40',
+    spentAt: '2030-05-02T12:00:00.000Z',
+    isSettlement: false,
+    paidBy: { __typename: 'User', id: 'user-1' },
+    viewerShare: '23.40',
+  };
+
+  it('files nothing when I seem to have added it already, and keeps it in To review', async () => {
+    const { store, payment } = await phoneWithAPayment();
+    const { client, added } = api({ expenses: [byHand] });
+    expect(await fileCapturedPayment({ client, store }, payment, 'personal')).toBe('duplicate');
+    expect(added).toEqual([]);
+    expect(await store.list('trip-1')).toEqual([payment]);
+  });
+
+  it('Add anyway files it without asking again', async () => {
+    const { store, payment } = await phoneWithAPayment();
+    const { client, added } = api({ expenses: [byHand] });
+    expect(
+      await fileCapturedPayment({ client, store }, payment, 'personal', { anyway: true }),
+    ).toBe('filed');
+    expect(added).toHaveLength(1);
+    expect(await store.list('trip-1')).toEqual([]);
+  });
+
+  it('files it when nothing like it was added', async () => {
+    const { store, payment } = await phoneWithAPayment();
+    const { client } = api({ expenses: [{ ...byHand, amount: '9.00', tripAmount: '9.00' }] });
+    expect(await fileCapturedPayment({ client, store }, payment, 'shared')).toBe('filed');
   });
 });
 

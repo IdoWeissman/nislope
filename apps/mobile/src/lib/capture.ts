@@ -121,6 +121,8 @@ export function readWalletNotification(n: WalletNotification): WalletReading {
 /** A trip as the phone keeps it for capture, so a payment can be placed without the network. */
 export interface CaptureTrip {
   id: string;
+  /** For asking "Which trip?"; absent in a copy kept before names were. */
+  name?: string;
   /** "YYYY-MM-DD", in the trip's own time zone. */
   startDate: string;
   endDate: string;
@@ -181,17 +183,21 @@ export interface Suggestion {
   description: string;
   /** The trip-local day it was paid, "YYYY-MM-DD". */
   date: string;
+  /** When `currency` is null: the currencies its symbol could be, likeliest first. */
+  currencies?: readonly string[];
 }
 
 /** Why a captured payment waits in To review instead of being offered for one-tap filing. */
 export type ReviewReason = 'unclearCurrency' | 'overlappingTrips' | 'unreadable';
 
 /**
- * Where a notification goes: nowhere, To review (with the reason), or a confirmation offering
- * the suggestion. Later rules add `autoFile` (auto-confirm) and `askTrip` (overlapping trips).
+ * Where a notification goes: nowhere; a question of which trip it was on (trips that overlap on
+ * the day it was paid, in date order); To review (with the reason); or a confirmation offering
+ * the suggestion. A later rule adds `autoFile` (auto-confirm).
  */
 export type Placement =
   | { kind: 'ignore' }
+  | { kind: 'askTrip'; tripIds: string[] }
   | { kind: 'toReview'; tripId: string; reason: ReviewReason; suggestion: Suggestion }
   | { kind: 'confirm'; tripId: string; suggestion: Suggestion };
 
@@ -269,6 +275,13 @@ function currencyOf(money: string, trip: CaptureTrip, homeCurrency: string | nul
   return users.length === 1 ? users[0]! : null;
 }
 
+/** The currencies an unclear symbol could be: the trip's and home currency first when they fit. */
+function currencyChoices(money: string, trip: CaptureTrip, homeCurrency: string | null) {
+  const users = SYMBOL_CURRENCIES[money] ?? [];
+  const first = [trip.currency, homeCurrency].filter((c): c is string => !!c && users.includes(c));
+  return [...new Set([...first, ...users])];
+}
+
 /** "YYYY-MM-DD" of an instant in a time zone (UTC for an unknown zone). */
 function dayIn(timeZone: string, instant: string): string {
   try {
@@ -291,12 +304,19 @@ const unread = (trip: CaptureTrip, n: WalletNotification): Suggestion => ({
 /**
  * Places a Wallet notification: the trip whose dates (in its own time zone) hold the payment, the
  * currency, and the suggested filing. Payments outside every trip, and anything that isn't a
- * payment, are ignored. A payment that can't be read waits in To review with only its date.
+ * payment, are ignored. When trips overlap on that day it asks which one (`askTrip`) rather than
+ * guess; `chosenTrip` is the answer, and places it on that trip alone. A payment that can't be read
+ * waits in To review with only its date.
  */
-export function placeCapture(n: WalletNotification, context: CaptureContext): Placement {
+export function placeCapture(
+  n: WalletNotification,
+  context: CaptureContext,
+  chosenTrip?: string,
+): Placement {
   const reading = readWalletNotification(n);
   if (reading.kind === 'ignore') return reading;
   const trips = context.trips
+    .filter((t) => chosenTrip === undefined || t.id === chosenTrip)
     .filter((t) => {
       const day = dayIn(t.timeZone, n.postedAt);
       return day >= t.startDate && day <= t.endDate;
@@ -304,9 +324,13 @@ export function placeCapture(n: WalletNotification, context: CaptureContext): Pl
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
   const trip = trips[0];
   if (!trip) return { kind: 'ignore' };
+  if (trips.length > 1) return { kind: 'askTrip', tripIds: trips.map((t) => t.id) };
   if (reading.kind === 'unreadable')
     return { kind: 'toReview', tripId: trip.id, reason: 'unreadable', suggestion: unread(trip, n) };
   const currency = currencyOf(reading.money, trip, context.homeCurrency);
+  const currencies = currency
+    ? undefined
+    : currencyChoices(reading.money, trip, context.homeCurrency);
   // My last choice at this merchant on this trip, else Personal; viewers only add personal ones.
   const remembered = recall(context.memory, trip.id, reading.merchant);
   const suggestion: Suggestion = {
@@ -316,10 +340,48 @@ export function placeCapture(n: WalletNotification, context: CaptureContext): Pl
     category: guessCategory(reading.merchant, remembered),
     description: reading.merchant,
     date: dayIn(trip.timeZone, n.postedAt),
+    ...(currencies && { currencies }),
   };
-  if (trips.length > 1)
-    return { kind: 'toReview', tripId: trip.id, reason: 'overlappingTrips', suggestion };
   if (!currency)
     return { kind: 'toReview', tripId: trip.id, reason: 'unclearCurrency', suggestion };
   return { kind: 'confirm', tripId: trip.id, suggestion };
+}
+
+/** An expense as the API sends it, as far as the duplicate check reads it. */
+export interface KnownExpense {
+  /** Decimal string in `currency`. */
+  amount: string;
+  currency: string;
+  /** `amount` in the trip's currency (decimal string). */
+  tripAmount: string;
+  /** Noon UTC on its calendar day, as every form files it. */
+  spentAt: string;
+  isSettlement: boolean;
+  paidBy: { id: string };
+  /** My share in `currency`; "0.00" when I'm not in it. */
+  viewerShare: string;
+}
+
+const cents = (decimal: string) => Math.round(Number(decimal) * 100);
+
+/**
+ * Whether I seem to have added this payment already: an expense I paid or have a share in, of the
+ * same amount (in the currency it was paid in, or in the trip's currency), on the same day. Asked
+ * right before filing, so "Looks like you already added this" can offer Skip or Add anyway.
+ */
+export function isLikelyDuplicate(
+  payment: Pick<Suggestion, 'amount' | 'currency' | 'date'>,
+  expenses: readonly KnownExpense[],
+  { viewerId, tripCurrency }: { viewerId: string; tripCurrency: string },
+): boolean {
+  if (!payment.currency || !payment.amount) return false;
+  const paid = cents(payment.amount);
+  return expenses.some(
+    (e) =>
+      !e.isSettlement &&
+      (e.paidBy.id === viewerId || cents(e.viewerShare) > 0) &&
+      e.spentAt.slice(0, 10) === payment.date &&
+      ((e.currency === payment.currency && cents(e.amount) === paid) ||
+        (payment.currency === tripCurrency && cents(e.tripAmount) === paid)),
+  );
 }

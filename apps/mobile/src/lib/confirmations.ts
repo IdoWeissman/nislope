@@ -1,6 +1,6 @@
-import { formatMoney, toNumber } from './format';
+import { formatDay, formatMoney, toNumber } from './format';
 import type { CapturedPayment, CaptureStore, Confirmer } from './capturedPayments';
-import { fileCapturedPayment, type FilingClient } from './filing';
+import { fileCapturedPayment, type Filing, type FilingClient } from './filing';
 
 /**
  * The confirmation right after paying (spec #132, stories 19–29): a notification asking what a
@@ -14,6 +14,9 @@ export const CONFIRM_ACTIONS = {
   shared: 'captured-shared',
   personal: 'captured-personal',
   dismiss: 'captured-not-trip',
+  /** On "Looks like you already added this": delete it, or file it as first pressed. */
+  skip: 'captured-skip',
+  addAnyway: 'captured-add-anyway',
 } as const;
 
 export type ConfirmAction = keyof typeof CONFIRM_ACTIONS;
@@ -23,6 +26,8 @@ export const ACTION_LABELS: Record<ConfirmAction, string> = {
   shared: 'Shared',
   personal: 'Personal',
   dismiss: 'Not a trip expense',
+  skip: 'Skip',
+  addAnyway: 'Add anyway',
 };
 
 /**
@@ -33,6 +38,7 @@ export const ACTION_ROWS = {
   personalFirst: ['personal', 'shared', 'dismiss'],
   sharedFirst: ['shared', 'personal', 'dismiss'],
   viewer: ['personal', 'dismiss'],
+  duplicate: ['skip', 'addAnyway'],
 } as const satisfies Record<string, readonly ConfirmAction[]>;
 
 export type ActionRow = keyof typeof ACTION_ROWS;
@@ -45,8 +51,11 @@ export interface ConfirmationNotice {
   body: string;
   /** The buttons' labels in order; none on a notice that only tells. */
   actions: string[];
-  /** What the body tap and the buttons need: the payment and its trip. */
-  data: { capturedId: string; tripId: string };
+  /**
+   * What the body tap and the buttons need: the payment and its trip, and on the duplicate
+   * question how it was first filed (what Add anyway files it as).
+   */
+  data: { capturedId: string; tripId: string; as?: Filing };
 }
 
 /** The phone's notification shade. */
@@ -69,14 +78,32 @@ export function actionRowOf(payment: CapturedPayment, viewer: boolean): ActionRo
   return payment.suggestion.personal ? 'personalFirst' : 'sharedFirst';
 }
 
-function notice(payment: CapturedPayment, title: string, body: string, actions: string[]) {
+function notice(
+  payment: CapturedPayment,
+  title: string,
+  body: string,
+  actions: string[],
+  as?: Filing,
+) {
   return {
     identifier: confirmationId(payment.id),
     title,
     body,
     actions,
-    data: { capturedId: payment.id, tripId: payment.tripId },
+    data: { capturedId: payment.id, tripId: payment.tripId, ...(as && { as }) },
   } satisfies ConfirmationNotice;
+}
+
+/** "Looks like you already added this", replacing the confirmation: Skip or Add anyway. */
+export function duplicateQuestionOf(payment: CapturedPayment, as: Filing): ConfirmationNotice {
+  const s = payment.suggestion;
+  return notice(
+    payment,
+    'Looks like you already added this',
+    `${amountOf(payment)} at ${s.description} on ${formatDay(s.date)}. Skip it, or add it anyway?`,
+    ACTION_ROWS.duplicate.map((a) => ACTION_LABELS[a]),
+    as,
+  );
 }
 
 /** "€23.40 at Café Roma" / "Personal, Shared, or Not a trip expense?" */
@@ -127,8 +154,11 @@ export interface ConfirmationAnswer {
   data: unknown;
 }
 
-/** What answering did: filed it, dismissed it, kept it in To review (failed), or nothing. */
-export type AnswerOutcome = 'filed' | 'dismissed' | 'kept' | 'ignored';
+/**
+ * What answering did: filed it, dismissed it, asked about a likely duplicate (it waits in To
+ * review), kept it in To review (failed), or nothing.
+ */
+export type AnswerOutcome = 'filed' | 'dismissed' | 'duplicate' | 'kept' | 'ignored';
 
 const actionOf = (identifier: string) =>
   (Object.keys(CONFIRM_ACTIONS) as ConfirmAction[]).find((a) => CONFIRM_ACTIONS[a] === identifier);
@@ -136,17 +166,18 @@ const actionOf = (identifier: string) =>
 /** The captured payment and trip a notification is about, from its data. */
 export function capturedOf(data: unknown): ConfirmationNotice['data'] | null {
   if (typeof data !== 'object' || !data) return null;
-  const { capturedId, tripId } = data as Record<string, unknown>;
-  return typeof capturedId === 'string' && typeof tripId === 'string'
-    ? { capturedId, tripId }
-    : null;
+  const { capturedId, tripId, as } = data as Record<string, unknown>;
+  if (typeof capturedId !== 'string' || typeof tripId !== 'string') return null;
+  return as === 'shared' || as === 'personal' ? { capturedId, tripId, as } : { capturedId, tripId };
 }
 
 /**
  * Runs a confirmation button in the background, the same filing as To review's buttons. Each press
  * is handled once, even when the phone reports it twice (the background task and the open app) or
  * again at the next launch. Filing that fails (offline, refused) keeps the payment in To review and
- * replaces the confirmation with a notice saying so. The body tap is the app's (the prefilled form).
+ * replaces the confirmation with a notice saying so. A likely duplicate is not filed: the notice
+ * asks "Looks like you already added this" (Skip deletes it; Add anyway files it as first pressed)
+ * and the payment waits in To review. The body tap is the app's (the prefilled form).
  */
 export async function answerConfirmation(
   answer: ConfirmationAnswer,
@@ -162,21 +193,25 @@ export async function answerConfirmation(
   },
 ): Promise<AnswerOutcome> {
   const action = actionOf(answer.actionIdentifier);
-  const capturedId = capturedOf(answer.data)?.capturedId;
-  if (!action || !capturedId) return 'ignored';
+  const captured = capturedOf(answer.data);
+  if (!action || !captured) return 'ignored';
   if (!(await store.claim(`${answer.notificationId}:${answer.actionIdentifier}`))) return 'ignored';
-  const payment = await store.get(capturedId);
+  const payment = await store.get(captured.capturedId);
   if (!payment) return 'ignored';
-  if (action === 'dismiss') {
+  if (action === 'dismiss' || action === 'skip') {
     await store.remove(payment.id);
     await notifier.dismiss(answer.notificationId).catch(() => undefined);
     return 'dismissed';
   }
-  if (!oneTap(payment)) return 'ignored';
-  if (action === 'shared' && (await isViewer(store, payment.tripId))) return 'ignored';
+  const as: Filing | undefined = action === 'addAnyway' ? captured.as : action;
+  if (!as || !oneTap(payment)) return 'ignored';
+  if (as === 'shared' && (await isViewer(store, payment.tripId))) return 'ignored';
+  let outcome;
   try {
     const apollo = typeof client === 'function' ? await client() : client;
-    await fileCapturedPayment({ client: apollo, store }, payment, action);
+    outcome = await fileCapturedPayment({ client: apollo, store }, payment, as, {
+      anyway: action === 'addAnyway',
+    });
   } catch {
     await notifier
       .post(
@@ -189,6 +224,10 @@ export async function answerConfirmation(
       )
       .catch(() => undefined);
     return 'kept';
+  }
+  if (outcome === 'duplicate') {
+    await notifier.post(duplicateQuestionOf(payment, as)).catch(() => undefined);
+    return 'duplicate';
   }
   await notifier.dismiss(answer.notificationId).catch(() => undefined);
   return 'filed';

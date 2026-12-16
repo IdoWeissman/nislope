@@ -257,6 +257,8 @@ function DeveloperSection() {
         confirmOnThisPhone(store),
       );
       if (placed.kind === 'ignore') toast('No trip is on today, so nothing was captured.');
+      else if (placed.kind === 'askTrip')
+        toast("Captured a payment on a day your trips overlap. It's in To review on each of them.");
       else {
         const s = placed.suggestion;
         const amount = s.currency ? formatMoney(toNumber(s.amount), s.currency) : s.amount;

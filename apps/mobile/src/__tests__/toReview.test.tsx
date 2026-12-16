@@ -4,11 +4,13 @@ import { router } from 'expo-router';
 import AddExpenseScreen from '../../app/(app)/trips/[id]/expenses/add';
 import ExpensesScreen, { TripExpensesDocument } from '../../app/(app)/trips/[id]/expenses/index';
 import { NewExpenseDocument } from '../components/ExpenseForm';
-import { FileCapturedPaymentDocument } from '../lib/filing';
+import { FileCapturedPaymentDocument, FilingGroupDocument } from '../lib/filing';
 import type { TripExpensesQuery } from '../gql/graphql';
 import {
+  captureNotification,
   createCaptureStore,
   memoryKeyValue,
+  simulatedPayment,
   type CaptureStore,
   type CapturedPayment,
 } from '../lib/capturedPayments';
@@ -109,14 +111,49 @@ const files = (sent: { input: Record<string, unknown> | null }) => ({
   result: { data: { addExpense: { __typename: 'Expense' as const, id: 'e9' } } },
 });
 
+/** €23.40 I added by hand on the day I paid it at Café Roma. */
+const byHand = {
+  __typename: 'Expense' as const,
+  id: 'e7',
+  amount: '23.40',
+  currency: 'EUR',
+  tripAmount: '23.40',
+  spentAt: '2030-05-02T12:00:00.000Z',
+  isSettlement: false,
+  paidBy: { __typename: 'User' as const, id: 'user-1' },
+  viewerShare: '23.40',
+};
+
+/** What filing looks up right before it files: the group and the expenses I'm in. */
+const filingCheck = (known: (typeof byHand)[] = []) => ({
+  request: { query: FilingGroupDocument, variables: { tripId: trip.id } },
+  result: {
+    data: {
+      me: { __typename: 'User' as const, id: 'user-1' },
+      trip: {
+        __typename: 'Trip' as const,
+        id: trip.id,
+        currency: 'EUR',
+        members: members.map((m) => ({
+          __typename: 'TripMember' as const,
+          user: { __typename: 'User' as const, id: m.user.id },
+        })),
+        expenses: known,
+        myExpenses: [],
+      },
+    },
+  },
+  maxUsageCount: Number.POSITIVE_INFINITY,
+});
+
 async function openMine(
   store: CaptureStore,
-  opts: { context?: typeof crew; mocks?: object[] } = {},
+  opts: { context?: typeof crew; mocks?: object[]; known?: (typeof byHand)[] } = {},
 ) {
   await renderScreen(<ExpensesScreen />, {
     inTrip: true,
     context: opts.context ?? crew,
-    mocks: [expenses, ...((opts.mocks ?? []) as never[])],
+    mocks: [expenses, filingCheck(opts.known), ...((opts.mocks ?? []) as never[])],
     captureStore: store,
   });
   await fireEvent.press(await screen.findByRole('tab', { name: /^Mine/ }));
@@ -212,16 +249,30 @@ describe('Expenses · Mine · To review', () => {
     expect(screen.getByRole('button', { name: 'Not a trip expense' })).toBeTruthy();
   });
 
-  test('a payment in an unclear currency opens the form instead of filing in one tap', async () => {
-    await openMine(
-      await storeWith({
-        ...roma,
-        reason: 'unclearCurrency',
-        suggestion: { ...roma.suggestion, currency: null },
-      }),
-    );
+  test('a payment in an unclear currency asks which currency before Shared or Personal', async () => {
+    const store = await storeWith({
+      ...roma,
+      reason: 'unclearCurrency',
+      suggestion: {
+        ...roma.suggestion,
+        amount: '12.00',
+        description: 'Diner',
+        currency: null,
+        currencies: ['USD', 'CAD'],
+      },
+    });
+    const sent = { input: null as Record<string, unknown> | null };
+    await openMine(store, { mocks: [files(sent)] });
     expect(screen.queryByRole('button', { name: 'Personal' })).toBeNull();
     expect(screen.getByText(/Which currency/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Choose currency' }));
+    const options = await screen.findAllByRole('radio');
+    expect(options[0]).toHaveTextContent(/^USD/);
+    expect(options[1]).toHaveTextContent(/^CAD/);
+    await fireEvent.press(options[1]!);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Personal' }));
+    await waitFor(() => expect(sent.input).not.toBeNull());
+    expect(sent.input).toMatchObject({ amount: '12.00', currency: 'CAD', personal: true });
   });
 
   test("a payment we couldn't read says so and opens the form to fill it in", async () => {
@@ -403,5 +454,125 @@ describe('To review · the confirmation notification', () => {
     await waitFor(() =>
       expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith(`captured-${p!.id}`),
     );
+  });
+});
+
+describe('To review · a likely duplicate', () => {
+  test('asks “Looks like you already added this” instead of filing', async () => {
+    const store = await storeWith(roma);
+    const sent = { input: null as Record<string, unknown> | null };
+    await openMine(store, { mocks: [files(sent)], known: [byHand] });
+    await fireEvent.press(screen.getByRole('button', { name: 'Personal' }));
+    expect(await screen.findByText('Looks like you already added this')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Skip' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add anyway' })).toBeTruthy();
+    expect(sent.input).toBeNull();
+    expect(await store.list(trip.id)).toHaveLength(1);
+  });
+
+  test('Add anyway files it as chosen', async () => {
+    const store = await storeWith(roma);
+    const sent = { input: null as Record<string, unknown> | null };
+    await openMine(store, { mocks: [files(sent)], known: [byHand] });
+    await fireEvent.press(screen.getByRole('button', { name: 'Shared' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Add anyway' }));
+    await waitFor(() => expect(sent.input).not.toBeNull());
+    expect(sent.input).toMatchObject({ paidById: 'user-1', splitMethod: 'EQUAL' });
+    await waitFor(async () => expect(await store.list(trip.id)).toEqual([]));
+  });
+
+  test('Skip deletes it from the phone without adding anything', async () => {
+    const store = await storeWith(roma);
+    const sent = { input: null as Record<string, unknown> | null };
+    await openMine(store, { mocks: [files(sent)], known: [byHand] });
+    await fireEvent.press(screen.getByRole('button', { name: 'Personal' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Skip' }));
+    await waitFor(() => expect(screen.queryByText('To review')).toBeNull());
+    expect(sent.input).toBeNull();
+    expect(await store.list(trip.id)).toEqual([]);
+  });
+});
+
+describe('To review · overlapping trips', () => {
+  const porto = {
+    id: 'trip-0',
+    name: 'Porto weekend',
+    startDate: '2030-04-28',
+    endDate: '2030-05-02',
+    timeZone: 'Europe/Lisbon',
+    currency: 'EUR',
+    role: 'OWNER' as const,
+  };
+  const lisbon = {
+    ...porto,
+    id: trip.id,
+    name: trip.name,
+    startDate: '2030-05-01',
+    endDate: '2030-05-05',
+  };
+
+  async function capturedDuringBoth() {
+    const store = createCaptureStore(memoryKeyValue());
+    await store.saveContext({ homeCurrency: null, trips: [lisbon, porto] });
+    await captureNotification(simulatedPayment(new Date('2030-05-02T12:30:00.000Z')), store);
+    return store;
+  }
+
+  test('asks which trip, without Shared or Personal yet', async () => {
+    await openMine(await capturedDuringBoth());
+    expect(screen.getByRole('tab', { name: 'Mine · 1' })).toBeTruthy();
+    expect(screen.getByText(/Which trip/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Personal' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Shared' })).toBeNull();
+  });
+
+  test('choosing another trip moves it to that trip’s To review', async () => {
+    const store = await capturedDuringBoth();
+    await openMine(store);
+    await fireEvent.press(screen.getByRole('button', { name: 'Choose trip' }));
+    await fireEvent.press(await screen.findByRole('radio', { name: /Porto weekend/ }));
+    await waitFor(() => expect(screen.queryByText('To review')).toBeNull());
+    expect(await store.list(trip.id)).toEqual([]);
+    expect(await store.list('trip-0')).toEqual([
+      expect.objectContaining({ tripId: 'trip-0', reason: null }),
+    ]);
+  });
+
+  test('opening it here starts Add expense on this trip, and saving it files it here', async () => {
+    const store = await capturedDuringBoth();
+    const [saved] = await store.list(trip.id);
+    jest
+      .mocked(ExpoRouter.useLocalSearchParams)
+      .mockReturnValue({ id: trip.id, captured: saved!.id });
+    const sent = { input: null as Record<string, unknown> | null };
+    await renderScreen(<AddExpenseScreen />, {
+      inTrip: true,
+      context: crew,
+      captureStore: store,
+      mocks: [
+        {
+          request: {
+            query: NewExpenseDocument,
+            variables: (v: { input: Record<string, unknown> }) => ((sent.input = v.input), true),
+          },
+          result: { data: { addExpense: { __typename: 'Expense' as const, id: 'e9' } } },
+        },
+      ],
+    });
+    expect(await screen.findByDisplayValue('23.40')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Save expense'));
+    await waitFor(() => expect(sent.input).not.toBeNull());
+    expect(sent.input).toMatchObject({ tripId: trip.id, amount: '23.40', currency: 'EUR' });
+    await waitFor(async () => expect(await store.list('trip-0')).toEqual([]));
+    jest.mocked(ExpoRouter.useLocalSearchParams).mockReturnValue({ id: trip.id });
+  });
+
+  test('choosing this trip makes it ready to add in one tap', async () => {
+    const store = await capturedDuringBoth();
+    await openMine(store);
+    await fireEvent.press(screen.getByRole('button', { name: 'Choose trip' }));
+    await fireEvent.press(await screen.findByRole('radio', { name: /Lisbon with the crew/ }));
+    expect(await screen.findByRole('button', { name: 'Personal' })).toBeTruthy();
+    expect(await store.list('trip-0')).toEqual([]);
   });
 });
