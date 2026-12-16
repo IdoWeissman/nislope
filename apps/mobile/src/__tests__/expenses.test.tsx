@@ -521,6 +521,49 @@ describe('Expenses · Spending stats', () => {
     }
   });
 
+  test('keeps describing the whole tab while the list is searched or filtered to a category', async () => {
+    const linkParams = jest.mocked(ExpoRouter.useLocalSearchParams);
+    linkParams.mockImplementation(() => ({ id: trip.id, stats: 'open' }));
+    try {
+      await renderScreen(<ExpensesScreen />, { inTrip: true, mocks: [withStats()] });
+      await fireEvent.changeText(await screen.findByLabelText('Search expenses'), 'hostel');
+      expect(screen.queryByText('Dinner at Taberna')).toBeNull();
+      expect(screen.getByText('Most on FOOD, 50%')).toBeTruthy();
+      expect(screen.getByRole('button', { name: /^FOOD, €84\.50, 50% of spending/ })).toBeTruthy();
+      expect(screen.getByText('€169.00 in all')).toBeTruthy();
+      await fireEvent.press(screen.getByText('Clear filters'));
+      await fireEvent.press(screen.getByLabelText('Stay, 1 expense'));
+      expect(screen.queryByText('Dinner at Taberna')).toBeNull();
+      expect(screen.getByRole('button', { name: /^FOOD, €84\.50, 50% of spending/ })).toBeTruthy();
+      expect(screen.getByText('€169.00 in all')).toBeTruthy();
+    } finally {
+      linkParams.mockImplementation(() => ({ id: trip.id }));
+    }
+  });
+
+  test('gives the total in my home currency too', async () => {
+    const linkParams = jest.mocked(ExpoRouter.useLocalSearchParams);
+    linkParams.mockImplementation(() => ({ id: trip.id, stats: 'open' }));
+    const base = withStats();
+    try {
+      await renderScreen(<ExpensesScreen />, {
+        inTrip: true,
+        mocks: [
+          expenses(
+            {
+              ...base.result.data.trip,
+              homeRate: { __typename: 'HomeRate', currency: 'ILS', rate: '4', date: '2030-05-02' },
+            },
+            'ILS',
+          ),
+        ],
+      });
+      expect(await screen.findByText(/^€169\.00 in all · ≈ ₪676\.00$/)).toBeTruthy();
+    } finally {
+      linkParams.mockImplementation(() => ({ id: trip.id }));
+    }
+  });
+
   test('left out while the tab has no expenses', async () => {
     await renderScreen(<ExpensesScreen />, { inTrip: true, mocks: [expenses()] });
     expect(await screen.findByText(/No expenses yet/)).toBeTruthy();

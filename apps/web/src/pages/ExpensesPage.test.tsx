@@ -6,7 +6,7 @@ import { ToastProvider } from '../components/Toast';
 import type { ExpensesQuery } from '../gql/graphql';
 import { buildMemberIndex, type TripContext } from '../lib/trip';
 import { ExpensesPage } from './ExpensesPage';
-import { ExpensesDocument } from './expenses/queries';
+import { AddExpenseDocument, ExpensesDocument } from './expenses/queries';
 
 /** Stats with no day chart (the day chart has its own tests). */
 const NO_DAYS = {
@@ -27,6 +27,7 @@ const context = {
     id: TRIP_ID,
     name: 'Lisbon',
     currency: 'EUR',
+    timeZone: 'Europe/Lisbon',
     startDate: '2030-05-01',
     endDate: '2030-05-05',
     members: [{ role: 'OWNER', user: me }],
@@ -182,7 +183,42 @@ const mineSpent = {
   },
 };
 
-type Mock = typeof expenses | typeof spent | typeof mineSpent | typeof failed;
+/** The trip after a €25 coffee is added: the API's stats now count it. */
+const spentAfterCoffee = {
+  ...spent,
+  result: {
+    data: {
+      ...spent.result.data,
+      trip: {
+        ...spent.result.data.trip,
+        expenseSummary: {
+          ...spent.result.data.trip.expenseSummary,
+          total: '125.00',
+          expenseCount: 3,
+          stats: {
+            ...spent.result.data.trip.expenseSummary.stats,
+            total: '125.00',
+            byCategory: [category('Food', '85.00', 68), category('Stay', '40.00', 32)],
+          },
+        },
+        expenses: [row('e4', 'Coffee', 'Food', '25.00'), ...spent.result.data.trip.expenses],
+      },
+    } satisfies ExpensesQuery,
+  },
+};
+
+const addsCoffee = {
+  request: { query: AddExpenseDocument, variables: () => true },
+  result: { data: { addExpense: { __typename: 'Expense' as const, id: 'e4' } } },
+};
+
+type Mock =
+  | typeof expenses
+  | typeof spent
+  | typeof mineSpent
+  | typeof failed
+  | typeof spentAfterCoffee
+  | typeof addsCoffee;
 
 const failed = {
   request: { query: ExpensesDocument, variables: { id: TRIP_ID } },
@@ -272,6 +308,37 @@ describe('Spending stats on the Group tab', () => {
     fireEvent.click(stay);
     expect(screen.queryAllByText('Dinner')).toHaveLength(0);
     expect(screen.getAllByText('Hostel').length).toBeGreaterThan(0);
+  });
+
+  it('keeps describing the whole tab while the list is searched or filtered to a category', async () => {
+    openAt('?stats=open', spent);
+    const section = await screen.findByRole('region', { name: 'Spending stats' });
+    fireEvent.change(screen.getByPlaceholderText('Search expenses'), {
+      target: { value: 'Hostel' },
+    });
+    expect(screen.queryAllByText('Dinner')).toHaveLength(0);
+    expect(within(section).getByText('Most on Food, 60%')).toBeTruthy();
+    expect(within(section).getByRole('button', { name: /^Food/ })).toBeTruthy();
+    expect(within(section).getByText(/€100\.00 in all/)).toBeTruthy();
+    fireEvent.change(screen.getByPlaceholderText('Search expenses'), { target: { value: '' } });
+    const pills = screen.getByRole('group', { name: 'Filter by category' });
+    fireEvent.click(within(pills).getByRole('button', { name: /^Stay/ }));
+    expect(screen.queryAllByText('Dinner')).toHaveLength(0);
+    expect(within(section).getByRole('button', { name: /^Food/ })).toBeTruthy();
+    expect(within(section).getByText(/€100\.00 in all/)).toBeTruthy();
+  });
+
+  it('counts a newly saved expense once the form closes', async () => {
+    openAt('?stats=open', [spent, addsCoffee, spentAfterCoffee]);
+    const section = await screen.findByRole('region', { name: 'Spending stats' });
+    expect(within(section).getByText('Most on Food, 60%')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Add expense/ }));
+    const form = await screen.findByRole('dialog');
+    fireEvent.change(within(form).getByLabelText(/^Amount/), { target: { value: '25' } });
+    fireEvent.change(within(form).getByLabelText(/Description/), { target: { value: 'Coffee' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save expense' }));
+    expect(await within(section).findByText('Most on Food, 68%')).toBeTruthy();
+    expect(within(section).getByText(/€125\.00 in all/)).toBeTruthy();
   });
 
   it('is left out while the tab has no expenses', async () => {
