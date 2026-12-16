@@ -490,11 +490,17 @@ appId: ${APP_ID}
           timeout: 30000
       - tapOn:
           id: to-review-add-anyway
+# Filed, the row leaves To review (the "Added …" toast may already be gone after the wait above).
 - extendedWaitUntil:
-    visible: Added Café Roma as shared\.
+    notVisible: To review
     timeout: 30000
-- assertNotVisible: To review
 - takeScreenshot: expenses-to-review-shared-${FONT}
+# Scrolling to Add anyway may have left the totals above the screen.
+- scrollUntilVisible:
+    element: My trip
+    direction: UP
+    timeout: 15000
+    optional: true
 - scrollUntilVisible:
     element: My trip
     direction: DOWN
