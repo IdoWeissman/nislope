@@ -78,6 +78,7 @@ export const ExpensesDocument = graphql(`
 
   fragment SpendingStatsFields on SpendingStats {
     total
+    leftOut
     byCategory {
       category
       amount
@@ -98,7 +99,6 @@ export const ExpensesDocument = graphql(`
     }
     budgetPerDay
     averagePerDay
-    averageVsBudget
     today
   }
 

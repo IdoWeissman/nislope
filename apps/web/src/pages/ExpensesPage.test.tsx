@@ -15,7 +15,7 @@ const NO_DAYS = {
   after: null,
   budgetPerDay: null,
   averagePerDay: null,
-  averageVsBudget: null,
+  leftOut: '0.00',
   today: '2027-03-02',
 };
 
@@ -319,13 +319,13 @@ describe('Spending stats on the Group tab', () => {
     expect(screen.queryAllByText('Dinner')).toHaveLength(0);
     expect(within(section).getByText('Most on Food, 60%')).toBeTruthy();
     expect(within(section).getByRole('button', { name: /^Food/ })).toBeTruthy();
-    expect(within(section).getByText(/€100\.00 in all/)).toBeTruthy();
+    expect(within(section).getByRole('button', { name: /^Food.*€60\.00/ })).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText('Search expenses'), { target: { value: '' } });
     const pills = screen.getByRole('group', { name: 'Filter by category' });
     fireEvent.click(within(pills).getByRole('button', { name: /^Stay/ }));
     expect(screen.queryAllByText('Dinner')).toHaveLength(0);
     expect(within(section).getByRole('button', { name: /^Food/ })).toBeTruthy();
-    expect(within(section).getByText(/€100\.00 in all/)).toBeTruthy();
+    expect(within(section).getByRole('button', { name: /^Food.*€60\.00/ })).toBeTruthy();
   });
 
   it('counts a newly saved expense once the form closes', async () => {
@@ -338,7 +338,7 @@ describe('Spending stats on the Group tab', () => {
     fireEvent.change(within(form).getByLabelText(/Description/), { target: { value: 'Coffee' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Save expense' }));
     expect(await within(section).findByText('Most on Food, 68%')).toBeTruthy();
-    expect(within(section).getByText(/€125\.00 in all/)).toBeTruthy();
+    expect(within(section).getByRole('button', { name: /^Food.*€85\.00/ })).toBeTruthy();
   });
 
   it('is left out while the tab has no expenses', async () => {

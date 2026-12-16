@@ -14,6 +14,7 @@ const bucket = (counted: string, leftOut: string) => ({
 const stats = {
   __typename: 'SpendingStats' as const,
   total: '1000.00',
+  leftOut: '640.00',
   byCategory: [
     { __typename: 'CategorySpending' as const, category: 'Food', amount: '420.00', percent: 42 },
     { __typename: 'CategorySpending' as const, category: 'Stay', amount: '380.00', percent: 38 },
@@ -33,7 +34,6 @@ const stats = {
   after: null,
   budgetPerDay: null as string | null,
   averagePerDay: '210.00' as string | null,
-  averageVsBudget: null as string | null,
   today: '2027-03-02',
 };
 
@@ -47,11 +47,16 @@ const toggle = () => screen.getByRole('button', { name: /Spending stats/ });
 describe('SpendingStats', () => {
   beforeEach(() => localStorage.clear());
 
-  it('starts collapsed, naming the top category', () => {
-    show();
+  it('starts collapsed; mid-trip it gives the pace against the plan', () => {
+    show({ stats: { ...stats, budgetPerDay: '250.00' } });
     expect(toggle()).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.getByText('Most on Food, 42%')).toBeInTheDocument();
+    expect(screen.getByText('€210.00 a day so far · plan €250.00')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Stay/ })).not.toBeInTheDocument();
+  });
+
+  it('names the top category when the trip is not on', () => {
+    show({ stats: { ...stats, averagePerDay: null, today: '2027-02-01' } });
+    expect(screen.getByText('Most on Food, 42%')).toBeInTheDocument();
   });
 
   it('opens to a bar per category with its amount and percent, and remembers it on this device', () => {
@@ -60,7 +65,6 @@ describe('SpendingStats', () => {
     expect(toggle()).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('button', { name: /Food.*€420\.00.*42%/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Surf lessons.*€200\.00.*20%/ })).toBeInTheDocument();
-    expect(screen.getByText('€1,000.00 in all')).toBeInTheDocument();
     unmount();
 
     show();
@@ -76,9 +80,12 @@ describe('SpendingStats', () => {
     expect(toggle()).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('opens from a link without changing the remembered choice', () => {
+  it('opens from a link, brought into view, without changing the remembered choice', () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
     const { unmount } = show({ startOpen: true });
     expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
     unmount();
     show();
     expect(toggle()).toHaveAttribute('aria-expanded', 'false');
@@ -105,9 +112,27 @@ describe('SpendingStats', () => {
     expect(onCategory).toHaveBeenLastCalledWith('');
   });
 
-  it('also gives the total in the home currency', () => {
-    show({ startOpen: true, home: { currency: 'ILS', rate: '4.0' } });
-    expect(screen.getByText(/≈ ₪4,000\.00/)).toBeInTheDocument();
+  it('says how much is left out of the budget, not the total the tiles above already give', () => {
+    const { unmount } = show({ startOpen: true });
+    expect(screen.getByText('€640.00 of it left out of the budget')).toBeInTheDocument();
+    expect(screen.queryByText(/in all/)).toBeNull();
+    unmount();
+    show({ startOpen: true, stats: { ...stats, leftOut: '0.00' } });
+    expect(screen.queryByText(/of it left out of the budget/)).toBeNull();
+  });
+
+  it('says what a category tap did to the list below, with a way to get there', () => {
+    const onShowList = vi.fn();
+    show({ startOpen: true, category: 'Stay', matching: 2, onShowList });
+    const result = screen.getByRole('status');
+    expect(result).toHaveTextContent('2 Stay expenses in the list below');
+    fireEvent.click(within(result).getByRole('button', { name: 'Show them' }));
+    expect(onShowList).toHaveBeenCalled();
+  });
+
+  it('asks to choose a category, which works with a mouse as well as a tap', () => {
+    show({ startOpen: true });
+    expect(screen.getByText('Choose a category to show only its expenses.')).toBeInTheDocument();
   });
 
   it('is hidden when the tab has no spending', () => {
@@ -123,8 +148,8 @@ describe('SpendingStats', () => {
       show({ startOpen: true });
       expect(days().map((d) => d.textContent)).toEqual([
         expect.stringMatching(/Mon, Mar 1: €940\.00, of which €640\.00 left out of the budget/),
-        expect.stringMatching(/Tue, Mar 2: €120\.00$/),
-        expect.stringMatching(/Wed, Mar 3: nothing spent$/),
+        expect.stringMatching(/Today, Tue, Mar 2: €120\.00$/),
+        expect.stringMatching(/Wed, Mar 3, still to come: nothing spent$/),
       ]);
     });
 
@@ -168,7 +193,41 @@ describe('SpendingStats', () => {
       expect(days()[0]).toHaveTextContent(
         /€940\.00, of which €640\.00 left out of the budget, over the line$/,
       );
-      expect(days()[1]).toHaveTextContent(/Tue, Mar 2: €120\.00, under the line$/);
+      expect(days()[1]).toHaveTextContent(/Today, Tue, Mar 2: €120\.00, under the line$/);
+    });
+
+    it('calls the line yours on Mine', () => {
+      show({ startOpen: true, mine: true, stats: { ...stats, budgetPerDay: '133.33' } });
+      expect(screen.getByText('Your budget line: €133.33 a day')).toBeInTheDocument();
+    });
+
+    it('shows a day’s amount above the chart, today first, and another day’s when it is chosen', () => {
+      show({ startOpen: true, stats: { ...stats, budgetPerDay: '250.00' } });
+      const readout = screen.getByTestId('day-readout');
+      expect(readout).toHaveTextContent('Today, Tue, Mar 2: €120.00, under the line');
+      const monday = screen.getByRole('button', { name: /^Mon, Mar 1/ });
+      fireEvent.click(monday);
+      expect(monday).toHaveAttribute('aria-pressed', 'true');
+      expect(readout).toHaveTextContent(
+        'Mon, Mar 1: €940.00, of which €640.00 left out of the budget, over the line',
+      );
+    });
+
+    it('lets the keyboard scroll a chart wider than the card', () => {
+      const wide = vi
+        .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.dataset.testid === 'day-chart' ? 900 : 0;
+        });
+      const narrow = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
+      try {
+        show({ startOpen: true });
+        const scroller = screen.getByRole('region', { name: /Spending by day, scrolls sideways/ });
+        expect(scroller).toHaveAttribute('tabindex', '0');
+      } finally {
+        wide.mockRestore();
+        narrow.mockRestore();
+      }
     });
 
     it('caps a Before the trip bar taller than the trip days, and writes its amount on it', () => {
@@ -199,19 +258,17 @@ describe('SpendingStats', () => {
       expect(avg).not.toHaveTextContent(/budget/i);
     });
 
-    it('compares it with the budget line when it is under', () => {
-      const avg = open({ budgetPerDay: '416.66', averageVsBudget: '-206.66' });
-      expect(within(avg).getByText('€206.66 under the budget’s €416.66 a day')).toBeInTheDocument();
+    it('sets it beside the plan, never a verdict that could argue with Left today', () => {
+      const avg = open({ budgetPerDay: '416.66' });
+      expect(avg).toHaveTextContent('Average per day€210.00');
+      expect(within(avg).getByText('Plan: €416.66 a day')).toBeInTheDocument();
+      expect(avg).not.toHaveTextContent(/under|over/);
     });
 
-    it('compares it with the budget line when it is over', () => {
-      const avg = open({ budgetPerDay: '133.33', averageVsBudget: '76.67' });
-      expect(within(avg).getByText('€76.67 over the budget’s €133.33 a day')).toBeInTheDocument();
-    });
-
-    it('says when it is right on the budget line', () => {
-      const avg = open({ budgetPerDay: '210.00', averageVsBudget: '0.00' });
-      expect(within(avg).getByText('Right on the budget’s €210.00 a day')).toBeInTheDocument();
+    it('calls the plan yours on Mine', () => {
+      show({ stats: { ...stats, budgetPerDay: '133.33' }, startOpen: true, mine: true });
+      const avg = screen.getByRole('group', { name: 'Average per day' });
+      expect(within(avg).getByText('Your plan: €133.33 a day')).toBeInTheDocument();
     });
 
     it('shows nothing before the trip starts', () => {

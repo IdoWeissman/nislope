@@ -1,8 +1,9 @@
 /**
  * Spending stats rules shared by the web and the phone app (rules §2 · 05 · Spending stats): the
- * day chart's bars and scale, what each bar reads to a screen reader, and how Average per day
- * compares with the budget line. Amounts come from the API; nothing here adds money up.
+ * day chart's bars and scale, what each bar reads, the collapsed line, and how Average per day
+ * is set against the plan. Amounts come from the API; nothing here adds money up.
  */
+import { categoryLabel } from './expenseFilters';
 import { formatDay, formatMoney, toNumber } from './format';
 
 /** A day's or Before / After's spending as the API sends it (decimal strings). */
@@ -32,6 +33,8 @@ export interface DayBar {
   /** A trip day (the budget line only judges those). */
   tripDay: boolean;
   today: boolean;
+  /** A trip day after today (its spending is booked ahead). */
+  future: boolean;
   /** Of the plot's height, 0 to 1. */
   height: number;
   /** A Before / After bar taller than the plot, drawn at full height with its amount written. */
@@ -64,6 +67,7 @@ export function dayChart(stats: ChartDays): DayChartModel {
             leftOut: toNumber(b.leftOut),
             tripDay: false,
             today: false,
+            future: false,
           },
         ]
       : [];
@@ -71,12 +75,18 @@ export function dayChart(stats: ChartDays): DayChartModel {
     ...outside('before', 'Before the trip', stats.before),
     ...stats.byDay.map((d) => ({
       key: d.day,
-      name: formatDay(d.day),
+      name:
+        d.day === stats.today
+          ? `Today, ${formatDay(d.day)}`
+          : d.day > stats.today
+            ? `${formatDay(d.day)}, still to come`
+            : formatDay(d.day),
       label: String(Number(d.day.slice(8, 10))),
       counted: toNumber(d.counted),
       leftOut: toNumber(d.leftOut),
       tripDay: true,
       today: d.day === stats.today,
+      future: d.day > stats.today,
     })),
     ...outside('after', 'After the trip', stats.after),
   ];
@@ -119,20 +129,45 @@ export function barReads(bar: DayBar, budgetPerDay: string | null, currency: str
 }
 
 /**
- * Average per day against the budget line, from the API's signed gap (`averageVsBudget`):
- * "€4.50 over the budget's €30.00 a day". Null without a budget.
+ * The plan Average per day is set beside: the budget shared over every trip day. A plain figure,
+ * not a verdict, so it never argues with the Budget card's Left today. Null without a budget.
  */
-export function averageCompare(
-  averageVsBudget: string | null,
+export function averagePlan(
   budgetPerDay: string | null,
   currency: string,
-): { text: string; over: boolean } | null {
-  if (averageVsBudget === null || budgetPerDay === null) return null;
-  const line = formatMoney(toNumber(budgetPerDay), currency);
-  const gap = toNumber(averageVsBudget);
-  if (gap === 0) return { text: `Right on the budget’s ${line} a day`, over: false };
-  const amount = formatMoney(toNumber(averageVsBudget.replace(/^-/, '')), currency);
-  return gap > 0
-    ? { text: `${amount} over the budget’s ${line} a day`, over: true }
-    : { text: `${amount} under the budget’s ${line} a day`, over: false };
+  mine: boolean,
+): string | null {
+  if (budgetPerDay === null) return null;
+  return `${mine ? 'Your plan' : 'Plan'}: ${formatMoney(toNumber(budgetPerDay), currency)} a day`;
+}
+
+/** The day chart's legend for the budget line ("Your budget line" on Mine). */
+export function lineLegend(budgetPerDay: string, currency: string, mine: boolean): string {
+  return `${mine ? 'Your budget line' : 'Budget line'}: ${formatMoney(toNumber(budgetPerDay), currency)} a day`;
+}
+
+/** What the collapsed section says: the pace while the trip is on, else the top category. */
+export function statsSummary(
+  stats: ChartDays & {
+    averagePerDay: string | null;
+    byCategory: { category: string; percent: number }[];
+  },
+  currency: string,
+  mine: boolean,
+): string {
+  const last = stats.byDay[stats.byDay.length - 1]?.day ?? '';
+  if (stats.averagePerDay !== null && stats.today <= last) {
+    const pace = `${formatMoney(toNumber(stats.averagePerDay), currency)} a day so far`;
+    if (stats.budgetPerDay === null) return pace;
+    const plan = formatMoney(toNumber(stats.budgetPerDay), currency);
+    return `${pace} · ${mine ? 'your plan' : 'plan'} ${plan}`;
+  }
+  const top = stats.byCategory[0];
+  return top ? `Most on ${categoryLabel(top.category)}, ${top.percent}%` : '';
+}
+
+/** "€640.00 of it left out of the budget", or null when nothing is. */
+export function leftOutNote(leftOut: string, currency: string): string | null {
+  const amount = toNumber(leftOut);
+  return amount > 0 ? `${formatMoney(amount, currency)} of it left out of the budget` : null;
 }
