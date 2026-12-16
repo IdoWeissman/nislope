@@ -2,7 +2,7 @@
   "name": "@nislope/mobile",
   "version": "0.5.0",
   "private": true,
-  "main": "expo-router/entry",
+  "main": "index.ts",
   "scripts": {
     "start": "pnpm codegen && expo start",
     "android": "pnpm codegen && expo start --android",
