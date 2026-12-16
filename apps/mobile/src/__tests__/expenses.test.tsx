@@ -14,7 +14,7 @@ const NO_DAYS = {
   after: null,
   budgetPerDay: null,
   averagePerDay: null,
-  averageVsBudget: null,
+  leftOut: '0.00',
   today: '2027-03-02',
 };
 
@@ -515,7 +515,7 @@ describe('Expenses · Spending stats', () => {
       await renderScreen(<ExpensesScreen />, { inTrip: true, mocks: [withStats()] });
       const toggle = await screen.findByRole('button', { name: /^Spending stats/ });
       expect(toggle.props.accessibilityState).toMatchObject({ expanded: true });
-      expect(screen.getByText('€169.00 in all')).toBeTruthy();
+      expect(screen.getByText('Tap a category to show only its expenses.')).toBeTruthy();
     } finally {
       linkParams.mockImplementation(() => ({ id: trip.id }));
     }
@@ -530,35 +530,26 @@ describe('Expenses · Spending stats', () => {
       expect(screen.queryByText('Dinner at Taberna')).toBeNull();
       expect(screen.getByText('Most on FOOD, 50%')).toBeTruthy();
       expect(screen.getByRole('button', { name: /^FOOD, €84\.50, 50% of spending/ })).toBeTruthy();
-      expect(screen.getByText('€169.00 in all')).toBeTruthy();
       await fireEvent.press(screen.getByText('Clear filters'));
       await fireEvent.press(screen.getByLabelText('Stay, 1 expense'));
       expect(screen.queryByText('Dinner at Taberna')).toBeNull();
       expect(screen.getByRole('button', { name: /^FOOD, €84\.50, 50% of spending/ })).toBeTruthy();
-      expect(screen.getByText('€169.00 in all')).toBeTruthy();
     } finally {
       linkParams.mockImplementation(() => ({ id: trip.id }));
     }
   });
 
-  test('gives the total in my home currency too', async () => {
+  test('after a category tap it says what the list below shows, with a way to get there', async () => {
     const linkParams = jest.mocked(ExpoRouter.useLocalSearchParams);
     linkParams.mockImplementation(() => ({ id: trip.id, stats: 'open' }));
-    const base = withStats();
     try {
-      await renderScreen(<ExpensesScreen />, {
-        inTrip: true,
-        mocks: [
-          expenses(
-            {
-              ...base.result.data.trip,
-              homeRate: { __typename: 'HomeRate', currency: 'ILS', rate: '4', date: '2030-05-02' },
-            },
-            'ILS',
-          ),
-        ],
-      });
-      expect(await screen.findByText(/^€169\.00 in all · ≈ ₪676\.00$/)).toBeTruthy();
+      await renderScreen(<ExpensesScreen />, { inTrip: true, mocks: [withStats()] });
+      await fireEvent.press(
+        await screen.findByRole('button', { name: /^Stay, €84\.50, 50% of spending/ }),
+      );
+      expect(screen.getByText('1 Stay expense in the list below')).toBeTruthy();
+      expect(screen.queryByText('Tap a category to show only its expenses.')).toBeNull();
+      await fireEvent.press(screen.getByRole('button', { name: 'Show them' }));
     } finally {
       linkParams.mockImplementation(() => ({ id: trip.id }));
     }
@@ -621,7 +612,6 @@ describe('Expenses · Spending stats', () => {
       });
       expect(await screen.findByText('My expenses')).toBeTruthy();
       expect(screen.getByText('Most on FOOD, 71%')).toBeTruthy();
-      expect(screen.getByText('€42.00 in all')).toBeTruthy();
       expect(screen.getByText('Dinner at Taberna')).toBeTruthy();
       await fireEvent.press(
         screen.getByRole('button', { name: /^Souvenirs, €12\.00, 29% of spending/ }),

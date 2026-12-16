@@ -1,5 +1,5 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { SpendingStats, type StatsFigures } from '../components/expenses/SpendingStats';
 
 const day = (d: string, counted: string, leftOut: string) => ({ day: d, counted, leftOut });
@@ -15,7 +15,7 @@ const stats: StatsFigures = {
   after: null,
   budgetPerDay: null,
   averagePerDay: null,
-  averageVsBudget: null,
+  leftOut: '0.00',
   today: '2027-03-02',
 };
 
@@ -24,7 +24,6 @@ const show = (over: Partial<StatsFigures> = {}) =>
     <SpendingStats
       stats={{ ...stats, ...over }}
       currency="EUR"
-      home={null}
       category=""
       onCategory={jest.fn()}
       startOpen
@@ -38,9 +37,38 @@ describe('Spending stats · by day (app)', () => {
     expect(screen.getByText('BY DAY')).toBeTruthy();
     expect(bars()).toEqual([
       'Mon, Mar 1: €940.00, of which €640.00 left out of the budget',
-      'Tue, Mar 2, today: €120.00',
-      'Wed, Mar 3: nothing spent',
+      'Today, Tue, Mar 2: €120.00',
+      'Wed, Mar 3, still to come: nothing spent',
     ]);
+  });
+
+  it('shows a day’s amount above the chart, today first, and another day’s when it is tapped', async () => {
+    await show({ budgetPerDay: '250.00' });
+    const readout = () => screen.getByTestId('day-readout').props.children;
+    expect(readout()).toBe('Today, Tue, Mar 2: €120.00, under the line');
+    const monday = screen.getByTestId('stats-day-2027-03-01');
+    expect(monday.props.accessibilityRole).toBe('button');
+    await fireEvent.press(monday);
+    expect(screen.getByTestId('stats-day-2027-03-01').props.accessibilityState).toMatchObject({
+      selected: true,
+    });
+    expect(readout()).toBe(
+      'Mon, Mar 1: €940.00, of which €640.00 left out of the budget, over the line',
+    );
+  });
+
+  it('calls the line yours on Mine', async () => {
+    await render(
+      <SpendingStats
+        stats={{ ...stats, budgetPerDay: '133.33' }}
+        currency="EUR"
+        category=""
+        onCategory={jest.fn()}
+        mine
+        startOpen
+      />,
+    );
+    expect(screen.getByText('Your budget line: €133.33 a day')).toBeTruthy();
   });
 
   it('adds Before the trip and After the trip bars only when there was spending then', async () => {
@@ -60,7 +88,7 @@ describe('Spending stats · by day (app)', () => {
     expect(bars()[0]).toBe(
       'Mon, Mar 1: €940.00, of which €640.00 left out of the budget, over the line',
     );
-    expect(bars()[1]).toBe('Tue, Mar 2, today: €120.00, under the line');
+    expect(bars()[1]).toBe('Today, Tue, Mar 2: €120.00, under the line');
     await unmount();
     await show();
     expect(screen.queryByText(/Budget line/)).toBeNull();

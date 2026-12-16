@@ -1,51 +1,85 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { formatMoney, toNumber } from '../../lib/format';
-import { averageCompare, categoryLabel, inHome, type HomeRate } from '../../lib/shared';
+import { averagePlan, categoryLabel, leftOutNote, statsSummary } from '../../lib/shared';
 import { useStatsOpen } from '../../lib/statsSection';
-import { colors, font, radius, space, TOUCH } from '../../theme/tokens';
+import { useReduceMotion } from '../../lib/useReduceMotion';
+import { colors, font, motion, radius, space, TOUCH } from '../../theme/tokens';
 import { ChevronDownIcon } from '../Icons';
 import { DayChart, type DaysFigures } from './DayChart';
 import { Text } from '../Text';
 
+const SLIDE_EASING = Easing.bezier(...motion.slide.easing);
+
 /** A tab's stats as the API sends them (`SpendingStats`): decimal strings, never added up here. */
 export interface StatsFigures extends DaysFigures {
   total: string;
+  /** How much of `total` is left out of the budget. */
+  leftOut: string;
   byCategory: { category: string; amount: string; percent: number }[];
   /** Average per day so far (counted spending on trip days); null before the trip. */
   averagePerDay: string | null;
-  /** How far the average is over the budget line, signed; null without a line or an average. */
-  averageVsBudget: string | null;
 }
 
 /**
  * Spending stats (rules §2 · 05 · Spending stats, App Expenses): where the tab's money went.
- * Collapsed it names the top category; open, a bar per category that filters the list below.
- * Open or closed is remembered on this phone; `startOpen` (a link's `?stats=open`) opens it
- * without changing that. Left out when the tab has no spending.
+ * Collapsed it gives the pace while the trip is on (else the top category); open, a bar per
+ * category that filters the list below and says what it shows, Average per day beside the plan,
+ * and the day chart. Open or closed is remembered on this phone; `startOpen` (a link's
+ * `?stats=open`) opens it without changing that. The chevron turns and the body fades in on
+ * `motion.slide`, at once under reduced motion. Left out when the tab has no spending.
  */
 export function SpendingStats({
   stats,
   currency,
-  home,
   category,
   onCategory,
+  matching = 0,
+  onShowList,
+  mine = false,
   startOpen = false,
 }: {
   stats: StatsFigures;
   currency: string;
-  home: HomeRate | null;
   /** The list's category filter ('' for all). */
   category: string;
   onCategory: (category: string) => void;
+  /** How many expenses the list shows for the chosen category. */
+  matching?: number;
+  /** Scroll the list into view (after choosing a category). */
+  onShowList?: () => void;
+  /** The Mine tab: the budget and plan are the viewer's own. */
+  mine?: boolean;
   startOpen?: boolean;
 }) {
   const [open, toggle] = useStatsOpen(startOpen);
+  const reduceMotion = useReduceMotion();
+  const [turn] = useState(() => new Animated.Value(open ? 1 : 0));
+  const [fade] = useState(() => new Animated.Value(1));
+  const shown = useRef(open);
+  useEffect(() => {
+    if (shown.current === open) return;
+    shown.current = open;
+    if (reduceMotion.current) {
+      turn.setValue(open ? 1 : 0);
+      return;
+    }
+    const timing = { duration: motion.slide.duration, easing: SLIDE_EASING, useNativeDriver: true };
+    if (open) fade.setValue(0);
+    Animated.parallel([
+      Animated.timing(turn, { ...timing, toValue: open ? 1 : 0 }),
+      Animated.timing(fade, { ...timing, toValue: 1 }),
+    ]).start();
+  }, [open, turn, fade, reduceMotion]);
+
   const top = stats.byCategory[0];
   if (!top) return null;
   const money = (decimal: string) => formatMoney(toNumber(decimal), currency);
   const largest = Math.max(1, toNumber(top.amount));
-  const totalInHome = inHome(stats.total, home);
-  const summary = `Most on ${categoryLabel(top.category)}, ${top.percent}%`;
+  const summary = statsSummary(stats, currency, mine);
+  const leftOut = leftOutNote(stats.leftOut, currency);
+  const chosen = category ? categoryLabel(category) : '';
+  const rotate = turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] });
 
   return (
     <View style={styles.card}>
@@ -65,16 +99,15 @@ export function SpendingStats({
             {summary}
           </Text>
         </View>
-        <View style={open ? styles.flipped : undefined}>
+        <Animated.View style={{ transform: [{ rotate }] }}>
           <ChevronDownIcon size={20} color={colors.inkMuted} />
-        </View>
+        </Animated.View>
       </Pressable>
       {open && (
-        <View style={styles.body}>
-          <Text variant="meta" color={colors.inkSecondary}>
-            {money(stats.total)} in all{totalInHome ? ` · ${totalInHome}` : ''}
-          </Text>
-          {stats.averagePerDay !== null && <AveragePerDay stats={stats} currency={currency} />}
+        <Animated.View style={[styles.body, { opacity: fade }]}>
+          {stats.averagePerDay !== null && (
+            <AveragePerDay stats={stats} currency={currency} mine={mine} />
+          )}
           <Text variant="label" color={colors.inkMuted}>
             BY CATEGORY
           </Text>
@@ -122,42 +155,80 @@ export function SpendingStats({
               );
             })}
           </View>
-          <Text variant="meta" color={colors.inkMuted}>
-            Tap a category to show only its expenses.
-          </Text>
+          {chosen ? (
+            <View
+              testID="stats-category-result"
+              accessibilityLiveRegion="polite"
+              style={styles.result}
+            >
+              <Text variant="meta" color={colors.inkSecondary} style={{ flexShrink: 1 }}>
+                {matching === 0
+                  ? `No ${chosen} expenses in the list below`
+                  : `${matching} ${chosen} ${matching === 1 ? 'expense' : 'expenses'} in the list below`}
+              </Text>
+              {matching > 0 && onShowList && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Show them"
+                  onPress={onShowList}
+                  hitSlop={8}
+                  style={styles.show}
+                >
+                  <Text variant="meta" color={colors.accent} style={styles.bold}>
+                    Show them
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          ) : (
+            <Text variant="meta" color={colors.inkMuted}>
+              Tap a category to show only its expenses.
+            </Text>
+          )}
+          {leftOut && (
+            <Text variant="meta" color={colors.inkSecondary}>
+              {leftOut}
+            </Text>
+          )}
           <View testID="spending-by-day" style={{ marginTop: space.s }}>
-            <DayChart stats={stats} currency={currency} />
+            <DayChart stats={stats} currency={currency} mine={mine} />
           </View>
-        </View>
+        </Animated.View>
       )}
     </View>
   );
 }
 
 /**
- * Average per day (counted spending on trip days so far), next to the budget line's per-day
- * amount when the tab has a budget; the gap is the API's (`averageVsBudget`). Not shown before
- * the trip (the API sends null then).
+ * Average per day (counted spending on trip days so far) with the plan, the budget shared over
+ * the trip days, under it. Two plain figures, no verdict: Left today on the budget card is the
+ * one that says how the budget is doing. Not shown before the trip (the API sends null then).
  */
-function AveragePerDay({ stats, currency }: { stats: StatsFigures; currency: string }) {
+function AveragePerDay({
+  stats,
+  currency,
+  mine,
+}: {
+  stats: StatsFigures;
+  currency: string;
+  mine: boolean;
+}) {
   const average = formatMoney(toNumber(stats.averagePerDay), currency);
-  const compare = averageCompare(stats.averageVsBudget, stats.budgetPerDay, currency);
+  const plan = averagePlan(stats.budgetPerDay, currency, mine);
   return (
     <View
       testID="stats-average"
       accessible
-      accessibilityLabel={`Average per day: ${average}${compare ? `, ${compare.text}` : ''}`}
+      accessibilityLabel={`Average per day: ${average}${plan ? `. ${plan}` : ''}`}
       style={styles.average}
     >
-      <View style={styles.averageRow}>
-        <Text variant="ui" style={[{ flex: 1 }, styles.semibold]}>
-          Average per day
-        </Text>
-        <Text variant="title">{average}</Text>
-      </View>
-      {compare && (
-        <Text variant="meta" color={compare.over ? colors.negativeInk : colors.inkSecondary}>
-          {compare.text}
+      <Text variant="label" color={colors.inkMuted}>
+        AVERAGE PER DAY
+      </Text>
+      <Text variant="title">{average}</Text>
+      {plan && (
+        <Text variant="meta" color={colors.inkSecondary}>
+          {plan}
         </Text>
       )}
     </View>
@@ -165,14 +236,7 @@ function AveragePerDay({ stats, currency }: { stats: StatsFigures; currency: str
 }
 
 const styles = StyleSheet.create({
-  average: {
-    gap: space.xs,
-    paddingHorizontal: space.s + 4,
-    paddingVertical: space.s,
-    borderRadius: radius.control,
-    backgroundColor: colors.bg,
-  },
-  averageRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
+  average: { gap: 2 },
   bold: { fontFamily: font.bold },
   semibold: { fontFamily: font.semibold },
   card: {
@@ -189,7 +253,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.m,
     paddingVertical: space.s,
   },
-  flipped: { transform: [{ rotate: '180deg' }] },
   body: { gap: space.s, paddingHorizontal: space.m, paddingBottom: space.m },
   row: {
     minHeight: TOUCH,
@@ -209,4 +272,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceMuted,
   },
   fill: { height: 8, borderRadius: 999, backgroundColor: colors.money },
+  result: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.s },
+  show: { minHeight: TOUCH, justifyContent: 'center' },
 });

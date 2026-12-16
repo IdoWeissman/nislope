@@ -14,7 +14,7 @@ const stats: StatsFigures = {
   after: null,
   budgetPerDay: null,
   averagePerDay: '210.00',
-  averageVsBudget: null,
+  leftOut: '0.00',
   today: '2027-03-02',
 };
 
@@ -23,7 +23,6 @@ const show = (over: Partial<StatsFigures> = {}) =>
     <SpendingStats
       stats={{ ...stats, ...over }}
       currency="EUR"
-      home={null}
       category=""
       onCategory={jest.fn()}
       startOpen
@@ -38,13 +37,24 @@ describe('Spending stats · average per day (app)', () => {
     expect(screen.getByText('€210.00')).toBeTruthy();
   });
 
-  it('compares it with the budget line, under or over', async () => {
-    const { unmount } = await show({ budgetPerDay: '416.66', averageVsBudget: '-206.66' });
-    expect(screen.getByText('€206.66 under the budget’s €416.66 a day')).toBeTruthy();
-    expect(average()).toBe('Average per day: €210.00, €206.66 under the budget’s €416.66 a day');
-    unmount();
-    await show({ budgetPerDay: '133.33', averageVsBudget: '76.67' });
-    expect(screen.getByText('€76.67 over the budget’s €133.33 a day')).toBeTruthy();
+  it('sets it beside the plan, never a verdict that could argue with Left today', async () => {
+    await show({ budgetPerDay: '416.66' });
+    expect(screen.getByText('Plan: €416.66 a day')).toBeTruthy();
+    expect(average()).toBe('Average per day: €210.00. Plan: €416.66 a day');
+  });
+
+  it('calls the plan yours on Mine', async () => {
+    await render(
+      <SpendingStats
+        stats={{ ...stats, budgetPerDay: '133.33' }}
+        currency="EUR"
+        category=""
+        onCategory={jest.fn()}
+        mine
+        startOpen
+      />,
+    );
+    expect(screen.getByText('Your plan: €133.33 a day')).toBeTruthy();
   });
 
   it('shows nothing before the trip starts', async () => {

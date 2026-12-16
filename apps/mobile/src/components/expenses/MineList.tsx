@@ -18,7 +18,7 @@ import { BudgetCard, type BudgetFigures } from './BudgetCard';
 
 /**
  * The Mine tab (rules §2 · 05 · Mine tab): what the trip costs the viewer (personal plus their share
- * of group), its Spending stats, their own budget or an offer to set one, then their personal
+ * of group), their own budget or an offer to set one, its Spending stats, then their personal
  * expenses and the shared ones they have a share in, newest first. Each row is drawn by `row` (an `ExpenseRow` on Mine).
  */
 export function MineList({
@@ -32,6 +32,7 @@ export function MineList({
   row,
   onAdd,
   onSetBudget,
+  onListLayout,
   stats,
 }: {
   expenses: readonly TripExpenseRowFragment[];
@@ -46,7 +47,9 @@ export function MineList({
   row: (e: TripExpenseRowFragment) => ReactNode;
   onAdd: () => void;
   onSetBudget: () => void;
-  /** The Mine tab's Spending stats section, under "My trip" (rules §2 · 05 · Spending stats). */
+  /** Where the list card sits in the scroll view, for the stats' "Show them". */
+  onListLayout?: (y: number) => void;
+  /** The Mine tab's Spending stats section, right above the list (rules §2 · 05 · Spending stats). */
   stats?: ReactNode;
 }) {
   const money = (decimal: string) => formatMoney(toNumber(decimal), currency);
@@ -78,7 +81,6 @@ export function MineList({
           />
         </View>
       </View>
-      {stats}
       {my.budget ? (
         <BudgetCard
           personal
@@ -106,7 +108,11 @@ export function MineList({
           />
         </View>
       )}
-      <View style={[styles.card, { paddingHorizontal: 0, gap: 0 }]}>
+      {stats}
+      <View
+        style={[styles.card, { paddingHorizontal: 0, gap: 0 }]}
+        onLayout={(e) => onListLayout?.(e.nativeEvent.layout.y)}
+      >
         <View style={styles.listHead}>
           <Text variant="title" accessibilityRole="header">
             My expenses

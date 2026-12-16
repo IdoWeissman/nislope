@@ -1,11 +1,12 @@
 import { useMutation, useQuery } from '@apollo/client/react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
+  type ScrollViewInstance,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -36,6 +37,7 @@ import { formatMoney, toNumber } from '../../../../../src/lib/format';
 import { inHome } from '../../../../../src/lib/shared';
 import { isLargeText } from '../../../../../src/lib/textScale';
 import { useTrip } from '../../../../../src/lib/trip';
+import { useReduceMotion } from '../../../../../src/lib/useReduceMotion';
 import { colors, font, radius, space, TOUCH } from '../../../../../src/theme/tokens';
 
 export const TripExpensesDocument = graphql(`
@@ -115,6 +117,7 @@ export const TripExpensesDocument = graphql(`
 
   fragment TripSpendingStats on SpendingStats {
     total
+    leftOut
     byCategory {
       category
       amount
@@ -135,7 +138,6 @@ export const TripExpensesDocument = graphql(`
     }
     budgetPerDay
     averagePerDay
-    averageVsBudget
     today
   }
 
@@ -211,6 +213,15 @@ export default function ExpensesScreen() {
   // ?tab=mine opens the Mine tab (rules §2 · 05 · Group | Mine tabs); ?stats=open opens Spending
   // stats without changing the choice remembered on the phone.
   const params = useLocalSearchParams<{ tab?: string; stats?: string }>();
+  // "Show them" under the stats scrolls to the expense list.
+  const scroller = useRef<ScrollViewInstance>(null);
+  const listY = useRef(0);
+  const reduceMotion = useReduceMotion();
+  const showList = () =>
+    scroller.current?.scrollTo({
+      y: Math.max(0, listY.current - space.m),
+      animated: !reduceMotion.current,
+    });
   const [tab, setTab] = useState<Tab>(params.tab === 'mine' ? 'mine' : 'group');
   // A link to the screen that is already open changes its params without remounting it.
   const [linkedTab, setLinkedTab] = useState(params.tab);
@@ -372,13 +383,16 @@ export default function ExpensesScreen() {
           row={row}
           onAdd={add}
           onSetBudget={setMyBudget}
+          onListLayout={(y) => (listY.current = y)}
           stats={
             <SpendingStats
               stats={t.mySpending.stats}
               currency={trip.currency}
-              home={home}
+              mine
               category={filter.category}
               onCategory={(category) => setFilter({ ...filter, category })}
+              matching={shown.length}
+              onShowList={showList}
               startOpen={params.stats === 'open'}
             />
           }
@@ -423,15 +437,6 @@ export default function ExpensesScreen() {
               aren’t shown in {homeCurrency}.
             </Text>
           )}
-          <SpendingStats
-            stats={t.expenseSummary.stats}
-            currency={trip.currency}
-            home={home}
-            category={filter.category}
-            onCategory={(category) => setFilter({ ...filter, category })}
-            startOpen={params.stats === 'open'}
-          />
-
           {budget ? (
             <BudgetCard
               budget={budget}
@@ -551,7 +556,21 @@ export default function ExpensesScreen() {
             </View>
           )}
 
-          <View style={[styles.card, { paddingHorizontal: 0, gap: 0 }]}>
+          {/* After Budget, Settle up and Balances: right above the list its category bars filter. */}
+          <SpendingStats
+            stats={t.expenseSummary.stats}
+            currency={trip.currency}
+            category={filter.category}
+            onCategory={(category) => setFilter({ ...filter, category })}
+            matching={shown.length}
+            onShowList={showList}
+            startOpen={params.stats === 'open'}
+          />
+
+          <View
+            style={[styles.card, { paddingHorizontal: 0, gap: 0 }]}
+            onLayout={(e) => (listY.current = e.nativeEvent.layout.y)}
+          >
             <View style={styles.listHead}>
               <Text variant="title" accessibilityRole="header">
                 Recent
@@ -596,6 +615,7 @@ export default function ExpensesScreen() {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
+        ref={scroller}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >

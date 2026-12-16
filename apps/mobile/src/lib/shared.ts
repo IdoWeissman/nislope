@@ -92,9 +92,12 @@ export { currencyOptions } from '../../../web/src/lib/currencies';
 
 /** Spending stats' day chart and Average per day wording, the same as the web's. */
 export {
-  averageCompare,
+  averagePlan,
   barReads,
   dayChart,
+  leftOutNote,
+  lineLegend,
+  statsSummary,
   type ChartBucket,
   type ChartDays,
   type DayBar,

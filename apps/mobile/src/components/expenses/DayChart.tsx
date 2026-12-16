@@ -1,8 +1,8 @@
-import { useRef } from 'react';
-import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
-import { formatMoney, toNumber } from '../../lib/format';
-import { barReads, dayChart, type ChartDays } from '../../lib/shared';
-import { colors, font, radius, scale, space } from '../../theme/tokens';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { formatMoney } from '../../lib/format';
+import { barReads, dayChart, lineLegend, type ChartDays } from '../../lib/shared';
+import { colors, font, radius, scale, space, TOUCH } from '../../theme/tokens';
 import { Text } from '../Text';
 
 /** The parts of a tab's stats the day chart draws, as the API sends them (decimal strings). */
@@ -15,10 +15,21 @@ const PLOT = 128;
  * per trip day, the part that counts against the budget solid and the left-out part in the tint on
  * top, the budget's per-day line over the trip days, and Before / After the trip bars when there's
  * such spending (one taller than the trip days capped, with its amount written). Bars, scale and
- * what each reads are the web's (`dayChart`, `barReads`). Wider than the card, it scrolls sideways
- * and opens on today (or the last day once the trip is over). Bars aren't buttons.
+ * what each reads are the web's (`dayChart`, `barReads`). Each bar is a button: the chosen day's
+ * amount shows above the chart (today's to start with). Today carries the signal mark; days still
+ * to come sit on a dotted baseline. Wider than the card, it scrolls sideways and opens on today
+ * (or the last day once the trip is over).
  */
-export function DayChart({ stats, currency }: { stats: DaysFigures; currency: string }) {
+export function DayChart({
+  stats,
+  currency,
+  mine = false,
+}: {
+  stats: DaysFigures;
+  currency: string;
+  mine?: boolean;
+}) {
+  const [picked, setPicked] = useState<string | null>(null);
   const scroller = useRef<ScrollViewInstance>(null);
   // Opens on the focus day once both the chart's width and that bar's place are known.
   const width = useRef(0);
@@ -29,13 +40,20 @@ export function DayChart({ stats, currency }: { stats: DaysFigures; currency: st
     scroller.current?.scrollTo({ x: Math.max(0, x - width.current / 2 + w / 2), animated: false });
   };
   const { bars, focus, line, anyLeftOut } = dayChart(stats);
-  const budgetLine =
-    stats.budgetPerDay === null ? null : formatMoney(toNumber(stats.budgetPerDay), currency);
+  const chosen = bars.find((b) => b.key === (picked ?? focus)) ?? bars[0];
 
   return (
     <View style={{ gap: space.s }}>
       <Text variant="label" color={colors.inkMuted}>
         BY DAY
+      </Text>
+      <Text
+        testID="day-readout"
+        variant="ui"
+        accessibilityLiveRegion="polite"
+        style={styles.readout}
+      >
+        {chosen ? barReads(chosen, stats.budgetPerDay, currency) : ''}
       </Text>
       <ScrollView
         ref={scroller}
@@ -47,57 +65,60 @@ export function DayChart({ stats, currency }: { stats: DaysFigures; currency: st
           openOnFocus();
         }}
       >
-        {bars.map((b) => (
-          <View
-            key={b.key}
-            testID={`stats-day-${b.key}`}
-            accessible
-            accessibilityLabel={barReads(
-              b.today ? { ...b, name: `${b.name}, today` } : b,
-              stats.budgetPerDay,
-              currency,
-            )}
-            style={b.tripDay ? styles.day : styles.outside}
-            onLayout={
-              b.key === focus
-                ? (e) => {
-                    const { x, width: w } = e.nativeEvent.layout;
-                    bar.current = { x, w };
-                    openOnFocus();
-                  }
-                : undefined
-            }
-          >
-            <View style={styles.plot}>
-              {b.tripDay && line !== null && (
-                <View style={[styles.line, { bottom: line * PLOT }]} />
-              )}
-              <View testID="stats-bar" style={[styles.stack, { height: b.height * PLOT }]}>
-                {b.leftOut > 0 && <View style={[styles.leftOut, { flexGrow: b.leftOut }]} />}
-                {b.counted > 0 && <View style={[styles.counted, { flexGrow: b.counted }]} />}
-              </View>
-            </View>
-            <Text
-              variant="meta"
-              color={b.today ? colors.ink : colors.inkMuted}
-              style={[styles.dayLabel, b.today && styles.today]}
+        {bars.map((b) => {
+          const active = b.key === chosen?.key;
+          return (
+            <Pressable
+              key={b.key}
+              testID={`stats-day-${b.key}`}
+              accessibilityRole="button"
+              accessibilityLabel={barReads(b, stats.budgetPerDay, currency)}
+              accessibilityState={{ selected: active }}
+              onPress={() => setPicked(b.key)}
+              style={[b.tripDay ? styles.day : styles.outside, active && styles.active]}
+              onLayout={
+                b.key === focus
+                  ? (e) => {
+                      const { x, width: w } = e.nativeEvent.layout;
+                      bar.current = { x, w };
+                      openOnFocus();
+                    }
+                  : undefined
+              }
             >
-              {b.label}
-            </Text>
-            {b.capped && (
-              <Text variant="meta" color={colors.ink} style={[styles.dayLabel, styles.capped]}>
-                {formatMoney(b.counted + b.leftOut, currency)}
+              <View style={[styles.plot, b.future && styles.future]}>
+                {b.tripDay && line !== null && (
+                  <View style={[styles.line, { bottom: line * PLOT }]} />
+                )}
+                <View testID="stats-bar" style={[styles.stack, { height: b.height * PLOT }]}>
+                  {b.leftOut > 0 && <View style={[styles.leftOut, { flexGrow: b.leftOut }]} />}
+                  {b.counted > 0 && <View style={[styles.counted, { flexGrow: b.counted }]} />}
+                </View>
+              </View>
+              <Text
+                variant="meta"
+                color={b.today || active ? colors.ink : colors.inkMuted}
+                style={[styles.dayLabel, b.today && styles.today]}
+              >
+                {b.label}
               </Text>
-            )}
-          </View>
-        ))}
+              <View style={[styles.mark, b.today && styles.markToday]} />
+              {b.capped && (
+                <Text variant="meta" color={colors.ink} style={[styles.dayLabel, styles.capped]}>
+                  {formatMoney(b.counted + b.leftOut, currency)}
+                </Text>
+              )}
+            </Pressable>
+          );
+        })}
       </ScrollView>
       <View style={styles.legend}>
         <Key swatch={styles.countedKey} text="In the budget" />
         {anyLeftOut && <Key swatch={styles.leftOutKey} text="Left out of the budget" />}
-        {budgetLine !== null && (
-          <Key swatch={styles.lineKey} text={`Budget line: ${budgetLine} a day`} />
+        {stats.budgetPerDay !== null && (
+          <Key swatch={styles.lineKey} text={lineLegend(stats.budgetPerDay, currency, mine)} />
         )}
+        <Key swatch={styles.markKey} text="Today" />
       </View>
     </View>
   );
@@ -115,9 +136,29 @@ function Key({ swatch, text }: { swatch: object; text: string }) {
 }
 
 const styles = StyleSheet.create({
-  bars: { flexGrow: 1, gap: space.xs },
-  day: { flex: 1, minWidth: 20, alignItems: 'center', gap: space.xs },
-  outside: { width: 56, alignItems: 'center', gap: space.xs },
+  bars: { flexGrow: 1 },
+  readout: { fontFamily: font.semibold, minHeight: 20 },
+  day: {
+    flex: 1,
+    minWidth: TOUCH,
+    alignItems: 'center',
+    gap: space.xs,
+    paddingTop: space.xs,
+    paddingHorizontal: 2,
+    borderRadius: radius.control,
+  },
+  outside: {
+    width: 56,
+    alignItems: 'center',
+    gap: space.xs,
+    paddingTop: space.xs,
+    borderRadius: radius.control,
+  },
+  active: { backgroundColor: colors.bg },
+  future: { borderBottomWidth: 1, borderStyle: 'dotted', borderColor: colors.borderInput },
+  mark: { width: 16, height: 4, borderRadius: 999, marginTop: -2 },
+  markToday: { backgroundColor: colors.signal },
+  markKey: { width: 16, height: 4, borderRadius: 999, backgroundColor: colors.signal },
   plot: { height: PLOT, width: '100%', justifyContent: 'flex-end', alignItems: 'center' },
   line: {
     position: 'absolute',
@@ -159,7 +200,7 @@ const styles = StyleSheet.create({
     borderColor: colors.inkSecondary,
   },
   dayLabel: { fontSize: scale.label },
-  today: { fontFamily: font.bold, textDecorationLine: 'underline' },
+  today: { fontFamily: font.bold },
   capped: { fontFamily: font.semibold },
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.m, rowGap: space.xs },
   key: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },

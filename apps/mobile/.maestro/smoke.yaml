@@ -213,12 +213,13 @@ appId: ${APP_ID}
 - takeScreenshot: expenses-${FONT}
 
 # Spending stats: open the section, show its category bars, then close it again (the choice is
-# remembered on the phone) and go back up to the header.
+# remembered on the phone) and go back up to the header. It sits after Budget, Settle up and
+# Balances, right above the list, so at 1.6x the scroll down to it is a long one.
 - scrollUntilVisible:
     element:
       id: spending-stats
     direction: DOWN
-    timeout: 30000
+    timeout: 60000
 - tapOn:
     id: spending-stats
 - scrollUntilVisible:
@@ -233,9 +234,9 @@ appId: ${APP_ID}
       - assertVisible:
           id: stats-average
 - takeScreenshot: expenses-stats-${FONT}
-# Further down: the day chart (its legend is its last line, so the whole chart is on screen).
+# Further down: the day chart (its legend ends with the Today key, so the whole chart is on screen).
 - scrollUntilVisible:
-    element: In the budget
+    element: Today
     direction: DOWN
     timeout: 30000
 - takeScreenshot: expenses-stats-day-${FONT}
@@ -249,7 +250,7 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element: Add expense
     direction: UP
-    timeout: 30000
+    timeout: 60000
 
 # Add an expense: the one step that writes. The description carries the font run's name, because
 # both runs share one database.
@@ -406,7 +407,7 @@ appId: ${APP_ID}
     timeout: 30000
 - assertNotVisible: Try again
 - takeScreenshot: expenses-mine-${FONT}
-# Mine's Spending stats (my share), opened under "My trip", then closed again (the choice is
+# Mine's Spending stats (my share), opened above My expenses, then closed again (the choice is
 # remembered on the phone).
 - scrollUntilVisible:
     element:
@@ -423,9 +424,9 @@ appId: ${APP_ID}
     direction: DOWN
     timeout: 30000
 - takeScreenshot: expenses-mine-stats-${FONT}
-# Further down: the day chart (its legend is its last line, so the whole chart is on screen).
+# Further down: the day chart (its legend ends with the Today key, so the whole chart is on screen).
 - scrollUntilVisible:
-    element: In the budget
+    element: Today
     direction: DOWN
     timeout: 30000
 - takeScreenshot: expenses-mine-stats-day-${FONT}
@@ -436,7 +437,7 @@ appId: ${APP_ID}
     timeout: 30000
 - tapOn:
     id: spending-stats
-# The list sits under the totals and the budget card.
+# The list sits right under the stats.
 - scrollUntilVisible:
     element: My expenses
     direction: DOWN
