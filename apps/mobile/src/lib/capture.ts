@@ -22,10 +22,29 @@ export type WalletReading =
       money: string;
       merchant: string;
     }
+  /** It looks like a payment (a card, and an amount or a payment word) but can't be read. */
+  | { kind: 'unreadable'; postedAt: string }
   | { kind: 'ignore' };
 
-/** Refunds, declines and reversals are not spending. */
-const NOT_SPENDING = /\b(refund(ed)?|declined|failed|reversed|cancell?ed|not completed)\b/i;
+/**
+ * Refunds, declines, reversals and balances are not spending, in English or Hebrew (החזר refund,
+ * זיכוי credit, נדחה declined, בוטל cancelled, נכשל failed, לא הושלם not completed, יתרה balance).
+ * Hebrew has no word boundaries in `\b`, and its words take prefixes (ה, ו, ש), so they match inside.
+ */
+const NOT_SPENDING = [
+  /\b(refund(ed)?|declined|failed|reversed|cancell?ed|not completed|balance)\b/i,
+  /החזר|הוחזר|זיכוי|זוכה|נדח|בוטל|ביטול|נכשל|לא הושלמ|יתרה|יתרת/,
+];
+
+/** Direction marks the phone wraps right-to-left text in (LRM, RLM, embeddings, isolates). */
+const DIRECTION_MARKS = /[\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069]/g;
+
+/** Hebrew writes the shekel as a word too: ש"ח, ש״ח, ש'ח (with either kind of quote). */
+const SHEKEL_WORD = /ש["״'׳]{1,2}ח/g;
+
+/** A notification's text as the rules read it: no direction marks, the shekel as "₪". */
+const plain = (written: string) =>
+  written.replace(DIRECTION_MARKS, '').replace(SHEKEL_WORD, '₪').trim();
 
 /** "€23.40", "23,40 €", "US$12", "EUR 1,234.50", "12.00 USD". */
 const SYMBOL = String.raw`(?:[A-Z]{1,3}\$|[€£₪¥₹₩฿₫₱₺$]|R\$|zł|Kč|kr|Ft|CHF)`;
@@ -48,18 +67,55 @@ function decimalOf(written: string): string | null {
   return Number(value) > 0 ? value : null;
 }
 
-/** Reads a Wallet notification: a payment's amount, currency and merchant, or `ignore`. */
+/** A card named in the text: "•••• 4242", "4242 ••••" (right to left), "ending in 4242". */
+const CARD = /[•*·]{2,}\s?\d{2,4}|\d{4}\s?[•*·]{2,}|ending in \d{4}|מסתיים ב-?\s?\d{4}/gi;
+
+/** Words a payment's text has even when its amount can't be read (שולם paid, רכישה purchase…). */
+const PAYMENT_WORDS = /\b(paid|payment|purchase|charged|spent)\b|שולם|תשלום|רכישה|חויב|חיוב|עסקה/i;
+
+/**
+ * Wallet's other notifications about a card: added, ready, expiring, updated, offers and points
+ * (נוסף added, מוכן ready, תוקף expiry, עודכן updated, הטבה offer, נקודות points…).
+ */
+const ABOUT_THE_CARD = [
+  /\b(ready|added|set ?up|verif\w*|expir\w*|updated?|activat\w*|suspend\w*|remov\w*|replac\w*|offers?|rewards?|points|pass|ticket|security|lock\w*)\b/i,
+  /נוסף|הוסף|מוכן|הגדר|אימות|לאמת|אומת|תוקף|יפוג|עודכן|עדכן|הופעל|הפעל|הושעה|הוסר|הסר|הוחלף|הטבה|נקודות/,
+];
+
+/** Wallet itself as the title: its own news, never a payment (payments carry the merchant). */
+const WALLET_TITLE = /^(google\s*)?(wallet|pay)$|^ארנק\b/i;
+
+/**
+ * A Wallet notification that names a card and an amount or a payment word but can't be read is
+ * still a payment: it goes to To review with only its time rather than getting lost. Anything about
+ * the card itself (added, ready, expiring, offers) or titled by Wallet itself never is.
+ */
+function looksLikePayment(title: string, text: string): boolean {
+  if (WALLET_TITLE.test(title)) return false;
+  if (!text.match(CARD)) return false;
+  if (ABOUT_THE_CARD.some((words) => words.test(text))) return false;
+  return /\d/.test(text.replace(CARD, '')) || PAYMENT_WORDS.test(text);
+}
+
+/**
+ * Reads a Wallet notification in English or Hebrew: a payment's amount, currency and merchant;
+ * `unreadable` for a payment it can't read; `ignore` for anything else.
+ */
 export function readWalletNotification(n: WalletNotification): WalletReading {
-  const all = `${n.title}\n${n.text}`;
-  if (NOT_SPENDING.test(all)) return { kind: 'ignore' };
-  const merchant = n.title.trim();
+  const title = plain(n.title);
+  const text = plain(n.text);
+  const all = `${title}\n${text}`;
+  if (NOT_SPENDING.some((words) => words.test(all))) return { kind: 'ignore' };
+  const merchant = title;
   for (const pattern of AMOUNT_PATTERNS) {
-    const found = pattern.exec(n.text);
+    const found = pattern.exec(text);
     const amount = found?.groups && decimalOf(found.groups.number!);
     if (found?.groups && amount && merchant)
       return { kind: 'payment', amount, money: found.groups.money!, merchant };
   }
-  return { kind: 'ignore' };
+  return looksLikePayment(title, text)
+    ? { kind: 'unreadable', postedAt: n.postedAt }
+    : { kind: 'ignore' };
 }
 
 /** A trip as the phone keeps it for capture, so a payment can be placed without the network. */
@@ -82,18 +138,19 @@ export interface CaptureContext {
 /** What a captured payment would be filed as: the confirmation's first choice and the form's start. */
 export interface Suggestion {
   personal: boolean;
-  /** Decimal string in `currency`. */
+  /** Decimal string in `currency`; "" for a payment that couldn't be read. */
   amount: string;
   /** ISO code; null when the symbol could be several currencies. */
   currency: string | null;
   category: Category;
+  /** The merchant; "" for a payment that couldn't be read. */
   description: string;
   /** The trip-local day it was paid, "YYYY-MM-DD". */
   date: string;
 }
 
 /** Why a captured payment waits in To review instead of being offered for one-tap filing. */
-export type ReviewReason = 'unclearCurrency' | 'overlappingTrips';
+export type ReviewReason = 'unclearCurrency' | 'overlappingTrips' | 'unreadable';
 
 /**
  * Where a notification goes: nowhere, To review (with the reason), or a confirmation offering
@@ -180,10 +237,20 @@ function dayIn(timeZone: string, instant: string): string {
   }
 }
 
+/** An unreadable payment's suggestion: only the day it was paid, the rest for the form. */
+const unread = (trip: CaptureTrip, n: WalletNotification): Suggestion => ({
+  personal: true,
+  amount: '',
+  currency: null,
+  category: 'Other',
+  description: '',
+  date: dayIn(trip.timeZone, n.postedAt),
+});
+
 /**
  * Places a Wallet notification: the trip whose dates (in its own time zone) hold the payment, the
  * currency, and the suggested filing. Payments outside every trip, and anything that isn't a
- * payment, are ignored.
+ * payment, are ignored. A payment that can't be read waits in To review with only its date.
  */
 export function placeCapture(n: WalletNotification, context: CaptureContext): Placement {
   const reading = readWalletNotification(n);
@@ -196,6 +263,8 @@ export function placeCapture(n: WalletNotification, context: CaptureContext): Pl
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
   const trip = trips[0];
   if (!trip) return { kind: 'ignore' };
+  if (reading.kind === 'unreadable')
+    return { kind: 'toReview', tripId: trip.id, reason: 'unreadable', suggestion: unread(trip, n) };
   const currency = currencyOf(reading.money, trip, context.homeCurrency);
   const suggestion: Suggestion = {
     personal: true,

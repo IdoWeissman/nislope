@@ -41,6 +41,77 @@ describe('readWalletNotification', () => {
   });
 });
 
+// Made-up Hebrew Wallet notifications: the merchant is the title; the text runs right to left, so
+// the phone may wrap the amount and card in direction marks (U+200E/U+200F/U+2066–U+2069).
+const RLM = '\u200f';
+const LRM = '\u200e';
+
+describe('readWalletNotification in Hebrew', () => {
+  it.each([
+    [`${RLM}₪23.40 באמצעות Visa •••• 4242`, '23.40', '₪'],
+    [`${LRM}23.40 ₪${LRM} באמצעות Mastercard •••• 1111`, '23.40', '₪'],
+    [`שולם \u2066₪1,234.50\u2069 בכרטיס •••• 4242`, '1234.50', '₪'],
+    ['45.90 ש"ח בכרטיס ויזה •••• 4242', '45.90', '₪'],
+    ['45.90 ש״ח בכרטיס ויזה •••• 4242', '45.90', '₪'],
+    [`${RLM}€8,50 באמצעות Visa •••• 4242`, '8.50', '€'],
+    [`${RLM}USD 12.00 באמצעות Visa •••• 4242`, '12.00', 'USD'],
+    [`${RLM}12.00 $ באמצעות Amex •••• 0005`, '12.00', '$'],
+    [`${RLM}₪23.40 עם Visa •••• 4242`, '23.40', '₪'],
+    [`${RLM}₪ 23.40 עם Visa •••• 4242`, '23.40', '₪'],
+    [`${LRM}23.40\u00a0₪ עם Mastercard •••• 1111`, '23.40', '₪'],
+    [`${RLM}23.40 ILS עם Visa •••• 4242`, '23.40', 'ILS'],
+  ])('reads "%s" as %s %s', (text, amount, money) => {
+    expect(readWalletNotification(note(`${RLM}קפה הגפן${RLM}`, text))).toEqual({
+      kind: 'payment',
+      amount,
+      money,
+      merchant: 'קפה הגפן',
+    });
+  });
+
+  it.each([
+    ['החזר מקפה הגפן', '₪23.40 הוחזרו לכרטיס Visa •••• 4242'],
+    ['קפה הגפן', 'זיכוי של ₪23.40 בכרטיס •••• 4242'],
+    ['קפה הגפן', 'התשלום נדחה: ₪23.40 בכרטיס •••• 4242'],
+    ['קפה הגפן', 'העסקה בוטלה: ₪23.40 בכרטיס •••• 4242'],
+    ['קפה הגפן', 'התשלום נכשל: ₪23.40 בכרטיס •••• 4242'],
+    ['Google Wallet', 'הכרטיס Visa •••• 4242 מוכן לשימוש'],
+    ['רב-קו', 'יתרה: ₪12.40'],
+  ])('ignores Hebrew refunds, declines and other notifications: %s / %s', (title, text) => {
+    expect(readWalletNotification(note(title, text))).toEqual({ kind: 'ignore' });
+  });
+});
+
+describe('readWalletNotification: payments it cannot read', () => {
+  it.each([
+    ['Kiosk Sofia', '12.34 лв with Visa •••• 4242'],
+    ['Kiosk Sofia', 'Paid with Visa •••• 4242'],
+    ['', '€23.40 with Visa •••• 4242'],
+    ['Café Roma', 'Purchase on card ending in 4242'],
+    [`${RLM}קיוסק${RLM}`, `${RLM}23.40 лв באמצעות Visa •••• 4242`],
+    ['קיוסק', 'שולם בכרטיס •••• 4242'],
+    ['קיוסק', 'רכישה בכרטיס המסתיים ב-4242'],
+  ])('keeps "%s / %s" with only its time', (title, text) => {
+    expect(readWalletNotification(note(title, text))).toEqual({ kind: 'unreadable', postedAt: at });
+  });
+
+  it.each([
+    ['Google Wallet', 'Visa •••• 4242 is ready to use'],
+    ['Visa •••• 4242', 'Your card was added to Google Wallet'],
+    ['Visa •••• 4242', 'Your card expires 05/31. Update it to keep paying'],
+    ['Google Wallet', 'Payment method updated: Visa •••• 4242'],
+    ['Google Wallet', 'Set up tap to pay on this phone'],
+    ['Boarding pass', 'Flight TP 1234 boards at 13:30, gate 12'],
+    ['Café Roma', 'You earned 40 points with your loyalty card'],
+    ['Google Wallet', 'הכרטיס Visa •••• 4242 נוסף ל-Google Wallet'],
+    ['ויזה •••• 4242', 'תוקף הכרטיס יפוג ב-05/31'],
+    ['Google Wallet', 'אמצעי התשלום •••• 4242 עודכן'],
+    ['כרטיס עלייה למטוס', 'הטיסה LY 315 ממריאה ב-13:30'],
+  ])("never turns Wallet's other notifications into payments: %s / %s", (title, text) => {
+    expect(readWalletNotification(note(title, text))).toEqual({ kind: 'ignore' });
+  });
+});
+
 const lisbon = {
   id: 'trip-1',
   startDate: '2030-05-01',
@@ -141,6 +212,25 @@ describe('placeCapture', () => {
     expect(placeCapture({ title: 'Café', text: '€3.00', postedAt: at }, asViewer)).toMatchObject({
       kind: 'confirm',
       suggestion: { personal: true },
+    });
+  });
+
+  it('keeps a payment it cannot read in To review with only its date, on the trip by its time', () => {
+    expect(paid('Paid with Visa •••• 4242', 'Kiosk')).toEqual({
+      kind: 'toReview',
+      tripId: 'trip-1',
+      reason: 'unreadable',
+      suggestion: {
+        personal: true,
+        amount: '',
+        currency: null,
+        category: 'Other',
+        description: '',
+        date: '2030-05-02',
+      },
+    });
+    expect(paid('Paid with Visa •••• 4242', 'Kiosk', '2030-05-06T12:00:00.000Z')).toEqual({
+      kind: 'ignore',
     });
   });
 
