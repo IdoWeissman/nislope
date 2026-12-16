@@ -1,0 +1,50 @@
+import { useQuery } from '@apollo/client/react';
+import { useEffect } from 'react';
+import { graphql } from '../gql';
+import type { CaptureTripsQuery } from '../gql/graphql';
+import type { CaptureContext } from './capture';
+import { useCaptureStore } from './captureStore';
+
+/** What capture needs to place a payment without the network: every trip's dates, zone and role. */
+export const CaptureTripsDocument = graphql(`
+  query CaptureTrips {
+    me {
+      id
+      homeCurrency
+    }
+    trips {
+      id
+      startDate
+      endDate
+      timeZone
+      currency
+      myRole
+    }
+  }
+`);
+
+export function captureContextOf(data: CaptureTripsQuery): CaptureContext {
+  return {
+    homeCurrency: data.me?.homeCurrency ?? null,
+    trips: data.trips.map((t) => ({
+      id: t.id,
+      startDate: t.startDate,
+      endDate: t.endDate,
+      timeZone: t.timeZone,
+      currency: t.currency,
+      role: t.myRole,
+    })),
+  };
+}
+
+/**
+ * Keeps the phone's copy of the trips context fresh while signed in (loaded with the app and
+ * whenever trips change in the cache), so a payment captured later can be placed offline.
+ */
+export function useKeepCaptureContext() {
+  const store = useCaptureStore();
+  const { data } = useQuery(CaptureTripsDocument, { fetchPolicy: 'cache-and-network' });
+  useEffect(() => {
+    if (data) void store.saveContext(captureContextOf(data)).catch(() => undefined);
+  }, [data, store]);
+}

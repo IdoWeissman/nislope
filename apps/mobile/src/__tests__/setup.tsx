@@ -24,6 +24,9 @@ jest.mock('../lib/auth', () => {
   return { useAuth: () => auth };
 });
 
+// The phone's SQLite file: screens get an in-memory store (renderScreen's captureStore).
+jest.mock('expo-sqlite/kv-store', () => ({ SQLiteStorage: jest.fn() }));
+
 // The map needs its native module; the screen tests never show the map view.
 jest.mock('react-native-maps', () => {
   const { View } = jest.requireActual<typeof ReactNative>('react-native');

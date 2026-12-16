@@ -7,6 +7,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '../components/Toast';
 import { TripDatesCheckDocument } from '../components/TripDates';
 import type { TripDatesCheckQuery } from '../gql/graphql';
+import { createCaptureStore, memoryKeyValue, type CaptureStore } from '../lib/capturedPayments';
+import { CaptureStoreProvider } from '../lib/captureStore';
 import { TripContext, type TripContextValue, type TripShell } from '../lib/trip';
 
 const metrics = {
@@ -50,19 +52,29 @@ export function renderScreen(
     mocks = [],
     inTrip = false,
     context = tripContext,
-  }: { mocks?: MockLink.MockedResponse[]; inTrip?: boolean; context?: TripContextValue } = {},
+    captureStore,
+  }: {
+    mocks?: MockLink.MockedResponse[];
+    inTrip?: boolean;
+    context?: TripContextValue;
+    /** Captured payments on the phone (the in-memory fake from capturedPayments.ts). */
+    captureStore?: CaptureStore;
+  } = {},
 ) {
+  const phone = captureStore ?? createCaptureStore(memoryKeyValue());
   // A wrapper, so `rerender(ui)` keeps the providers.
   const wrapper = ({ children }: { children: ReactNode }) => (
     <SafeAreaProvider initialMetrics={metrics}>
       <MockedProvider mocks={mocks}>
-        <ToastProvider>
-          {inTrip ? (
-            <TripContext.Provider value={context}>{children}</TripContext.Provider>
-          ) : (
-            children
-          )}
-        </ToastProvider>
+        <CaptureStoreProvider store={phone}>
+          <ToastProvider>
+            {inTrip ? (
+              <TripContext.Provider value={context}>{children}</TripContext.Provider>
+            ) : (
+              children
+            )}
+          </ToastProvider>
+        </CaptureStoreProvider>
       </MockedProvider>
     </SafeAreaProvider>
   );

@@ -2,6 +2,7 @@ import { ApolloProvider } from '@apollo/client/react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createApolloClient } from './apollo';
+import { deviceCaptureStore } from './captureDevice';
 import { loadToken, saveToken } from './session';
 
 type Auth = {
@@ -35,6 +36,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(next);
   }, []);
   const signOut = useCallback(async () => {
+    // Captured payments and the trips they were placed with stay with the person who signed in.
+    await deviceCaptureStore()
+      .clear()
+      .catch(() => undefined);
     await saveToken(null);
     setToken(null);
   }, []);
