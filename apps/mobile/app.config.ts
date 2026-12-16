@@ -1,4 +1,6 @@
 import type { ExpoConfig } from 'expo/config';
+// Expo loads this file in Node, which finds a TypeScript import only by its full name.
+import { colors } from './src/theme/tokens.ts';
 
 /**
  * The Nislope phone app. `EXPO_PUBLIC_API_URL` picks the server (defaults to production);
@@ -47,7 +49,7 @@ const config: ExpoConfig = {
   version: '0.5.0',
   orientation: 'portrait',
   userInterfaceStyle: 'light',
-  backgroundColor: '#f2f4f8',
+  backgroundColor: colors.bg,
   // The logo's pin on its yellow plate over sign blue (assets drawn from Logo.tsx). versionCode
   // is left to EAS: the production profile counts it up remotely.
   icon: './assets/icon.png',
@@ -56,7 +58,7 @@ const config: ExpoConfig = {
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
       monochromeImage: './assets/monochrome-icon.png',
-      backgroundColor: '#0b2a6f',
+      backgroundColor: colors.sign,
     },
     intentFilters: appLinks,
   },
@@ -66,9 +68,12 @@ const config: ExpoConfig = {
     'expo-router',
     'expo-secure-store',
     'expo-font',
+    // The confirmation right after paying (captured payments): local notifications with buttons
+    // that file the payment in the background. No push: nothing is sent from a server.
+    ['expo-notifications', { icon: './assets/monochrome-icon.png', color: colors.sign }],
     [
       'expo-splash-screen',
-      { backgroundColor: '#0b2a6f', image: './assets/splash-icon.png', imageWidth: 160 },
+      { backgroundColor: colors.sign, image: './assets/splash-icon.png', imageWidth: 160 },
     ],
     // Booking import: photos of tickets and confirmations. No video, so no microphone.
     [
@@ -134,6 +139,9 @@ const config: ExpoConfig = {
   },
   experiments: { typedRoutes: true },
   extra: {
+    // "Simulate a payment" on Settings (src/lib/devTools.ts): Nislope Dev and the CI smoke-test
+    // build only, never the Play app.
+    simulatePayments: DEV || E2E,
     // The EAS project @ido2809/nislope (from `eas init`); public, not a secret.
     eas: { projectId: '293ab315-ad67-40bc-98dd-e8333378beb6' },
   },

@@ -14,8 +14,8 @@ MARKER='<!-- mobile-smoke-screenshots -->'
 DIR="pr-$PR"
 OUT="$GITHUB_WORKSPACE/maestro-output"
 # "failure" is Maestro's own screenshot of the screen at the step that failed (only when one did).
-SCREENS=(sign-in update-available trips settings overview itinerary place-details bookings calendar-reminders proposals expenses expense-form expense-added expense-search expense-category expenses-mine expense-personal failure)
-NAMES=("Sign in" "Update available" "Your trips" "Settings" "Overview" "Itinerary" "Place details" "Bookings" "Calendar and reminders" "Proposals" "Expenses" "New expense form" "Expense added" "Expense search" "Expense category" "Expenses · Mine" "Personal expense form" "❌ Where it failed")
+SCREENS=(sign-in update-available trips settings payment-confirmation payment-auto-confirmed overview itinerary place-details bookings calendar-reminders proposals expenses expense-form expense-added expense-search expense-category expenses-to-review expenses-to-review-shared expenses-mine expenses-auto-confirmed expense-personal failure)
+NAMES=("Sign in" "Update available" "Your trips" "Settings" "Payment confirmation" "Auto-confirmed payment" "Overview" "Itinerary" "Place details" "Bookings" "Calendar and reminders" "Proposals" "Expenses" "New expense form" "Expense added" "Expense search" "Expense category" "Expenses · To review" "Expenses · Filed as Shared" "Expenses · Mine" "Expenses · Auto-confirmed" "Personal expense form" "❌ Where it failed")
 FONTS=(1x large)
 
 git config --global user.name "github-actions[bot]"

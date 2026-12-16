@@ -24,6 +24,9 @@ jest.mock('../lib/auth', () => {
   return { useAuth: () => auth };
 });
 
+// The phone's SQLite file: screens get an in-memory store (renderScreen's captureStore).
+jest.mock('expo-sqlite/kv-store', () => ({ SQLiteStorage: jest.fn() }));
+
 // The map needs its native module; the screen tests never show the map view.
 jest.mock('react-native-maps', () => {
   const { View } = jest.requireActual<typeof ReactNative>('react-native');
@@ -55,3 +58,23 @@ void [
   RN.TextInput,
   RN.View,
 ];
+
+// The phone's notifications (expo-notifications): permission given, nothing shown. Tests read
+// what was posted from the mocks' calls, and set `useLastNotificationResponse` to a tap.
+jest.mock('expo-notifications', () => ({
+  setNotificationHandler: jest.fn(),
+  setNotificationChannelAsync: jest.fn(async () => null),
+  setNotificationCategoryAsync: jest.fn(async () => null),
+  scheduleNotificationAsync: jest.fn(async () => 'id'),
+  dismissNotificationAsync: jest.fn(async () => undefined),
+  getPermissionsAsync: jest.fn(async () => ({ granted: false, canAskAgain: true })),
+  requestPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
+  useLastNotificationResponse: jest.fn(() => undefined),
+  clearLastNotificationResponse: jest.fn(),
+  DEFAULT_ACTION_IDENTIFIER: 'expo.modules.notifications.actions.DEFAULT',
+  AndroidImportance: { DEFAULT: 3, HIGH: 4 },
+  getAllScheduledNotificationsAsync: jest.fn(async () => []),
+  cancelScheduledNotificationAsync: jest.fn(async () => undefined),
+  getPresentedNotificationsAsync: jest.fn(async () => []),
+  SchedulableTriggerInputTypes: { DATE: 'date' },
+}));
