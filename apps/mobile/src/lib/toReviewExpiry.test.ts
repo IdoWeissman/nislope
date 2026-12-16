@@ -168,6 +168,84 @@ describe('tidyToReview: the reminder when the trip ends', () => {
   });
 });
 
+describe('tidyToReview: a payment from overlapping trips (Which trip?)', () => {
+  /** Paid on 4 May, a day both trips share, and not yet placed on either. */
+  async function overlapping(trips: CaptureTrip[]) {
+    const store = await storeWith(trips, {});
+    const payment = await store.add({
+      tripId: trips[0]!.id,
+      tripIds: trips.map((t) => t.id),
+      postedAt: '2030-05-04T12:00:00.000Z',
+      reason: 'overlappingTrips',
+      suggestion: {
+        personal: true,
+        amount: '23.40',
+        currency: 'EUR',
+        category: 'Food',
+        description: 'Café Roma',
+        date: '2030-05-04',
+      },
+    });
+    return { store, payment };
+  }
+
+  it('counts it in the reminder of each trip it waits on', async () => {
+    const { store } = await overlapping([
+      trip('lisbon', '2030-05-05'),
+      trip('porto', '2030-05-06', 'Porto weekend'),
+    ]);
+    const { scheduler, reminders } = fakeScheduler();
+    await tidyToReview(store, { now: during, reminders: scheduler });
+    expect([...reminders.values()].map((r) => [r.tripId, r.body])).toEqual([
+      [
+        'lisbon',
+        '1 payment from Lisbon is waiting in To review. It’s deleted from this phone 7 days after the trip.',
+      ],
+      [
+        'porto',
+        '1 payment from Porto weekend is waiting in To review. It’s deleted from this phone 7 days after the trip.',
+      ],
+    ]);
+  });
+
+  it('keeps it while one of its trips is less than 7 days past its end', async () => {
+    const { store, payment } = await overlapping([
+      trip('lisbon', '2030-05-05'),
+      trip('porto', '2030-05-10'),
+    ]);
+    const { scheduler, reminders } = fakeScheduler();
+    const deleted = await tidyToReview(store, {
+      now: new Date('2030-05-13T00:00:00.000Z'),
+      reminders: scheduler,
+    });
+    expect(deleted).toEqual([]);
+    expect(await store.list('lisbon')).toEqual([payment]);
+    expect(await store.list('porto')).toEqual([payment]);
+    expect(reminders.size).toBe(0);
+  });
+
+  it('deletes it once, when every one of its trips is 7 days past its end', async () => {
+    const { store, payment } = await overlapping([
+      trip('lisbon', '2030-05-05'),
+      trip('porto', '2030-05-06'),
+    ]);
+    const deleted = await tidyToReview(store, { now: new Date('2030-05-14T00:00:00.000Z') });
+    expect(deleted).toEqual([payment.id]);
+    expect(await store.list('lisbon')).toEqual([]);
+    expect(await store.list('porto')).toEqual([]);
+  });
+
+  it('leaves it alone when one of its trips is no longer on the phone', async () => {
+    const { store, payment } = await overlapping([
+      trip('lisbon', '2030-05-05'),
+      trip('porto', '2030-05-06'),
+    ]);
+    await store.saveContext({ homeCurrency: null, trips: [trip('lisbon', '2030-05-05')] });
+    expect(await tidyToReview(store, { now: new Date('2030-06-01T00:00:00.000Z') })).toEqual([]);
+    expect(await store.list('lisbon')).toEqual([payment]);
+  });
+});
+
 describe('tidyToReview after sign-out', () => {
   it('cancels every reminder once the phone’s captured payments are cleared', async () => {
     const store = await storeWith([trip('t1', '2030-05-05')], { t1: 1 });

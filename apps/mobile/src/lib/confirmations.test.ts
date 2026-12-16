@@ -17,6 +17,7 @@ import {
   type Notifier,
 } from './confirmations';
 import type { FilingClient } from './filing';
+import { tidyToReview, type ReviewReminder } from './toReviewExpiry';
 
 const lisbon = {
   id: 'trip-1',
@@ -383,6 +384,29 @@ describe('a likely duplicate (Looks like you already added this)', () => {
         data: { capturedId: payment.id, tripId: 'trip-1', as: 'shared' },
       },
     ]);
+  });
+
+  it('still waits in To review after the task tidies To review, and counts in the trip’s reminder', async () => {
+    const { store, notifier, shown, payment } = await justPaid();
+    const { client } = api({ expenses: [byHand] });
+    await answerConfirmation(
+      press(shown.get(confirmationId(payment.id))!, CONFIRM_ACTIONS.shared),
+      { store, notifier, client },
+    );
+    // What the confirmation task runs after each answer (tidyThisPhone).
+    const scheduled = new Map<string, ReviewReminder>();
+    const deleted = await tidyToReview(store, {
+      now: during,
+      reminders: {
+        scheduled: async () => [...scheduled.keys()],
+        schedule: async (r) => void scheduled.set(r.tripId, r),
+        cancel: async (tripId) => void scheduled.delete(tripId),
+      },
+    });
+    expect(deleted).toEqual([]);
+    expect(await store.list('trip-1')).toEqual([payment]);
+    expect(shown.get(confirmationId(payment.id))?.title).toBe('Looks like you already added this');
+    expect(scheduled.get('trip-1')?.body).toMatch(/^1 payment from .* is waiting in To review/);
   });
 
   it('Add anyway files it as the button first pressed', async () => {
