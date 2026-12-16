@@ -1,0 +1,44 @@
+import type { Placement } from './capture';
+import { captureNotification, type CaptureStore } from './capturedPayments';
+
+/**
+ * Real capture (Android): the native listener (modules/wallet-listener) passes on each
+ * notification Google Wallet posts, and the headless task named here hands it to
+ * `onWalletNotification`, with the app open or closed.
+ */
+export const WALLET_NOTIFICATION_TASK = 'NislopeWalletNotification';
+
+/** What the native listener sends: Wallet's title and text, and when it was posted (epoch ms). */
+interface PostedNotification {
+  title: string;
+  text: string;
+  postedAt: number;
+}
+
+function isPosted(data: unknown): data is PostedNotification {
+  if (typeof data !== 'object' || data === null) return false;
+  const d = data as Record<string, unknown>;
+  return (
+    typeof d.title === 'string' &&
+    typeof d.text === 'string' &&
+    typeof d.postedAt === 'number' &&
+    Number.isFinite(d.postedAt)
+  );
+}
+
+/**
+ * A Google Wallet notification: placed through the capture path while this phone's "Add payments
+ * from Google Wallet" is on; dropped otherwise (access can outlive the switch, e.g. after
+ * sign-out). Returns null when it was dropped.
+ */
+export async function onWalletNotification(
+  data: unknown,
+  store: CaptureStore,
+): Promise<Placement | null> {
+  if (!isPosted(data)) return null;
+  if (!(await store.settings()).walletCapture) return null;
+  return captureNotification(
+    { title: data.title, text: data.text, postedAt: new Date(data.postedAt).toISOString() },
+    store,
+  );
+}

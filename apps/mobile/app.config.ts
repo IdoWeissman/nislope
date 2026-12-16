@@ -105,6 +105,9 @@ const config: ExpoConfig = {
     // build only if its package and signing-key SHA-1 are registered as an Android OAuth client in
     // the same Google Cloud project (apps/mobile/README.md → "Sign in with Google").
     '@react-native-google-signin/google-signin',
+    // Captured payments (Settings · Payments, Android): the listener that passes Google Wallet's
+    // notifications to the capture task (modules/wallet-listener, a local Expo module).
+    './modules/wallet-listener/app.plugin.js',
     // react-native-maps pulls in WorkManager, which opens its Room database at app start by
     // loading the generated WorkDatabase_Impl through reflection. The stricter R8 in AGP 9 strips
     // it from release builds, and the app crashes before the splash. Keep Room's databases.

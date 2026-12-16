@@ -19,6 +19,7 @@ import { ErrorBlock, Skeleton } from '../../src/components/States';
 import { Text } from '../../src/components/Text';
 import { TextField } from '../../src/components/TextField';
 import { useToast } from '../../src/components/Toast';
+import { WalletCaptureSetting } from '../../src/components/WalletCaptureSetting';
 import { graphql } from '../../src/gql';
 import type { SettingsScreenQuery } from '../../src/gql/graphql';
 import { WEB_URL } from '../../src/lib/config';
@@ -27,6 +28,7 @@ import { captureContextOf, CaptureTripsDocument } from '../../src/lib/captureCon
 import { captureNotification, simulatedPayment } from '../../src/lib/capturedPayments';
 import { useCaptureStore } from '../../src/lib/captureStore';
 import { canSimulatePayments } from '../../src/lib/devTools';
+import { walletCaptureSupported } from '../../src/lib/walletListener';
 import { formatMoney, toNumber } from '../../src/lib/format';
 import { currencyOptions } from '../../src/lib/shared';
 import { colors, radius, space, TOUCH } from '../../src/theme/tokens';
@@ -331,6 +333,11 @@ export default function SettingsScreen() {
         )}
         {me && <SettingsForm key={me.id} me={me} />}
 
+        {me && walletCaptureSupported() && (
+          <Section title="Payments" line="On this phone only.">
+            <WalletCaptureSetting />
+          </Section>
+        )}
         {me && (
           <Section title="Account" line="Your data and your account.">
             <View style={styles.rows}>
