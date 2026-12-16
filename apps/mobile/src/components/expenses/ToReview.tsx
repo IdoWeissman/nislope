@@ -250,6 +250,7 @@ export function ToReview({
                   <Button
                     variant="secondary"
                     label="Add anyway"
+                    testID="to-review-add-anyway"
                     busy={busy === `${p.id}:anyway`}
                     disabled={busy !== null}
                     onPress={() => void fileAs(p, duplicate, true)}
@@ -284,6 +285,7 @@ export function ToReview({
                     key={c.label}
                     variant="secondary"
                     label={c.label}
+                    testID={`to-review-${c.as}`}
                     busy={busy === `${p.id}:${c.as}`}
                     disabled={busy !== null}
                     onPress={() => void fileAs(p, c.as)}

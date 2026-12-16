@@ -17,7 +17,10 @@ const native =
     ? requireOptionalNativeModule<WalletListenerModule>('WalletListener')
     : null;
 
-/** Whether this phone can capture Google Wallet payments (Settings shows the Payments section). */
+/**
+ * Whether this phone can capture payments made with Google Wallet (Settings shows the Payments
+ * section).
+ */
 export function walletCaptureSupported(): boolean {
   return native != null;
 }

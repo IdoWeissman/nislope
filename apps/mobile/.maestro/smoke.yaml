@@ -6,9 +6,10 @@
 # default font size and (when the app changed) at the largest one the app allows. The large run
 # (FONT=large) checks only what the font size can break: sign-in, every tab with its tab bar, the
 # calendar screen, and adding an expense. Forgot password, search and the pills run at 1x only.
-# Settings also simulates a Google Wallet payment: its confirmation notification shows (1x), and
-# unanswered it waits in To review on the Mine tab. Then (1x) it turns auto-confirm on and simulates
-# another, which is filed straight away and shows on Mine.
+# Settings also turns on "Add payments from Google Wallet" and simulates a payment made with it: its
+# confirmation notification shows (1x), and unanswered it waits in To review on the Mine tab, where
+# it is filed as Shared. Then (1x) it turns auto-confirm on and simulates another, which is filed
+# straight away and shows on Mine.
 # Screenshots are named <screen>-<FONT> so both runs can be compared in the workflow's artifacts.
 #
 # Run it yourself against a connected phone or emulator with the app installed:
@@ -95,9 +96,34 @@ appId: ${APP_ID}
     timeout: 30000
 - assertNotVisible: Try again
 - takeScreenshot: settings-${FONT}
-# Simulate a payment (development and smoke-test builds only): a made-up €23.40 Google Wallet
-# payment at Café Roma, captured into the Lisbon trip's To review (shown on Mine below). launchApp
-# clears the app's data, so each font run starts with none waiting.
+# Captured payments (Settings · Payments): "Add payments from Google Wallet" on, at both font sizes,
+# as Simulate a payment takes the same way in as a real payment and captures nothing while it's off.
+# Continue saves the switch; ci.sh grants notification access, and without it Android's access
+# page opens, which Back leaves (the switch stays saved, so Simulate still works).
+- scrollUntilVisible:
+    element:
+      id: wallet-capture
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: wallet-capture
+- tapOn:
+    id: wallet-capture-continue
+- extendedWaitUntil:
+    visible:
+      id: auto-confirm
+      enabled: true
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      notVisible:
+        id: auto-confirm
+    commands:
+      - back
+# Simulate a payment (development and smoke-test builds only): a made-up €23.40 payment at Café
+# Roma made with Google Wallet, captured into the Lisbon trip's To review (filed from Mine below).
+# launchApp clears the app's data, so each font run starts with none waiting.
 - scrollUntilVisible:
     element:
       id: simulate-payment
@@ -125,36 +151,19 @@ appId: ${APP_ID}
             visible: Personal, Shared, or Not a trip expense\?
           commands:
             - takeScreenshot: payment-confirmation-${FONT}
-# Auto-confirm (1x only): with "Add payments from Google Wallet" on (ci.sh grants notification
-# access; without it Android's access page opens, and Back skips this part), "Confirm each payment
-# automatically" files a second simulated payment straight away as Personal. Its "Added" banner is
-# best effort, like the confirmation's; the filed expense shows on Mine below. The first payment
-# was simulated before, so it still waits in To review.
+# Auto-confirm (1x only, with notification access: "Confirm each payment automatically" is usable
+# only while capture is fully on): files a second simulated payment straight away as Personal. Its
+# "Added" banner is best effort, like the confirmation's; the toast and the filed expense on Mine
+# below are not. The first payment was simulated before, so it still waits in To review.
 - runFlow:
     when:
       true: ${FONT == '1x'}
     commands:
       - scrollUntilVisible:
           element:
-            id: wallet-capture
+            id: auto-confirm
           direction: UP
           timeout: 30000
-      - tapOn:
-          id: wallet-capture
-      - tapOn:
-          id: wallet-capture-continue
-      - extendedWaitUntil:
-          visible:
-            id: auto-confirm
-            enabled: true
-          timeout: 10000
-          optional: true
-      - runFlow:
-          when:
-            notVisible:
-              id: auto-confirm
-          commands:
-            - back
       - runFlow:
           when:
             visible:
@@ -182,7 +191,6 @@ appId: ${APP_ID}
             - extendedWaitUntil:
                 visible: Added €23\.40 at Café Roma\. It's on the trip's Mine tab\.
                 timeout: 30000
-                optional: true
 - scrollUntilVisible:
     element: Back to your trips
     direction: UP
@@ -445,9 +453,10 @@ appId: ${APP_ID}
           timeout: 10000
       - takeScreenshot: expense-category-${FONT}
 
-# The Mine tab: the payment simulated on Settings waits in To review at the top ("Mine · 1"), then
-# the demo account's personal expenses and its share of shared ones, then the form opened from it,
-# which starts on Personal (no Paid by, no split). Nothing is saved.
+# The Mine tab: the payment simulated on Settings waits in To review at the top ("Mine · 1"); filed
+# from there as Shared (paid by me, split with everyone), it leaves To review. Then the demo
+# account's personal expenses and its share of shared ones, then the form opened from it, which
+# starts on Personal (no Paid by, no split). Nothing is saved there.
 - scrollUntilVisible:
     element: Mine · 1
     direction: UP
@@ -460,6 +469,25 @@ appId: ${APP_ID}
 - assertVisible: Not a trip expense
 - assertNotVisible: Try again
 - takeScreenshot: expenses-to-review-${FONT}
+- tapOn:
+    id: to-review-shared
+# An earlier €23.40 at Café Roma on the same day (auto-confirm above, or the other font run) makes
+# filing ask "Looks like you already added this": add it anyway.
+- extendedWaitUntil:
+    visible: Looks like you already added this
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      visible: Looks like you already added this
+    commands:
+      - tapOn:
+          id: to-review-add-anyway
+- extendedWaitUntil:
+    visible: Added Café Roma as shared\.
+    timeout: 30000
+- assertNotVisible: To review
+- takeScreenshot: expenses-to-review-shared-${FONT}
 - scrollUntilVisible:
     element: My trip
     direction: DOWN

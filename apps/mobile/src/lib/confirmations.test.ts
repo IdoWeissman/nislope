@@ -347,7 +347,7 @@ describe('reading a press from the phone', () => {
 });
 
 describe('a payment the phone couldn’t read (reason unreadable)', () => {
-  /** A Wallet payment with no amount to read: it waits in To review with only its time. */
+  /** A captured payment with no amount to read: it waits in To review with only its time. */
   async function unreadablePaid() {
     const store = createCaptureStore(memoryKeyValue());
     await store.saveContext({ homeCurrency: 'ILS', trips: [lisbon] });

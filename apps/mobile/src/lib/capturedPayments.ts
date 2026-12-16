@@ -340,7 +340,10 @@ export function amountOf({ suggestion: s }: Pick<CapturedPayment, 'suggestion'>)
   return s.currency ? formatMoney(toNumber(s.amount), s.currency) : s.amount;
 }
 
-/** A made-up English Wallet payment for "Simulate a payment" (development builds only). */
+/**
+ * A made-up English payment made with Google Wallet, for "Simulate a payment" (development builds
+ * only).
+ */
 export function simulatedPayment(now = new Date()): WalletNotification {
   return { title: 'Café Roma', text: '€23.40 with Visa •••• 4242', postedAt: now.toISOString() };
 }
