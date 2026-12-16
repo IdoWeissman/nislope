@@ -15,6 +15,7 @@ import { ChevronRightIcon } from '../../../../../src/components/Icons';
 import { BudgetCard } from '../../../../../src/components/expenses/BudgetCard';
 import { ExpenseRow } from '../../../../../src/components/expenses/ExpenseRow';
 import { MineList } from '../../../../../src/components/expenses/MineList';
+import { ToReview } from '../../../../../src/components/expenses/ToReview';
 import { ExpenseFilters } from '../../../../../src/components/ExpenseFilters';
 import { Segmented } from '../../../../../src/components/Segmented';
 import { ConfirmSheet } from '../../../../../src/components/Sheet';
@@ -34,6 +35,7 @@ import {
 import { formatMoney, toNumber } from '../../../../../src/lib/format';
 import { inHome } from '../../../../../src/lib/shared';
 import { isLargeText } from '../../../../../src/lib/textScale';
+import { useToReview } from '../../../../../src/lib/captureStore';
 import { useTrip } from '../../../../../src/lib/trip';
 import { colors, font, radius, space, TOUCH } from '../../../../../src/theme/tokens';
 
@@ -154,9 +156,10 @@ type Expense = Trip['expenses'][number];
 type Settlement = Trip['settlements'][number];
 
 type Tab = 'group' | 'mine';
-const TABS: { value: Tab; label: string }[] = [
+/** Mine counts the captured payments waiting in To review ("Mine · 2"). */
+const tabsFor = (waiting: number): { value: Tab; label: string }[] => [
   { value: 'group', label: 'Group' },
-  { value: 'mine', label: 'Mine' },
+  { value: 'mine', label: waiting > 0 ? `Mine · ${waiting}` : 'Mine' },
 ];
 
 /**
@@ -174,6 +177,7 @@ export default function ExpensesScreen() {
   const [record, { loading: recording }] = useMutation(RecordExpenseDocument);
   const [remove, { loading: removing }] = useMutation(RemoveExpenseDocument);
   const [deleting, setDeleting] = useState<Expense | null>(null);
+  const review = useToReview(trip.id);
   const [refreshing, setRefreshing] = useState(false);
   // ?tab=mine opens the Mine tab (rules §2 · 05 · Group | Mine tabs).
   const params = useLocalSearchParams<{ tab?: string }>();
@@ -280,7 +284,14 @@ export default function ExpensesScreen() {
       )}
     </View>
   );
-  const tabs = <Segmented label="Expenses to show" value={tab} onChange={setTab} options={TABS} />;
+  const tabs = (
+    <Segmented
+      label="Expenses to show"
+      value={tab}
+      onChange={setTab}
+      options={tabsFor(review.payments?.length ?? 0)}
+    />
+  );
 
   let body;
   if (loading && !data) {
@@ -334,6 +345,13 @@ export default function ExpensesScreen() {
           row={row}
           onAdd={add}
           onSetBudget={setMyBudget}
+          toReview={
+            <ToReview
+              payments={review.payments ?? []}
+              failed={review.failed}
+              onRetry={review.reload}
+            />
+          }
         />
       ) : (
         <>

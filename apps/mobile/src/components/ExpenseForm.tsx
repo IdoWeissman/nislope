@@ -35,10 +35,11 @@ import {
   switchLockReason,
   type EditableExpense,
 } from '../lib/shared';
+import type { Suggestion } from '../lib/capture';
 import { useTrip } from '../lib/trip';
 import { colors, font, radius, space, text, TOUCH } from '../theme/tokens';
 
-const NewExpenseDocument = graphql(`
+export const NewExpenseDocument = graphql(`
   mutation NewExpense($input: AddExpenseInput!) {
     addExpense(input: $input) {
       id
@@ -95,9 +96,15 @@ const METHODS: { value: SplitMethod; label: string }[] = [
 export function ExpenseForm({
   expense,
   startPersonal = false,
+  prefill,
+  onSaved,
 }: {
   expense?: (EditableExpense & { id: string }) | null;
   startPersonal?: boolean;
+  /** A new expense's starting values (a captured payment's suggestion, from To review). */
+  prefill?: Suggestion;
+  /** After a successful save, before the form closes. */
+  onSaved?: () => Promise<void>;
 }) {
   const { trip, viewerId, canEdit } = useTrip();
   /** Viewers add personal expenses only, so they get a note instead of the control. */
@@ -113,7 +120,7 @@ export function ExpenseForm({
   /** Shared to personal takes it out of everyone's balances, so saving asks first. */
   const [confirming, setConfirming] = useState(false);
   const [personal, setPersonal] = useState(
-    expense ? !!expense.personal : startPersonal || !canEdit,
+    expense ? !!expense.personal : (prefill?.personal ?? startPersonal) || !canEdit,
   );
   const client = useApolloClient();
   const toast = useToast();
@@ -133,13 +140,13 @@ export function ExpenseForm({
         }
       : saved;
   });
-  const [amount, setAmount] = useState(start?.amount ?? '');
-  const [description, setDescription] = useState(start?.description ?? '');
+  const [amount, setAmount] = useState(start?.amount ?? prefill?.amount ?? '');
+  const [description, setDescription] = useState(start?.description ?? prefill?.description ?? '');
   const [paidById, setPaidById] = useState(start?.paidById ?? viewerId);
-  const [category, setCategory] = useState(start?.category ?? 'Food');
-  const [date, setDate] = useState(() => start?.date ?? todayIn(trip.timeZone));
+  const [category, setCategory] = useState<string>(start?.category ?? prefill?.category ?? 'Food');
+  const [date, setDate] = useState(() => start?.date ?? prefill?.date ?? todayIn(trip.timeZone));
   /** Paid in: the trip's currency unless someone picks another. */
-  const [currency, setCurrency] = useState(start?.currency ?? trip.currency);
+  const [currency, setCurrency] = useState(start?.currency ?? prefill?.currency ?? trip.currency);
   /** A rate typed over the looked-up one (null = use the day's reference rate); an edit starts from the saved one. */
   const [typedRate, setTypedRate] = useState<string | null>(start?.typedRate ?? null);
   const [method, setMethod] = useState<SplitMethod>(start?.method ?? 'EQUAL');
@@ -222,6 +229,7 @@ export function ExpenseForm({
     try {
       if (expense) await update({ variables: { input: { id: expense.id, ...fields } } });
       else await add({ variables: { input: { tripId: trip.id, ...fields } } });
+      await onSaved?.();
       await client.refetchQueries({ include: 'active' });
       toast(expense ? 'Expense updated.' : 'Expense added.');
       back();
@@ -307,7 +315,7 @@ export function ExpenseForm({
               placeholder="0.00"
               placeholderTextColor={colors.inkMuted}
               selectionColor={colors.accent}
-              autoFocus={!expense}
+              autoFocus={!expense && !prefill}
               style={[
                 styles.amount,
                 // Grows with the figure, so the currency symbol stays beside it (44px digits).
