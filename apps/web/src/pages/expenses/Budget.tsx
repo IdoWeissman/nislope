@@ -73,7 +73,7 @@ export function BudgetCard({
         className="flex flex-col gap-3 rounded-card border border-border bg-surface p-5"
       >
         <div className="flex flex-col gap-1">
-          <h2 className="text-[17px] font-bold">{copy.title}</h2>
+          <h2 className="text-card-title font-bold">{copy.title}</h2>
           <p className="text-[13px] text-ink-muted">{copy.empty}</p>
         </div>
         <Button variant="secondary" className="self-start px-3.5 text-sm" onClick={onEdit}>
@@ -96,7 +96,7 @@ export function BudgetCard({
       className="flex flex-col gap-3.5 rounded-card border border-border bg-surface p-5"
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[17px] font-bold">{copy.title}</h2>
+        <h2 className="text-card-title font-bold">{copy.title}</h2>
         {canEdit && (
           <Button
             variant="ghost"
@@ -150,7 +150,7 @@ export function BudgetCard({
               </span>
             </span>
             <span
-              className={`text-[17px] font-bold figures ${leftToday < 0 ? 'text-negative-ink' : 'text-money'}`}
+              className={`text-card-title font-bold figures ${leftToday < 0 ? 'text-negative-ink' : 'text-money'}`}
             >
               {formatMoney(leftToday, currency, leftToday < 0)}
             </span>

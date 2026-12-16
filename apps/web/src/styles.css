@@ -78,6 +78,8 @@
   /* the itinerary day column landmark (rules §2 · 03) */
   --text-numeral: 28px;
   /* text sizes (rules §1.2): meta lines and body copy */
+  /* card and panel titles ("Spending stats", "Settle up"), bold (rules §1.2) */
+  --text-card-title: 17px;
   --text-meta: 13px;
   --text-meta--line-height: 1.45;
   --text-body: 15px;

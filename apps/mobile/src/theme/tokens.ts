@@ -63,6 +63,7 @@ export const text = {
   headlineSm: 26,
   timetable: 22,
   numeral: 28,
+  cardTitle: 17,
   meta: 13,
   body: 15,
 } as const;
