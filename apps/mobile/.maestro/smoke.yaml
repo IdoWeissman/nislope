@@ -416,11 +416,10 @@ appId: ${APP_ID}
     timeout: 30000
 - tapOn:
     id: spending-stats
-# Mine's section sits lower (under "My trip" and the budget card), so scrolling on to the
-# categories' hint would push Average per day off the top: stop once the average is in view.
+# Scroll on to the categories' hint, as on Group: stopping at Average per day left it on the
+# screen's bottom edge, under the budget card, with the categories out of the shot.
 - scrollUntilVisible:
-    element:
-      id: stats-average
+    element: Tap a category to show only its expenses.
     direction: DOWN
     timeout: 30000
 - takeScreenshot: expenses-mine-stats-${FONT}
