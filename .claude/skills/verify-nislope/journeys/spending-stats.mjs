@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// Expenses: Spending stats on the Group tab. Starts collapsed giving the pace against the plan (the
+// Expenses: Spending stats on the Group tab. Starts collapsed giving the pace beside the even split (the
 // demo trip is on); opening it
 // shows one bar per category matching the API's `expenseSummary.stats` (Transport first in the
 // seed: the €640 flight left out of the budget still counts), is remembered after a reload,
 // `?stats=open` opens it, and tapping a bar filters the list and says so, with "Show them". Then the Mine tab: its stats match
 // `mySpending.stats` (the viewer's share, totalling "My trip"), and a bar filters the Mine list.
 // The day chart (both tabs): a bar per trip day plus the seed's Before the trip bar, today marked,
-// the budget line (the group's on Group, Ido's Personal budget on Mine) and `?stats=day` scrolled
+// the even split line (the group budget's on Group, Ido's Personal budget's on Mine), no verdicts, and `?stats=day` scrolled
 // to it, its readout on today and on a tapped day. Average per day on both tabs matches the API and
-// sits beside that tab's plan, with no verdict. The left-out line matches the API's `leftOut`.
+// sits beside that tab's even split and says what it counts. The left-out line matches the API's `leftOut`.
 // Leaves the section collapsed.
 // Usage: node .claude/skills/verify-nislope/journeys/spending-stats.mjs [mobile|desktop]
 import { openSession } from '../scripts/session.mjs';
@@ -22,53 +22,53 @@ const STATS = `query($id: ID!) { trip(id: $id) { expenseSummary { total stats { 
 const MINE = `query($id: ID!) { trip(id: $id) { mySpending { total stats { ${FIELDS} } } } }`;
 
 /** The day chart on screen agrees with the API's stats: bars, Before/After, today, the line. */
-async function checkDays(section, stats, label) {
-  const bars = section.getByRole('list', { name: 'Spending by day' }).getByRole('listitem');
+async function checkDays(section, stats, label, mine) {
+  const bars = section.getByRole('radiogroup', { name: 'Spending by day' }).getByRole('radio');
   const want = stats.byDay.length + (stats.before ? 1 : 0) + (stats.after ? 1 : 0);
   const got = await bars.count();
   if (got !== want) throw new Error(`${label}: ${got} day bars, expected ${want}`);
   const texts = await bars.allTextContents();
   if (stats.before && !texts[0].includes('Before the trip: '))
     throw new Error(`${label}: no Before the trip bar (${texts[0]})`);
-  // With a line, every spent trip day says where it stands against it (Before/After never do).
-  if (stats.budgetPerDay !== null) {
-    stats.byDay.forEach((d, i) => {
-      const text = texts[i + (stats.before ? 1 : 0)];
-      const spent = Number(d.counted) + Number(d.leftOut) > 0;
-      if (spent && !/(over|under|on) the line$/.test(text))
-        throw new Error(`${label}: ${d.day} doesn't read against the line: "${text}"`);
-    });
-    if (stats.before && /the line$/.test(texts[0]))
-      throw new Error(`${label}: Before the trip reads against the line`);
-  }
-  const today = section.locator('li[aria-current="date"]');
+  // No day passes a verdict on the budget: Left today on the Budget card is the only one.
+  const judged = texts.find((t) => /(over|under|on) the line/.test(t));
+  if (judged) throw new Error(`${label}: a day judges the budget: "${judged}"`);
+  const today = section.locator('[role="radio"][aria-current="date"]');
   if ((await today.count()) !== 1) throw new Error(`${label}: today not marked once`);
-  const line = section.getByText(/^(Your b|B)udget line: /);
+  const key = section.getByRole('list', { name: 'Key' });
+  const split = key.getByText(/^Even split of /);
   if (stats.budgetPerDay === null) {
-    if (await line.count()) throw new Error(`${label}: a budget line without a budget`);
-  } else if (!(await line.innerText()).includes(euro(stats.budgetPerDay))) {
-    throw new Error(`${label}: line reads "${await line.innerText()}"`);
+    if (await split.count()) throw new Error(`${label}: an even split without a budget`);
+  } else {
+    const want = `Even split of ${mine ? 'your' : 'the'} budget: ${euro(stats.budgetPerDay)} a day`;
+    if ((await split.innerText()) !== want)
+      throw new Error(`${label}: line reads "${await split.innerText()}", want "${want}"`);
   }
-  // The readout above the chart starts on today and follows a tapped bar.
+  // The readout starts on today; the bars are one Tab stop and the arrow keys move the choice.
   const readout = section.getByTestId('day-readout');
-  const todayText = await today.getByRole('button').innerText().catch(() => '');
   const first = await readout.innerText();
   if (!first.startsWith('Today, ')) throw new Error(`${label}: readout starts on "${first}"`);
-  const firstDay = bars.nth(stats.before ? 1 : 0).getByRole('button');
+  const tabbable = await bars.evaluateAll((els) => els.filter((e) => e.tabIndex === 0).length);
+  if (tabbable !== 1) throw new Error(`${label}: ${tabbable} day bars in the Tab order`);
+  await today.focus();
+  await today.press('ArrowLeft');
+  const after = await readout.innerText();
+  if (after === first) throw new Error(`${label}: ArrowLeft did not move the readout`);
+  const firstDay = bars.nth(stats.before ? 1 : 0);
   await firstDay.click();
-  if ((await firstDay.getAttribute('aria-pressed')) !== 'true')
-    throw new Error(`${label}: tapped day not pressed`);
+  if ((await firstDay.getAttribute('aria-checked')) !== 'true')
+    throw new Error(`${label}: tapped day not checked`);
   const picked = await readout.innerText();
-  if (picked === first || !texts[stats.before ? 1 : 0].endsWith(picked))
+  if (!texts[stats.before ? 1 : 0].endsWith(picked))
     throw new Error(`${label}: readout after a tap reads "${picked}"`);
-  s.note(`${label} days`, { texts, readout: [first, picked], todayText });
+  s.note(`${label} days`, { texts, readout: [first, after, picked] });
 }
-/** The collapsed line: the pace against the tab's plan while the trip is on. */
+/** The collapsed line: the pace beside the tab's even split while the trip is on. */
 function wantSummary(stats, mine) {
   const pace = `${euro(stats.averagePerDay)} a day so far`;
   return stats.budgetPerDay === null
     ? pace
-    : `${pace} · ${mine ? 'your plan' : 'plan'} ${euro(stats.budgetPerDay)}`;
+    : `${pace} · ${mine ? 'your even split' : 'even split'} ${euro(stats.budgetPerDay)}`;
 }
 /** The "of it left out of the budget" line agrees with the API's leftOut. */
 async function checkLeftOut(section, stats, label) {
@@ -80,7 +80,7 @@ async function checkLeftOut(section, stats, label) {
   }
   if (await section.getByText(/ in all/).count()) throw new Error(`${label}: still repeats the total`);
 }
-/** Average per day agrees with the API and sits beside the tab's plan, never a verdict. */
+/** Average per day agrees with the API, says what it counts, and sits beside the even split. */
 async function checkAverage(section, stats, label, mine) {
   const avg = section.getByRole('group', { name: 'Average per day' });
   if (stats.averagePerDay === null) {
@@ -89,13 +89,15 @@ async function checkAverage(section, stats, label, mine) {
   }
   const text = await avg.innerText();
   if (!text.includes(euro(stats.averagePerDay))) throw new Error(`${label}: average reads "${text}"`);
-  if (/under|over|Right on/.test(text)) throw new Error(`${label}: average gives a verdict: "${text}"`);
-  const plan =
+  if (/under the|over the (line|budget)|Right on/.test(text)) throw new Error(`${label}: average gives a verdict: "${text}"`);
+  if (!/Spending in the budget, over (the trip days so far|every trip day)/.test(text))
+    throw new Error(`${label}: average doesn't say what it counts: "${text}"`);
+  const split =
     stats.budgetPerDay === null
       ? null
-      : `${mine ? 'Your plan' : 'Plan'}: ${euro(stats.budgetPerDay)} a day`;
-  if (plan ? !text.includes(plan) : /plan/i.test(text))
-    throw new Error(`${label}: average should ${plan ? `show "${plan}"` : 'stand alone'}: "${text}"`);
+      : `Even split of ${mine ? 'your' : 'the'} budget: ${euro(stats.budgetPerDay)} a day`;
+  if (split ? !text.includes(split) : /even split/i.test(text))
+    throw new Error(`${label}: average should ${split ? `show "${split}"` : 'stand alone'}: "${text}"`);
   s.note(`${label} average`, text);
 }
 const euro = (d) => `€${Number(d).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
@@ -129,11 +131,11 @@ try {
   await section.scrollIntoViewIfNeeded();
   await s.shot('02-open');
   if (!stats.before) throw new Error('the seed has no spending before the trip');
-  await checkDays(section, stats, 'group');
+  await checkDays(section, stats, 'group', false);
   await checkAverage(section, stats, 'group', false);
   await checkLeftOut(section, stats, 'group');
   await page.goto(`${s.base}/trips/${trip.id}/expenses?stats=day`);
-  await section.getByRole('list', { name: 'Spending by day' }).waitFor({ timeout: 10_000 });
+  await section.getByRole('radiogroup', { name: 'Spending by day' }).waitFor({ timeout: 10_000 });
   await page.waitForTimeout(300);
   await s.shot('02b-by-day');
 
@@ -154,9 +156,11 @@ try {
   if (!/^\d+ Food expenses? in the list below/.test(said)) throw new Error(`status reads "${said}"`);
   await section.scrollIntoViewIfNeeded();
   await s.shot('03-filtered-food');
-  await result.getByRole('button', { name: 'Show them' }).click();
+  await section.getByRole('button', { name: 'Show them' }).click();
   await page.waitForTimeout(300);
   if (!(await page.getByLabel('Expense list').isVisible())) throw new Error('Show them: list not in view');
+  const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+  if (focused !== 'Expense list') throw new Error(`Show them left focus on ${focused}`);
   await s.shot('03b-show-them');
 
   // Close it (remembered), then a link with ?stats=open opens it without changing that.
@@ -185,11 +189,11 @@ try {
       throw new Error(`Mine bar ${c.category} reads "${text}"`);
   }
   await s.shot('05-mine-open');
-  await checkDays(section, mine.stats, 'mine');
+  await checkDays(section, mine.stats, 'mine', true);
   await checkAverage(section, mine.stats, 'mine', true);
   await checkLeftOut(section, mine.stats, 'mine');
   await page.goto(`${s.base}/trips/${trip.id}/expenses?tab=mine&stats=day`);
-  await section.getByRole('list', { name: 'Spending by day' }).waitFor({ timeout: 10_000 });
+  await section.getByRole('radiogroup', { name: 'Spending by day' }).waitFor({ timeout: 10_000 });
   await page.waitForTimeout(300);
   await s.shot('05b-mine-by-day');
 
