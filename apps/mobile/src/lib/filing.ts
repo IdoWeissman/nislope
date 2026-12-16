@@ -1,9 +1,8 @@
 import type { ApolloClient } from '@apollo/client';
 import { graphql } from '../gql';
-import { CATEGORIES, isLikelyDuplicate } from './capture';
+import { CATEGORIES, isLikelyDuplicate, sameMoney } from './capture';
 import { NewExpenseDocument } from './expenseDocuments';
 import type { CapturedPayment, CaptureStore } from './capturedPayments';
-
 
 /**
  * What filing looks up right before it files: who pays and shares a shared expense (me and
@@ -88,13 +87,17 @@ export async function fileCapturedPayment(
   return (await fileCaptured(deps, payment, as, options)).outcome;
 }
 
-/** fileCapturedPayment, also telling the filed expense's id (auto-confirm's Undo and Change). */
+/** What filing did, with the filed expense's id and, for Shared, the split it filed. */
+export type Filed =
+  { outcome: 'duplicate' } | { outcome: 'filed'; expenseId: string; split?: FilingGroup };
+
+/** fileCapturedPayment, also telling the filed expense (auto-confirm's Undo and Change). */
 export async function fileCaptured(
   { client, store }: { client: FilingClient; store: CaptureStore },
   payment: CapturedPayment,
   as: Filing,
   { group, anyway = false }: { group?: FilingGroup; anyway?: boolean } = {},
-): Promise<{ outcome: 'duplicate' } | { outcome: 'filed'; expenseId: string }> {
+): Promise<Filed> {
   const s = payment.suggestion;
   if (!s.currency) throw new Error('Choose the currency before adding this payment.');
   if (payment.reason === 'overlappingTrips') throw new Error('Choose the trip first.');
@@ -138,7 +141,7 @@ export async function fileCaptured(
   if (!expenseId) throw new Error('The expense was not confirmed.');
   await store.remove(payment.id);
   await rememberFiling(store, payment, { personal, category: s.category });
-  return { outcome: 'filed', expenseId };
+  return { outcome: 'filed', expenseId, ...(!personal && split ? { split } : {}) };
 }
 
 /**
@@ -160,4 +163,79 @@ export async function rememberFiling(
       category,
     })
     .catch(() => undefined);
+}
+
+/** The trip's expenses as Undo checks them: is the one auto-confirm filed still as it was filed? */
+export const FiledExpenseCheckDocument = graphql(`
+  query FiledExpenseCheck($tripId: ID!) {
+    trip(id: $tripId) {
+      id
+      expenses {
+        ...FiledExpense
+      }
+      myExpenses {
+        ...FiledExpense
+      }
+    }
+  }
+
+  fragment FiledExpense on Expense {
+    id
+    description
+    amount
+    currency
+    personal
+    splitMethod
+    paidBy {
+      id
+    }
+    splits {
+      user {
+        id
+      }
+    }
+  }
+`);
+
+/** What a captured payment was filed as: its suggestion, Shared or Personal, and Shared's split. */
+export interface FiledAs {
+  payment: Pick<CapturedPayment, 'tripId' | 'suggestion'>;
+  as: Filing;
+  split?: FilingGroup;
+}
+
+/**
+ * Whether an expense filed from a captured payment is still as it was filed: Undo deletes it only
+ * then. `gone` when it's not on the trip any more, `changed` when its amount, currency,
+ * description, kind or split changed since (Change, or on the web).
+ */
+export async function filedExpenseState(
+  client: FilingClient,
+  expenseId: string,
+  { payment, as, split }: FiledAs,
+): Promise<'unchanged' | 'changed' | 'gone'> {
+  const { data } = await client.query({
+    query: FiledExpenseCheckDocument,
+    variables: { tripId: payment.tripId },
+    fetchPolicy: 'network-only',
+  });
+  if (!data?.trip) return 'gone';
+  const expense = [...data.trip.expenses, ...data.trip.myExpenses].find((e) => e.id === expenseId);
+  if (!expense) return 'gone';
+  const s = payment.suggestion;
+  const personal = as === 'personal';
+  const sameSplit =
+    personal ||
+    !split ||
+    (expense.paidBy.id === split.payerId &&
+      expense.splitMethod === 'EQUAL' &&
+      expense.splits.length === split.memberIds.length &&
+      expense.splits.every((x) => split.memberIds.includes(x.user.id)));
+  const same =
+    sameMoney(expense.amount, s.amount) &&
+    expense.currency === s.currency &&
+    expense.description === s.description &&
+    expense.personal === personal &&
+    sameSplit;
+  return same ? 'unchanged' : 'changed';
 }

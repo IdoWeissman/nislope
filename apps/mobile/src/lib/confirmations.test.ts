@@ -16,7 +16,7 @@ import {
   type ConfirmationNotice,
   type Notifier,
 } from './confirmations';
-import type { FilingClient } from './filing';
+import { FiledExpenseCheckDocument, type FilingClient } from './filing';
 import { tidyToReview, type ReviewReminder } from './toReviewExpiry';
 
 const lisbon = {
@@ -39,16 +39,40 @@ function shade() {
   return { notifier, shown };
 }
 
+/** The expense the API keeps for what was added (id e1), as the trip's lists return it. */
+function savedExpense(input: Record<string, unknown>, changes: Record<string, unknown>) {
+  const personal = input.personal === true;
+  const splits = (input.splits as { userId: string }[] | undefined) ?? [{ userId: 'user-1' }];
+  return {
+    __typename: 'Expense',
+    id: 'e1',
+    description: input.description,
+    amount: input.amount,
+    currency: input.currency,
+    personal,
+    splitMethod: personal ? 'EQUAL' : input.splitMethod,
+    paidBy: { __typename: 'User', id: personal ? 'user-1' : input.paidById },
+    splits: splits.map((s) => ({
+      __typename: 'ExpenseSplit',
+      user: { __typename: 'User', id: s.userId },
+    })),
+    ...changes,
+  };
+}
+
 /** The API as filing sees it: records what was added, or fails like a dropped connection. */
 function api({
   offline = false,
   expenses = [],
   gone = false,
+  changed = {},
 }: {
   offline?: boolean;
   expenses?: Record<string, unknown>[];
   /** The filed expense was deleted since: deleting it again is refused, as the API does. */
   gone?: boolean;
+  /** What someone changed in the filed expense since (Change, or the web). */
+  changed?: Record<string, unknown>;
 } = {}) {
   const added: Record<string, unknown>[] = [];
   const deleted: string[] = [];
@@ -64,8 +88,21 @@ function api({
       added.push((variables as { input: Record<string, unknown> }).input);
       return { data: { addExpense: { __typename: 'Expense', id: 'e1' } } } as never;
     }) as FilingClient['mutate'],
-    query: async () => {
+    query: (async ({ query }: { query: unknown }) => {
       if (offline) throw new Error('Network request failed');
+      if (query === FiledExpenseCheckDocument) {
+        const filed = gone || !added[0] ? [] : [savedExpense(added[0], changed)];
+        return {
+          data: {
+            trip: {
+              __typename: 'Trip',
+              id: 'trip-1',
+              expenses: filed.filter((e) => !e.personal),
+              myExpenses: filed.filter((e) => e.personal),
+            },
+          },
+        } as never;
+      }
       return {
         data: {
           me: { __typename: 'User', id: 'user-1' },
@@ -82,7 +119,7 @@ function api({
           },
         },
       } as never;
-    },
+    }) as FilingClient['query'],
   };
   return { client, added, deleted };
 }
@@ -617,6 +654,39 @@ describe('auto-confirm (Confirm each payment automatically)', () => {
       expect(await store.memory()).toEqual(
         rememberChoice({}, 'trip-1', 'Café Roma', { personal: false, category: 'Food' }),
       );
+    });
+
+    it('leaves an expense that was changed since alone, and says so', async () => {
+      const store = createCaptureStore(memoryKeyValue());
+      await store.remember('trip-1', 'Café Roma', { personal: false, category: 'Food' });
+      for (const changed of [
+        { description: 'Café Roma, coffee for two' },
+        { amount: '25.40' },
+        { currency: 'USD' },
+        { personal: true },
+        // Noa was taken out of the split.
+        { splits: [{ __typename: 'ExpenseSplit', user: { __typename: 'User', id: 'user-1' } }] },
+      ]) {
+        const online = api({ changed });
+        const { notifier, shown, deleted } = await autoPaid({ store, online });
+        const added = onlyNotice(shown);
+        expect(added.title).toBe('Added €23.40 at Café Roma as Shared');
+        expect(
+          await answerConfirmation(press(added, CONFIRM_ACTIONS.undo), {
+            store,
+            notifier,
+            client: online.client,
+          }),
+        ).toBe('kept');
+        expect(deleted).toEqual([]);
+        expect(await store.list('trip-1')).toEqual([]);
+        expect(onlyNotice(shown)).toMatchObject({
+          identifier: added.identifier,
+          title: 'Didn’t undo €23.40 at Café Roma',
+          body: 'It was changed, so it wasn’t undone. Check the trip’s Mine tab.',
+          actions: [],
+        });
+      }
     });
 
     it('says so, and puts nothing back, when the expense is gone or the phone is offline', async () => {

@@ -1,6 +1,13 @@
 import { formatDay, formatMoney, toNumber } from './format';
 import type { CapturedPayment, CaptureStore, Confirmer } from './capturedPayments';
-import { fileCaptured, UndoCapturedFilingDocument, type Filing, type FilingClient } from './filing';
+import {
+  fileCaptured,
+  filedExpenseState,
+  UndoCapturedFilingDocument,
+  type Filing,
+  type FilingClient,
+  type FilingGroup,
+} from './filing';
 
 /**
  * The confirmation right after paying (spec #132, stories 19–29): a notification asking what a
@@ -68,6 +75,8 @@ export interface ConfirmationNotice {
     as?: Filing;
     expenseId?: string;
     filed?: Omit<CapturedPayment, 'id'>;
+    /** On "Added … as Shared": who it was paid by and split between (Undo checks it's unchanged). */
+    split?: FilingGroup;
   };
 }
 
@@ -121,6 +130,7 @@ export function addedNoticeOf(
   payment: CapturedPayment,
   as: Filing,
   expenseId: string,
+  split?: FilingGroup,
 ): ConfirmationNotice {
   const { id: _id, ...filed } = payment;
   return notice(
@@ -128,7 +138,7 @@ export function addedNoticeOf(
     `Added ${amountOf(payment)} at ${payment.suggestion.description} as ${as === 'shared' ? 'Shared' : 'Personal'}`,
     'Not right? Undo it, or Change it.',
     ACTION_ROWS.added.map((a) => ACTION_LABELS[a]),
-    { expenseId, filed },
+    { as, expenseId, filed, ...(split ? { split } : {}) },
   );
 }
 
@@ -169,7 +179,14 @@ async function isViewer(store: CaptureStore, tripId: string) {
 }
 
 /** Apollo, or how to get it (the background task signs in from the stored session). */
-type ClientSource = FilingClient | (() => Promise<FilingClient>);
+export type ClientSource = FilingClient | (() => Promise<FilingClient>);
+
+/** What confirming and answering work with: the phone's store, its shade, and the API. */
+export interface ConfirmationDeps {
+  store: CaptureStore;
+  notifier: Notifier;
+  client: ClientSource;
+}
 const clientOf = (client: ClientSource) => (typeof client === 'function' ? client() : client);
 
 /**
@@ -185,11 +202,7 @@ export function createConfirmer({
   store,
   notifier,
   client,
-}: {
-  store: CaptureStore;
-  notifier: Notifier;
-  client?: ClientSource;
-}): Confirmer {
+}: Omit<ConfirmationDeps, 'client'> & { client?: ClientSource }): Confirmer {
   return async (payment, how = 'ask') => {
     if (!oneTap(payment)) return;
     const viewer = await isViewer(store, payment.tripId);
@@ -208,7 +221,7 @@ export function createConfirmer({
     await notifier.post(
       filed.outcome === 'duplicate'
         ? duplicateQuestionOf(payment, as)
-        : addedNoticeOf(payment, as, filed.expenseId),
+        : addedNoticeOf(payment, as, filed.expenseId, filed.split),
     );
   };
 }
@@ -253,32 +266,80 @@ function filedOf(data: unknown): Omit<CapturedPayment, 'id'> | null {
   return filed as unknown as Omit<CapturedPayment, 'id'>;
 }
 
+/** Who a Shared filing was split between, from an "Added …" notice's data, if it's readable. */
+function splitOf(data: unknown): FilingGroup | undefined {
+  const split = isObject(data) ? data.split : null;
+  if (!isObject(split) || typeof split.payerId !== 'string') return undefined;
+  const ids = split.memberIds;
+  if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string')) return undefined;
+  return { payerId: split.payerId, memberIds: ids };
+}
+
+/** "Couldn't undo …" or "Didn't undo …", in place of the "Added …" notice. */
+function undoNotice(
+  answer: ConfirmationAnswer,
+  filed: Omit<CapturedPayment, 'id'>,
+  title: string,
+  body: string,
+): ConfirmationNotice {
+  const payment = { id: '', ...filed };
+  return {
+    ...notice(
+      payment,
+      `${title} ${amountOf(payment)} at ${filed.suggestion.description}`,
+      body,
+      [],
+    ),
+    identifier: answer.notificationId,
+    data: { capturedId: '', tripId: filed.tripId },
+  };
+}
+
 /**
- * Undo on "Added …": deletes the filed expense, then puts the payment back in To review. When the
- * expense can't be deleted (already deleted, offline) nothing is put back and the notice says so.
+ * Undo on "Added …": while the filed expense is unchanged, deletes it and puts the payment back in
+ * To review. An expense changed since (Change, or on the web) is left alone and the notice says it
+ * wasn't undone; one that can't be deleted (already deleted, offline) puts nothing back and the
+ * notice says so.
  */
 async function undoFiling(
   answer: ConfirmationAnswer,
   expenseId: string,
   filed: Omit<CapturedPayment, 'id'>,
-  { store, notifier, client }: { store: CaptureStore; notifier: Notifier; client: ClientSource },
+  { store, notifier, client }: ConfirmationDeps,
 ): Promise<AnswerOutcome> {
+  const as = capturedOf(answer.data)?.as ?? (filed.suggestion.personal ? 'personal' : 'shared');
   try {
     const apollo = await clientOf(client);
+    const state = await filedExpenseState(apollo, expenseId, {
+      payment: filed,
+      as,
+      split: splitOf(answer.data),
+    });
+    if (state === 'gone') throw new Error('Expense not found');
+    if (state === 'changed') {
+      await notifier
+        .post(
+          undoNotice(
+            answer,
+            filed,
+            'Didn’t undo',
+            'It was changed, so it wasn’t undone. Check the trip’s Mine tab.',
+          ),
+        )
+        .catch(() => undefined);
+      return 'kept';
+    }
     await apollo.mutate({ mutation: UndoCapturedFilingDocument, variables: { id: expenseId } });
   } catch {
-    const payment = { id: '', ...filed };
     await notifier
-      .post({
-        ...notice(
-          payment,
-          `Couldn’t undo ${amountOf(payment)} at ${filed.suggestion.description}`,
+      .post(
+        undoNotice(
+          answer,
+          filed,
+          'Couldn’t undo',
           'It may have been deleted already, or there’s no connection. Check the trip’s Mine tab.',
-          [],
         ),
-        identifier: answer.notificationId,
-        data: { capturedId: '', tripId: filed.tripId },
-      })
+      )
       .catch(() => undefined);
     return 'kept';
   }
@@ -297,16 +358,7 @@ async function undoFiling(
  */
 export async function answerConfirmation(
   answer: ConfirmationAnswer,
-  {
-    store,
-    notifier,
-    client,
-  }: {
-    store: CaptureStore;
-    notifier: Notifier;
-    /** Apollo, or how to get it (the background task signs in from the stored session). */
-    client: ClientSource;
-  },
+  { store, notifier, client }: ConfirmationDeps,
 ): Promise<AnswerOutcome> {
   const action = actionOf(answer.actionIdentifier);
   const captured = capturedOf(answer.data);

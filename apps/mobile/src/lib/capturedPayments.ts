@@ -156,9 +156,7 @@ export function createCaptureStore(kv: KeyValue): CaptureStore {
         const updated = key ? payments.find((p) => p.notificationKey === key) : undefined;
         const saved = { id: updated?.id ?? newId(), ...payment };
         await write(
-          updated
-            ? payments.map((p) => (p.id === updated.id ? saved : p))
-            : [...payments, saved],
+          updated ? payments.map((p) => (p.id === updated.id ? saved : p)) : [...payments, saved],
         );
         return saved;
       }),

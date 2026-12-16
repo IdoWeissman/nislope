@@ -4,6 +4,8 @@
  * capture task and the tests all run the same rules.
  */
 
+import { parseCents } from './shared';
+
 /** A notification as the phone posted it: Wallet puts the merchant in the title. */
 export interface WalletNotification {
   title: string;
@@ -375,7 +377,11 @@ export interface KnownExpense {
   viewerShare: string;
 }
 
-const cents = (decimal: string) => Math.round(Number(decimal) * 100);
+/** Two decimal strings of money ("23.4", "23.40") are the same amount, compared in whole cents. */
+export function sameMoney(a: string, b: string): boolean {
+  const cents = parseCents(a);
+  return cents !== null && cents === parseCents(b);
+}
 
 /**
  * Whether I seem to have added this payment already: an expense I paid or have a share in, of the
@@ -388,13 +394,12 @@ export function isLikelyDuplicate(
   { viewerId, tripCurrency }: { viewerId: string; tripCurrency: string },
 ): boolean {
   if (!payment.currency || !payment.amount) return false;
-  const paid = cents(payment.amount);
   return expenses.some(
     (e) =>
       !e.isSettlement &&
-      (e.paidBy.id === viewerId || cents(e.viewerShare) > 0) &&
+      (e.paidBy.id === viewerId || (parseCents(e.viewerShare) ?? 0) > 0) &&
       e.spentAt.slice(0, 10) === payment.date &&
-      ((e.currency === payment.currency && cents(e.amount) === paid) ||
-        (payment.currency === tripCurrency && cents(e.tripAmount) === paid)),
+      ((e.currency === payment.currency && sameMoney(e.amount, payment.amount)) ||
+        (payment.currency === tripCurrency && sameMoney(e.tripAmount, payment.amount))),
   );
 }
