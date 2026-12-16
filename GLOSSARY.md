@@ -81,3 +81,7 @@ _Avoid_: My expenses (as a tab name), Personal tab
 **Personal budget**:
 One member's own budget for a trip, in the trip's currency. Their personal expenses plus their share of shared ones count against it, minus expenses left out of the budget. Only they see it; any member, viewers included, can set one.
 _Avoid_: Private budget, my group budget
+
+**Captured payment**:
+A card payment Nislope read from the phone's wallet (Google Wallet's payment notification, or Apple Pay through a Shortcuts automation) that is not an expense yet. It stays on that phone until its owner files it as a shared or personal expense, or dismisses it as not a trip expense, which deletes it. Only payments made during one of the owner's trips are captured.
+_Avoid_: Wallet payment, card payment, transaction, pending expense
