@@ -103,6 +103,8 @@ export async function rememberFiling(
   payment: CapturedPayment,
   filed: { personal: boolean; category: string },
 ): Promise<void> {
+  // A payment the phone couldn't read has no merchant to remember the choice by.
+  if (payment.reason === 'unreadable' || !payment.suggestion.description) return;
   const category = CATEGORIES.find((c) => c === filed.category) ?? 'Other';
   await store
     .remember(payment.tripId, payment.suggestion.description, {

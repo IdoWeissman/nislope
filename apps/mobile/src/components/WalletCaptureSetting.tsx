@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { useCaptureStore } from '../lib/captureStore';
+import { askNotificationPermission } from '../lib/notifications';
 import { isAccessGranted, openAccessSettings } from '../lib/walletListener';
 import { colors, space } from '../theme/tokens';
 import { Button } from './Button';
@@ -73,6 +74,8 @@ export function WalletCaptureSetting() {
       toast("Couldn't change this on the phone. Please try again.", 'error');
       return;
     }
+    // The confirmation right after paying is a notification: ask to show them while turning on.
+    await askNotificationPermission();
     if (!(await check())) await openAccessSettings();
   };
 

@@ -288,3 +288,59 @@ describe('reading a press from the phone', () => {
     expect(answerOf('nonsense')).toBeNull();
   });
 });
+
+describe('a payment the phone couldn’t read (reason unreadable)', () => {
+  /** A Wallet payment with no amount to read: it waits in To review with only its time. */
+  async function unreadablePaid() {
+    const store = createCaptureStore(memoryKeyValue());
+    await store.saveContext({ homeCurrency: 'ILS', trips: [lisbon] });
+    const { notifier, shown } = shade();
+    const confirm = createConfirmer({ store, notifier });
+    await captureNotification(
+      { title: 'Kiosk', text: 'Paid with Visa •••• 4242', postedAt: during.toISOString() },
+      store,
+      confirm,
+    );
+    const [payment] = await store.list('trip-1');
+    return { store, notifier, shown, confirm, payment: payment! };
+  }
+  /** A press on a confirmation about it (an older build's, or one posted by mistake). */
+  const pressOn = (payment: { id: string; tripId: string }, actionIdentifier: string) => ({
+    notificationId: confirmationId(payment.id),
+    actionIdentifier,
+    data: { capturedId: payment.id, tripId: payment.tripId },
+  });
+
+  it('gets no confirmation: no Shared or Personal, and no empty amount', async () => {
+    const { shown, confirm, payment } = await unreadablePaid();
+    expect(payment.reason).toBe('unreadable');
+    expect(shown.size).toBe(0);
+    await confirm(payment);
+    expect(shown.size).toBe(0);
+  });
+
+  it('is never filed from a Shared or Personal press, and nothing says “Couldn’t add  at”', async () => {
+    const { store, notifier, shown, payment } = await unreadablePaid();
+    const { client, added } = api();
+    for (const action of [CONFIRM_ACTIONS.shared, CONFIRM_ACTIONS.personal])
+      expect(await answerConfirmation(pressOn(payment, action), { store, notifier, client })).toBe(
+        'ignored',
+      );
+    expect(added).toEqual([]);
+    expect(shown.size).toBe(0);
+    expect(await store.list('trip-1')).toHaveLength(1);
+  });
+
+  it('Not a trip expense still deletes it', async () => {
+    const { store, notifier, payment } = await unreadablePaid();
+    const { client } = api();
+    expect(
+      await answerConfirmation(pressOn(payment, CONFIRM_ACTIONS.dismiss), {
+        store,
+        notifier,
+        client,
+      }),
+    ).toBe('dismissed');
+    expect(await store.list('trip-1')).toEqual([]);
+  });
+});

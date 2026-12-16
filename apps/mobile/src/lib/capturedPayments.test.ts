@@ -89,6 +89,20 @@ describe('captured payments on the phone', () => {
     expect(await later.context()).toBeNull();
   });
 
+  it('wipes every kind of thing it keeps on sign-out: settings, memory and answered presses too', async () => {
+    const kv = memoryKeyValue();
+    const store = createCaptureStore(kv);
+    await store.saveContext(context);
+    await store.saveSettings({ walletCapture: true });
+    await store.remember('trip-1', 'Café Roma', { personal: false, category: 'Activities' });
+    expect(await store.claim('n1:captured-personal')).toBe(true);
+    await store.clear();
+    const later = createCaptureStore(kv);
+    expect(await later.settings()).toEqual({ walletCapture: false });
+    expect(await later.memory()).toEqual({});
+    expect(await later.claim('n1:captured-personal')).toBe(true);
+  });
+
   it('remembers my last choice at a merchant and suggests it next time, even after a restart', async () => {
     const kv = memoryKeyValue();
     const store = createCaptureStore(kv);

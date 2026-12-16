@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import * as Notifications from 'expo-notifications';
 import { useFocusEffect } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
@@ -116,6 +117,18 @@ describe('Settings · Payments (Android)', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(row).toBeChecked());
     expect(openAccess).not.toHaveBeenCalled();
+  });
+
+  test('turning it on also asks to show notifications (the confirmation after paying)', async () => {
+    const store = await phone(false);
+    access.mockResolvedValue(true);
+    const row = await open(store);
+    jest.mocked(Notifications.requestPermissionsAsync).mockClear();
+    await fireEvent.press(row);
+    expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(row).toBeChecked());
   });
 
   test('“Not now” leaves it off', async () => {

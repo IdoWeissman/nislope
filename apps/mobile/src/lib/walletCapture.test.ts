@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CaptureContext } from './capture';
-import { createCaptureStore, memoryKeyValue } from './capturedPayments';
+import { createCaptureStore, memoryKeyValue, type CapturedPayment } from './capturedPayments';
 import { onWalletNotification } from './walletCapture';
 
 const context: CaptureContext = {
@@ -39,6 +39,24 @@ describe('a Google Wallet notification reaching the phone', () => {
       postedAt: '2030-05-02T12:30:00.000Z',
       suggestion: { amount: '23.40', currency: 'EUR', description: 'Café Roma' },
     });
+  });
+
+  it('asks for its confirmation right after paying, unless it couldn’t be read', async () => {
+    const store = await phone();
+    await store.saveSettings({ walletCapture: true });
+    const confirmed: CapturedPayment[] = [];
+    const confirm = async (p: CapturedPayment) => void confirmed.push(p);
+    await onWalletNotification(posted, store, confirm);
+    expect(confirmed).toEqual(await store.list('trip-1'));
+
+    // A payment the phone can't read waits in To review with no confirmation (no amount to ask about).
+    await onWalletNotification(
+      { ...posted, text: 'Paid with Visa •••• 4242', postedAt: posted.postedAt + 60_000 },
+      store,
+      confirm,
+    );
+    expect(await store.list('trip-1')).toHaveLength(2);
+    expect(confirmed).toHaveLength(1);
   });
 
   it('is dropped when capture is off on this phone', async () => {

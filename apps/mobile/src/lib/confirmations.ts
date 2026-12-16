@@ -91,6 +91,13 @@ export function confirmationOf(payment: CapturedPayment, viewer: boolean): Confi
   );
 }
 
+/**
+ * Only a payment that can be filed in one tap gets a confirmation and its buttons. One that waits
+ * for review (e.g. `unreadable`: no amount or currency) is only ever opened in the form.
+ */
+const oneTap = (payment: CapturedPayment) =>
+  payment.reason === null && !!payment.suggestion.currency;
+
 async function isViewer(store: CaptureStore, tripId: string) {
   const context = await store.context();
   return context?.trips.find((t) => t.id === tripId)?.role === 'VIEWER';
@@ -107,8 +114,10 @@ export function createConfirmer({
   store: CaptureStore;
   notifier: Notifier;
 }): Confirmer {
-  return async (payment) =>
-    notifier.post(confirmationOf(payment, await isViewer(store, payment.tripId)));
+  return async (payment) => {
+    if (!oneTap(payment)) return;
+    await notifier.post(confirmationOf(payment, await isViewer(store, payment.tripId)));
+  };
 }
 
 /** A press on a notification: which one, which button (or the body), and its data. */
@@ -163,6 +172,7 @@ export async function answerConfirmation(
     await notifier.dismiss(answer.notificationId).catch(() => undefined);
     return 'dismissed';
   }
+  if (!oneTap(payment)) return 'ignored';
   if (action === 'shared' && (await isViewer(store, payment.tripId))) return 'ignored';
   try {
     const apollo = typeof client === 'function' ? await client() : client;

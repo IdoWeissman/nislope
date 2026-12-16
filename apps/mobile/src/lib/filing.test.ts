@@ -6,7 +6,7 @@ import {
   memoryKeyValue,
   simulatedPayment,
 } from './capturedPayments';
-import { fileCapturedPayment, type FilingClient } from './filing';
+import { fileCapturedPayment, rememberFiling, type FilingClient } from './filing';
 
 const context: CaptureContext = {
   homeCurrency: 'ILS',
@@ -129,5 +129,20 @@ describe('fileCapturedPayment', () => {
     const { client, added } = api();
     await expect(fileCapturedPayment({ client, store }, payment!, 'personal')).rejects.toThrow();
     expect(added).toEqual([]);
+  });
+});
+
+describe('rememberFiling', () => {
+  it('remembers nothing for a payment it couldn’t read (no merchant to remember it by)', async () => {
+    const store = createCaptureStore(memoryKeyValue());
+    await store.saveContext(context);
+    await captureNotification(
+      { title: 'Kiosk', text: 'Paid with Visa •••• 4242', postedAt: during.toISOString() },
+      store,
+    );
+    const [payment] = await store.list('trip-1');
+    expect(payment!.reason).toBe('unreadable');
+    await rememberFiling(store, payment!, { personal: false, category: 'Food' });
+    expect(await store.memory()).toEqual({});
   });
 });

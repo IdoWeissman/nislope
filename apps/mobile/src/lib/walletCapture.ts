@@ -1,5 +1,5 @@
 import type { Placement } from './capture';
-import { captureNotification, type CaptureStore } from './capturedPayments';
+import { captureNotification, type CaptureStore, type Confirmer } from './capturedPayments';
 
 /**
  * Real capture (Android): the native listener (modules/wallet-listener) passes on each
@@ -29,16 +29,19 @@ function isPosted(data: unknown): data is PostedNotification {
 /**
  * A Google Wallet notification: placed through the capture path while this phone's "Add payments
  * from Google Wallet" is on; dropped otherwise (access can outlive the switch, e.g. after
- * sign-out). Returns null when it was dropped.
+ * sign-out). Returns null when it was dropped. `confirm` posts the confirmation right after paying
+ * (index.ts passes confirmOnThisPhone).
  */
 export async function onWalletNotification(
   data: unknown,
   store: CaptureStore,
+  confirm?: Confirmer,
 ): Promise<Placement | null> {
   if (!isPosted(data)) return null;
   if (!(await store.settings()).walletCapture) return null;
   return captureNotification(
     { title: data.title, text: data.text, postedAt: new Date(data.postedAt).toISOString() },
     store,
+    confirm,
   );
 }
