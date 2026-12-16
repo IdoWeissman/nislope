@@ -22,6 +22,7 @@ import { TextField } from './TextField';
 import { useToast } from './Toast';
 import { graphql } from '../gql';
 import { messageFromError } from '../lib/errors';
+import { NewExpenseDocument } from '../lib/expenseDocuments';
 import { splitPreview, splitsFor, type SplitMethod } from '../lib/expenses';
 import { currencySymbol, formatDay, formatMoney, todayIn } from '../lib/format';
 import { dateOptions } from '../lib/pickers';
@@ -39,13 +40,6 @@ import type { Suggestion } from '../lib/capture';
 import { useTrip } from '../lib/trip';
 import { colors, font, radius, space, text, TOUCH } from '../theme/tokens';
 
-export const NewExpenseDocument = graphql(`
-  mutation NewExpense($input: AddExpenseInput!) {
-    addExpense(input: $input) {
-      id
-    }
-  }
-`);
 
 export const ChangeExpenseDocument = graphql(`
   mutation ChangeExpense($input: UpdateExpenseInput!) {

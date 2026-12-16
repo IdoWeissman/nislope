@@ -6,7 +6,7 @@ import {
   memoryKeyValue,
   simulatedPayment,
 } from './capturedPayments';
-import { fileCapturedPayment, rememberFiling, type FilingClient } from './filing';
+import { fileCaptured, fileCapturedPayment, rememberFiling, type FilingClient } from './filing';
 
 const context: CaptureContext = {
   homeCurrency: 'ILS',
@@ -121,6 +121,14 @@ describe('fileCapturedPayment', () => {
     ).rejects.toThrow();
     expect(await store.list('trip-1')).toEqual([payment]);
     expect(await store.memory()).toEqual({});
+  });
+
+  it('fails when the API answers without the filed expense, and keeps the payment', async () => {
+    const { store, payment } = await phoneWithAPayment();
+    const { client } = api();
+    const silent: FilingClient = { ...client, mutate: (async () => ({ data: null })) as never };
+    await expect(fileCaptured({ client: silent, store }, payment, 'personal')).rejects.toThrow();
+    expect(await store.list('trip-1')).toHaveLength(1);
   });
 
   it('refuses a payment whose currency is not known yet', async () => {

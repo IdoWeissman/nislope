@@ -7,7 +7,8 @@ import { AppState } from 'react-native';
 import { createCaptureStore, memoryKeyValue, type CaptureStore } from '../lib/capturedPayments';
 import { CaptureStoreProvider } from '../lib/captureStore';
 import { CONFIRM_ACTIONS } from '../lib/confirmations';
-import { FileCapturedPaymentDocument, FilingGroupDocument } from '../lib/filing';
+import { NewExpenseDocument } from '../lib/expenseDocuments';
+import { FilingGroupDocument } from '../lib/filing';
 import { useConfirmationResponses } from '../lib/notifications';
 
 function Listening() {
@@ -120,7 +121,7 @@ describe('the confirmation notification, answered in the app', () => {
       },
       {
         request: {
-          query: FileCapturedPaymentDocument,
+          query: NewExpenseDocument,
           variables: (v: { input: Record<string, unknown> }) => ((sent.input = v.input), true),
         },
         result: { data: { addExpense: { __typename: 'Expense', id: 'e9' } } },

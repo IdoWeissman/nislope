@@ -4,7 +4,8 @@ import SettingsScreen, { SettingsScreenDocument } from '../../app/(app)/settings
 import type { SettingsScreenQuery } from '../gql/graphql';
 import { createCaptureStore, memoryKeyValue } from '../lib/capturedPayments';
 import * as DevTools from '../lib/devTools';
-import { FileCapturedPaymentDocument, FilingGroupDocument } from '../lib/filing';
+import { NewExpenseDocument } from '../lib/expenseDocuments';
+import { FilingGroupDocument } from '../lib/filing';
 import * as Notifications from 'expo-notifications';
 import { renderScreen } from './render';
 
@@ -67,7 +68,7 @@ const filing = (filed: { input: Record<string, unknown> | null }) => [
   },
   {
     request: {
-      query: FileCapturedPaymentDocument,
+      query: NewExpenseDocument,
       variables: (v: { input: Record<string, unknown> }) => ((filed.input = v.input), true),
     },
     result: { data: { addExpense: { __typename: 'Expense', id: 'e9' } } },

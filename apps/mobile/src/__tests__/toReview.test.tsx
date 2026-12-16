@@ -3,8 +3,8 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react-nativ
 import { router } from 'expo-router';
 import AddExpenseScreen from '../../app/(app)/trips/[id]/expenses/add';
 import ExpensesScreen, { TripExpensesDocument } from '../../app/(app)/trips/[id]/expenses/index';
-import { NewExpenseDocument } from '../components/ExpenseForm';
-import { FileCapturedPaymentDocument, FilingGroupDocument } from '../lib/filing';
+import { NewExpenseDocument } from '../lib/expenseDocuments';
+import { FilingGroupDocument } from '../lib/filing';
 import type { TripExpensesQuery } from '../gql/graphql';
 import {
   captureNotification,
@@ -105,7 +105,7 @@ async function storeWith(...payments: Omit<CapturedPayment, 'id'>[]) {
 
 const files = (sent: { input: Record<string, unknown> | null }) => ({
   request: {
-    query: FileCapturedPaymentDocument,
+    query: NewExpenseDocument,
     variables: (v: { input: Record<string, unknown> }) => ((sent.input = v.input), true),
   },
   result: { data: { addExpense: { __typename: 'Expense' as const, id: 'e9' } } },
@@ -232,7 +232,7 @@ describe('Expenses · Mine · To review', () => {
     await openMine(store, {
       mocks: [
         {
-          request: { query: FileCapturedPaymentDocument, variables: () => true },
+          request: { query: NewExpenseDocument, variables: () => true },
           error: new Error('Network request failed'),
         },
       ],

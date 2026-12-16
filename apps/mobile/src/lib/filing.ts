@@ -1,16 +1,9 @@
 import type { ApolloClient } from '@apollo/client';
 import { graphql } from '../gql';
 import { CATEGORIES, isLikelyDuplicate } from './capture';
+import { NewExpenseDocument } from './expenseDocuments';
 import type { CapturedPayment, CaptureStore } from './capturedPayments';
 
-/** Files a captured payment (the same add-expense mutation as the form). */
-export const FileCapturedPaymentDocument = graphql(`
-  mutation FileCapturedPayment($input: AddExpenseInput!) {
-    addExpense(input: $input) {
-      id
-    }
-  }
-`);
 
 /**
  * What filing looks up right before it files: who pays and shares a shared expense (me and
@@ -120,7 +113,7 @@ export async function fileCaptured(
     split ??= { payerId: data.me.id, memberIds: data.trip.members.map((m) => m.user.id) };
   }
   const { data: filed } = await client.mutate({
-    mutation: FileCapturedPaymentDocument,
+    mutation: NewExpenseDocument,
     variables: {
       input: {
         tripId: payment.tripId,
@@ -140,9 +133,12 @@ export async function fileCaptured(
       },
     },
   });
+  const expenseId = filed?.addExpense.id;
+  // Without the expense's id Undo and Change couldn't find it: fail, and it waits in To review.
+  if (!expenseId) throw new Error('The expense was not confirmed.');
   await store.remove(payment.id);
   await rememberFiling(store, payment, { personal, category: s.category });
-  return { outcome: 'filed', expenseId: filed?.addExpense.id ?? '' };
+  return { outcome: 'filed', expenseId };
 }
 
 /**
