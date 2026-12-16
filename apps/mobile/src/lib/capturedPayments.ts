@@ -31,6 +31,14 @@ export interface KeyValue {
   removeItem(key: string): Promise<void>;
 }
 
+/** This phone's own capture settings (each phone decides for itself). */
+export interface CaptureSettings {
+  /** "Add payments from Google Wallet" (Settings · Payments, Android). */
+  walletCapture: boolean;
+}
+
+const DEFAULT_SETTINGS: CaptureSettings = { walletCapture: false };
+
 export interface CaptureStore {
   /** The trips and home currency last loaded, or null before the first load. */
   context(): Promise<CaptureContext | null>;
@@ -40,7 +48,9 @@ export interface CaptureStore {
   add(payment: Omit<CapturedPayment, 'id'>): Promise<CapturedPayment>;
   /** Filed or dismissed ("Not a trip expense"): gone from the phone. */
   remove(id: string): Promise<void>;
-  /** Sign-out: every captured payment and the trips context. */
+  settings(): Promise<CaptureSettings>;
+  saveSettings(change: Partial<CaptureSettings>): Promise<void>;
+  /** Sign-out: every captured payment, the trips context and this phone's capture settings. */
   clear(): Promise<void>;
   /** Called after every change; returns the unsubscribe. */
   subscribe(listener: () => void): () => void;
@@ -48,6 +58,7 @@ export interface CaptureStore {
 
 const PAYMENTS = 'captured-payments';
 const CONTEXT = 'capture-context';
+const SETTINGS = 'capture-settings';
 
 /** Storage in memory: tests, and the fallback where the phone has none. */
 export function memoryKeyValue(): KeyValue {
@@ -81,6 +92,10 @@ export function createCaptureStore(kv: KeyValue): CaptureStore {
     return next;
   };
   const all = async () => parse<CapturedPayment[]>(await kv.getItem(PAYMENTS), []);
+  const settings = async (): Promise<CaptureSettings> => ({
+    ...DEFAULT_SETTINGS,
+    ...parse<Partial<CaptureSettings>>(await kv.getItem(SETTINGS), {}),
+  });
   const changed = () => listeners.forEach((l) => l());
   const write = async (payments: CapturedPayment[]) => {
     await kv.setItem(PAYMENTS, JSON.stringify(payments));
@@ -100,11 +115,17 @@ export function createCaptureStore(kv: KeyValue): CaptureStore {
         await write([...(await all()), saved]);
         return saved;
       }),
+    settings,
+    saveSettings: (change) =>
+      serial(async () =>
+        kv.setItem(SETTINGS, JSON.stringify({ ...(await settings()), ...change })),
+      ),
     remove: (id) => serial(async () => write((await all()).filter((p) => p.id !== id))),
     clear: () =>
       serial(async () => {
         await kv.removeItem(PAYMENTS);
         await kv.removeItem(CONTEXT);
+        await kv.removeItem(SETTINGS);
         changed();
       }),
     subscribe: (listener) => {
