@@ -481,6 +481,13 @@ appId: ${APP_ID}
     when:
       visible: Looks like you already added this
     commands:
+      # The question grows the row, so its buttons can sit below the fold.
+      - scrollUntilVisible:
+          element:
+            id: to-review-add-anyway
+          direction: DOWN
+          speed: 40
+          timeout: 30000
       - tapOn:
           id: to-review-add-anyway
 - extendedWaitUntil:
