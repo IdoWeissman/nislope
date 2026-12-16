@@ -315,7 +315,7 @@ export function ExpenseForm({
               placeholder="0.00"
               placeholderTextColor={colors.inkMuted}
               selectionColor={colors.accent}
-              autoFocus={!expense && !prefill}
+              autoFocus={!expense && !prefill?.amount}
               style={[
                 styles.amount,
                 // Grows with the figure, so the currency symbol stays beside it (44px digits).

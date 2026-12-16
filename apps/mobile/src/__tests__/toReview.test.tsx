@@ -78,6 +78,21 @@ const roma: Omit<CapturedPayment, 'id'> = {
   },
 };
 
+/** A payment Wallet notified but the phone couldn't read: only its time is known. */
+const unreadable: Omit<CapturedPayment, 'id'> = {
+  tripId: trip.id,
+  postedAt: '2030-05-02T12:30:00.000Z',
+  reason: 'unreadable',
+  suggestion: {
+    personal: true,
+    amount: '',
+    currency: null,
+    category: 'Other',
+    description: '',
+    date: '2030-05-02',
+  },
+};
+
 async function storeWith(...payments: Omit<CapturedPayment, 'id'>[]) {
   const store = createCaptureStore(memoryKeyValue());
   for (const p of payments) await store.add(p);
@@ -207,6 +222,25 @@ describe('Expenses · Mine · To review', () => {
     expect(screen.getByText(/Which currency/)).toBeTruthy();
   });
 
+  test("a payment we couldn't read says so and opens the form to fill it in", async () => {
+    const store = await storeWith(unreadable);
+    const [saved] = await store.list(trip.id);
+    await openMine(store);
+    expect(screen.getByRole('tab', { name: 'Mine · 1' })).toBeTruthy();
+    const row = screen.getByLabelText(/^A payment we couldn't read, .*13:30\. Opens Add expense$/);
+    expect(within(row).getByText("A payment we couldn't read")).toBeTruthy();
+    expect(within(row).getByText(/Open it to fill in the amount/)).toBeTruthy();
+    expect(screen.queryByText(/Which currency/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Personal' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Shared' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Not a trip expense' })).toBeTruthy();
+    await fireEvent.press(row);
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/trips/[id]/expenses/add',
+      params: { id: trip.id, captured: saved!.id },
+    });
+  });
+
   test('tapping a row opens Add expense filled in from it', async () => {
     const store = await storeWith(roma);
     const [saved] = await store.list(trip.id);
@@ -253,6 +287,44 @@ describe('Add expense from a captured payment', () => {
       currency: 'EUR',
       spentAt: '2030-05-02T12:00:00.000Z',
       personal: true,
+    });
+    await waitFor(async () => expect(await store.list(trip.id)).toEqual([]));
+    jest.mocked(ExpoRouter.useLocalSearchParams).mockReturnValue({ id: trip.id });
+  });
+
+  test("a payment we couldn't read starts the form empty on the day it was paid", async () => {
+    const store = await storeWith(unreadable);
+    const [saved] = await store.list(trip.id);
+    jest
+      .mocked(ExpoRouter.useLocalSearchParams)
+      .mockReturnValue({ id: trip.id, captured: saved!.id });
+    const sent = { input: null as Record<string, unknown> | null };
+    await renderScreen(<AddExpenseScreen />, {
+      inTrip: true,
+      context: crew,
+      captureStore: store,
+      mocks: [
+        {
+          request: {
+            query: NewExpenseDocument,
+            variables: (v: { input: Record<string, unknown> }) => ((sent.input = v.input), true),
+          },
+          result: { data: { addExpense: { __typename: 'Expense' as const, id: 'e9' } } },
+        },
+      ],
+    });
+    const amount = await screen.findByTestId('expense-amount');
+    expect(amount.props.value).toBe('');
+    expect(screen.getByTestId('expense-description').props.value).toBe('');
+    await fireEvent.changeText(amount, '8.00');
+    await fireEvent.changeText(screen.getByTestId('expense-description'), 'Kiosk');
+    await fireEvent.press(screen.getByText('Save expense'));
+    await waitFor(() => expect(sent.input).not.toBeNull());
+    expect(sent.input).toMatchObject({
+      description: 'Kiosk',
+      amount: '8.00',
+      currency: 'EUR',
+      spentAt: '2030-05-02T12:00:00.000Z',
     });
     await waitFor(async () => expect(await store.list(trip.id)).toEqual([]));
     jest.mocked(ExpoRouter.useLocalSearchParams).mockReturnValue({ id: trip.id });

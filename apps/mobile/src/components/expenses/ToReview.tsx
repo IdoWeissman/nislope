@@ -44,7 +44,9 @@ function whenPaid(postedAt: string, timeZone: string) {
  * To review (rules §2 · 05 · To review, GLOSSARY): payments this phone captured on the trip that
  * aren't expenses yet, at the top of the Mine tab. Each row offers Shared (members who can add
  * shared expenses), Personal and Not a trip expense, and opens Add expense filled in from it.
- * Nothing shows while none wait; the phone reads them at once, so there's no loading state.
+ * A payment Wallet notified but the phone couldn't read shows only its time and opens an empty
+ * form on that day. Nothing shows while none wait; the phone reads them at once, so there's no
+ * loading state.
  */
 export function ToReview({
   payments,
@@ -124,6 +126,8 @@ export function ToReview({
       </View>
       {payments.map((p) => {
         const s = p.suggestion;
+        const unread = p.reason === 'unreadable';
+        const name = unread ? "A payment we couldn't read" : s.description;
         const amount = s.currency ? formatMoney(toNumber(s.amount), s.currency) : s.amount;
         const when = whenPaid(p.postedAt, trip.timeZone);
         const choices = s.currency
@@ -136,26 +140,36 @@ export function ToReview({
           <View key={p.id} style={styles.item}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`${s.description}, ${amount}, ${when}. Opens Add expense`}
+              accessibilityLabel={
+                [name, amount, when].filter(Boolean).join(', ') + '. Opens Add expense'
+              }
               onPress={() => open(p)}
               style={({ pressed }) => [styles.row, pressed && styles.pressed]}
             >
               <View style={{ flex: 1, gap: 2 }}>
                 <Text variant="strong" numberOfLines={2}>
-                  {s.description}
+                  {name}
                 </Text>
                 <Text variant="meta" color={colors.inkMuted}>
                   {when}
                 </Text>
-                {!s.currency && (
+                {unread ? (
                   <Text variant="meta" color={colors.attentionInk}>
-                    Which currency? Open it to choose before adding.
+                    Open it to fill in the amount and where you paid.
                   </Text>
+                ) : (
+                  !s.currency && (
+                    <Text variant="meta" color={colors.attentionInk}>
+                      Which currency? Open it to choose before adding.
+                    </Text>
+                  )
                 )}
               </View>
-              <Text variant="strong" style={styles.amount}>
-                {amount}
-              </Text>
+              {amount ? (
+                <Text variant="strong" style={styles.amount}>
+                  {amount}
+                </Text>
+              ) : null}
               <ChevronRightIcon size={18} color={colors.inkMuted} />
             </Pressable>
             <View style={styles.actions}>
