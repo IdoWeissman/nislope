@@ -134,6 +134,9 @@ const config: ExpoConfig = {
   },
   experiments: { typedRoutes: true },
   extra: {
+    // "Simulate a payment" on Settings (src/lib/devTools.ts): Nislope Dev and the CI smoke-test
+    // build only, never the Play app.
+    simulatePayments: DEV || E2E,
     // The EAS project @ido2809/nislope (from `eas init`); public, not a secret.
     eas: { projectId: '293ab315-ad67-40bc-98dd-e8333378beb6' },
   },

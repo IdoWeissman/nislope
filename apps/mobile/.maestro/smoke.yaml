@@ -6,6 +6,7 @@
 # default font size and (when the app changed) at the largest one the app allows. The large run
 # (FONT=large) checks only what the font size can break: sign-in, every tab with its tab bar, the
 # calendar screen, and adding an expense. Forgot password, search and the pills run at 1x only.
+# Settings also simulates a Google Wallet payment, which waits in To review on the Mine tab.
 # Screenshots are named <screen>-<FONT> so both runs can be compared in the workflow's artifacts.
 #
 # Run it yourself against a connected phone or emulator with the app installed:
@@ -79,7 +80,7 @@ appId: ${APP_ID}
 - takeScreenshot: trips-${FONT}
 
 # Settings: the demo account's name (shared, so it can't change) and its home currency (ILS, from
-# the seed), then back to Your trips.
+# the seed), then a simulated payment, then back to Your trips.
 - tapOn:
     id: open-settings
 - extendedWaitUntil:
@@ -92,6 +93,23 @@ appId: ${APP_ID}
     timeout: 30000
 - assertNotVisible: Try again
 - takeScreenshot: settings-${FONT}
+# Simulate a payment (development and smoke-test builds only): a made-up €23.40 Google Wallet
+# payment at Café Roma, captured into the Lisbon trip's To review (shown on Mine below). launchApp
+# clears the app's data, so each font run starts with none waiting.
+- scrollUntilVisible:
+    element:
+      id: simulate-payment
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: simulate-payment
+- extendedWaitUntil:
+    visible: Captured €23\.40 at Café Roma.*
+    timeout: 30000
+- scrollUntilVisible:
+    element: Back to your trips
+    direction: UP
+    timeout: 30000
 - tapOn: Back to your trips
 - extendedWaitUntil:
     visible: Lisbon with the crew.*
@@ -350,17 +368,25 @@ appId: ${APP_ID}
           timeout: 10000
       - takeScreenshot: expense-category-${FONT}
 
-# The Mine tab: the demo account's personal expenses and its share of shared ones, then the form
-# opened from it, which starts on Personal (no Paid by, no split). Nothing is saved.
+# The Mine tab: the payment simulated on Settings waits in To review at the top ("Mine · 1"), then
+# the demo account's personal expenses and its share of shared ones, then the form opened from it,
+# which starts on Personal (no Paid by, no split). Nothing is saved.
 - scrollUntilVisible:
-    element: Mine
+    element: Mine · 1
     direction: UP
     timeout: 30000
-- tapOn: Mine
+- tapOn: Mine · 1
 - extendedWaitUntil:
-    visible: My trip
+    visible: To review
     timeout: 30000
+- assertVisible: Café Roma, €23\.40, .*
+- assertVisible: Not a trip expense
 - assertNotVisible: Try again
+- takeScreenshot: expenses-to-review-${FONT}
+- scrollUntilVisible:
+    element: My trip
+    direction: DOWN
+    timeout: 30000
 - takeScreenshot: expenses-mine-${FONT}
 # The list sits under the totals and the budget card.
 - scrollUntilVisible:

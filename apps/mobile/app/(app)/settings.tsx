@@ -23,10 +23,15 @@ import { graphql } from '../../src/gql';
 import type { SettingsScreenQuery } from '../../src/gql/graphql';
 import { WEB_URL } from '../../src/lib/config';
 import { messageFromError } from '../../src/lib/errors';
+import { captureContextOf, CaptureTripsDocument } from '../../src/lib/captureContext';
+import { captureNotification, simulatedPayment } from '../../src/lib/capturedPayments';
+import { useCaptureStore } from '../../src/lib/captureStore';
+import { canSimulatePayments } from '../../src/lib/devTools';
+import { formatMoney, toNumber } from '../../src/lib/format';
 import { currencyOptions } from '../../src/lib/shared';
 import { colors, radius, space, TOUCH } from '../../src/theme/tokens';
 
-const SettingsScreenDocument = graphql(`
+export const SettingsScreenDocument = graphql(`
   query SettingsScreen {
     me {
       id
@@ -224,6 +229,49 @@ function SettingsForm({ me }: { me: Me }) {
 }
 
 /**
+ * Development builds only (rules M1–M4 · App settings): feeds a made-up Google Wallet payment
+ * through the same capture path real payments take, into the trip's To review.
+ */
+function DeveloperSection() {
+  const store = useCaptureStore();
+  const client = useApolloClient();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const simulate = async () => {
+    setBusy(true);
+    try {
+      // The trips as they are now (a trip made a minute ago included); offline, the phone's copy.
+      const fresh = await client
+        .query({ query: CaptureTripsDocument, fetchPolicy: 'network-only' })
+        .catch(() => null);
+      if (fresh?.data) await store.saveContext(captureContextOf(fresh.data));
+      const placed = await captureNotification(simulatedPayment(), store);
+      if (placed.kind === 'ignore') toast('No trip is on today, so nothing was captured.');
+      else {
+        const s = placed.suggestion;
+        const amount = s.currency ? formatMoney(toNumber(s.amount), s.currency) : s.amount;
+        toast(`Captured ${amount} at ${s.description}. It's in To review on the trip's Mine tab.`);
+      }
+    } catch {
+      toast("Couldn't capture the payment on this phone.", 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Section title="Developer" line="Only in development builds.">
+      <Button
+        variant="secondary"
+        label="Simulate a payment"
+        testID="simulate-payment"
+        busy={busy}
+        onPress={() => void simulate()}
+      />
+    </Section>
+  );
+}
+
+/**
  * Settings (rules M1–M4 · App settings, §2 · 19): your name and your currency, saved together,
  * then account links. Opened from the gear in the Your trips header.
  */
@@ -302,6 +350,7 @@ export default function SettingsScreen() {
             </View>
           </Section>
         )}
+        {me && canSimulatePayments() && <DeveloperSection />}
       </ScrollView>
     </KeyboardAvoidingView>
   );
