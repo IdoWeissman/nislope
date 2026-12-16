@@ -39,7 +39,10 @@ function shade() {
 }
 
 /** The API as filing sees it: records what was added, or fails like a dropped connection. */
-function api({ offline = false } = {}) {
+function api({
+  offline = false,
+  expenses = [],
+}: { offline?: boolean; expenses?: Record<string, unknown>[] } = {}) {
   const added: Record<string, unknown>[] = [];
   const client: FilingClient = {
     mutate: (async ({ variables }: { variables?: unknown }) => {
@@ -55,6 +58,9 @@ function api({ offline = false } = {}) {
           trip: {
             __typename: 'Trip',
             id: 'trip-1',
+            currency: 'EUR',
+            expenses,
+            myExpenses: [],
             members: [
               { __typename: 'TripMember', user: { __typename: 'User', id: 'user-1' } },
               { __typename: 'TripMember', user: { __typename: 'User', id: 'user-2' } },
@@ -342,5 +348,80 @@ describe('a payment the phone couldn’t read (reason unreadable)', () => {
       }),
     ).toBe('dismissed');
     expect(await store.list('trip-1')).toEqual([]);
+  });
+});
+
+describe('a likely duplicate (Looks like you already added this)', () => {
+  /** €23.40 I added by hand on the day I paid it. */
+  const byHand = {
+    __typename: 'Expense',
+    id: 'e7',
+    amount: '23.40',
+    currency: 'EUR',
+    tripAmount: '23.40',
+    spentAt: '2030-05-02T12:00:00.000Z',
+    isSettlement: false,
+    paidBy: { __typename: 'User', id: 'user-1' },
+    viewerShare: '23.40',
+  };
+
+  it('is not filed from a button: the notification asks, and the payment stays in To review', async () => {
+    const { store, notifier, shown, payment } = await justPaid();
+    const { client, added } = api({ expenses: [byHand] });
+    const notice = shown.get(confirmationId(payment.id))!;
+    expect(
+      await answerConfirmation(press(notice, CONFIRM_ACTIONS.shared), { store, notifier, client }),
+    ).toBe('duplicate');
+    expect(added).toEqual([]);
+    expect(await store.list('trip-1')).toEqual([payment]);
+    expect([...shown.values()]).toEqual([
+      {
+        identifier: confirmationId(payment.id),
+        title: 'Looks like you already added this',
+        body: '€23.40 at Café Roma on Thu, May 2. Skip it, or add it anyway?',
+        actions: ['Skip', 'Add anyway'],
+        data: { capturedId: payment.id, tripId: 'trip-1', as: 'shared' },
+      },
+    ]);
+  });
+
+  it('Add anyway files it as the button first pressed', async () => {
+    const { store, notifier, shown, payment } = await justPaid();
+    const { client, added } = api({ expenses: [byHand] });
+    await answerConfirmation(
+      press(shown.get(confirmationId(payment.id))!, CONFIRM_ACTIONS.shared),
+      {
+        store,
+        notifier,
+        client,
+      },
+    );
+    const asked = shown.get(confirmationId(payment.id))!;
+    expect(
+      await answerConfirmation(press(asked, CONFIRM_ACTIONS.addAnyway), {
+        store,
+        notifier,
+        client,
+      }),
+    ).toBe('filed');
+    expect(added).toEqual([expect.objectContaining({ splitMethod: 'EQUAL', amount: '23.40' })]);
+    expect(await store.list('trip-1')).toEqual([]);
+    expect(shown.size).toBe(0);
+  });
+
+  it('Skip deletes the captured payment and sends nothing', async () => {
+    const { store, notifier, shown, payment } = await justPaid();
+    const { client, added } = api({ expenses: [byHand] });
+    await answerConfirmation(
+      press(shown.get(confirmationId(payment.id))!, CONFIRM_ACTIONS.personal),
+      { store, notifier, client },
+    );
+    const asked = shown.get(confirmationId(payment.id))!;
+    expect(
+      await answerConfirmation(press(asked, CONFIRM_ACTIONS.skip), { store, notifier, client }),
+    ).toBe('dismissed');
+    expect(added).toEqual([]);
+    expect(await store.list('trip-1')).toEqual([]);
+    expect(shown.size).toBe(0);
   });
 });

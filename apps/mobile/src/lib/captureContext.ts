@@ -14,6 +14,7 @@ export const CaptureTripsDocument = graphql(`
     }
     trips {
       id
+      name
       startDate
       endDate
       timeZone
@@ -28,6 +29,7 @@ export function captureContextOf(data: CaptureTripsQuery): CaptureContext {
     homeCurrency: data.me?.homeCurrency ?? null,
     trips: data.trips.map((t) => ({
       id: t.id,
+      name: t.name,
       startDate: t.startDate,
       endDate: t.endDate,
       timeZone: t.timeZone,

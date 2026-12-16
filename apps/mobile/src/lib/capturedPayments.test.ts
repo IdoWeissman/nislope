@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { CaptureContext } from './capture';
 import {
   captureNotification,
+  chooseCurrency,
+  chooseTrip,
   createCaptureStore,
   memoryKeyValue,
   simulatedPayment,
@@ -153,5 +155,67 @@ describe('captured payments on the phone', () => {
     });
     expect(placed.kind).toBe('confirm');
     expect(await store.list('trip-1')).toHaveLength(1);
+  });
+});
+
+describe('asking instead of guessing', () => {
+  const porto = {
+    id: 'trip-0',
+    name: 'Porto',
+    startDate: '2030-04-28',
+    endDate: '2030-05-02',
+    timeZone: 'Europe/Lisbon',
+    currency: 'EUR',
+    role: 'OWNER' as const,
+  };
+  const overlapping: CaptureContext = { ...context, trips: [...context.trips, porto] };
+
+  it('keeps a payment from overlapping trips once, in To review on each of them', async () => {
+    const store = createCaptureStore(memoryKeyValue());
+    await store.saveContext(overlapping);
+    let confirmed = 0;
+    const placed = await captureNotification(simulatedPayment(during), store, async () => {
+      confirmed++;
+    });
+    expect(placed).toEqual({ kind: 'askTrip', tripIds: ['trip-0', 'trip-1'] });
+    expect(confirmed).toBe(0);
+    const [onPorto] = await store.list('trip-0');
+    expect(onPorto).toMatchObject({
+      reason: 'overlappingTrips',
+      tripIds: ['trip-0', 'trip-1'],
+      suggestion: { amount: '23.40', currency: 'EUR', description: 'Café Roma' },
+    });
+    expect(await store.list('trip-1')).toEqual([onPorto]);
+  });
+
+  it('moves it to the trip I choose, where it can be filed in one tap', async () => {
+    const store = createCaptureStore(memoryKeyValue());
+    await store.saveContext(overlapping);
+    await captureNotification(simulatedPayment(during), store);
+    const [payment] = await store.list('trip-0');
+    const moved = await chooseTrip(store, payment!.id, 'trip-1');
+    expect(moved).toMatchObject({ id: payment!.id, tripId: 'trip-1', reason: null });
+    expect(moved?.tripIds).toBeUndefined();
+    expect(await store.list('trip-0')).toEqual([]);
+    expect(await store.list('trip-1')).toEqual([moved]);
+  });
+
+  it('asks for the currency of an unclear symbol, then the payment can be filed', async () => {
+    const store = createCaptureStore(memoryKeyValue());
+    await store.saveContext(context);
+    await captureNotification(
+      { title: 'Diner', text: '$12.00 with Visa •••• 4242', postedAt: during.toISOString() },
+      store,
+    );
+    const [payment] = await store.list('trip-1');
+    expect(payment).toMatchObject({ reason: 'unclearCurrency', suggestion: { currency: null } });
+    expect(payment!.suggestion.currencies).toContain('USD');
+    const chosen = await chooseCurrency(store, payment!.id, 'USD');
+    expect(chosen).toMatchObject({
+      reason: null,
+      suggestion: { currency: 'USD', amount: '12.00' },
+    });
+    expect(chosen?.suggestion.currencies).toBeUndefined();
+    expect(await store.list('trip-1')).toEqual([chosen]);
   });
 });

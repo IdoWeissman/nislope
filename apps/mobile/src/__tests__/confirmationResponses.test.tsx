@@ -7,7 +7,7 @@ import { AppState } from 'react-native';
 import { createCaptureStore, memoryKeyValue, type CaptureStore } from '../lib/capturedPayments';
 import { CaptureStoreProvider } from '../lib/captureStore';
 import { CONFIRM_ACTIONS } from '../lib/confirmations';
-import { FileCapturedPaymentDocument } from '../lib/filing';
+import { FileCapturedPaymentDocument, FilingGroupDocument } from '../lib/filing';
 import { useConfirmationResponses } from '../lib/notifications';
 
 function Listening() {
@@ -101,6 +101,23 @@ describe('the confirmation notification, answered in the app', () => {
     const { store } = await pressed(CONFIRM_ACTIONS.personal);
     const sent = { input: null as Record<string, unknown> | null };
     await listen(store, [
+      {
+        // Right before filing: no expense like it was added already.
+        request: { query: FilingGroupDocument, variables: { tripId: 'trip-1' } },
+        result: {
+          data: {
+            me: { __typename: 'User', id: 'user-1' },
+            trip: {
+              __typename: 'Trip',
+              id: 'trip-1',
+              currency: 'EUR',
+              members: [{ __typename: 'TripMember', user: { __typename: 'User', id: 'user-1' } }],
+              expenses: [],
+              myExpenses: [],
+            },
+          },
+        },
+      },
       {
         request: {
           query: FileCapturedPaymentDocument,
