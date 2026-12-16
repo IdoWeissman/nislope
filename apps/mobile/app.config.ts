@@ -1,4 +1,6 @@
 import type { ExpoConfig } from 'expo/config';
+// Expo loads this file in Node, which finds a TypeScript import only by its full name.
+import { colors } from './src/theme/tokens.ts';
 
 /**
  * The Nislope phone app. `EXPO_PUBLIC_API_URL` picks the server (defaults to production);
@@ -47,7 +49,7 @@ const config: ExpoConfig = {
   version: '0.5.0',
   orientation: 'portrait',
   userInterfaceStyle: 'light',
-  backgroundColor: '#f2f4f8',
+  backgroundColor: colors.bg,
   // The logo's pin on its yellow plate over sign blue (assets drawn from Logo.tsx). versionCode
   // is left to EAS: the production profile counts it up remotely.
   icon: './assets/icon.png',
@@ -56,7 +58,7 @@ const config: ExpoConfig = {
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
       monochromeImage: './assets/monochrome-icon.png',
-      backgroundColor: '#0b2a6f',
+      backgroundColor: colors.sign,
     },
     intentFilters: appLinks,
   },
@@ -68,10 +70,10 @@ const config: ExpoConfig = {
     'expo-font',
     // The confirmation right after paying (captured payments): local notifications with buttons
     // that file the payment in the background. No push: nothing is sent from a server.
-    ['expo-notifications', { icon: './assets/monochrome-icon.png', color: '#0b2a6f' }],
+    ['expo-notifications', { icon: './assets/monochrome-icon.png', color: colors.sign }],
     [
       'expo-splash-screen',
-      { backgroundColor: '#0b2a6f', image: './assets/splash-icon.png', imageWidth: 160 },
+      { backgroundColor: colors.sign, image: './assets/splash-icon.png', imageWidth: 160 },
     ],
     // Booking import: photos of tickets and confirmations. No video, so no microphone.
     [
@@ -108,9 +110,6 @@ const config: ExpoConfig = {
     // build only if its package and signing-key SHA-1 are registered as an Android OAuth client in
     // the same Google Cloud project (apps/mobile/README.md → "Sign in with Google").
     '@react-native-google-signin/google-signin',
-    // Captured payments (Settings · Payments, Android): the listener that passes Google Wallet's
-    // notifications to the capture task (modules/wallet-listener, a local Expo module).
-    './modules/wallet-listener/app.plugin.js',
     // react-native-maps pulls in WorkManager, which opens its Room database at app start by
     // loading the generated WorkDatabase_Impl through reflection. The stricter R8 in AGP 9 strips
     // it from release builds, and the app crashes before the splash. Keep Room's databases.
