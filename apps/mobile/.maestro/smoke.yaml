@@ -521,7 +521,12 @@ appId: ${APP_ID}
             visible: Edit Café Roma, €23\.40
           commands:
             - takeScreenshot: expenses-auto-confirmed-${FONT}
-# The list sits under the totals and the budget card.
+# The list sits under the totals and the budget card (above, after the auto-confirmed row).
+- scrollUntilVisible:
+    element: My expenses
+    direction: UP
+    timeout: 15000
+    optional: true
 - scrollUntilVisible:
     element: My expenses
     direction: DOWN
