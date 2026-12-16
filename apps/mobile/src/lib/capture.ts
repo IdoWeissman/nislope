@@ -10,6 +10,11 @@ export interface WalletNotification {
   text: string;
   /** When it was posted (ISO instant). */
   postedAt: string;
+  /**
+   * Android's key for the notification (StatusBarNotification.key). Wallet updates a notification
+   * in place under the same key: the update replaces the captured payment it made, if unanswered.
+   */
+  notificationKey?: string;
 }
 
 /** What a Wallet notification says: a payment, or nothing to capture. */

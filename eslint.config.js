@@ -53,12 +53,6 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
-    // Config plugins of the phone app's local native modules: CommonJS, loaded by Expo in Node.
-    files: ['apps/mobile/modules/*/app.plugin.js'],
-    languageOptions: { sourceType: 'commonjs', globals: globals.node },
-    rules: { '@typescript-eslint/no-require-imports': 'off' },
-  },
-  {
     files: ['**/*.test.{ts,tsx}'],
     rules: { '@typescript-eslint/no-explicit-any': 'off' },
   },

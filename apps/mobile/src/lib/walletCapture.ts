@@ -8,11 +8,15 @@ import { captureNotification, type CaptureStore, type Confirmer } from './captur
  */
 export const WALLET_NOTIFICATION_TASK = 'NislopeWalletNotification';
 
-/** What the native listener sends: Wallet's title and text, and when it was posted (epoch ms). */
+/**
+ * What the native listener sends: Wallet's title and text, when it was posted (epoch ms), and
+ * Android's key for the notification (the same key when Wallet updates it in place).
+ */
 interface PostedNotification {
   title: string;
   text: string;
   postedAt: number;
+  notificationKey?: string;
 }
 
 function isPosted(data: unknown): data is PostedNotification {
@@ -22,7 +26,8 @@ function isPosted(data: unknown): data is PostedNotification {
     typeof d.title === 'string' &&
     typeof d.text === 'string' &&
     typeof d.postedAt === 'number' &&
-    Number.isFinite(d.postedAt)
+    Number.isFinite(d.postedAt) &&
+    (d.notificationKey === undefined || typeof d.notificationKey === 'string')
   );
 }
 
@@ -40,7 +45,12 @@ export async function onWalletNotification(
   if (!isPosted(data)) return null;
   if (!(await store.settings()).walletCapture) return null;
   return captureNotification(
-    { title: data.title, text: data.text, postedAt: new Date(data.postedAt).toISOString() },
+    {
+      title: data.title,
+      text: data.text,
+      postedAt: new Date(data.postedAt).toISOString(),
+      ...(data.notificationKey ? { notificationKey: data.notificationKey } : {}),
+    },
     store,
     confirm,
   );

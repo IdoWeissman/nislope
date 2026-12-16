@@ -14,7 +14,8 @@ const val WALLET_PACKAGE = "com.google.android.apps.walletnfcrel"
 /**
  * Android hands every posted notification to this service once Nislope has notification access.
  * It drops all but Google Wallet's and passes each of those (title, text, post time) to the
- * headless JavaScript task, which captures it with the app open or closed. Nothing is kept here.
+ * headless JavaScript task, which captures it with the app open or closed. Nothing is kept here
+ * but the last text sent per notification key (an update that changes nothing isn't sent again).
  */
 class WalletNotificationListener : NotificationListenerService() {
   /** The last text passed on per notification, so an update that changes nothing isn't sent twice. */
@@ -38,13 +39,17 @@ class WalletNotificationListener : NotificationListenerService() {
       putString("title", title)
       putString("text", text)
       putDouble("postedAt", sbn.postTime.toDouble())
+      // The same key when Wallet updates this notification: the update replaces its payment.
+      putString("notificationKey", sbn.key)
     }
     try {
       startService(Intent(this, WalletHeadlessTaskService::class.java).putExtras(data))
       HeadlessJsTaskService.acquireWakeLockNow(this)
-    } catch (e: IllegalStateException) {
-      // Android refused to start the task (background limits): this payment is not captured.
+    } catch (e: RuntimeException) {
+      // Android refused to start the task (IllegalStateException: background limits;
+      // SecurityException: a missing permission): this payment is not captured.
       Log.w("NislopeWallet", "Couldn't start the capture task", e)
+      lastSent.remove(sbn.key)
     }
   }
 }

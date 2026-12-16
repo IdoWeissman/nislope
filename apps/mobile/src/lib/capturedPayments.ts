@@ -30,6 +30,8 @@ export interface CapturedPayment {
   notification?: WalletNotification;
   /** When Wallet posted it (ISO instant). */
   postedAt: string;
+  /** Android's key for Wallet's notification: an update to it replaces this payment (add). */
+  notificationKey?: string;
   /** Why it can't be filed in one tap; null when the suggestion is complete. */
   reason: ReviewReason | null;
   suggestion: Suggestion;
@@ -61,6 +63,10 @@ export interface CaptureStore {
   saveContext(context: CaptureContext): Promise<void>;
   /** A trip's To review, newest first. */
   list(tripId: string): Promise<CapturedPayment[]>;
+  /**
+   * Keeps a newly captured payment. One with the `notificationKey` of a payment still waiting (Wallet
+   * updated its notification) replaces that payment, under the same id.
+   */
   add(payment: Omit<CapturedPayment, 'id'>): Promise<CapturedPayment>;
   /** One captured payment, wherever it waits; null once it's filed or dismissed. */
   get(id: string): Promise<CapturedPayment | null>;
@@ -145,8 +151,15 @@ export function createCaptureStore(kv: KeyValue): CaptureStore {
         .sort((a, b) => b.postedAt.localeCompare(a.postedAt)),
     add: (payment) =>
       serial(async () => {
-        const saved = { id: newId(), ...payment };
-        await write([...(await all()), saved]);
+        const payments = await all();
+        const key = payment.notificationKey;
+        const updated = key ? payments.find((p) => p.notificationKey === key) : undefined;
+        const saved = { id: updated?.id ?? newId(), ...payment };
+        await write(
+          updated
+            ? payments.map((p) => (p.id === updated.id ? saved : p))
+            : [...payments, saved],
+        );
         return saved;
       }),
     settings,
@@ -197,13 +210,16 @@ export function createCaptureStore(kv: KeyValue): CaptureStore {
  */
 export type Confirmer = (payment: CapturedPayment, how?: 'ask' | 'auto') => Promise<void>;
 
+const keyOf = (n: WalletNotification) =>
+  n.notificationKey ? { notificationKey: n.notificationKey } : {};
+
 /**
  * The capture path: places a Wallet notification with the phone's trips context and merchant
  * memory, and keeps it in To review unless the rules ignore it. A payment that can be filed in one
  * tap is then handed to `confirm` (the confirmation notification, or with auto-confirm on, filing
  * it straight away); it stays in To review until it's answered or filed, also when the
  * confirmation can't be shown or filing fails. Real capture (the native listener,
- * through captureOnThisPhone) and "Simulate a payment" both come through here.
+ * through onWalletNotification) and "Simulate a payment" both come through here.
  */
 export async function captureNotification(
   notification: WalletNotification,
@@ -228,6 +244,7 @@ export async function captureNotification(
       tripIds: placed.tripIds,
       notification,
       postedAt: notification.postedAt,
+      ...keyOf(notification),
       reason: 'overlappingTrips',
       suggestion: first.suggestion,
     });
@@ -236,6 +253,7 @@ export async function captureNotification(
   const saved = await store.add({
     tripId: placed.tripId,
     postedAt: notification.postedAt,
+    ...keyOf(notification),
     reason: placed.kind === 'toReview' ? placed.reason : null,
     suggestion: placed.suggestion,
   });

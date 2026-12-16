@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { CaptureContext } from './capture';
 import { createCaptureStore, memoryKeyValue, type CapturedPayment } from './capturedPayments';
-import { onWalletNotification } from './walletCapture';
+import { onWalletNotification, WALLET_NOTIFICATION_TASK } from './walletCapture';
 
 const context: CaptureContext = {
   homeCurrency: 'ILS',
@@ -59,6 +61,35 @@ describe('a Google Wallet notification reaching the phone', () => {
     expect(confirmed).toHaveLength(1);
   });
 
+  it('replaces the unanswered captured payment when Wallet updates its notification', async () => {
+    const store = await phone();
+    await store.saveSettings({ walletCapture: true });
+    const confirmed: CapturedPayment[] = [];
+    const confirm = async (p: CapturedPayment) => void confirmed.push(p);
+    const key = '0|com.google.android.apps.walletnfcrel|7|null|10123';
+    await onWalletNotification({ ...posted, notificationKey: key }, store, confirm);
+    // Wallet rewrites the same notification once the merchant's name is known.
+    await onWalletNotification(
+      {
+        ...posted,
+        title: 'Café Roma Chiado',
+        notificationKey: key,
+        postedAt: posted.postedAt + 5_000,
+      },
+      store,
+      confirm,
+    );
+    const waiting = await store.list('trip-1');
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0]!.suggestion.description).toBe('Café Roma Chiado');
+    // The confirmation is asked again under the same payment, so it replaces the first one.
+    expect(confirmed.map((p) => p.id)).toEqual([waiting[0]!.id, waiting[0]!.id]);
+
+    // Another notification (another key) is another payment.
+    await onWalletNotification({ ...posted, notificationKey: `${key}-2` }, store, confirm);
+    expect(await store.list('trip-1')).toHaveLength(2);
+  });
+
   it('is dropped when capture is off on this phone', async () => {
     const store = await phone();
     await onWalletNotification(posted, store);
@@ -90,5 +121,36 @@ describe('the phone’s capture switch', () => {
     });
     await store.clear();
     expect(await store.settings()).toEqual(off);
+  });
+});
+
+describe('the native listener (modules/wallet-listener, built by CI only)', () => {
+  const android = fileURLToPath(
+    new URL('../../modules/wallet-listener/android/src/main/', import.meta.url),
+  );
+  const kotlin = (name: string) =>
+    readFileSync(`${android}java/app/nislope/walletlistener/${name}.kt`, 'utf8');
+
+  it('starts the headless task by the name the app registers', () => {
+    expect(kotlin('WalletHeadlessTaskService')).toContain(
+      `const val WALLET_NOTIFICATION_TASK = "${WALLET_NOTIFICATION_TASK}"`,
+    );
+  });
+
+  it('hands over what onWalletNotification reads', () => {
+    const listener = kotlin('WalletNotificationListener');
+    for (const key of ['title', 'text', 'postedAt', 'notificationKey'])
+      expect(listener).toContain(`"${key}"`);
+  });
+
+  it('declares its services and the wake lock in its own manifest, merged into the app’s', () => {
+    const manifest = readFileSync(`${android}AndroidManifest.xml`, 'utf8');
+    expect(manifest).toContain('android.permission.WAKE_LOCK');
+    expect(manifest).toMatch(
+      /android:name="app\.nislope\.walletlistener\.WalletNotificationListener"\s+android:exported="true"\s+android:permission="android\.permission\.BIND_NOTIFICATION_LISTENER_SERVICE"/,
+    );
+    expect(manifest).toMatch(
+      /android:name="app\.nislope\.walletlistener\.WalletHeadlessTaskService"\s+android:exported="false"/,
+    );
   });
 });
