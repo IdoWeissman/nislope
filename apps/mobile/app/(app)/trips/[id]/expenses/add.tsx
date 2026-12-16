@@ -43,7 +43,6 @@ export default function AddExpenseScreen() {
   );
   const load = useCallback(() => {
     if (!captured) return;
-    setRead({ status: 'loading' });
     const find = async () => {
       const found = await store.get(captured);
       if (!found?.tripIds) return found?.tripId === trip.id ? found : null;
@@ -100,7 +99,13 @@ export default function AddExpenseScreen() {
             <Skeleton style={{ height: 240, borderRadius: radius.card }} />
           </>
         ) : read.status === 'error' ? (
-          <ErrorBlock message="We couldn't read this payment on the phone." onRetry={load} />
+          <ErrorBlock
+            message="We couldn't read this payment on the phone."
+            onRetry={() => {
+              setRead({ status: 'loading' });
+              load();
+            }}
+          />
         ) : (
           <Text variant="body" color={colors.inkSecondary}>
             This payment was already added or dismissed, so it’s not in To review.

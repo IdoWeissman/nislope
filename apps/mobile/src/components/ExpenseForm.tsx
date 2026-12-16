@@ -40,7 +40,6 @@ import type { Suggestion } from '../lib/capture';
 import { useTrip } from '../lib/trip';
 import { colors, font, radius, space, text, TOUCH } from '../theme/tokens';
 
-
 export const ChangeExpenseDocument = graphql(`
   mutation ChangeExpense($input: UpdateExpenseInput!) {
     updateExpense(input: $input) {
