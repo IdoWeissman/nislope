@@ -149,6 +149,11 @@ export interface CaptureContext {
    * in one tap is filed straight away as the suggestion instead of asked about.
    */
   autoConfirm?: boolean;
+  /**
+   * The trips were loaded from Nislope at least once since sign-in, so a trip missing from them
+   * was deleted or left (its captured payments can go). Kept by the store until sign-out.
+   */
+  refreshed?: boolean;
 }
 
 /** What I last filed a payment at a merchant as, on one trip. */

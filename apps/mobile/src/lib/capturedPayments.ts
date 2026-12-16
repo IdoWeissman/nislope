@@ -60,9 +60,12 @@ const DEFAULT_SETTINGS: CaptureSettings = { walletCapture: false, autoConfirm: f
 export interface CaptureStore {
   /** The trips and home currency last loaded, or null before the first load. */
   context(): Promise<CaptureContext | null>;
+  /** Keeps the trips context; once `refreshed`, it stays so until sign-out (clear). */
   saveContext(context: CaptureContext): Promise<void>;
   /** A trip's To review, newest first. */
   list(tripId: string): Promise<CapturedPayment[]>;
+  /** Every captured payment on the phone, whatever its trip. */
+  listAll(): Promise<CapturedPayment[]>;
   /**
    * Keeps a newly captured payment. One with the `notificationKey` of a payment still waiting (Wallet
    * updated its notification) replaces that payment, under the same id.
@@ -132,6 +135,7 @@ export function createCaptureStore(kv: KeyValue): CaptureStore {
     return next;
   };
   const all = async () => parse<CapturedPayment[]>(await kv.getItem(PAYMENTS), []);
+  const context = async () => parse<CaptureContext | null>(await kv.getItem(CONTEXT), null);
   const settings = async (): Promise<CaptureSettings> => ({
     ...DEFAULT_SETTINGS,
     ...parse<Partial<CaptureSettings>>(await kv.getItem(SETTINGS), {}),
@@ -143,8 +147,13 @@ export function createCaptureStore(kv: KeyValue): CaptureStore {
   };
 
   return {
-    context: async () => parse<CaptureContext | null>(await kv.getItem(CONTEXT), null),
-    saveContext: (context) => serial(() => kv.setItem(CONTEXT, JSON.stringify(context))),
+    context,
+    saveContext: (next) =>
+      serial(async () => {
+        const refreshed = next.refreshed || (await context())?.refreshed;
+        await kv.setItem(CONTEXT, JSON.stringify(refreshed ? { ...next, refreshed } : next));
+      }),
+    listAll: all,
     list: async (tripId) =>
       (await all())
         .filter((p) => p.tripId === tripId || p.tripIds?.includes(tripId))

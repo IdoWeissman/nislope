@@ -168,27 +168,27 @@ describe('tidyToReview: the reminder when the trip ends', () => {
   });
 });
 
-describe('tidyToReview: a payment from overlapping trips (Which trip?)', () => {
-  /** Paid on 4 May, a day both trips share, and not yet placed on either. */
-  async function overlapping(trips: CaptureTrip[]) {
-    const store = await storeWith(trips, {});
-    const payment = await store.add({
-      tripId: trips[0]!.id,
-      tripIds: trips.map((t) => t.id),
-      postedAt: '2030-05-04T12:00:00.000Z',
-      reason: 'overlappingTrips',
-      suggestion: {
-        personal: true,
-        amount: '23.40',
-        currency: 'EUR',
-        category: 'Food',
-        description: 'Café Roma',
-        date: '2030-05-04',
-      },
-    });
-    return { store, payment };
-  }
+/** Paid on 4 May, a day both trips share, and not yet placed on either. */
+async function overlapping(trips: CaptureTrip[]) {
+  const store = await storeWith(trips, {});
+  const payment = await store.add({
+    tripId: trips[0]!.id,
+    tripIds: trips.map((t) => t.id),
+    postedAt: '2030-05-04T12:00:00.000Z',
+    reason: 'overlappingTrips',
+    suggestion: {
+      personal: true,
+      amount: '23.40',
+      currency: 'EUR',
+      category: 'Food',
+      description: 'Café Roma',
+      date: '2030-05-04',
+    },
+  });
+  return { store, payment };
+}
 
+describe('tidyToReview: a payment from overlapping trips (Which trip?)', () => {
   it('counts it in the reminder of each trip it waits on', async () => {
     const { store } = await overlapping([
       trip('lisbon', '2030-05-05'),
@@ -243,6 +243,59 @@ describe('tidyToReview: a payment from overlapping trips (Which trip?)', () => {
     await store.saveContext({ homeCurrency: null, trips: [trip('lisbon', '2030-05-05')] });
     expect(await tidyToReview(store, { now: new Date('2030-06-01T00:00:00.000Z') })).toEqual([]);
     expect(await store.list('lisbon')).toEqual([payment]);
+  });
+});
+
+describe('tidyToReview: payments of a trip no longer on the phone (deleted, or I left it)', () => {
+  const now = new Date('2030-05-03T00:00:00.000Z');
+
+  it('deletes them once the trips were loaded from Nislope since sign-in', async () => {
+    const store = await storeWith([trip('kept', '2030-05-05'), trip('gone', '2030-05-05')], {
+      kept: 1,
+      gone: 2,
+    });
+    await store.saveContext({
+      homeCurrency: null,
+      trips: [trip('kept', '2030-05-05')],
+      refreshed: true,
+    });
+    expect(await tidyToReview(store, { now })).toHaveLength(2);
+    expect(await store.list('gone')).toEqual([]);
+    expect(await store.list('kept')).toHaveLength(1);
+  });
+
+  it('keeps them while the trips the phone has weren’t loaded since sign-in', async () => {
+    const store = await storeWith([trip('gone', '2030-05-05')], { gone: 1 });
+    await store.saveContext({ homeCurrency: null, trips: [] });
+    expect(await tidyToReview(store, { now })).toEqual([]);
+    expect(await store.list('gone')).toHaveLength(1);
+  });
+
+  it('remembers a load until sign-out, also when a later copy comes from elsewhere', async () => {
+    const store = await storeWith([trip('gone', '2030-05-05')], { gone: 1 });
+    await store.saveContext({
+      homeCurrency: null,
+      trips: [trip('gone', '2030-05-05')],
+      refreshed: true,
+    });
+    await store.saveContext({ homeCurrency: null, trips: [] });
+    expect(await tidyToReview(store, { now })).toHaveLength(1);
+    await store.clear();
+    expect((await store.context())?.refreshed).toBeUndefined();
+  });
+
+  it('deletes one from overlapping trips once none of them is left, or the rest are past', async () => {
+    const lisbon = trip('lisbon', '2030-05-05');
+    const porto = trip('porto', '2030-05-06');
+    const { store } = await overlapping([lisbon, porto]);
+    await store.saveContext({ homeCurrency: null, trips: [lisbon], refreshed: true });
+    expect(await tidyToReview(store, { now })).toEqual([]);
+    expect(await store.list('lisbon')).toHaveLength(1);
+    // Lisbon is 7 days past its end, and Porto is gone.
+    expect(await tidyToReview(store, { now: new Date('2030-05-13T00:00:00.000Z') })).toHaveLength(
+      1,
+    );
+    expect(await store.list('lisbon')).toEqual([]);
   });
 });
 

@@ -117,7 +117,9 @@ export interface TidyOptions {
  * comes to the foreground, when the trips context or To review changes, and whenever a capture
  * runs. Returns the deleted payments' ids (their notifications can go too). A payment from
  * overlapping trips (not yet chosen) counts in each of their reminders and is deleted once every
- * one of them is 7 days past its end. Payments of a trip the phone no longer knows are left alone.
+ * one of them is 7 days past its end. Payments of a trip missing from the trips (deleted, or I left
+ * it) are deleted too, but only once the trips were loaded from Nislope since sign-in (`refreshed`),
+ * never on an old or empty copy.
  */
 export async function tidyToReview(
   store: CaptureStore,
@@ -130,24 +132,25 @@ export async function tidyToReview(
     return [];
   }
   const expiries = new Map(context.trips.map((trip) => [trip.id, reviewExpiry(trip)]));
-  // A payment from overlapping trips waits on each of them: it goes once all of them are past.
   const expired = (tripId: string) => {
     const expiry = expiries.get(tripId);
-    return expiry !== undefined && expiry.deleteAt <= now;
+    // A trip missing from trips loaded since sign-in was deleted, or I left it.
+    if (expiry === undefined) return context.refreshed === true;
+    return expiry.deleteAt <= now;
   };
   const deleted: string[] = [];
+  // A payment from overlapping trips waits on each of them: it goes once all of them are past.
+  for (const payment of await store.listAll())
+    if ((payment.tripIds ?? [payment.tripId]).every(expired)) {
+      await store.remove(payment.id);
+      deleted.push(payment.id);
+    }
   const due: ReviewReminder[] = [];
   for (const trip of context.trips) {
     const { remindAt } = expiries.get(trip.id)!;
+    if (remindAt <= now) continue;
     const waiting = await store.list(trip.id);
-    if (expired(trip.id)) {
-      for (const payment of waiting)
-        if (!deleted.includes(payment.id) && (payment.tripIds ?? [payment.tripId]).every(expired)) {
-          await store.remove(payment.id);
-          deleted.push(payment.id);
-        }
-    } else if (remindAt > now && waiting.length > 0)
-      due.push(reviewReminderOf(trip, waiting.length));
+    if (waiting.length > 0) due.push(reviewReminderOf(trip, waiting.length));
   }
   if (reminders) {
     const keep = new Set(due.map((r) => r.tripId));
