@@ -33,8 +33,42 @@ describe('spendingStats', () => {
     expect(s.byCategory).toEqual([
       { category: 'Stay', cents: 12_000, percent: 60 },
       { category: 'Food', cents: 4_500, percent: 23 },
-      { category: 'Activities', cents: 3_500, percent: 18 },
+      { category: 'Activities', cents: 3_500, percent: 17 },
     ]);
+  });
+
+  it('rounds the percents so they always add up to 100, giving the spare points to the biggest remainders', () => {
+    // 45.2 + 24.5 + 16.4 + 13.9 = 100: plain rounding gives 45 + 25 + 16 + 14 = 100 here,
+    // but 1/3 each gives 33 + 33 + 33 = 99, so the largest remainder takes the spare point.
+    const thirds = spendingStats({
+      ...trip,
+      expenses: [spent('Food', 1_000), spent('Stay', 1_000), spent('Activities', 1_000)],
+    });
+    expect(thirds.byCategory.map((c) => c.percent)).toEqual([34, 33, 33]);
+    // The demo's Group tab: 953.60 / 518.40 / 348.00 / 300.00 of 2,120.00 rounded to 45+24+16+14 = 99.
+    const demo = spendingStats({
+      ...trip,
+      expenses: [
+        spent('Transport', 95_360),
+        spent('Stay', 51_840),
+        spent('Food', 34_800),
+        spent('Activities', 30_000),
+      ],
+    });
+    expect(demo.byCategory.map((c) => c.percent)).toEqual([45, 25, 16, 14]);
+  });
+
+  it('says how much of the spending is left out of the budget', () => {
+    const s = spendingStats({
+      ...trip,
+      expenses: [
+        spent('Transport', 64_000, false),
+        spent('Stay', 20_000, false, '2027-02-01'),
+        spent('Food', 16_000),
+      ],
+    });
+    expect(s.leftOutCents).toBe(84_000);
+    expect(spendingStats({ ...trip, expenses: [spent('Food', 100)] }).leftOutCents).toBe(0);
   });
 
   it('gives every category its own bar, custom ones included, with no “Other” grouping', () => {
@@ -60,13 +94,13 @@ describe('spendingStats', () => {
   it('is empty with no spending, though every trip day still gets a bar', () => {
     expect(spendingStats({ ...trip, expenses: [] })).toEqual({
       totalCents: 0,
+      leftOutCents: 0,
       byCategory: [],
       byDay: days(['2027-03-01', 0, 0], ['2027-03-02', 0, 0], ['2027-03-03', 0, 0]),
       before: null,
       after: null,
       budgetPerDayCents: null,
       averagePerDayCents: 0,
-      averageVsBudgetCents: null,
       today: '2027-03-02',
     });
   });
@@ -198,32 +232,5 @@ describe('spendingStats average per day', () => {
       ],
     });
     expect(s.averagePerDayCents).toBe(2_000);
-  });
-});
-
-describe('spendingStats average against the budget line', () => {
-  // 3 days with a €90.00 budget: the line is €30.00 a day.
-  const budgeted = { ...trip, budgetCents: 9_000 };
-
-  it('is how far the average is over the line, positive', () => {
-    const s = spendingStats({ ...budgeted, expenses: [spent('Food', 7_001, true, '2027-03-01')] });
-    expect(s.averageVsBudgetCents).toBe(501);
-  });
-
-  it('is how far it is under the line, negative', () => {
-    const s = spendingStats({ ...budgeted, expenses: [spent('Food', 4_000, true, '2027-03-01')] });
-    expect(s.averageVsBudgetCents).toBe(-1_000);
-  });
-
-  it('is zero right on the line', () => {
-    const s = spendingStats({ ...budgeted, expenses: [spent('Food', 6_000, true, '2027-03-01')] });
-    expect(s.averageVsBudgetCents).toBe(0);
-  });
-
-  it('is null without a budget, or before the trip when there is no average', () => {
-    expect(spendingStats({ ...trip, expenses: [] }).averageVsBudgetCents).toBeNull();
-    expect(
-      spendingStats({ ...budgeted, today: '2027-02-20', expenses: [] }).averageVsBudgetCents,
-    ).toBeNull();
   });
 });

@@ -25,7 +25,10 @@ export interface StatsInput {
 export interface CategorySpending {
   category: string;
   cents: number;
-  /** Of the tab's whole spending (left-out expenses included), rounded to a whole percent. */
+  /**
+   * Of the tab's whole spending (left-out expenses included), as a whole percent. The percents add
+   * up to exactly 100: each is rounded down, and the points left over go to the biggest remainders.
+   */
   percent: number;
 }
 
@@ -43,6 +46,8 @@ export interface DaySpending extends SpendingBucket {
 
 export interface SpendingStats {
   totalCents: number;
+  /** How much of `totalCents` is left out of the budget (Before/After the trip included). */
+  leftOutCents: number;
   /** Every category, biggest first. */
   byCategory: CategorySpending[];
   /** One entry per trip day, first to last, spent or not. */
@@ -58,11 +63,6 @@ export interface SpendingStats {
    * before it starts. Left-out expenses and Before/After spending never count.
    */
   averagePerDayCents: number | null;
-  /**
-   * How far the average is over the budget line (negative: under it), so clients only format it.
-   * Null when there's no average or no line.
-   */
-  averageVsBudgetCents: number | null;
   /** Today in the trip's time zone, where the day chart opens. */
   today: string;
 }
@@ -80,17 +80,18 @@ export function spendingStats({
 }: StatsInput): SpendingStats {
   const totals = new Map<string, number>();
   let totalCents = 0;
+  let leftOutCents = 0;
   for (const e of expenses) {
     totals.set(e.category, (totals.get(e.category) ?? 0) + e.cents);
     totalCents += e.cents;
+    if (!e.countsForBudget) leftOutCents += e.cents;
   }
-  const byCategory = [...totals]
-    .map(([category, cents]) => ({
-      category,
-      cents,
-      percent: totalCents > 0 ? Math.round((cents * 100) / totalCents) : 0,
-    }))
-    .sort((a, b) => b.cents - a.cents || a.category.localeCompare(b.category));
+  const byCategory = wholePercents(
+    [...totals]
+      .map(([category, cents]) => ({ category, cents }))
+      .sort((a, b) => b.cents - a.cents || a.category.localeCompare(b.category)),
+    totalCents,
+  );
   const tripDays = daysBetween(startDate, endDate) + 1;
   const byDay: DaySpending[] = Array.from({ length: tripDays }, (_, i) => ({
     day: addDays(startDate, i),
@@ -117,18 +118,33 @@ export function spendingStats({
   const orNull = (b: SpendingBucket) => (b.countedCents || b.leftOutCents ? b : null);
   return {
     totalCents,
+    leftOutCents,
     byCategory,
     byDay,
     before: orNull(before),
     after: orNull(after),
     budgetPerDayCents,
     averagePerDayCents,
-    averageVsBudgetCents:
-      averagePerDayCents === null || budgetPerDayCents === null
-        ? null
-        : averagePerDayCents - budgetPerDayCents,
     today,
   };
+}
+
+/**
+ * Whole percents of `total` that add up to exactly 100 (largest remainder): each share is rounded
+ * down, then the points still missing go one each to the biggest remainders, the bigger category
+ * first on a tie. `shares` comes sorted biggest first.
+ */
+function wholePercents<T extends { cents: number }>(shares: T[], total: number) {
+  if (total <= 0) return shares.map((s) => ({ ...s, percent: 0 }));
+  const exact = shares.map((s) => (s.cents * 100) / total);
+  const percents = exact.map(Math.floor);
+  const spare = 100 - percents.reduce((a, b) => a + b, 0);
+  exact
+    .map((x, i) => ({ i, remainder: x - Math.floor(x) }))
+    .sort((a, b) => b.remainder - a.remainder || a.i - b.i)
+    .slice(0, spare)
+    .forEach(({ i }) => (percents[i]! += 1));
+  return shares.map((s, i) => ({ ...s, percent: percents[i]! }));
 }
 
 const addDays = (day: string, n: number) =>

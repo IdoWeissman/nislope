@@ -222,14 +222,14 @@ describe.runIf(run)('Spending stats', () => {
   const DAYS = `query($id: ID!) { trip(id: $id) { startDate endDate budget
     expenseSummary { stats { ...Days } }
     mySpending { stats { ...Days } } } }
-    fragment Days on SpendingStats { total today budgetPerDay averagePerDay averageVsBudget
+    fragment Days on SpendingStats { total leftOut today budgetPerDay averagePerDay
       byDay { day counted leftOut } before { counted leftOut } after { counted leftOut } }`;
   interface DayStats {
     total: string;
     today: string;
     budgetPerDay: string | null;
     averagePerDay: string | null;
-    averageVsBudget: string | null;
+    leftOut: string;
     byDay: { day: string; counted: string; leftOut: string }[];
     before: { counted: string; leftOut: string } | null;
     after: { counted: string; leftOut: string } | null;
@@ -316,13 +316,14 @@ describe.runIf(run)('Spending stats', () => {
     }
   });
 
-  it('says how far the average is from the line, and nothing on a tab without a budget', async () => {
+  it('says how much of the spending is left out of the budget, Before and After the trip included', async () => {
     const trip = await byDay();
-    const group = trip.expenseSummary.stats;
-    expect(cents(group.averageVsBudget!)).toBe(
-      cents(group.averagePerDay!) - cents(group.budgetPerDay!),
-    );
-    expect((await byDay(maya)).mySpending.stats.averageVsBudget).toBeNull();
+    for (const stats of [trip.expenseSummary.stats, trip.mySpending.stats]) {
+      const buckets = [...stats.byDay, stats.before, stats.after].filter((b) => b !== null);
+      expect(cents(stats.leftOut)).toBe(buckets.reduce((a, b) => a + cents(b!.leftOut), 0));
+    }
+    // The seeded flight is left out of the group budget.
+    expect(cents(trip.expenseSummary.stats.leftOut)).toBeGreaterThan(0);
   });
 
   it("counts an expense added without a date on today in the trip's time zone", async () => {
