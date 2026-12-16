@@ -83,7 +83,7 @@ One member's own budget for a trip, in the trip's currency. Their personal expen
 _Avoid_: Private budget, my group budget
 
 **Spending stats**:
-Where the money went on a trip: spending by category and by day, and the average per day against the budget. Each Expenses tab shows its own: the Group tab's count shared expenses at their full amount, the Mine tab's count the viewer's share. Settlements never count. Expenses left out of the budget still count, except in the comparison with the budget.
+Where the money went on a trip: spending by category and by day, and the average per day beside the budget's plan. Each Expenses tab shows its own: the Group tab's count shared expenses at their full amount, the Mine tab's count the viewer's share. Settlements never count. Expenses left out of the budget still count, except in the average per day.
 _Avoid_: Analytics, reports, insights
 
 **Before the trip / After the trip**:
@@ -91,5 +91,5 @@ In spending by day, the spending dated before the trip's first day, or after its
 _Avoid_: Pre-trip, post-trip
 
 **Average per day**:
-In spending stats, the spending that counts against the budget on trip days so far, divided by the trip days so far, today included. There is none before the trip starts; after it ends, it covers every trip day. It is compared with the budget divided by all the trip's days: the group budget on the Group tab, the viewer's personal budget on the Mine tab.
+In spending stats, the spending that counts against the budget on trip days so far, divided by the trip days so far, today included. There is none before the trip starts; after it ends, it covers every trip day. It is shown beside the plan, the budget divided by all the trip's days: the group budget on the Group tab, the viewer's personal budget on the Mine tab.
 _Avoid_: Daily average, burn rate
