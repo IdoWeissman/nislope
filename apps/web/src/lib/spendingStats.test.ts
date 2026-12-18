@@ -1,0 +1,219 @@
+import { describe, expect, it } from 'vitest';
+import {
+  averageBasis,
+  barReads,
+  dayChart,
+  budgetPerDayLine,
+  leftOutNote,
+  notInAverageNote,
+  statsSummary,
+  type ChartDays,
+} from './spendingStats';
+
+/** A 3-day trip on its second day, with a €30.00 line. */
+const stats = (over: Partial<ChartDays> = {}): ChartDays => ({
+  byDay: [
+    { day: '2027-03-01', counted: '20.00', leftOut: '0.00' },
+    { day: '2027-03-02', counted: '45.00', leftOut: '10.00' },
+    { day: '2027-03-03', counted: '0.00', leftOut: '0.00' },
+  ],
+  before: null,
+  after: null,
+  budgetPerDay: '30.00',
+  today: '2027-03-02',
+  ...over,
+});
+
+describe('dayChart', () => {
+  it('has a bar per trip day, Before / After at the ends, and opens on today', () => {
+    const chart = dayChart(
+      stats({
+        before: { counted: '5.00', leftOut: '0.00' },
+        after: { counted: '0.00', leftOut: '3.00' },
+      }),
+    );
+    expect(chart.bars.map((b) => [b.key, b.label, b.tripDay])).toEqual([
+      ['before', 'Before', false],
+      ['2027-03-01', '1', true],
+      ['2027-03-02', '2', true],
+      ['2027-03-03', '3', true],
+      ['after', 'After', false],
+    ]);
+    expect(chart.bars.find((b) => b.today)?.key).toBe('2027-03-02');
+    expect(chart.focus).toBe('2027-03-02');
+    expect(chart.anyLeftOut).toBe(true);
+  });
+
+  it('opens on the last day after the trip and the first before it', () => {
+    expect(dayChart(stats({ today: '2027-04-01' })).focus).toBe('2027-03-03');
+    expect(dayChart(stats({ today: '2027-02-01' })).focus).toBe('2027-03-01');
+  });
+
+  it('scales to the tallest trip day or the line, so a big deposit before the trip does not flatten the days', () => {
+    const chart = dayChart(stats({ before: { counted: '640.00', leftOut: '0.00' } }));
+    const [before, first, second] = chart.bars;
+    // The tallest trip day (€55.00) is full height.
+    expect(second!.height).toBe(1);
+    expect(first!.height).toBeCloseTo(20 / 55);
+    // Before the trip is taller than that: capped at full height and marked.
+    expect(before!.height).toBe(1);
+    expect(before!.capped).toBe(true);
+    expect(first!.capped).toBe(false);
+    expect(chart.line).toBeCloseTo(30 / 55);
+  });
+
+  it('reaches up to the line when every day is under it', () => {
+    const chart = dayChart(
+      stats({
+        byDay: [{ day: '2027-03-01', counted: '15.00', leftOut: '0.00' }],
+        today: '2027-03-01',
+      }),
+    );
+    expect(chart.line).toBe(1);
+    expect(chart.bars[0]!.height).toBe(0.5);
+  });
+
+  it('has no line without a budget', () => {
+    expect(dayChart(stats({ budgetPerDay: null })).line).toBeNull();
+  });
+});
+
+describe('barReads', () => {
+  const [, first, second, third] = dayChart(
+    stats({ before: { counted: '640.00', leftOut: '0.00' } }),
+  ).bars;
+
+  it('gives a day its amount and the part left out, never a verdict against the even split', () => {
+    expect(barReads(first!, 'EUR')).toBe('Mon, Mar 1: €20.00');
+    expect(barReads(second!, 'EUR')).toBe(
+      'Today, Tue, Mar 2: €55.00, of which €10.00 left out of the budget',
+    );
+  });
+
+  it('says when nothing was spent', () => {
+    expect(barReads(third!, 'EUR')).toBe('Wed, Mar 3, still to come: nothing spent');
+  });
+
+  it('gives a capped Before the trip bar its real amount', () => {
+    const before = dayChart(stats({ before: { counted: '640.00', leftOut: '0.00' } })).bars[0]!;
+    expect(barReads(before, 'EUR')).toBe('Before the trip: €640.00');
+  });
+});
+
+describe('today and the days still to come', () => {
+  it('marks today and the trip days after it', () => {
+    const chart = dayChart(stats({ before: { counted: '5.00', leftOut: '0.00' } }));
+    expect(chart.bars.map((b) => [b.key, b.today, b.future])).toEqual([
+      ['before', false, false],
+      ['2027-03-01', false, false],
+      ['2027-03-02', true, false],
+      ['2027-03-03', false, true],
+    ]);
+  });
+
+  it('says a day still to come already has spending booked on it', () => {
+    const [, , later] = dayChart(
+      stats({
+        byDay: [
+          { day: '2027-03-01', counted: '0.00', leftOut: '0.00' },
+          { day: '2027-03-02', counted: '0.00', leftOut: '0.00' },
+          { day: '2027-03-03', counted: '80.00', leftOut: '0.00' },
+        ],
+      }),
+    ).bars;
+    expect(barReads(later!, 'EUR')).toBe('Wed, Mar 3, still to come: €80.00');
+  });
+});
+
+describe('budgetPerDayLine', () => {
+  it('has one name for the budget over every trip day, wherever it shows', () => {
+    expect(budgetPerDayLine('416.66', 'EUR', false)).toBe('Budget per day: €416.66');
+  });
+
+  it('says it is your budget on Mine', () => {
+    expect(budgetPerDayLine('133.33', 'EUR', true)).toBe('Your budget per day: €133.33');
+  });
+
+  it('says nothing without a budget', () => {
+    expect(budgetPerDayLine(null, 'EUR', false)).toBeNull();
+  });
+});
+
+describe('notInAverageNote', () => {
+  const none = { beforeTrip: '0.00', laterDays: '0.00', afterTrip: '0.00' };
+
+  it('names the budget spending the average leaves out, so it squares with Left today', () => {
+    expect(notInAverageNote({ ...none, beforeTrip: '200.00', laterDays: '163.70' }, 'EUR')).toBe(
+      'Not counted here: €200.00 before the trip, €163.70 booked for later days',
+    );
+  });
+
+  it('includes spending after the trip', () => {
+    expect(notInAverageNote({ ...none, afterTrip: '45.00' }, 'EUR')).toBe(
+      'Not counted here: €45.00 after the trip',
+    );
+  });
+
+  it('says nothing when the average leaves nothing out', () => {
+    expect(notInAverageNote(none, 'EUR')).toBeNull();
+  });
+});
+
+describe('averageBasis', () => {
+  const trip = stats({
+    byDay: [
+      { day: '2027-03-01', counted: '0.00', leftOut: '0.00' },
+      { day: '2027-03-02', counted: '0.00', leftOut: '0.00' },
+    ],
+  });
+
+  it('says what the average counts while the trip is on', () => {
+    expect(averageBasis({ ...trip, today: '2027-03-02' })).toBe(
+      'Spending in the budget, over the trip days so far',
+    );
+  });
+
+  it('counts every trip day once the trip is over', () => {
+    expect(averageBasis({ ...trip, today: '2027-03-09' })).toBe(
+      'Spending in the budget, over every trip day',
+    );
+  });
+});
+
+describe('statsSummary (the collapsed line)', () => {
+  const summary = (over: Partial<Parameters<typeof statsSummary>[0]> = {}, mine = false) =>
+    statsSummary(
+      {
+        ...stats(),
+        averagePerDay: '372.10',
+        budgetPerDay: '416.66',
+        byCategory: [{ category: 'Transport', percent: 45 }],
+        ...over,
+      },
+      'EUR',
+      mine,
+    );
+
+  it('gives the pace while the trip is on', () => {
+    expect(summary()).toBe('€372.10 a day so far · budget €416.66 a day');
+    expect(summary({ budgetPerDay: '133.33' }, true)).toBe(
+      '€372.10 a day so far · your budget €133.33 a day',
+    );
+    expect(summary({ budgetPerDay: null })).toBe('€372.10 a day so far');
+  });
+
+  it('names the top category before the trip starts and once it is over', () => {
+    expect(summary({ averagePerDay: null, today: '2027-02-01' })).toBe('Most on Transport, 45%');
+    expect(summary({ today: '2027-04-01' })).toBe('Most on Transport, 45%');
+  });
+});
+
+describe('leftOutNote', () => {
+  it('says how much of the spending is left out of the budget', () => {
+    expect(leftOutNote('640.00', 'EUR')).toBe('€640.00 of it left out of the budget');
+  });
+
+  it('says nothing when none is', () => {
+    expect(leftOutNote('0.00', 'EUR')).toBeNull();
+  });
+});

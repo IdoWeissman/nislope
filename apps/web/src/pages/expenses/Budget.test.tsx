@@ -23,7 +23,7 @@ describe('BudgetCard', () => {
     );
     expect(screen.getByText('Left today')).toBeInTheDocument();
     expect(screen.getByText('€420.50')).toBeInTheDocument();
-    expect(screen.getByText('€500.00 a day · 3 days left')).toBeInTheDocument();
+    expect(screen.getByText('€500.00 a day for the 3 days left')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Change the budget' })).toBeInTheDocument();
   });
 

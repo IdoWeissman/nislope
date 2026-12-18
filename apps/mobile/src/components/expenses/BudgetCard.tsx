@@ -98,7 +98,7 @@ export function BudgetCard({
         (leftToday !== null ? (
           <View
             accessible
-            accessibilityLabel={`Left today, ${formatMoney(leftToday, currency, leftToday < 0)}. ${money(budget.perDay)} a day, ${days(budget.daysLeft)} left`}
+            accessibilityLabel={`Left today, ${formatMoney(leftToday, currency, leftToday < 0)}. ${money(budget.perDay)} a day for the ${days(budget.daysLeft)} left`}
             style={[
               styles.today,
               { backgroundColor: leftToday < 0 ? colors.bg : colors.moneyTint },
@@ -109,7 +109,7 @@ export function BudgetCard({
                 Left today
               </Text>
               <Text variant="meta" color={colors.inkSecondary}>
-                {money(budget.perDay)} a day · {days(budget.daysLeft)} left
+                {money(budget.perDay)} a day for the {days(budget.daysLeft)} left
                 {budget.leftToday !== null && inHome(budget.leftToday, home)
                   ? ` · ${inHome(budget.leftToday, home, leftToday! < 0)} today`
                   : ''}

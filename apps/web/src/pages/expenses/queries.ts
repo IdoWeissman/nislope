@@ -29,6 +29,9 @@ export const ExpensesDocument = graphql(`
           perDay
           leftToday
         }
+        stats {
+          ...SpendingStatsFields
+        }
       }
       expenses {
         ...ExpenseRowFields
@@ -47,6 +50,9 @@ export const ExpensesDocument = graphql(`
           daysLeft
           perDay
           leftToday
+        }
+        stats {
+          ...SpendingStatsFields
         }
       }
       balances {
@@ -68,6 +74,37 @@ export const ExpensesDocument = graphql(`
         }
       }
     }
+  }
+
+  fragment SpendingStatsFields on SpendingStats {
+    total
+    leftOut
+    byCategory {
+      category
+      amount
+      percent
+    }
+    byDay {
+      day
+      counted
+      leftOut
+    }
+    before {
+      counted
+      leftOut
+    }
+    after {
+      counted
+      leftOut
+    }
+    budgetPerDay
+    averagePerDay
+    notInAverage {
+      beforeTrip
+      laterDays
+      afterTrip
+    }
+    today
   }
 
   fragment ExpenseRowFields on Expense {

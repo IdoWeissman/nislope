@@ -1,0 +1,192 @@
+/**
+ * Spending stats rules shared by the web and the phone app (rules §2 · 05 · Spending stats): the
+ * day chart's bars and scale, what each bar reads, the collapsed line, the budget per day that
+ * Average per day sits beside, and what the average leaves out. Amounts come from the API; nothing here adds money up.
+ */
+import { categoryLabel } from './expenseFilters';
+import { formatDay, formatMoney, toNumber } from './format';
+
+/** A day's or Before / After's spending as the API sends it (decimal strings). */
+export interface ChartBucket {
+  counted: string;
+  leftOut: string;
+}
+
+/** The parts of a tab's `SpendingStats` the day chart draws. */
+export interface ChartDays {
+  byDay: (ChartBucket & { day: string })[];
+  before: ChartBucket | null;
+  after: ChartBucket | null;
+  budgetPerDay: string | null;
+  today: string;
+}
+
+export interface DayBar {
+  /** The trip day ("YYYY-MM-DD"), or "before" / "after". */
+  key: string;
+  /** What the bar is, for screen readers ("Mon, Mar 1", "Before the trip"). */
+  name: string;
+  /** Under the bar ("1", "Before"). */
+  label: string;
+  counted: number;
+  leftOut: number;
+  /** A trip day (the budget line only judges those). */
+  tripDay: boolean;
+  today: boolean;
+  /** A trip day after today (its spending is booked ahead). */
+  future: boolean;
+  /** Of the plot's height, 0 to 1. */
+  height: number;
+  /** A Before / After bar taller than the plot, drawn at full height with its amount written. */
+  capped: boolean;
+}
+
+export interface DayChartModel {
+  bars: DayBar[];
+  /** The day the chart opens on: today, the last day after the trip, the first before it. */
+  focus: string;
+  /** The budget line's height, 0 to 1, or null without a budget. */
+  line: number | null;
+  anyLeftOut: boolean;
+}
+
+/**
+ * The day chart: a bar per trip day with Before / After the trip at the ends. The scale is the
+ * tallest trip day or the budget line, so a big booking made before the trip can't flatten the
+ * trip days; a Before / After bar taller than that is capped at full height.
+ */
+export function dayChart(stats: ChartDays): DayChartModel {
+  const outside = (key: string, name: string, b: ChartBucket | null) =>
+    b
+      ? [
+          {
+            key,
+            name,
+            label: name.split(' ')[0]!,
+            counted: toNumber(b.counted),
+            leftOut: toNumber(b.leftOut),
+            tripDay: false,
+            today: false,
+            future: false,
+          },
+        ]
+      : [];
+  const raw = [
+    ...outside('before', 'Before the trip', stats.before),
+    ...stats.byDay.map((d) => ({
+      key: d.day,
+      name:
+        d.day === stats.today
+          ? `Today, ${formatDay(d.day)}`
+          : d.day > stats.today
+            ? `${formatDay(d.day)}, still to come`
+            : formatDay(d.day),
+      label: String(Number(d.day.slice(8, 10))),
+      counted: toNumber(d.counted),
+      leftOut: toNumber(d.leftOut),
+      tripDay: true,
+      today: d.day === stats.today,
+      future: d.day > stats.today,
+    })),
+    ...outside('after', 'After the trip', stats.after),
+  ];
+  const lineAmount = stats.budgetPerDay === null ? null : toNumber(stats.budgetPerDay);
+  const top = Math.max(
+    1,
+    lineAmount ?? 0,
+    ...raw.filter((b) => b.tripDay).map((b) => b.counted + b.leftOut),
+  );
+  const first = stats.byDay[0]?.day ?? '';
+  const last = stats.byDay[stats.byDay.length - 1]?.day ?? '';
+  return {
+    bars: raw.map((b) => {
+      const spent = b.counted + b.leftOut;
+      return { ...b, height: Math.min(1, spent / top), capped: spent > top };
+    }),
+    focus: stats.today > last ? last : stats.today < first ? first : stats.today,
+    line: lineAmount === null ? null : lineAmount / top,
+    anyLeftOut: raw.some((b) => b.leftOut > 0),
+  };
+}
+
+/**
+ * What a bar reads (its name, and the readout above the chart): the amount and any part left out
+ * of the budget. No verdict against the budget per day: Left today on the Budget card is the one
+ * judgement on the budget, so the two can never disagree.
+ */
+export function barReads(bar: DayBar, currency: string): string {
+  const money = (n: number) => formatMoney(n, currency);
+  const spent = bar.counted + bar.leftOut;
+  if (spent === 0) return `${bar.name}: nothing spent`;
+  let text = `${bar.name}: ${money(spent)}`;
+  if (bar.leftOut > 0) text += `, of which ${money(bar.leftOut)} left out of the budget`;
+  return text;
+}
+
+/**
+ * The budget over every trip day, under one name wherever it shows (beside Average per day and
+ * in the day chart's key). A plain figure, not a verdict. Null without a budget.
+ */
+export function budgetPerDayLine(
+  budgetPerDay: string | null,
+  currency: string,
+  mine: boolean,
+): string | null {
+  if (budgetPerDay === null) return null;
+  const amount = formatMoney(toNumber(budgetPerDay), currency);
+  return `${mine ? 'Your budget' : 'Budget'} per day: ${amount}`;
+}
+
+/** Budget spending Average per day doesn't include (the API's `notInAverage`). */
+export interface NotInAverage {
+  beforeTrip: string;
+  laterDays: string;
+  afterTrip: string;
+}
+
+/**
+ * What the average leaves out that the Budget card's Left today counts, so the two square up:
+ * "Not counted here: €200.00 before the trip, €163.70 booked for later days". Null when nothing.
+ */
+export function notInAverageNote(n: NotInAverage, currency: string): string | null {
+  const parts = [
+    [n.beforeTrip, 'before the trip'],
+    [n.laterDays, 'booked for later days'],
+    [n.afterTrip, 'after the trip'],
+  ]
+    .filter(([amount]) => toNumber(amount!) > 0)
+    .map(([amount, where]) => `${formatMoney(toNumber(amount!), currency)} ${where}`);
+  return parts.length ? `Not counted here: ${parts.join(', ')}` : null;
+}
+
+/** What Average per day counts, said under it so it reconciles with the totals above. */
+export function averageBasis(stats: Pick<ChartDays, 'byDay' | 'today'>): string {
+  const last = stats.byDay[stats.byDay.length - 1]?.day ?? '';
+  return `Spending in the budget, over ${stats.today > last ? 'every trip day' : 'the trip days so far'}`;
+}
+
+/** What the collapsed section says: the pace while the trip is on, else the top category. */
+export function statsSummary(
+  stats: ChartDays & {
+    averagePerDay: string | null;
+    byCategory: { category: string; percent: number }[];
+  },
+  currency: string,
+  mine: boolean,
+): string {
+  const last = stats.byDay[stats.byDay.length - 1]?.day ?? '';
+  if (stats.averagePerDay !== null && stats.today <= last) {
+    const pace = `${formatMoney(toNumber(stats.averagePerDay), currency)} a day so far`;
+    if (stats.budgetPerDay === null) return pace;
+    const plan = formatMoney(toNumber(stats.budgetPerDay), currency);
+    return `${pace} · ${mine ? 'your budget' : 'budget'} ${plan} a day`;
+  }
+  const top = stats.byCategory[0];
+  return top ? `Most on ${categoryLabel(top.category)}, ${top.percent}%` : '';
+}
+
+/** "€640.00 of it left out of the budget", or null when nothing is. */
+export function leftOutNote(leftOut: string, currency: string): string | null {
+  const amount = toNumber(leftOut);
+  return amount > 0 ? `${formatMoney(amount, currency)} of it left out of the budget` : null;
+}

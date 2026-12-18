@@ -1,6 +1,13 @@
 /** Shapes resolvers return for non-Prisma GraphQL types (wired up via codegen mappers). */
 import type { CarRentalStored } from '../bookings/carRental.js';
 import type { BudgetStatus } from '../lib/budget.js';
+import type {
+  CategorySpending,
+  DaySpending,
+  NotInAverage,
+  SpendingBucket,
+  SpendingStats,
+} from '../lib/stats.js';
 import type { Expense, ExpenseSplit } from '../generated/prisma/client.js';
 
 export type ExpenseModel = Expense & { splits?: ExpenseSplit[] };
@@ -20,12 +27,19 @@ export interface ExpenseSummaryModel {
   viewerBalanceCents: number;
   expenseCount: number;
   budget: BudgetStatusModel | null;
+  stats: SpendingStatsModel;
 }
 export type BudgetStatusModel = BudgetStatus;
+export type SpendingStatsModel = SpendingStats;
+export type CategorySpendingModel = CategorySpending;
+export type DaySpendingModel = DaySpending;
+export type SpendingBucketModel = SpendingBucket;
+export type NotInAverageModel = NotInAverage;
 export interface MySpendingModel {
   personalCents: number;
   groupShareCents: number;
   budget: BudgetStatusModel | null;
+  stats: SpendingStatsModel;
 }
 export interface ProposalCountsModel {
   proposed: number;
