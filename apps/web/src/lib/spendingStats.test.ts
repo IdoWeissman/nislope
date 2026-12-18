@@ -3,8 +3,9 @@ import {
   averageBasis,
   barReads,
   dayChart,
-  evenSplit,
+  budgetPerDayLine,
   leftOutNote,
+  notInAverageNote,
   statsSummary,
   type ChartDays,
 } from './spendingStats';
@@ -124,17 +125,37 @@ describe('today and the days still to come', () => {
   });
 });
 
-describe('evenSplit', () => {
-  it('has one name for the budget shared over every trip day, wherever it shows', () => {
-    expect(evenSplit('416.66', 'EUR', false)).toBe('Even split of the budget: €416.66 a day');
+describe('budgetPerDayLine', () => {
+  it('has one name for the budget over every trip day, wherever it shows', () => {
+    expect(budgetPerDayLine('416.66', 'EUR', false)).toBe('Budget per day: €416.66');
   });
 
   it('says it is your budget on Mine', () => {
-    expect(evenSplit('133.33', 'EUR', true)).toBe('Even split of your budget: €133.33 a day');
+    expect(budgetPerDayLine('133.33', 'EUR', true)).toBe('Your budget per day: €133.33');
   });
 
   it('says nothing without a budget', () => {
-    expect(evenSplit(null, 'EUR', false)).toBeNull();
+    expect(budgetPerDayLine(null, 'EUR', false)).toBeNull();
+  });
+});
+
+describe('notInAverageNote', () => {
+  const none = { beforeTrip: '0.00', laterDays: '0.00', afterTrip: '0.00' };
+
+  it('names the budget spending the average leaves out, so it squares with Left today', () => {
+    expect(notInAverageNote({ ...none, beforeTrip: '200.00', laterDays: '163.70' }, 'EUR')).toBe(
+      'Not counted here: €200.00 before the trip, €163.70 booked for later days',
+    );
+  });
+
+  it('includes spending after the trip', () => {
+    expect(notInAverageNote({ ...none, afterTrip: '45.00' }, 'EUR')).toBe(
+      'Not counted here: €45.00 after the trip',
+    );
+  });
+
+  it('says nothing when the average leaves nothing out', () => {
+    expect(notInAverageNote(none, 'EUR')).toBeNull();
   });
 });
 
@@ -174,9 +195,9 @@ describe('statsSummary (the collapsed line)', () => {
     );
 
   it('gives the pace while the trip is on', () => {
-    expect(summary()).toBe('€372.10 a day so far · even split €416.66');
+    expect(summary()).toBe('€372.10 a day so far · budget €416.66 a day');
     expect(summary({ budgetPerDay: '133.33' }, true)).toBe(
-      '€372.10 a day so far · your even split €133.33',
+      '€372.10 a day so far · your budget €133.33 a day',
     );
     expect(summary({ budgetPerDay: null })).toBe('€372.10 a day so far');
   });

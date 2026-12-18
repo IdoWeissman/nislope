@@ -140,6 +140,11 @@ export const TripExpensesDocument = graphql(`
     }
     budgetPerDay
     averagePerDay
+    notInAverage {
+      beforeTrip
+      laterDays
+      afterTrip
+    }
     today
   }
 

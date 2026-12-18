@@ -3,10 +3,12 @@ import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { formatMoney, toNumber } from '../../lib/format';
 import {
   averageBasis,
+  budgetPerDayLine,
   categoryLabel,
-  evenSplit,
   leftOutNote,
+  notInAverageNote,
   statsSummary,
+  type NotInAverage,
 } from '../../lib/shared';
 import { useStatsOpen } from '../../lib/statsSection';
 import { useReduceMotion } from '../../lib/useReduceMotion';
@@ -25,12 +27,14 @@ export interface StatsFigures extends DaysFigures {
   byCategory: { category: string; amount: string; percent: number }[];
   /** Average per day so far (counted spending on trip days); null before the trip. */
   averagePerDay: string | null;
+  /** Budget spending the average leaves out (before the trip, later days, after it). */
+  notInAverage: NotInAverage;
 }
 
 /**
  * Spending stats (rules §2 · 05 · Spending stats, App Expenses): where the tab's money went.
  * Collapsed it gives the pace while the trip is on (else the top category); open, a bar per
- * category that filters the list below and says what it shows, Average per day beside the plan,
+ * category that filters the list below and says what it shows, Average per day beside the budget per day,
  * and the day chart. Open or closed is remembered on this phone; `startOpen` (a link's
  * `?stats=open`) opens it without changing that. The chevron turns and the body fades in on
  * `motion.slide`, at once under reduced motion. Left out when the tab has no spending.
@@ -232,13 +236,16 @@ function AveragePerDay({
   mine: boolean;
 }) {
   const average = formatMoney(toNumber(stats.averagePerDay), currency);
-  const plan = evenSplit(stats.budgetPerDay, currency, mine);
+  const plan = budgetPerDayLine(stats.budgetPerDay, currency, mine);
   const basis = averageBasis(stats);
+  const notCounted = notInAverageNote(stats.notInAverage, currency);
   return (
     <View
       testID="stats-average"
       accessible
-      accessibilityLabel={`Average per day: ${average}. ${basis}${plan ? `. ${plan}` : ''}`}
+      accessibilityLabel={[`Average per day: ${average}`, basis, notCounted, plan]
+        .filter(Boolean)
+        .join('. ')}
       style={styles.average}
     >
       <Text variant="label" color={colors.inkMuted}>
@@ -248,6 +255,11 @@ function AveragePerDay({
       <Text variant="meta" color={colors.inkMuted}>
         {basis}
       </Text>
+      {notCounted && (
+        <Text variant="meta" color={colors.inkMuted}>
+          {notCounted}
+        </Text>
+      )}
       {plan && (
         <Text variant="meta" color={colors.inkSecondary}>
           {plan}

@@ -95,10 +95,12 @@ export {
   averageBasis,
   barReads,
   dayChart,
-  evenSplit,
+  budgetPerDayLine,
   leftOutNote,
+  notInAverageNote,
   statsSummary,
   type ChartBucket,
   type ChartDays,
   type DayBar,
+  type NotInAverage,
 } from '../../../web/src/lib/spendingStats';

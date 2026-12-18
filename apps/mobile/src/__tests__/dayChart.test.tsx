@@ -15,6 +15,7 @@ const stats: StatsFigures = {
   after: null,
   budgetPerDay: null,
   averagePerDay: null,
+  notInAverage: { beforeTrip: '0.00', laterDays: '0.00', afterTrip: '0.00' },
   leftOut: '0.00',
   today: '2027-03-02',
 };
@@ -55,7 +56,7 @@ describe('Spending stats · by day (app)', () => {
     expect(readout()).toBe('Mon, Mar 1: €940.00, of which €640.00 left out of the budget');
   });
 
-  it('calls the line your budget’s even split on Mine', async () => {
+  it('calls the line your budget per day on Mine', async () => {
     await render(
       <SpendingStats
         stats={{ ...stats, budgetPerDay: '133.33' }}
@@ -66,7 +67,7 @@ describe('Spending stats · by day (app)', () => {
         startOpen
       />,
     );
-    expect(screen.getByText('Even split of your budget: €133.33 a day')).toBeTruthy();
+    expect(screen.getByText('Your budget per day: €133.33')).toBeTruthy();
   });
 
   it('adds Before the trip and After the trip bars only when there was spending then', async () => {
@@ -80,14 +81,14 @@ describe('Spending stats · by day (app)', () => {
     expect(all[4]).toBe('After the trip: €15.00, of which €15.00 left out of the budget');
   });
 
-  it('draws the even split as a line with no verdict on a day; none without a budget', async () => {
+  it('draws the budget per day as a line with no verdict on a day; none without a budget', async () => {
     const { unmount } = await show({ budgetPerDay: '250.00' });
-    expect(screen.getByText('Even split of the budget: €250.00 a day')).toBeTruthy();
+    expect(screen.getByText('Budget per day: €250.00')).toBeTruthy();
     expect(bars()[0]).toBe('Mon, Mar 1: €940.00, of which €640.00 left out of the budget');
     expect(bars()[1]).toBe('Today, Tue, Mar 2: €120.00');
     await unmount();
     await show();
-    expect(screen.queryByText(/Even split/)).toBeNull();
+    expect(screen.queryByText(/budget per day/i)).toBeNull();
   });
 
   it('caps a Before the trip bar taller than the trip days and writes its amount under it', async () => {

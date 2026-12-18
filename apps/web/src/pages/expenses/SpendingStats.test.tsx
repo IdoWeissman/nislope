@@ -34,6 +34,12 @@ const stats = {
   after: null,
   budgetPerDay: null as string | null,
   averagePerDay: '210.00' as string | null,
+  notInAverage: {
+    __typename: 'NotInAverage' as const,
+    beforeTrip: '0.00',
+    laterDays: '0.00',
+    afterTrip: '0.00',
+  },
   today: '2027-03-02',
 };
 
@@ -50,7 +56,7 @@ describe('SpendingStats', () => {
   it('starts collapsed; mid-trip it gives the pace against the plan', () => {
     show({ stats: { ...stats, budgetPerDay: '250.00' } });
     expect(toggle()).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.getByText('€210.00 a day so far · even split €250.00')).toBeInTheDocument();
+    expect(screen.getByText('€210.00 a day so far · budget €250.00 a day')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Stay/ })).not.toBeInTheDocument();
   });
 
@@ -203,11 +209,9 @@ describe('SpendingStats', () => {
 
     const legend = () => screen.getByRole('list', { name: 'Key' });
 
-    it('draws the even split as a line and names it like Average per day does, with no verdict on a day', () => {
+    it('draws the budget per day as a line and names it like Average per day does, with no verdict on a day', () => {
       show({ startOpen: true, stats: { ...stats, budgetPerDay: '250.00' } });
-      expect(
-        within(legend()).getByText('Even split of the budget: €250.00 a day'),
-      ).toBeInTheDocument();
+      expect(within(legend()).getByText('Budget per day: €250.00')).toBeInTheDocument();
       expect(days()[0]).toHaveTextContent(
         /Mon, Mar 1: €940\.00, of which €640\.00 left out of the budget$/,
       );
@@ -216,9 +220,7 @@ describe('SpendingStats', () => {
 
     it('calls the line your budget’s on Mine', () => {
       show({ startOpen: true, mine: true, stats: { ...stats, budgetPerDay: '133.33' } });
-      expect(
-        within(legend()).getByText('Even split of your budget: €133.33 a day'),
-      ).toBeInTheDocument();
+      expect(within(legend()).getByText('Your budget per day: €133.33')).toBeInTheDocument();
     });
 
     it('shows a day’s amount above the chart, today first, and another day’s when it is chosen', () => {
@@ -280,7 +282,7 @@ describe('SpendingStats', () => {
 
     it('has no budget line without a budget', () => {
       show({ startOpen: true });
-      expect(screen.queryByText(/Even split/)).toBeNull();
+      expect(screen.queryByText(/budget per day/i)).toBeNull();
     });
   });
 
@@ -293,7 +295,7 @@ describe('SpendingStats', () => {
     it('shows the average on its own without a budget', () => {
       const avg = open({});
       expect(avg).toHaveTextContent(/^Average per day€210\.00/);
-      expect(avg).not.toHaveTextContent(/even split/i);
+      expect(avg).not.toHaveTextContent(/budget per day/i);
     });
 
     it('says what it counts, so it reconciles with the totals above', () => {
@@ -302,17 +304,33 @@ describe('SpendingStats', () => {
       ).toBeInTheDocument();
     });
 
-    it('sets it beside the even split, never a verdict that could argue with Left today', () => {
+    it('sets it beside the budget per day, never a verdict that could argue with Left today', () => {
       const avg = open({ budgetPerDay: '416.66' });
       expect(avg).toHaveTextContent(/^Average per day€210\.00/);
-      expect(within(avg).getByText('Even split of the budget: €416.66 a day')).toBeInTheDocument();
+      expect(within(avg).getByText('Budget per day: €416.66')).toBeInTheDocument();
       expect(avg).not.toHaveTextContent(/under|over the (line|budget)/);
     });
 
-    it('calls the even split your budget’s on Mine', () => {
+    it('calls it your budget per day on Mine', () => {
       show({ stats: { ...stats, budgetPerDay: '133.33' }, startOpen: true, mine: true });
       const avg = screen.getByRole('group', { name: 'Average per day' });
-      expect(within(avg).getByText('Even split of your budget: €133.33 a day')).toBeInTheDocument();
+      expect(within(avg).getByText('Your budget per day: €133.33')).toBeInTheDocument();
+    });
+
+    it('says what budget spending it leaves out, so it squares with Left today', () => {
+      const avg = open({
+        budgetPerDay: '416.66',
+        notInAverage: { ...stats.notInAverage, beforeTrip: '200.00', laterDays: '163.70' },
+      });
+      expect(
+        within(avg).getByText(
+          'Not counted here: €200.00 before the trip, €163.70 booked for later days',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('says nothing more when it leaves nothing out', () => {
+      expect(open({})).not.toHaveTextContent(/Not counted/);
     });
 
     it('shows nothing before the trip starts', () => {

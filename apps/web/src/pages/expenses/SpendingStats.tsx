@@ -2,7 +2,13 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDownIcon } from '../../components/Icons';
 import { categoryLabel } from '../../lib/expenseFilters';
 import { formatMoney, toNumber } from '../../lib/format';
-import { averageBasis, evenSplit, leftOutNote, statsSummary } from '../../lib/spendingStats';
+import {
+  averageBasis,
+  budgetPerDayLine,
+  leftOutNote,
+  notInAverageNote,
+  statsSummary,
+} from '../../lib/spendingStats';
 import { loadStatsOpen, saveStatsOpen } from '../../lib/statsSection';
 import { DayChart, statsLabel } from './DayChart';
 import type { ExpensesTrip } from './queries';
@@ -12,7 +18,7 @@ type Stats = ExpensesTrip['expenseSummary']['stats'];
 /**
  * §2 · 05 · Spending stats: where the tab's money went. Collapsed it gives the pace while the trip
  * is on (else the top category); open it has a bar per category that filters the list, Average
- * per day beside the even split of the budget, and the day chart. Open or closed is remembered on this device;
+ * per day beside the budget per day, and the day chart. Open or closed is remembered on this device;
  * `startOpen` (the page's `?stats=open`) opens it without changing that, and `showDays`
  * (`?stats=day`) also scrolls the page to the day chart.
  */
@@ -183,9 +189,10 @@ export function SpendingStats({
 }
 
 /**
- * Average per day (counted spending on trip days so far), what it counts, and the even split of
- * the budget under it. Two plain figures, no verdict: Left today on the Budget card is the
- * one that says how the budget is doing. The API leaves the average null before the trip.
+ * Average per day (counted spending on trip days so far), what it counts, the budget per day
+ * under it, and the budget spending it leaves out (before the trip, booked for later days, after
+ * it) so it squares with Left today. Plain figures, no verdict: Left today on the Budget card is
+ * the one that says how the budget is doing. The API leaves the average null before the trip.
  */
 function AveragePerDay({
   stats,
@@ -196,7 +203,8 @@ function AveragePerDay({
   currency: string;
   mine: boolean;
 }) {
-  const plan = evenSplit(stats.budgetPerDay, currency, mine);
+  const plan = budgetPerDayLine(stats.budgetPerDay, currency, mine);
+  const notCounted = notInAverageNote(stats.notInAverage, currency);
   return (
     <div role="group" aria-label="Average per day" className="flex flex-col">
       <h3 className={statsLabel}>Average per day</h3>
@@ -204,6 +212,7 @@ function AveragePerDay({
         {formatMoney(toNumber(stats.averagePerDay), currency)}
       </span>
       <p className="text-meta text-ink-muted">{averageBasis(stats)}</p>
+      {notCounted && <p className="text-meta text-ink-muted figures">{notCounted}</p>}
       {plan && <p className="text-meta text-ink-secondary figures">{plan}</p>}
     </div>
   );

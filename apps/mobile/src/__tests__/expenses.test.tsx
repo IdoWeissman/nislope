@@ -14,6 +14,12 @@ const NO_DAYS = {
   after: null,
   budgetPerDay: null,
   averagePerDay: null,
+  notInAverage: {
+    __typename: 'NotInAverage' as const,
+    beforeTrip: '0.00',
+    laterDays: '0.00',
+    afterTrip: '0.00',
+  },
   leftOut: '0.00',
   today: '2027-03-02',
 };

@@ -1,7 +1,7 @@
 /**
  * Spending stats rules shared by the web and the phone app (rules §2 · 05 · Spending stats): the
- * day chart's bars and scale, what each bar reads, the collapsed line, and the even split of the
- * budget that Average per day sits beside. Amounts come from the API; nothing here adds money up.
+ * day chart's bars and scale, what each bar reads, the collapsed line, the budget per day that
+ * Average per day sits beside, and what the average leaves out. Amounts come from the API; nothing here adds money up.
  */
 import { categoryLabel } from './expenseFilters';
 import { formatDay, formatMoney, toNumber } from './format';
@@ -111,7 +111,7 @@ export function dayChart(stats: ChartDays): DayChartModel {
 
 /**
  * What a bar reads (its name, and the readout above the chart): the amount and any part left out
- * of the budget. No verdict against the even split: Left today on the Budget card is the one
+ * of the budget. No verdict against the budget per day: Left today on the Budget card is the one
  * judgement on the budget, so the two can never disagree.
  */
 export function barReads(bar: DayBar, currency: string): string {
@@ -124,17 +124,39 @@ export function barReads(bar: DayBar, currency: string): string {
 }
 
 /**
- * The budget shared over every trip day, under one name wherever it shows (beside Average per
- * day and in the day chart's legend). A plain figure, not a verdict. Null without a budget.
+ * The budget over every trip day, under one name wherever it shows (beside Average per day and
+ * in the day chart's key). A plain figure, not a verdict. Null without a budget.
  */
-export function evenSplit(
+export function budgetPerDayLine(
   budgetPerDay: string | null,
   currency: string,
   mine: boolean,
 ): string | null {
   if (budgetPerDay === null) return null;
   const amount = formatMoney(toNumber(budgetPerDay), currency);
-  return `Even split of ${mine ? 'your' : 'the'} budget: ${amount} a day`;
+  return `${mine ? 'Your budget' : 'Budget'} per day: ${amount}`;
+}
+
+/** Budget spending Average per day doesn't include (the API's `notInAverage`). */
+export interface NotInAverage {
+  beforeTrip: string;
+  laterDays: string;
+  afterTrip: string;
+}
+
+/**
+ * What the average leaves out that the Budget card's Left today counts, so the two square up:
+ * "Not counted here: €200.00 before the trip, €163.70 booked for later days". Null when nothing.
+ */
+export function notInAverageNote(n: NotInAverage, currency: string): string | null {
+  const parts = [
+    [n.beforeTrip, 'before the trip'],
+    [n.laterDays, 'booked for later days'],
+    [n.afterTrip, 'after the trip'],
+  ]
+    .filter(([amount]) => toNumber(amount!) > 0)
+    .map(([amount, where]) => `${formatMoney(toNumber(amount!), currency)} ${where}`);
+  return parts.length ? `Not counted here: ${parts.join(', ')}` : null;
 }
 
 /** What Average per day counts, said under it so it reconciles with the totals above. */
@@ -157,7 +179,7 @@ export function statsSummary(
     const pace = `${formatMoney(toNumber(stats.averagePerDay), currency)} a day so far`;
     if (stats.budgetPerDay === null) return pace;
     const plan = formatMoney(toNumber(stats.budgetPerDay), currency);
-    return `${pace} · ${mine ? 'your even split' : 'even split'} ${plan}`;
+    return `${pace} · ${mine ? 'your budget' : 'budget'} ${plan} a day`;
   }
   const top = stats.byCategory[0];
   return top ? `Most on ${categoryLabel(top.category)}, ${top.percent}%` : '';

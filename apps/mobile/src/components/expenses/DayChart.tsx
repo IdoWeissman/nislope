@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { formatMoney } from '../../lib/format';
-import { barReads, dayChart, evenSplit, type ChartDays } from '../../lib/shared';
+import { barReads, budgetPerDayLine, dayChart, type ChartDays } from '../../lib/shared';
 import { colors, font, radius, scale, space, TOUCH } from '../../theme/tokens';
 import { Text } from '../Text';
 
@@ -13,7 +13,7 @@ const PLOT = 128;
 /**
  * Spending stats · By day on a phone (rules §2 · 05 · Spending stats, App spending stats): a bar
  * per trip day, the part that counts against the budget solid and the left-out part in the tint on
- * top, the budget's even split as a line over the trip days (never a verdict on a day), and Before / After the trip bars when there's
+ * top, the budget per day as a line over the trip days (never a verdict on a day), and Before / After the trip bars when there's
  * such spending (one taller than the trip days capped, with its amount written). Bars, scale and
  * what each reads are the web's (`dayChart`, `barReads`). The bars are radio buttons: the chosen day's
  * amount shows above the chart (today's to start with). Today carries the signal mark; days still
@@ -112,7 +112,10 @@ export function DayChart({
         <Key swatch={styles.countedKey} text="In the budget" />
         {anyLeftOut && <Key swatch={styles.leftOutKey} text="Left out of the budget" />}
         {stats.budgetPerDay !== null && (
-          <Key swatch={styles.lineKey} text={evenSplit(stats.budgetPerDay, currency, mine)!} />
+          <Key
+            swatch={styles.lineKey}
+            text={budgetPerDayLine(stats.budgetPerDay, currency, mine)!}
+          />
         )}
         <Key swatch={styles.markKey} text="Today" />
       </View>

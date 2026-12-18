@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { barReads, dayChart, evenSplit, type ChartDays } from '../../lib/spendingStats';
+import { barReads, budgetPerDayLine, dayChart, type ChartDays } from '../../lib/spendingStats';
 import { formatMoney } from '../../lib/format';
 
 /** A small label over a part of the stats, like the other section labels in the app. */
@@ -9,7 +9,7 @@ const pct = (fraction: number) => `${fraction * 100}%`;
 
 /**
  * §2 · 05 · Spending stats · By day: a bar per trip day, what counts against the budget solid and
- * what's left out stacked on it in the tint, with the budget's even split as a line over the trip
+ * what's left out stacked on it in the tint, with the budget per day as a line over the trip
  * days (drawn over the bars, and never turned into a verdict on a day).
  * Before / After the trip bars sit at the ends when there's such spending; one taller than the
  * trip days is capped at full height with its amount written on it. The bars are one radio group
@@ -165,7 +165,7 @@ export function DayChart({
               aria-hidden="true"
               className="w-4 border-t-2 border-dashed border-ink-secondary"
             />
-            {evenSplit(stats.budgetPerDay, currency, mine)}
+            {budgetPerDayLine(stats.budgetPerDay, currency, mine)}
           </li>
         )}
         <li className="flex items-center gap-1.5">

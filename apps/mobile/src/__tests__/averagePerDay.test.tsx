@@ -14,6 +14,7 @@ const stats: StatsFigures = {
   after: null,
   budgetPerDay: null,
   averagePerDay: '210.00',
+  notInAverage: { beforeTrip: '0.00', laterDays: '0.00', afterTrip: '0.00' },
   leftOut: '0.00',
   today: '2027-03-02',
 };
@@ -40,14 +41,26 @@ describe('Spending stats · average per day (app)', () => {
     expect(screen.getByText('Spending in the budget, over the trip days so far')).toBeTruthy();
   });
 
-  it('sets it beside the even split, never a verdict that could argue with Left today', async () => {
+  it('sets it beside the budget per day, never a verdict that could argue with Left today', async () => {
     await show({ budgetPerDay: '416.66' });
     expect(average()).toBe(
-      'Average per day: €210.00. Spending in the budget, over the trip days so far. Even split of the budget: €416.66 a day',
+      'Average per day: €210.00. Spending in the budget, over the trip days so far. Budget per day: €416.66',
     );
   });
 
-  it('calls the even split your budget’s on Mine', async () => {
+  it('says what budget spending it leaves out, so it squares with Left today', async () => {
+    await show({
+      budgetPerDay: '416.66',
+      notInAverage: { beforeTrip: '200.00', laterDays: '163.70', afterTrip: '0.00' },
+    });
+    const note = 'Not counted here: €200.00 before the trip, €163.70 booked for later days';
+    expect(screen.getByText(note)).toBeTruthy();
+    expect(average()).toBe(
+      `Average per day: €210.00. Spending in the budget, over the trip days so far. ${note}. Budget per day: €416.66`,
+    );
+  });
+
+  it('calls it your budget per day on Mine', async () => {
     await render(
       <SpendingStats
         stats={{ ...stats, budgetPerDay: '133.33' }}
@@ -58,7 +71,7 @@ describe('Spending stats · average per day (app)', () => {
         startOpen
       />,
     );
-    expect(average()).toMatch(/Even split of your budget: €133\.33 a day$/);
+    expect(average()).toMatch(/Your budget per day: €133\.33$/);
   });
 
   it('shows nothing before the trip starts', async () => {
