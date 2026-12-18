@@ -1,14 +1,15 @@
 #!/usr/bin/env node
-// Expenses: Spending stats on the Group tab. Starts collapsed giving the pace beside the even split (the
+// Expenses: Spending stats on the Group tab. Starts collapsed giving the pace beside the budget per day (the
 // demo trip is on); opening it
 // shows one bar per category matching the API's `expenseSummary.stats` (Transport first in the
 // seed: the €640 flight left out of the budget still counts), is remembered after a reload,
 // `?stats=open` opens it, and tapping a bar filters the list and says so, with "Show them". Then the Mine tab: its stats match
 // `mySpending.stats` (the viewer's share, totalling "My trip"), and a bar filters the Mine list.
 // The day chart (both tabs): a bar per trip day plus the seed's Before the trip bar, today marked,
-// the even split line (the group budget's on Group, Ido's Personal budget's on Mine), no verdicts, and `?stats=day` scrolled
+// the budget-per-day line (the group budget's on Group, Ido's Personal budget's on Mine), no verdicts, and `?stats=day` scrolled
 // to it, its readout on today and on a tapped day. Average per day on both tabs matches the API and
-// sits beside that tab's even split and says what it counts. The left-out line matches the API's `leftOut`.
+// sits beside that tab's budget per day, says what it counts and what budget spending it leaves out
+// (the API's `notInAverage`). The left-out line matches the API's `leftOut`.
 // Leaves the section collapsed.
 // Usage: node .claude/skills/verify-nislope/journeys/spending-stats.mjs [mobile|desktop]
 import { openSession } from '../scripts/session.mjs';
@@ -17,6 +18,7 @@ const viewport = process.argv[2] ?? 'desktop';
 const s = await openSession({ run: 'spending-stats', viewport });
 const { page } = s;
 const FIELDS = `total byCategory { category amount percent } leftOut today budgetPerDay averagePerDay
+  notInAverage { beforeTrip laterDays afterTrip }
   byDay { day counted leftOut } before { counted leftOut } after { counted leftOut }`;
 const STATS = `query($id: ID!) { trip(id: $id) { expenseSummary { total stats { ${FIELDS} } } } }`;
 const MINE = `query($id: ID!) { trip(id: $id) { mySpending { total stats { ${FIELDS} } } } }`;
@@ -36,11 +38,11 @@ async function checkDays(section, stats, label, mine) {
   const today = section.locator('[role="radio"][aria-current="date"]');
   if ((await today.count()) !== 1) throw new Error(`${label}: today not marked once`);
   const key = section.getByRole('list', { name: 'Key' });
-  const split = key.getByText(/^Even split of /);
+  const split = key.getByText(/^(Your budget|Budget) per day: /);
   if (stats.budgetPerDay === null) {
-    if (await split.count()) throw new Error(`${label}: an even split without a budget`);
+    if (await split.count()) throw new Error(`${label}: a budget per day without a budget`);
   } else {
-    const want = `Even split of ${mine ? 'your' : 'the'} budget: ${euro(stats.budgetPerDay)} a day`;
+    const want = perDay(stats, mine);
     if ((await split.innerText()) !== want)
       throw new Error(`${label}: line reads "${await split.innerText()}", want "${want}"`);
   }
@@ -63,12 +65,12 @@ async function checkDays(section, stats, label, mine) {
     throw new Error(`${label}: readout after a tap reads "${picked}"`);
   s.note(`${label} days`, { texts, readout: [first, after, picked] });
 }
-/** The collapsed line: the pace beside the tab's even split while the trip is on. */
+/** The collapsed line: the pace beside the tab's budget per day while the trip is on. */
 function wantSummary(stats, mine) {
   const pace = `${euro(stats.averagePerDay)} a day so far`;
   return stats.budgetPerDay === null
     ? pace
-    : `${pace} · ${mine ? 'your even split' : 'even split'} ${euro(stats.budgetPerDay)}`;
+    : `${pace} · ${mine ? 'your budget' : 'budget'} ${euro(stats.budgetPerDay)} a day`;
 }
 /** The "of it left out of the budget" line agrees with the API's leftOut. */
 async function checkLeftOut(section, stats, label) {
@@ -80,7 +82,10 @@ async function checkLeftOut(section, stats, label) {
   }
   if (await section.getByText(/ in all/).count()) throw new Error(`${label}: still repeats the total`);
 }
-/** Average per day agrees with the API, says what it counts, and sits beside the even split. */
+/**
+ * Average per day agrees with the API, says what it counts and what budget spending it leaves out
+ * (so it squares with Left today), and sits beside the budget per day.
+ */
 async function checkAverage(section, stats, label, mine) {
   const avg = section.getByRole('group', { name: 'Average per day' });
   if (stats.averagePerDay === null) {
@@ -92,14 +97,23 @@ async function checkAverage(section, stats, label, mine) {
   if (/under the|over the (line|budget)|Right on/.test(text)) throw new Error(`${label}: average gives a verdict: "${text}"`);
   if (!/Spending in the budget, over (the trip days so far|every trip day)/.test(text))
     throw new Error(`${label}: average doesn't say what it counts: "${text}"`);
-  const split =
-    stats.budgetPerDay === null
-      ? null
-      : `Even split of ${mine ? 'your' : 'the'} budget: ${euro(stats.budgetPerDay)} a day`;
-  if (split ? !text.includes(split) : /even split/i.test(text))
+  const split = stats.budgetPerDay === null ? null : perDay(stats, mine);
+  if (split ? !text.includes(split) : /budget per day/i.test(text))
     throw new Error(`${label}: average should ${split ? `show "${split}"` : 'stand alone'}: "${text}"`);
+  const n = stats.notInAverage;
+  const parts = [
+    [n.beforeTrip, 'before the trip'],
+    [n.laterDays, 'booked for later days'],
+    [n.afterTrip, 'after the trip'],
+  ].filter(([a]) => Number(a) > 0);
+  const note = parts.length
+    ? `Not counted here: ${parts.map(([a, w]) => `${euro(a)} ${w}`).join(', ')}`
+    : null;
+  if (note ? !text.includes(note) : /Not counted/.test(text))
+    throw new Error(`${label}: average should ${note ? `say "${note}"` : 'leave nothing out'}: "${text}"`);
   s.note(`${label} average`, text);
 }
+const perDay = (stats, mine) => `${mine ? 'Your budget' : 'Budget'} per day: ${euro(stats.budgetPerDay)}`;
 const euro = (d) => `€${Number(d).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
 let verdict = 'fail';
 try {
