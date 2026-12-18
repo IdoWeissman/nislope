@@ -34,6 +34,7 @@ const config: CodegenConfig = {
           CategorySpending: `${models}#CategorySpendingModel`,
           DaySpending: `${models}#DaySpendingModel`,
           SpendingBucket: `${models}#SpendingBucketModel`,
+          NotInAverage: `${models}#NotInAverageModel`,
           ProposalCounts: `${models}#ProposalCountsModel`,
           Booking: `${models}#BookingModel`,
           BookingSegment: `${prisma}#BookingSegment as BookingSegmentModel`,

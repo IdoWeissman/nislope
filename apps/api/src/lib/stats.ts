@@ -44,6 +44,12 @@ export interface DaySpending extends SpendingBucket {
   day: string;
 }
 
+export interface NotInAverage {
+  beforeTripCents: number;
+  laterDaysCents: number;
+  afterTripCents: number;
+}
+
 export interface SpendingStats {
   totalCents: number;
   /** How much of `totalCents` is left out of the budget (Before/After the trip included). */
@@ -63,6 +69,11 @@ export interface SpendingStats {
    * before it starts. Left-out expenses and Before/After spending never count.
    */
   averagePerDayCents: number | null;
+  /**
+   * Spending counted against the budget that the average doesn't include: dated before the trip,
+   * on trip days after today, and after the trip. The budget's Left today counts all of it.
+   */
+  notInAverage: NotInAverage;
   /** Today in the trip's time zone, where the day chart opens. */
   today: string;
 }
@@ -114,6 +125,11 @@ export function spendingStats({
           byDay.slice(0, daysSoFar).reduce((sum, d) => sum + d.countedCents, 0) / daysSoFar,
         )
       : null;
+  const notInAverage: NotInAverage = {
+    beforeTripCents: before.countedCents,
+    laterDaysCents: byDay.slice(Math.max(0, daysSoFar)).reduce((sum, d) => sum + d.countedCents, 0),
+    afterTripCents: after.countedCents,
+  };
   const budgetPerDayCents = budgetCents === null ? null : Math.floor(budgetCents / tripDays);
   const orNull = (b: SpendingBucket) => (b.countedCents || b.leftOutCents ? b : null);
   return {
@@ -125,6 +141,7 @@ export function spendingStats({
     after: orNull(after),
     budgetPerDayCents,
     averagePerDayCents,
+    notInAverage,
     today,
   };
 }

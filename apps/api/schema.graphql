@@ -567,8 +567,20 @@ type SpendingStats {
   budgetPerDay: String
   "Average per day: spending counted against the budget on trip days from the first day up to today (today included), over those days. Every trip day once the trip is over; null before it starts. Left-out and Before/After spending never count."
   averagePerDay: String
+  "Spending counted against the budget that the average doesn't include (the budget's Left today does)."
+  notInAverage: NotInAverage!
   "Today in the trip's time zone (YYYY-MM-DD), where the day chart opens."
   today: String!
+}
+
+"Spending counted against the budget that Average per day leaves out."
+type NotInAverage {
+  "Dated before the trip's first day."
+  beforeTrip: String!
+  "On trip days after today (booked ahead). Zero once the trip is over."
+  laterDays: String!
+  "Dated after the trip's last day."
+  afterTrip: String!
 }
 
 "One trip day's spending."

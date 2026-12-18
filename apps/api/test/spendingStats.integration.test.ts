@@ -223,12 +223,14 @@ describe.runIf(run)('Spending stats', () => {
     expenseSummary { stats { ...Days } }
     mySpending { stats { ...Days } } } }
     fragment Days on SpendingStats { total leftOut today budgetPerDay averagePerDay
+      notInAverage { beforeTrip laterDays afterTrip }
       byDay { day counted leftOut } before { counted leftOut } after { counted leftOut } }`;
   interface DayStats {
     total: string;
     today: string;
     budgetPerDay: string | null;
     averagePerDay: string | null;
+    notInAverage: { beforeTrip: string; laterDays: string; afterTrip: string };
     leftOut: string;
     byDay: { day: string; counted: string; leftOut: string }[];
     before: { counted: string; leftOut: string } | null;
@@ -314,6 +316,22 @@ describe.runIf(run)('Spending stats', () => {
       const counted = stats.byDay.slice(0, 3).reduce((a, d) => a + cents(d.counted), 0);
       expect(stats.averagePerDay).toBe((Math.round(counted / 3) / 100).toFixed(2));
     }
+  });
+
+  it('says what counted spending the average leaves out: before the trip, later days, after it', async () => {
+    const trip = await byDay();
+    for (const stats of [trip.expenseSummary.stats, trip.mySpending.stats]) {
+      const later = stats.byDay.slice(3).reduce((a, d) => a + cents(d.counted), 0);
+      expect(stats.notInAverage).toEqual({
+        beforeTrip: stats.before?.counted ?? '0.00',
+        laterDays: (later / 100).toFixed(2),
+        afterTrip: stats.after?.counted ?? '0.00',
+      });
+    }
+    // The seed books a counted deposit before the trip and counted spending on a later day.
+    const group = trip.expenseSummary.stats.notInAverage;
+    expect(cents(group.beforeTrip)).toBeGreaterThan(0);
+    expect(cents(group.laterDays)).toBeGreaterThan(0);
   });
 
   it('says how much of the spending is left out of the budget, Before and After the trip included', async () => {

@@ -101,6 +101,7 @@ describe('spendingStats', () => {
       after: null,
       budgetPerDayCents: null,
       averagePerDayCents: 0,
+      notInAverage: { beforeTripCents: 0, laterDaysCents: 0, afterTripCents: 0 },
       today: '2027-03-02',
     });
   });
@@ -232,5 +233,35 @@ describe('spendingStats average per day', () => {
       ],
     });
     expect(s.averagePerDayCents).toBe(2_000);
+  });
+});
+
+describe('spendingStats what the average leaves out', () => {
+  it('names the counted spending before the trip, on later days and after the trip', () => {
+    const s = spendingStats({
+      ...trip,
+      expenses: [
+        spent('Flights', 20_000, true, '2027-02-20'),
+        spent('Food', 4_000, true, '2027-03-02'),
+        spent('Stay', 16_370, true, '2027-03-03'),
+        spent('Taxi', 1_500, true, '2027-03-05'),
+        spent('Flights', 9_900, false, '2027-02-21'),
+        spent('Tour', 7_000, false, '2027-03-03'),
+      ],
+    });
+    expect(s.notInAverage).toEqual({
+      beforeTripCents: 20_000,
+      laterDaysCents: 16_370,
+      afterTripCents: 1_500,
+    });
+  });
+
+  it('has no later days once the trip is over', () => {
+    const s = spendingStats({
+      ...trip,
+      today: '2027-04-10',
+      expenses: [spent('Stay', 16_370, true, '2027-03-03')],
+    });
+    expect(s.notInAverage).toEqual({ beforeTripCents: 0, laterDaysCents: 0, afterTripCents: 0 });
   });
 });

@@ -395,6 +395,11 @@ export const expenseResolvers: Resolvers = {
     budgetPerDay: (s) => orNullCents(s.budgetPerDayCents),
     averagePerDay: (s) => orNullCents(s.averagePerDayCents),
   },
+  NotInAverage: {
+    beforeTrip: (n) => fromCents(n.beforeTripCents),
+    laterDays: (n) => fromCents(n.laterDaysCents),
+    afterTrip: (n) => fromCents(n.afterTripCents),
+  },
   DaySpending: bucketFields,
   SpendingBucket: bucketFields,
   CategorySpending: {
