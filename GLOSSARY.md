@@ -95,5 +95,5 @@ In spending stats, the spending that counts against the budget on trip days so f
 _Avoid_: Daily average, burn rate
 
 **Budget per day**:
-A budget divided by all the trip's days: the group budget on the Group tab, the viewer's personal budget on the Mine tab. Spending stats show it beside the average per day and as the line over the day chart, as a reference, never a judgement. It differs from the daily share behind Left today, which divides what is left over the days left.
+A budget divided by all the trip's days: the group budget on the Group tab, the viewer's personal budget on the Mine tab. Spending stats show it beside the average per day and as the line over the day chart, as a reference, never a judgement; the judgement is Left today, which the stats repeat beside it. It differs from the daily share behind Left today, which divides what is left over the days left.
 _Avoid_: Even split, plan, budget line, daily budget

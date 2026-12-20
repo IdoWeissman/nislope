@@ -5,7 +5,8 @@
 // seed: the €640 flight left out of the budget still counts), is remembered after a reload,
 // `?stats=open` opens it, and tapping a bar filters the list and says so, with "Show them". Then the Mine tab: its stats match
 // `mySpending.stats` (the viewer's share, totalling "My trip"), and a bar filters the Mine list.
-// The day chart (both tabs): a bar per trip day plus the seed's Before the trip bar, today marked,
+// The day chart (both tabs): a bar per trip day plus the seed's Before the trip bar, today marked
+// (its readout repeating that tab's Left today),
 // the budget-per-day line (the group budget's on Group, Ido's Personal budget's on Mine), no verdicts, and `?stats=day` scrolled
 // to it, its readout on today and on a tapped day. Average per day on both tabs matches the API and
 // sits beside that tab's budget per day, says what it counts and what budget spending it leaves out
@@ -20,8 +21,8 @@ const { page } = s;
 const FIELDS = `total byCategory { category amount percent } leftOut today budgetPerDay averagePerDay
   notInAverage { beforeTrip laterDays afterTrip }
   byDay { day counted leftOut } before { counted leftOut } after { counted leftOut }`;
-const STATS = `query($id: ID!) { trip(id: $id) { expenseSummary { total stats { ${FIELDS} } } } }`;
-const MINE = `query($id: ID!) { trip(id: $id) { mySpending { total stats { ${FIELDS} } } } }`;
+const STATS = `query($id: ID!) { trip(id: $id) { expenseSummary { total budget { leftToday } stats { ${FIELDS} } } } }`;
+const MINE = `query($id: ID!) { trip(id: $id) { mySpending { total budget { leftToday } stats { ${FIELDS} } } } }`;
 
 /** The day chart on screen agrees with the API's stats: bars, Before/After, today, the line. */
 async function checkDays(section, stats, label, mine) {
@@ -50,6 +51,10 @@ async function checkDays(section, stats, label, mine) {
   const readout = section.getByTestId('day-readout');
   const first = await readout.innerText();
   if (!first.startsWith('Today, ')) throw new Error(`${label}: readout starts on "${first}"`);
+  // Today's readout repeats the Budget card's Left today, so the chart can't argue with it.
+  const verdict = leftToday(stats);
+  if (verdict ? !first.endsWith(` · ${verdict}`) : /Left today/.test(first))
+    throw new Error(`${label}: today's readout should ${verdict ? `end "${verdict}"` : 'have no Left today'}: "${first}"`);
   const tabbable = await bars.evaluateAll((els) => els.filter((e) => e.tabIndex === 0).length);
   if (tabbable !== 1) throw new Error(`${label}: ${tabbable} day bars in the Tab order`);
   await today.focus();
@@ -65,13 +70,19 @@ async function checkDays(section, stats, label, mine) {
     throw new Error(`${label}: readout after a tap reads "${picked}"`);
   s.note(`${label} days`, { texts, readout: [first, after, picked] });
 }
-/** The collapsed line: the pace beside the tab's budget per day while the trip is on. */
+/** The collapsed line while the trip is on: the pace, the tab's budget per day and its Left today. */
 function wantSummary(stats, mine) {
-  const pace = `${euro(stats.averagePerDay)} a day so far`;
-  return stats.budgetPerDay === null
-    ? pace
-    : `${pace} · ${mine ? 'your budget' : 'budget'} ${euro(stats.budgetPerDay)} a day`;
+  const parts = [`${euro(stats.averagePerDay)} a day so far`];
+  if (stats.budgetPerDay !== null)
+    parts.push(`${mine ? 'your budget' : 'budget'} ${euro(stats.budgetPerDay)} a day`);
+  if (leftToday(stats)) parts.push(leftToday(stats));
+  return parts.join(' · ');
 }
+/** "Left today −€22.20" from the tab's budget (the Budget card's figure, held together), or null. */
+const leftToday = (stats) =>
+  stats.leftToday == null
+    ? null
+    : `Left today\u00a0${Number(stats.leftToday) < 0 ? '−\u2060' : ''}${euro(Math.abs(Number(stats.leftToday)))}`;
 /** The "of it left out of the budget" line agrees with the API's leftOut. */
 async function checkLeftOut(section, stats, label) {
   const note = section.getByText(/of it left out of the budget$/);
@@ -119,7 +130,8 @@ let verdict = 'fail';
 try {
   const { trips } = await s.gql('{ trips { id name } }');
   const trip = trips.find((t) => t.name === 'Lisbon with the crew') ?? trips[0];
-  const { stats, total } = (await s.gql(STATS, { id: trip.id })).trip.expenseSummary;
+  const { stats, total, budget } = (await s.gql(STATS, { id: trip.id })).trip.expenseSummary;
+  stats.leftToday = budget?.leftToday ?? null;
   s.note('stats', stats);
   if (stats.total !== total) throw new Error(`stats total ${stats.total} ≠ Trip total ${total}`);
   const top = stats.byCategory[0];
@@ -189,6 +201,7 @@ try {
 
   // The Mine tab: the viewer's share, agreeing with "My trip".
   const mine = (await s.gql(MINE, { id: trip.id })).trip.mySpending;
+  mine.stats.leftToday = mine.budget?.leftToday ?? null;
   s.note('mine stats', mine.stats);
   if (mine.stats.total !== mine.total)
     throw new Error(`Mine stats total ${mine.stats.total} ≠ My trip ${mine.total}`);
