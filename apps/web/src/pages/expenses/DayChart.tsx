@@ -22,10 +22,13 @@ export function DayChart({
   stats,
   currency,
   mine = false,
+  leftToday = null,
 }: {
   stats: ChartDays;
   currency: string;
   mine?: boolean;
+  /** The Budget card's Left today, said beside today's amount. */
+  leftToday?: string | null;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const { bars, focus, line, anyLeftOut } = dayChart(stats);
@@ -65,8 +68,8 @@ export function DayChart({
   return (
     <div className="flex flex-col gap-2">
       <h3 className={statsLabel}>By day</h3>
-      <p data-testid="day-readout" className="min-h-5 text-sm font-semibold figures">
-        {chosen && barReads(chosen, currency)}
+      <p data-testid="day-readout" className="min-h-5 text-sm font-semibold">
+        {chosen && barReads(chosen, currency, leftToday)}
       </p>
       <div
         ref={scroller}
@@ -138,7 +141,7 @@ export function DayChart({
                       {formatMoney(b.counted + b.leftOut, currency)}
                     </span>
                   )}
-                  <span className="sr-only">{barReads(b, currency)}</span>
+                  <span className="sr-only">{barReads(b, currency, leftToday)}</span>
                 </button>
               </div>
             );

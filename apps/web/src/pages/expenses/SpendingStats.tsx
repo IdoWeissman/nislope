@@ -31,6 +31,7 @@ export function SpendingStats({
   onShowList,
   onClearFilters,
   mine = false,
+  leftToday = null,
   startOpen = false,
   showDays = false,
 }: {
@@ -47,6 +48,8 @@ export function SpendingStats({
   onClearFilters?: () => void;
   /** The Mine tab: the budget is the viewer’s own. */
   mine?: boolean;
+  /** The tab's Left today from its budget (the Budget card's verdict), repeated here; null without one. */
+  leftToday?: string | null;
   startOpen?: boolean;
   /** Open with the day chart scrolled into view (links and PR screenshots). */
   showDays?: boolean;
@@ -91,8 +94,8 @@ export function SpendingStats({
         >
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-card-title font-bold">Spending stats</span>
-            <span className="text-meta font-normal text-ink-muted figures">
-              {statsSummary(stats, currency, mine)}
+            <span className="text-meta font-normal text-ink-muted">
+              {statsSummary(stats, currency, mine, leftToday)}
             </span>
           </span>
           <ChevronDownIcon
@@ -177,10 +180,10 @@ export function SpendingStats({
                 </p>
               )}
             </div>
-            {leftOut && <p className="text-meta text-ink-secondary figures">{leftOut}</p>}
+            {leftOut && <p className="text-meta text-ink-secondary">{leftOut}</p>}
           </div>
           <div ref={days} className="min-w-0">
-            <DayChart stats={stats} currency={currency} mine={mine} />
+            <DayChart stats={stats} currency={currency} mine={mine} leftToday={leftToday} />
           </div>
         </div>
       )}
@@ -212,8 +215,8 @@ function AveragePerDay({
         {formatMoney(toNumber(stats.averagePerDay), currency)}
       </span>
       <p className="text-meta text-ink-muted">{averageBasis(stats)}</p>
-      {notCounted && <p className="text-meta text-ink-muted figures">{notCounted}</p>}
-      {plan && <p className="text-meta text-ink-secondary figures">{plan}</p>}
+      {notCounted && <p className="text-meta text-ink-muted">{notCounted}</p>}
+      {plan && <p className="text-meta text-ink-secondary">{plan}</p>}
     </div>
   );
 }

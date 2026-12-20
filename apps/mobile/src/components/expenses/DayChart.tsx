@@ -24,10 +24,13 @@ export function DayChart({
   stats,
   currency,
   mine = false,
+  leftToday = null,
 }: {
   stats: DaysFigures;
   currency: string;
   mine?: boolean;
+  /** The Budget card's Left today, said beside today's amount. */
+  leftToday?: string | null;
 }) {
   const [picked, setPicked] = useState<string | null>(null);
   const scroller = useRef<ScrollViewInstance>(null);
@@ -48,7 +51,7 @@ export function DayChart({
         BY DAY
       </Text>
       <Text testID="day-readout" variant="ui" style={styles.readout}>
-        {chosen ? barReads(chosen, currency) : ''}
+        {chosen ? barReads(chosen, currency, leftToday) : ''}
       </Text>
       <ScrollView
         ref={scroller}
@@ -67,7 +70,7 @@ export function DayChart({
               key={b.key}
               testID={`stats-day-${b.key}`}
               accessibilityRole="radio"
-              accessibilityLabel={barReads(b, currency)}
+              accessibilityLabel={barReads(b, currency, leftToday)}
               accessibilityState={{ checked: active }}
               onPress={() => setPicked(b.key)}
               style={[b.tripDay ? styles.day : styles.outside, active && styles.active]}

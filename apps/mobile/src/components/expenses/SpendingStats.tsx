@@ -48,6 +48,7 @@ export function SpendingStats({
   onShowList,
   onClearFilters,
   mine = false,
+  leftToday = null,
   startOpen = false,
 }: {
   stats: StatsFigures;
@@ -63,6 +64,8 @@ export function SpendingStats({
   onClearFilters?: () => void;
   /** The Mine tab: the budget and plan are the viewer's own. */
   mine?: boolean;
+  /** The tab's Left today from its budget (the Budget card's verdict), repeated here; null without one. */
+  leftToday?: string | null;
   startOpen?: boolean;
 }) {
   const [open, toggle] = useStatsOpen(startOpen);
@@ -89,7 +92,7 @@ export function SpendingStats({
   if (!top) return null;
   const money = (decimal: string) => formatMoney(toNumber(decimal), currency);
   const largest = Math.max(1, toNumber(top.amount));
-  const summary = statsSummary(stats, currency, mine);
+  const summary = statsSummary(stats, currency, mine, leftToday);
   const leftOut = leftOutNote(stats.leftOut, currency);
   const chosen = category ? categoryLabel(category) : '';
   const rotate = turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] });
@@ -197,7 +200,7 @@ export function SpendingStats({
             </Text>
           )}
           <View testID="spending-by-day" style={{ marginTop: space.s }}>
-            <DayChart stats={stats} currency={currency} mine={mine} />
+            <DayChart stats={stats} currency={currency} mine={mine} leftToday={leftToday} />
           </View>
         </Animated.View>
       )}

@@ -125,6 +125,32 @@ describe('today and the days still to come', () => {
   });
 });
 
+describe('Left today in the stats', () => {
+  const [, today, later] = dayChart(
+    stats({
+      byDay: [
+        { day: '2027-03-01', counted: '10.00', leftOut: '0.00' },
+        { day: '2027-03-02', counted: '36.96', leftOut: '0.00' },
+        { day: '2027-03-03', counted: '0.00', leftOut: '0.00' },
+      ],
+    }),
+  ).bars;
+
+  it('says today’s Left today beside today’s amount, the same verdict as the Budget card', () => {
+    expect(barReads(today!, 'EUR', '-22.20')).toBe(
+      'Today, Tue, Mar 2: €36.96 · Left today\u00a0−\u2060€22.20',
+    );
+    expect(barReads(today!, 'EUR', '5.00')).toBe(
+      'Today, Tue, Mar 2: €36.96 · Left today\u00a0€5.00',
+    );
+  });
+
+  it('keeps other days and tabs without a budget to their amount', () => {
+    expect(barReads(later!, 'EUR', '-22.20')).toBe('Wed, Mar 3, still to come: nothing spent');
+    expect(barReads(today!, 'EUR', null)).toBe('Today, Tue, Mar 2: €36.96');
+  });
+});
+
 describe('budgetPerDayLine', () => {
   it('has one name for the budget over every trip day, wherever it shows', () => {
     expect(budgetPerDayLine('416.66', 'EUR', false)).toBe('Budget per day: €416.66');
@@ -200,6 +226,22 @@ describe('statsSummary (the collapsed line)', () => {
       '€372.10 a day so far · your budget €133.33 a day',
     );
     expect(summary({ budgetPerDay: null })).toBe('€372.10 a day so far');
+  });
+
+  it('adds Left today while the trip is on, so the line carries the Budget card’s verdict', () => {
+    expect(
+      statsSummary(
+        {
+          ...stats(),
+          averagePerDay: '372.10',
+          budgetPerDay: '416.66',
+          byCategory: [{ category: 'Transport', percent: 45 }],
+        },
+        'EUR',
+        false,
+        '-22.20',
+      ),
+    ).toBe('€372.10 a day so far · budget €416.66 a day · Left today\u00a0−\u2060€22.20');
   });
 
   it('names the top category before the trip starts and once it is over', () => {

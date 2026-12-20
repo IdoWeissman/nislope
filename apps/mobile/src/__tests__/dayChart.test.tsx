@@ -43,6 +43,29 @@ describe('Spending stats · by day (app)', () => {
     ]);
   });
 
+  it('repeats the Budget card’s Left today for today, so the chart can’t argue with it', async () => {
+    await render(
+      <SpendingStats
+        stats={{ ...stats, budgetPerDay: '250.00', averagePerDay: '210.00' }}
+        currency="EUR"
+        category=""
+        onCategory={jest.fn()}
+        leftToday="-22.20"
+        startOpen
+      />,
+    );
+    expect(screen.getByTestId('day-readout').props.children).toBe(
+      'Today, Tue, Mar 2: €120.00 · Left today\u00a0−\u2060€22.20',
+    );
+    expect(
+      screen.getByText(
+        '€210.00 a day so far · budget €250.00 a day · Left today\u00a0−\u2060€22.20',
+      ),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('stats-day-2027-03-01'));
+    expect(screen.getByTestId('day-readout').props.children).not.toMatch(/Left today/);
+  });
+
   it('shows a day’s amount above the chart, today first, and another day’s when it is tapped', async () => {
     await show({ budgetPerDay: '250.00' });
     const readout = () => screen.getByTestId('day-readout').props.children;

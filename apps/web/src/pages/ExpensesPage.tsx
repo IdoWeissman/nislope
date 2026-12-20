@@ -341,6 +341,7 @@ export function ExpensesPage() {
               stats={t.mySpending.stats}
               currency={trip.currency}
               mine
+              leftToday={t.mySpending.budget?.leftToday ?? null}
               category={filters.mine.category}
               onCategory={(category) =>
                 setFilters({ ...filters, mine: { ...filters.mine, category } })
@@ -354,11 +355,7 @@ export function ExpensesPage() {
               showDays={statsDays}
             />
           </div>
-          <div
-            id="expense-list"
-            tabIndex={-1}
-            className="min-w-0 flex-[999_1_460px] scroll-mt-4 focus:outline-none"
-          >
+          <div id="expense-list" tabIndex={-1} className="min-w-0 flex-[999_1_460px] scroll-mt-4">
             <MineList
               expenses={t.myExpenses}
               filter={filters.mine}
@@ -435,6 +432,7 @@ export function ExpensesPage() {
           <SpendingStats
             stats={t.expenseSummary.stats}
             currency={trip.currency}
+            leftToday={t.expenseSummary.budget?.leftToday ?? null}
             category={filter.category}
             onCategory={(category) => setFilter({ ...filter, category })}
             matching={shown.length}
@@ -448,7 +446,7 @@ export function ExpensesPage() {
           id="expense-list"
           tabIndex={-1}
           aria-label="Expense list"
-          className="scroll-mt-4 focus:outline-none min-w-0 flex-[999_1_460px] rounded-card border border-border bg-surface py-2"
+          className="scroll-mt-4 min-w-0 flex-[999_1_460px] rounded-card border border-border bg-surface py-2"
         >
           <div className="flex items-center justify-between px-5 py-3">
             <h2 className="text-card-title font-bold">Expenses</h2>

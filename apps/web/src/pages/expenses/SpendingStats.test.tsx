@@ -60,6 +60,16 @@ describe('SpendingStats', () => {
     expect(screen.queryByRole('button', { name: /Stay/ })).not.toBeInTheDocument();
   });
 
+  it('carries the Budget card’s Left today in the collapsed line', () => {
+    show({ stats: { ...stats, budgetPerDay: '250.00' }, leftToday: '-22.20' });
+    expect(
+      // The amount is held together: no break inside "−€22.20".
+      screen.getByText(
+        /^€210\.00 a day so far · budget €250\.00 a day · Left today\s−\u2060€22\.20$/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('names the top category when the trip is not on', () => {
     show({ stats: { ...stats, averagePerDay: null, today: '2027-02-01' } });
     expect(screen.getByText('Most on Food, 42%')).toBeInTheDocument();
@@ -233,6 +243,15 @@ describe('SpendingStats', () => {
       expect(readout).toHaveTextContent(
         'Mon, Mar 1: €940.00, of which €640.00 left out of the budget',
       );
+    });
+
+    it('repeats the Budget card’s Left today for today, so the chart can’t argue with it', () => {
+      show({ startOpen: true, stats: { ...stats, budgetPerDay: '250.00' }, leftToday: '-22.20' });
+      expect(screen.getByTestId('day-readout')).toHaveTextContent(
+        /^Today, Tue, Mar 2: €120\.00 · Left today\s−\u2060€22\.20$/,
+      );
+      fireEvent.click(screen.getByRole('radio', { name: /^Mon, Mar 1/ }));
+      expect(screen.getByTestId('day-readout')).not.toHaveTextContent(/Left today/);
     });
 
     it('is one keyboard stop: the arrow keys move between days', () => {

@@ -110,17 +110,28 @@ export function dayChart(stats: ChartDays): DayChartModel {
 }
 
 /**
- * What a bar reads (its name, and the readout above the chart): the amount and any part left out
- * of the budget. No verdict against the budget per day: Left today on the Budget card is the one
- * judgement on the budget, so the two can never disagree.
+ * "Left today −€22.20": the Budget card's verdict, repeated in the stats. The amount is held
+ * together (a word joiner after the minus, a no-break space before it) so it never wraps as
+ * "−" / "€22.20". Null without one.
  */
-export function barReads(bar: DayBar, currency: string): string {
+export function leftTodayText(leftToday: string | null | undefined, currency: string) {
+  if (leftToday == null) return null;
+  return `Left today\u00a0${formatMoney(toNumber(leftToday), currency).replace('−', '−\u2060')}`;
+}
+
+/**
+ * What a bar reads (its name, and the readout above the chart): the amount and any part left out
+ * of the budget. No verdict of its own against the budget per day: today's bar repeats the Budget
+ * card's Left today (the tab's `leftToday`), the one judgement on the budget, so the chart and the
+ * card can't disagree.
+ */
+export function barReads(bar: DayBar, currency: string, leftToday?: string | null): string {
   const money = (n: number) => formatMoney(n, currency);
   const spent = bar.counted + bar.leftOut;
-  if (spent === 0) return `${bar.name}: nothing spent`;
-  let text = `${bar.name}: ${money(spent)}`;
+  let text = spent === 0 ? `${bar.name}: nothing spent` : `${bar.name}: ${money(spent)}`;
   if (bar.leftOut > 0) text += `, of which ${money(bar.leftOut)} left out of the budget`;
-  return text;
+  const verdict = bar.today ? leftTodayText(leftToday, currency) : null;
+  return verdict ? `${text} · ${verdict}` : text;
 }
 
 /**
@@ -165,7 +176,10 @@ export function averageBasis(stats: Pick<ChartDays, 'byDay' | 'today'>): string 
   return `Spending in the budget, over ${stats.today > last ? 'every trip day' : 'the trip days so far'}`;
 }
 
-/** What the collapsed section says: the pace while the trip is on, else the top category. */
+/**
+ * What the collapsed section says: while the trip is on, the pace, the budget per day and the
+ * Budget card's Left today; otherwise the top category.
+ */
 export function statsSummary(
   stats: ChartDays & {
     averagePerDay: string | null;
@@ -173,13 +187,18 @@ export function statsSummary(
   },
   currency: string,
   mine: boolean,
+  leftToday?: string | null,
 ): string {
   const last = stats.byDay[stats.byDay.length - 1]?.day ?? '';
   if (stats.averagePerDay !== null && stats.today <= last) {
-    const pace = `${formatMoney(toNumber(stats.averagePerDay), currency)} a day so far`;
-    if (stats.budgetPerDay === null) return pace;
-    const plan = formatMoney(toNumber(stats.budgetPerDay), currency);
-    return `${pace} · ${mine ? 'your budget' : 'budget'} ${plan} a day`;
+    const parts = [`${formatMoney(toNumber(stats.averagePerDay), currency)} a day so far`];
+    if (stats.budgetPerDay !== null) {
+      const plan = formatMoney(toNumber(stats.budgetPerDay), currency);
+      parts.push(`${mine ? 'your budget' : 'budget'} ${plan} a day`);
+    }
+    const verdict = leftTodayText(leftToday, currency);
+    if (verdict) parts.push(verdict);
+    return parts.join(' · ');
   }
   const top = stats.byCategory[0];
   return top ? `Most on ${categoryLabel(top.category)}, ${top.percent}%` : '';

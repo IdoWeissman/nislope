@@ -401,6 +401,7 @@ export default function ExpensesScreen() {
               stats={t.mySpending.stats}
               currency={trip.currency}
               mine
+              leftToday={t.mySpending.budget?.leftToday ?? null}
               category={filter.category}
               onCategory={(category) => setFilter({ ...filter, category })}
               matching={shown.length}
@@ -573,6 +574,7 @@ export default function ExpensesScreen() {
           <SpendingStats
             stats={t.expenseSummary.stats}
             currency={trip.currency}
+            leftToday={t.expenseSummary.budget?.leftToday ?? null}
             category={filter.category}
             onCategory={(category) => setFilter({ ...filter, category })}
             matching={shown.length}
