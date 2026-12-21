@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { barReads, budgetPerDayLine, dayChart, type ChartDays } from '../../lib/spendingStats';
-import { formatMoney } from '../../lib/format';
+import { formatMoney, toNumber } from '../../lib/format';
 
 /** A small label over a part of the stats, like the other section labels in the app. */
 export const statsLabel = 'text-xs font-extrabold tracking-[0.06em] text-ink-muted uppercase';
@@ -14,24 +14,32 @@ const pct = (fraction: number) => `${fraction * 100}%`;
  * Before / After the trip bars sit at the ends when there's such spending; one taller than the
  * trip days is capped at full height with its amount written on it. The bars are one radio group
  * (one Tab stop; arrows, Home and End move): the chosen day's amount shows above the chart
- * (today's to start with). Today carries the signal
- * mark; days still to come sit on a dotted baseline. Wider than the card, it scrolls sideways
- * (by keyboard too) and opens on today, or the last day once the trip is over.
+ * (today's to start with), with Back to today once another day is chosen. Today carries the
+ * signal mark and, with a budget, a tick at its share of what's left (the Budget card's daily
+ * figure, so the bar and Left today read the same way); days still to come sit on a dotted
+ * baseline and spending booked for them is outlined, not solid. Wider than the card, it scrolls
+ * sideways (by keyboard too) and opens on today, or the last day once the trip is over.
  */
 export function DayChart({
   stats,
   currency,
   mine = false,
   leftToday = null,
+  todayShare = null,
 }: {
   stats: ChartDays;
   currency: string;
   mine?: boolean;
   /** The Budget card's Left today, said beside today's amount. */
   leftToday?: string | null;
+  /** The Budget card's daily share of what's left, marked on today's bar. */
+  todayShare?: string | null;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
-  const { bars, focus, line, anyLeftOut } = dayChart(stats);
+  const model = dayChart(stats, todayShare);
+  const { bars, focus, line, anyLeftOut } = model;
+  const hasToday = bars.some((b) => b.today);
+  const anyBooked = bars.some((b) => b.future && b.counted + b.leftOut > 0);
   const [picked, setPicked] = useState<string | null>(null);
   const [scrolls, setScrolls] = useState(false);
   const chosen = bars.find((b) => b.key === (picked ?? focus)) ?? bars[0];
@@ -68,9 +76,20 @@ export function DayChart({
   return (
     <div className="flex flex-col gap-2">
       <h3 className={statsLabel}>By day</h3>
-      <p data-testid="day-readout" className="min-h-5 text-sm font-semibold">
-        {chosen && barReads(chosen, currency, leftToday)}
-      </p>
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
+        <p data-testid="day-readout" className="text-sm font-semibold">
+          {chosen && barReads(chosen, currency, leftToday)}
+        </p>
+        {hasToday && picked !== null && picked !== focus && (
+          <button
+            type="button"
+            onClick={() => setPicked(null)}
+            className="min-h-11 text-meta font-semibold text-accent underline-offset-2 hover:underline"
+          >
+            Back to today
+          </button>
+        )}
+      </div>
       <div
         ref={scroller}
         data-testid="day-chart"
@@ -79,7 +98,7 @@ export function DayChart({
           'aria-label': 'Spending by day, scrolls sideways',
           tabIndex: 0,
         })}
-        className="-mx-1 overflow-x-auto rounded-control px-1 pt-1 pb-1"
+        className="-mx-2 overflow-x-auto rounded-control px-2 pt-1 pb-1.5"
       >
         <div role="radiogroup" aria-label="Spending by day" className="flex min-w-full">
           {bars.map((b, index) => {
@@ -110,23 +129,39 @@ export function DayChart({
                 >
                   <span
                     aria-hidden="true"
-                    className={`relative flex h-32 w-full flex-col justify-end lg:h-48 ${b.future ? 'border-b border-dotted border-border-input' : ''}`}
+                    className={`relative flex h-32 w-full flex-col justify-end lg:h-48 ${b.future ? 'border-b border-dotted border-ink-muted' : ''}`}
                   >
                     <span
                       data-bar
                       className="relative mx-auto flex w-full max-w-8 flex-col overflow-hidden rounded-t-chip"
                       style={{ height: pct(b.height) }}
                     >
-                      {b.leftOut > 0 && (
-                        <span
-                          className="block rounded-t-chip border border-b-0 border-money bg-money-tint"
-                          style={{ flexGrow: b.leftOut }}
-                        />
-                      )}
-                      {b.counted > 0 && (
-                        <span className="block bg-money" style={{ flexGrow: b.counted }} />
+                      {b.future ? (
+                        b.counted + b.leftOut > 0 && (
+                          // Booked ahead: outlined, so it doesn't read as money already spent.
+                          <span className="block grow rounded-t-chip border-2 border-b-0 border-money bg-surface" />
+                        )
+                      ) : (
+                        <>
+                          {b.leftOut > 0 && (
+                            <span
+                              className="block rounded-t-chip border border-b-0 border-money bg-money-tint"
+                              style={{ flexGrow: b.leftOut }}
+                            />
+                          )}
+                          {b.counted > 0 && (
+                            <span className="block bg-money" style={{ flexGrow: b.counted }} />
+                          )}
+                        </>
                       )}
                     </span>
+                    {b.today && model.todayShare !== null && (
+                      <span
+                        data-testid="today-share"
+                        className="absolute inset-x-0 z-20 mx-auto max-w-11 border-t-2 border-ink"
+                        style={{ bottom: pct(model.todayShare) }}
+                      />
+                    )}
                     {b.tripDay && line !== null && (
                       <span
                         className="absolute inset-x-0 z-10 border-t-2 border-dashed border-ink-secondary"
@@ -156,6 +191,12 @@ export function DayChart({
         </div>
       </div>
       <ul aria-label="Key" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-secondary">
+        {hasToday && (
+          <li className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-1 w-4 rounded-full bg-signal" />
+            Today
+          </li>
+        )}
         <li className="flex items-center gap-1.5">
           <span aria-hidden="true" className="size-2.5 rounded-chip bg-money" />
           In the budget
@@ -169,6 +210,15 @@ export function DayChart({
             Left out of the budget
           </li>
         )}
+        {anyBooked && (
+          <li className="flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="size-2.5 rounded-chip border-2 border-money bg-surface"
+            />
+            Booked for later days
+          </li>
+        )}
         {stats.budgetPerDay !== null && (
           <li className="flex items-center gap-1.5">
             <span
@@ -178,10 +228,10 @@ export function DayChart({
             {budgetPerDayLine(stats.budgetPerDay, currency, mine)}
           </li>
         )}
-        {bars.some((b) => b.today) && (
+        {model.todayShare !== null && todayShare !== null && (
           <li className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="h-1 w-4 rounded-full bg-signal" />
-            Today
+            <span aria-hidden="true" className="w-4 border-t-2 border-ink" />
+            Today’s share of what’s left: {formatMoney(toNumber(todayShare), currency)}
           </li>
         )}
       </ul>

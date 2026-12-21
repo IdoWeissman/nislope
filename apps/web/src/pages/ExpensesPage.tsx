@@ -5,7 +5,7 @@ import { Avatar } from '../components/Avatar';
 import { PageHeader, StatTile } from '../components/Bits';
 import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { filterExpenses, NO_FILTER } from '../lib/expenseFilters';
+import { filterExpenses, isFiltered, NO_FILTER } from '../lib/expenseFilters';
 import { ExpenseFilters } from './expenses/ExpenseFilters';
 import { ArrowRightIcon, CheckIcon, PencilIcon, PlusIcon, TrashIcon } from '../components/Icons';
 import { Segmented } from '../components/Segmented';
@@ -342,6 +342,8 @@ export function ExpensesPage() {
               currency={trip.currency}
               mine
               leftToday={t.mySpending.budget?.leftToday ?? null}
+              todayShare={t.mySpending.budget?.perDay ?? null}
+              listFiltered={isFiltered(filters.mine)}
               category={filters.mine.category}
               onCategory={(category) =>
                 setFilters({ ...filters, mine: { ...filters.mine, category } })
@@ -433,6 +435,8 @@ export function ExpensesPage() {
             stats={t.expenseSummary.stats}
             currency={trip.currency}
             leftToday={t.expenseSummary.budget?.leftToday ?? null}
+            todayShare={t.expenseSummary.budget?.perDay ?? null}
+            listFiltered={isFiltered(filter)}
             category={filter.category}
             onCategory={(category) => setFilter({ ...filter, category })}
             matching={shown.length}

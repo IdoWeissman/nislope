@@ -21,8 +21,8 @@ const { page } = s;
 const FIELDS = `total byCategory { category amount percent } leftOut today budgetPerDay averagePerDay
   notInAverage { beforeTrip laterDays afterTrip }
   byDay { day counted leftOut } before { counted leftOut } after { counted leftOut }`;
-const STATS = `query($id: ID!) { trip(id: $id) { expenseSummary { total budget { leftToday } stats { ${FIELDS} } } } }`;
-const MINE = `query($id: ID!) { trip(id: $id) { mySpending { total budget { leftToday } stats { ${FIELDS} } } } }`;
+const STATS = `query($id: ID!) { trip(id: $id) { expenseSummary { total budget { leftToday perDay } stats { ${FIELDS} } } } }`;
+const MINE = `query($id: ID!) { trip(id: $id) { mySpending { total budget { leftToday perDay } stats { ${FIELDS} } } } }`;
 
 /** The day chart on screen agrees with the API's stats: bars, Before/After, today, the line. */
 async function checkDays(section, stats, label, mine) {
@@ -68,21 +68,37 @@ async function checkDays(section, stats, label, mine) {
   const picked = await readout.innerText();
   if (!texts[stats.before ? 1 : 0].endsWith(picked))
     throw new Error(`${label}: readout after a tap reads "${picked}"`);
+  // Back to today returns the readout to today and goes away.
+  const back = section.getByRole('button', { name: 'Back to today' });
+  await back.click();
+  if ((await readout.innerText()) !== first) throw new Error(`${label}: Back to today didn't return`);
+  if (await back.count()) throw new Error(`${label}: Back to today still shows on today`);
+  // Today's share of what's left (the Budget card's daily figure) is ticked on today's bar and keyed.
+  const share = key.getByText(/^Today’s share of what’s left: /);
+  if (stats.perDay == null) {
+    if (await share.count()) throw new Error(`${label}: a share of what's left without a budget`);
+  } else {
+    const want = `Today’s share of what’s left: ${euro(stats.perDay)}`;
+    if ((await share.innerText()) !== want) throw new Error(`${label}: share key reads "${await share.innerText()}"`);
+    if ((await section.getByTestId('today-share').count()) !== 1) throw new Error(`${label}: no tick on today's bar`);
+  }
+  // The key leads with Today; spending booked for later days is outlined and keyed.
+  const keys = await key.getByRole('listitem').allInnerTexts();
+  if (keys[0].trim() !== 'Today') throw new Error(`${label}: key starts "${keys[0]}"`);
+  const booked = stats.byDay.some((d) => d.day > stats.today && Number(d.counted) + Number(d.leftOut) > 0);
+  if (booked !== keys.some((k) => k.trim() === 'Booked for later days'))
+    throw new Error(`${label}: "Booked for later days" key ${booked ? 'missing' : 'without later spending'}`);
   s.note(`${label} days`, { texts, readout: [first, after, picked] });
 }
-/** The collapsed line while the trip is on: the pace, the tab's budget per day and its Left today. */
-function wantSummary(stats, mine) {
-  const parts = [`${euro(stats.averagePerDay)} a day so far`];
-  if (stats.budgetPerDay !== null)
-    parts.push(`${mine ? 'your budget' : 'budget'} ${euro(stats.budgetPerDay)} a day`);
-  if (leftToday(stats)) parts.push(leftToday(stats));
-  return parts.join(' · ');
+/** The collapsed line while the trip is on: the tab's Left today first, then the pace. */
+function wantSummary(stats) {
+  return [leftToday(stats), `${euro(stats.averagePerDay)} a day so far`].filter(Boolean).join(' · ');
 }
 /** "Left today −€22.20" from the tab's budget (the Budget card's figure, held together), or null. */
 const leftToday = (stats) =>
   stats.leftToday == null
     ? null
-    : `Left today\u00a0${Number(stats.leftToday) < 0 ? '−\u2060' : ''}${euro(Math.abs(Number(stats.leftToday)))}`;
+    : `Left\u00a0today\u00a0${Number(stats.leftToday) < 0 ? '−\u2060' : ''}${euro(Math.abs(Number(stats.leftToday)))}`;
 /** The "€X of the €Y is left out of the budget" line agrees with the API's leftOut and total. */
 async function checkLeftOut(section, stats, label) {
   const note = section.getByText(/is left out of the budget$/);
@@ -106,7 +122,7 @@ async function checkAverage(section, stats, label, mine) {
   const text = await avg.innerText();
   if (!text.includes(euro(stats.averagePerDay))) throw new Error(`${label}: average reads "${text}"`);
   if (/under the|over the (line|budget)|Right on/.test(text)) throw new Error(`${label}: average gives a verdict: "${text}"`);
-  if (!/Spending in the budget, over (the trip days so far|every trip day)/.test(text))
+  if (!/Spending in the budget over (\d+ trip days? so far|all \d+ trip days) \(/.test(text))
     throw new Error(`${label}: average doesn't say what it counts: "${text}"`);
   const split = stats.budgetPerDay === null ? null : perDay(stats, mine);
   if (split ? !text.includes(split) : /budget per day/i.test(text))
@@ -118,10 +134,8 @@ async function checkAverage(section, stats, label, mine) {
     [n.afterTrip, 'after the trip'],
   ].filter(([a]) => Number(a) > 0);
   const said = parts.map(([a, w]) => `${euro(a)} ${w}`);
-  const note = said.length
-    ? `, not counting ${said.length > 1 ? `${said.slice(0, -1).join(', ')} or ${said.at(-1)}` : said[0]}`
-    : null;
-  if (note ? !text.includes(note) : /not counting/.test(text))
+  const note = said.length ? `Not in it: ${said.join(' · ')}` : null;
+  if (note ? !text.includes(note) : /Not in it/.test(text))
     throw new Error(`${label}: average should ${note ? `say "${note}"` : 'leave nothing out'}: "${text}"`);
   s.note(`${label} average`, text);
 }
@@ -134,6 +148,7 @@ try {
   const trip = trips.find((t) => t.name === 'Lisbon with the crew') ?? trips[0];
   const { stats, total, budget } = (await s.gql(STATS, { id: trip.id })).trip.expenseSummary;
   stats.leftToday = budget?.leftToday ?? null;
+  stats.perDay = budget?.perDay ?? null;
   s.note('stats', stats);
   if (stats.total !== total) throw new Error(`stats total ${stats.total} ≠ Trip total ${total}`);
   const top = stats.byCategory[0];
@@ -144,7 +159,7 @@ try {
   await page.reload();
   const section = page.getByRole('region', { name: 'Spending stats' });
   const toggle = section.getByRole('button', { name: /Spending stats/ });
-  await section.getByText(wantSummary(stats, false)).waitFor({ timeout: 10_000 });
+  await section.getByText(wantSummary(stats)).waitFor({ timeout: 10_000 });
   if ((await toggle.getAttribute('aria-expanded')) !== 'false') throw new Error('not collapsed by default');
   await section.scrollIntoViewIfNeeded();
   await s.shot('01-collapsed');
@@ -204,12 +219,13 @@ try {
   // The Mine tab: the viewer's share, agreeing with "My trip".
   const mine = (await s.gql(MINE, { id: trip.id })).trip.mySpending;
   mine.stats.leftToday = mine.budget?.leftToday ?? null;
+  mine.stats.perDay = mine.budget?.perDay ?? null;
   s.note('mine stats', mine.stats);
   if (mine.stats.total !== mine.total)
     throw new Error(`Mine stats total ${mine.stats.total} ≠ My trip ${mine.total}`);
   const mineTop = mine.stats.byCategory[0];
   await page.goto(`${s.base}/trips/${trip.id}/expenses?tab=mine&stats=open`);
-  await section.getByText(wantSummary(mine.stats, true)).waitFor({ timeout: 10_000 });
+  await section.getByText(wantSummary(mine.stats)).waitFor({ timeout: 10_000 });
   s.note('mine top', mineTop);
   for (const c of mine.stats.byCategory) {
     const bar = section.getByRole('button', { name: new RegExp(`^${c.category}`) });

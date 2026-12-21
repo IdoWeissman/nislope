@@ -33,6 +33,7 @@ import {
   canChangeExpense,
   canDeleteExpense,
   filterExpenses,
+  isFiltered,
   NO_FILTER,
 } from '../../../../../src/lib/shared';
 import { formatMoney, toNumber } from '../../../../../src/lib/format';
@@ -402,6 +403,8 @@ export default function ExpensesScreen() {
               currency={trip.currency}
               mine
               leftToday={t.mySpending.budget?.leftToday ?? null}
+              todayShare={t.mySpending.budget?.perDay ?? null}
+              listFiltered={isFiltered(filter)}
               category={filter.category}
               onCategory={(category) => setFilter({ ...filter, category })}
               matching={shown.length}
@@ -575,6 +578,8 @@ export default function ExpensesScreen() {
             stats={t.expenseSummary.stats}
             currency={trip.currency}
             leftToday={t.expenseSummary.budget?.leftToday ?? null}
+            todayShare={t.expenseSummary.budget?.perDay ?? null}
+            listFiltered={isFiltered(filter)}
             category={filter.category}
             onCategory={(category) => setFilter({ ...filter, category })}
             matching={shown.length}

@@ -1,6 +1,8 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { SpendingStats, type StatsFigures } from '../components/expenses/SpendingStats';
+import { colors } from '../theme/tokens';
 
 const day = (d: string, counted: string, leftOut: string) => ({ day: d, counted, leftOut });
 const stats: StatsFigures = {
@@ -55,15 +57,45 @@ describe('Spending stats · by day (app)', () => {
       />,
     );
     expect(screen.getByTestId('day-readout').props.children).toBe(
-      'Today, Tue, Mar 2: €120.00 · Left today\u00a0−\u2060€22.20',
+      'Today, Tue, Mar 2: €120.00 · Left\u00a0today\u00a0−\u2060€22.20',
     );
-    expect(
-      screen.getByText(
-        '€210.00 a day so far · budget €250.00 a day · Left today\u00a0−\u2060€22.20',
-      ),
-    ).toBeTruthy();
+    // Left today leads the collapsed line, in red when it's below zero.
+    const verdict = screen.getByText('Left\u00a0today\u00a0−\u2060€22.20');
+    expect(StyleSheet.flatten(verdict.props.style).color).toBe(colors.negativeInk);
+    expect(screen.getByTestId('spending-stats').props.accessibilityLabel).toBe(
+      'Spending stats. Left\u00a0today\u00a0−\u2060€22.20 · €210.00 a day so far',
+    );
     await fireEvent.press(screen.getByTestId('stats-day-2027-03-01'));
     expect(screen.getByTestId('day-readout').props.children).not.toMatch(/Left today/);
+  });
+
+  it('marks today’s share of what’s left on today’s bar, and keys it', async () => {
+    await render(
+      <SpendingStats
+        stats={{ ...stats, budgetPerDay: '250.00' }}
+        currency="EUR"
+        category=""
+        onCategory={jest.fn()}
+        todayShare="347.40"
+        startOpen
+      />,
+    );
+    expect(screen.getByTestId('today-share')).toBeTruthy();
+    expect(screen.getByText('Today’s share of what’s left: €347.40')).toBeTruthy();
+  });
+
+  it('offers a way back to today once another day is tapped', async () => {
+    await show();
+    expect(screen.queryByTestId('stats-back-to-today')).toBeNull();
+    await fireEvent.press(screen.getByTestId('stats-day-2027-03-01'));
+    await fireEvent.press(screen.getByTestId('stats-back-to-today'));
+    expect(screen.getByTestId('day-readout').props.children).toBe('Today, Tue, Mar 2: €120.00');
+    expect(screen.queryByTestId('stats-back-to-today')).toBeNull();
+  });
+
+  it('keys spending booked for later days, Today first', async () => {
+    await show({ byDay: [stats.byDay[0]!, stats.byDay[1]!, day('2027-03-03', '80.00', '0.00')] });
+    expect(screen.getByText('Booked for later days')).toBeTruthy();
   });
 
   it('shows a day’s amount above the chart, today first, and another day’s when it is tapped', async () => {

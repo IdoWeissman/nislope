@@ -137,10 +137,10 @@ describe('Left today in the stats', () => {
 
   it('says today’s Left today beside today’s amount, the same verdict as the Budget card', () => {
     expect(barReads(today!, 'EUR', '-22.20')).toBe(
-      'Today, Tue, Mar 2: €36.96 · Left today\u00a0−\u2060€22.20',
+      'Today, Tue, Mar 2: €36.96 · Left\u00a0today\u00a0−\u2060€22.20',
     );
     expect(barReads(today!, 'EUR', '5.00')).toBe(
-      'Today, Tue, Mar 2: €36.96 · Left today\u00a0€5.00',
+      'Today, Tue, Mar 2: €36.96 · Left\u00a0today\u00a0€5.00',
     );
   });
 
@@ -166,47 +166,61 @@ describe('budgetPerDayLine', () => {
   });
 });
 
-describe('averageNote (one line under the average)', () => {
+describe('averageNote (two short lines under the average)', () => {
   const none = { beforeTrip: '0.00', laterDays: '0.00', afterTrip: '0.00' };
-  const trip = {
-    ...stats({
-      byDay: [
-        { day: '2027-03-01', counted: '0.00', leftOut: '0.00' },
-        { day: '2027-03-02', counted: '0.00', leftOut: '0.00' },
-      ],
-    }),
-    notInAverage: none,
-  };
+  const trip = { ...stats(), notInAverage: none };
 
-  it('says what the average counts while the trip is on', () => {
-    expect(averageNote({ ...trip, today: '2027-03-02' }, 'EUR')).toBe(
-      'Spending in the budget, over the trip days so far',
+  it('says what the average counts, with the days it covers so far', () => {
+    expect(averageNote(trip, 'EUR')).toEqual({
+      basis: 'Spending in the budget over 2 trip days so far (Mar\u00a01–\u20602)',
+      notIn: null,
+    });
+    expect(averageNote({ ...trip, today: '2027-03-01' }, 'EUR').basis).toBe(
+      'Spending in the budget over 1 trip day so far (Mar\u00a01)',
     );
   });
 
-  it('counts every trip day once the trip is over', () => {
-    expect(averageNote({ ...trip, today: '2027-03-09' }, 'EUR')).toBe(
-      'Spending in the budget, over every trip day',
+  it('covers every trip day once the trip is over', () => {
+    expect(averageNote({ ...trip, today: '2027-03-09' }, 'EUR').basis).toBe(
+      'Spending in the budget over all 3 trip days (Mar\u00a01–\u20603)',
     );
   });
 
-  it('names the budget spending it leaves out in the same sentence, so it squares with Left today', () => {
+  it('names the budget spending it leaves out on a line of its own, so it squares with Left today', () => {
     expect(
       averageNote(
         { ...trip, notInAverage: { ...none, beforeTrip: '200.00', laterDays: '163.70' } },
         'EUR',
-      ),
-    ).toBe(
-      'Spending in the budget, over the trip days so far, not counting €200.00 before the trip or €163.70 booked for later days',
-    );
-    expect(averageNote({ ...trip, notInAverage: { ...none, afterTrip: '45.00' } }, 'EUR')).toBe(
-      'Spending in the budget, over the trip days so far, not counting €45.00 after the trip',
-    );
+      ).notIn,
+    ).toBe('Not in it: €200.00 before the trip · €163.70 booked for later days');
+    expect(
+      averageNote({ ...trip, notInAverage: { ...none, afterTrip: '45.00' } }, 'EUR').notIn,
+    ).toBe('Not in it: €45.00 after the trip');
+  });
+});
+
+describe('today’s share on the day chart', () => {
+  it('marks the Budget card’s daily share on today’s bar, scaled with the bars', () => {
+    const chart = dayChart(stats(), '40.00');
+    // The tallest trip day is €55.00.
+    expect(chart.todayShare).toBeCloseTo(40 / 55);
+  });
+
+  it('reaches up to the share when it is above every bar', () => {
+    expect(dayChart(stats(), '110.00').todayShare).toBe(1);
+  });
+
+  it('has none without a budget or when no bar is today', () => {
+    expect(dayChart(stats()).todayShare).toBeNull();
+    expect(dayChart(stats({ today: '2027-04-01' }), '40.00').todayShare).toBeNull();
   });
 });
 
 describe('statsSummary (the collapsed line)', () => {
-  const summary = (over: Partial<Parameters<typeof statsSummary>[0]> = {}, mine = false) =>
+  const summary = (
+    over: Partial<Parameters<typeof statsSummary>[0]> = {},
+    leftToday: string | null = null,
+  ) =>
     statsSummary(
       {
         ...stats(),
@@ -216,36 +230,36 @@ describe('statsSummary (the collapsed line)', () => {
         ...over,
       },
       'EUR',
-      mine,
+      leftToday,
     );
 
-  it('gives the pace while the trip is on', () => {
-    expect(summary()).toBe('€372.10 a day so far · budget €416.66 a day');
-    expect(summary({ budgetPerDay: '133.33' }, true)).toBe(
-      '€372.10 a day so far · your budget €133.33 a day',
-    );
-    expect(summary({ budgetPerDay: null })).toBe('€372.10 a day so far');
+  it('leads with the Budget card’s Left today while the trip is on, then the pace', () => {
+    expect(summary({}, '-22.20')).toEqual({
+      verdict: 'Left\u00a0today\u00a0−\u2060€22.20',
+      over: true,
+      text: '€372.10 a day so far',
+    });
+    expect(summary({}, '3.79')).toEqual({
+      verdict: 'Left\u00a0today\u00a0€3.79',
+      over: false,
+      text: '€372.10 a day so far',
+    });
   });
 
-  it('adds Left today while the trip is on, so the line carries the Budget card’s verdict', () => {
-    expect(
-      statsSummary(
-        {
-          ...stats(),
-          averagePerDay: '372.10',
-          budgetPerDay: '416.66',
-          byCategory: [{ category: 'Transport', percent: 45 }],
-        },
-        'EUR',
-        false,
-        '-22.20',
-      ),
-    ).toBe('€372.10 a day so far · budget €416.66 a day · Left today\u00a0−\u2060€22.20');
+  it('gives the pace alone without a budget', () => {
+    expect(summary({ budgetPerDay: null })).toEqual({
+      verdict: null,
+      over: false,
+      text: '€372.10 a day so far',
+    });
   });
 
   it('names the top category before the trip starts and once it is over', () => {
-    expect(summary({ averagePerDay: null, today: '2027-02-01' })).toBe('Most on Transport, 45%');
-    expect(summary({ today: '2027-04-01' })).toBe('Most on Transport, 45%');
+    expect(summary({ averagePerDay: null, today: '2027-02-01' }, '5.00').text).toBe(
+      'Most on Transport, 45%',
+    );
+    expect(summary({ today: '2027-04-01' }).text).toBe('Most on Transport, 45%');
+    expect(summary({ today: '2027-04-01' }).verdict).toBeNull();
   });
 });
 

@@ -48,6 +48,8 @@ export function SpendingStats({
   onClearFilters,
   mine = false,
   leftToday = null,
+  todayShare = null,
+  listFiltered = false,
   startOpen = false,
 }: {
   stats: StatsFigures;
@@ -65,6 +67,10 @@ export function SpendingStats({
   mine?: boolean;
   /** The tab's Left today from its budget (the Budget card's verdict), repeated here; null without one. */
   leftToday?: string | null;
+  /** The Budget card's daily share of what's left (its "€X a day for the N days left"). */
+  todayShare?: string | null;
+  /** The list is searched or filtered (the stats still count every expense). */
+  listFiltered?: boolean;
   startOpen?: boolean;
 }) {
   const [open, toggle] = useStatsOpen(startOpen);
@@ -91,7 +97,8 @@ export function SpendingStats({
   if (!top) return null;
   const money = (decimal: string) => formatMoney(toNumber(decimal), currency);
   const largest = Math.max(1, toNumber(top.amount));
-  const summary = statsSummary(stats, currency, mine, leftToday);
+  const summary = statsSummary(stats, currency, leftToday);
+  const summaryText = [summary.verdict, summary.text].filter(Boolean).join(' · ');
   const leftOut = leftOutNote(stats.leftOut, stats.total, currency);
   const chosen = category ? categoryLabel(category) : '';
   const rotate = turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] });
@@ -101,7 +108,7 @@ export function SpendingStats({
       <Pressable
         testID="spending-stats"
         accessibilityRole="button"
-        accessibilityLabel={`Spending stats. ${summary}`}
+        accessibilityLabel={`Spending stats. ${summaryText}`}
         accessibilityState={{ expanded: open }}
         onPress={toggle}
         style={styles.head}
@@ -110,8 +117,19 @@ export function SpendingStats({
           <Text variant="title" accessibilityRole="header">
             Spending stats
           </Text>
-          <Text variant="meta" color={colors.inkMuted}>
-            {summary}
+          {/* Left today leads: the one verdict on the budget, the pace after it. */}
+          <Text testID="stats-summary" variant="meta" color={colors.inkMuted}>
+            {summary.verdict && (
+              <Text
+                variant="meta"
+                color={summary.over ? colors.negativeInk : colors.ink}
+                style={styles.semibold}
+              >
+                {summary.verdict}
+              </Text>
+            )}
+            {summary.verdict && ' · '}
+            {summary.text}
           </Text>
         </View>
         <Animated.View style={{ transform: [{ rotate }] }}>
@@ -141,12 +159,13 @@ export function SpendingStats({
                   }
                   accessibilityState={{ selected: active }}
                   onPress={() => onCategory(active ? '' : c.category)}
-                  style={[styles.row, active && { backgroundColor: colors.moneyTint }]}
+                  style={[styles.row, active && { backgroundColor: colors.accentTint }]}
                 >
                   <View style={styles.rowText}>
                     <Text
                       variant="ui"
                       numberOfLines={1}
+                      color={active ? colors.accentDeep : undefined}
                       style={[{ flex: 1 }, active ? styles.bold : styles.semibold]}
                     >
                       {label}
@@ -154,7 +173,11 @@ export function SpendingStats({
                     <Text variant="ui" numberOfLines={1} style={styles.bold}>
                       {money(c.amount)}
                     </Text>
-                    <Text variant="meta" color={colors.inkMuted} style={styles.percent}>
+                    <Text
+                      variant="meta"
+                      color={active ? colors.accentDeep : colors.inkMuted}
+                      style={styles.percent}
+                    >
                       {c.percent}%
                     </Text>
                   </View>
@@ -162,6 +185,7 @@ export function SpendingStats({
                     <View
                       style={[
                         styles.fill,
+                        active && { backgroundColor: colors.accent },
                         { width: `${(toNumber(c.amount) / largest) * 100}%` as const },
                       ]}
                     />
@@ -193,14 +217,25 @@ export function SpendingStats({
               Tap a category to show only its expenses.
             </Text>
           )}
+          {listFiltered && (
+            <Text variant="meta" color={colors.inkMuted}>
+              Counts every expense, not only the ones the list shows.
+            </Text>
+          )}
+          <View testID="spending-by-day" style={{ marginTop: space.s }}>
+            <DayChart
+              stats={stats}
+              currency={currency}
+              mine={mine}
+              leftToday={leftToday}
+              todayShare={todayShare}
+            />
+          </View>
           {leftOut && (
             <Text variant="meta" color={colors.inkSecondary}>
               {leftOut}
             </Text>
           )}
-          <View testID="spending-by-day" style={{ marginTop: space.s }}>
-            <DayChart stats={stats} currency={currency} mine={mine} leftToday={leftToday} />
-          </View>
         </Animated.View>
       )}
     </View>
@@ -244,7 +279,9 @@ function AveragePerDay({
     <View
       testID="stats-average"
       accessible
-      accessibilityLabel={[`Average per day: ${average}`, note, plan].filter(Boolean).join('. ')}
+      accessibilityLabel={[`Average per day: ${average}`, note.basis, note.notIn, plan]
+        .filter(Boolean)
+        .join('. ')}
       style={styles.average}
     >
       <Text variant="label" color={colors.inkMuted}>
@@ -252,8 +289,13 @@ function AveragePerDay({
       </Text>
       <Text variant="title">{average}</Text>
       <Text variant="meta" color={colors.inkMuted}>
-        {note}
+        {note.basis}
       </Text>
+      {note.notIn && (
+        <Text variant="meta" color={colors.inkMuted}>
+          {note.notIn}
+        </Text>
+      )}
       {plan && (
         <Text variant="meta" color={colors.inkSecondary}>
           {plan}
@@ -294,13 +336,13 @@ const styles = StyleSheet.create({
   rowText: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
   percent: { minWidth: 36, textAlign: 'right' },
   track: {
-    height: 8,
+    height: 6,
     borderRadius: 999,
     overflow: 'hidden',
     backgroundColor: colors.surfaceMuted,
   },
   // Neutral: in the day chart solid green means "in the budget", and a category mixes both.
-  fill: { height: 8, borderRadius: 999, backgroundColor: colors.inkSecondary },
+  fill: { height: 6, borderRadius: 999, backgroundColor: colors.inkMuted },
   result: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.s },
   show: { minHeight: TOUCH, justifyContent: 'center' },
 });

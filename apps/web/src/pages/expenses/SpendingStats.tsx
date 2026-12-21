@@ -26,6 +26,8 @@ export function SpendingStats({
   onClearFilters,
   mine = false,
   leftToday = null,
+  todayShare = null,
+  listFiltered = false,
   startOpen = false,
   showDays = false,
 }: {
@@ -44,6 +46,10 @@ export function SpendingStats({
   mine?: boolean;
   /** The tab's Left today from its budget (the Budget card's verdict), repeated here; null without one. */
   leftToday?: string | null;
+  /** The Budget card's daily share of what's left (its "€X a day for the N days left"). */
+  todayShare?: string | null;
+  /** The list is searched or filtered (the stats still count every expense). */
+  listFiltered?: boolean;
   startOpen?: boolean;
   /** Open with the day chart scrolled into view (links and PR screenshots). */
   showDays?: boolean;
@@ -51,6 +57,8 @@ export function SpendingStats({
   const [open, setOpen] = useState(() => startOpen || showDays || loadStatsOpen());
   const bodyId = useId();
   const hintId = useId();
+  const titleId = useId();
+  const summaryId = useId();
   // The body fades in when opened by hand, not when the page loads with it open.
   const [toggled, setToggled] = useState(false);
   const days = useRef<HTMLDivElement>(null);
@@ -72,6 +80,7 @@ export function SpendingStats({
   };
   const leftOut = leftOutNote(stats.leftOut, stats.total, currency);
   const chosen = category ? categoryLabel(category) : '';
+  const summary = statsSummary(stats, currency, leftToday);
 
   return (
     <section
@@ -84,13 +93,28 @@ export function SpendingStats({
           type="button"
           aria-expanded={open}
           aria-controls={bodyId}
+          aria-labelledby={titleId}
+          aria-describedby={summaryId}
           onClick={toggle}
           className="flex min-h-14 w-full items-center gap-3 rounded-card px-5 py-2 text-left hover:bg-bg"
         >
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-card-title font-bold">Spending stats</span>
-            <span className="text-meta font-normal text-ink-muted">
-              {statsSummary(stats, currency, mine, leftToday)}
+            <span id={titleId} className="text-card-title font-bold">
+              Spending stats
+            </span>
+            {/* Left today leads: the one verdict on the budget, the pace after it. */}
+            <span id={summaryId} className="text-meta font-normal text-ink-muted">
+              {summary.verdict && (
+                <>
+                  <span
+                    className={`font-semibold ${summary.over ? 'text-negative-ink' : 'text-ink'}`}
+                  >
+                    {summary.verdict}
+                  </span>
+                  {' · '}
+                </>
+              )}
+              {summary.text}
             </span>
           </span>
           <ChevronDownIcon
@@ -120,23 +144,25 @@ export function SpendingStats({
                         aria-pressed={active}
                         aria-describedby={chosen ? undefined : hintId}
                         onClick={() => onCategory(active ? '' : c.category)}
-                        className={`grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-control px-2 py-1.5 text-left text-sm sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_7rem] sm:py-0 ${active ? 'bg-money-tint' : 'hover:bg-bg'}`}
+                        className={`grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-control px-2 py-1.5 text-left text-sm sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_7rem] sm:py-0 ${active ? 'bg-accent-tint text-accent-deep' : 'hover:bg-bg'}`}
                       >
                         <span className={`truncate ${active ? 'font-bold' : 'font-semibold'}`}>
                           {categoryLabel(c.category)}
                         </span>
                         <span
                           aria-hidden="true"
-                          className="order-last col-span-2 h-2.5 overflow-hidden rounded-full bg-surface-muted sm:order-none sm:col-span-1"
+                          className="order-last col-span-2 h-2 overflow-hidden rounded-full bg-surface-muted sm:order-none sm:col-span-1"
                         >
                           <span
-                            className="block h-full rounded-full bg-ink-secondary"
+                            className={`block h-full rounded-full ${active ? 'bg-accent' : 'bg-ink-muted'}`}
                             style={{ width: `${(toNumber(c.amount) / largest) * 100}%` }}
                           />
                         </span>
                         <span className="text-right figures">
                           <span className="font-bold">{money(c.amount)}</span>{' '}
-                          <span className="inline-block w-10 text-ink-muted">{c.percent}%</span>
+                          <span className={`inline-block w-10 ${active ? '' : 'text-ink-muted'}`}>
+                            {c.percent}%
+                          </span>
                         </span>
                       </button>
                     </li>
@@ -176,10 +202,21 @@ export function SpendingStats({
                 </p>
               )}
             </div>
-            {leftOut && <p className="text-meta text-ink-secondary">{leftOut}</p>}
+            {listFiltered && (
+              <p className="text-meta text-ink-muted">
+                Counts every expense, not only the ones the list shows.
+              </p>
+            )}
           </div>
-          <div ref={days} className="min-w-0">
-            <DayChart stats={stats} currency={currency} mine={mine} leftToday={leftToday} />
+          <div ref={days} className="flex min-w-0 flex-col gap-2">
+            <DayChart
+              stats={stats}
+              currency={currency}
+              mine={mine}
+              leftToday={leftToday}
+              todayShare={todayShare}
+            />
+            {leftOut && <p className="text-meta text-ink-secondary">{leftOut}</p>}
           </div>
         </div>
       )}
@@ -203,13 +240,15 @@ function AveragePerDay({
   mine: boolean;
 }) {
   const plan = budgetPerDayLine(stats.budgetPerDay, currency, mine);
+  const note = averageNote(stats, currency);
   return (
     <div role="group" aria-label="Average per day" className="flex flex-col">
       <h3 className={statsLabel}>Average per day</h3>
       <span className="text-card-title font-bold figures">
         {formatMoney(toNumber(stats.averagePerDay), currency)}
       </span>
-      <p className="text-meta text-ink-muted">{averageNote(stats, currency)}</p>
+      <p className="text-meta text-ink-muted">{note.basis}</p>
+      {note.notIn && <p className="text-meta text-ink-muted">{note.notIn}</p>}
       {plan && <p className="text-meta text-ink-secondary">{plan}</p>}
     </div>
   );

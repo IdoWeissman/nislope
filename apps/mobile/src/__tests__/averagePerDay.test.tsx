@@ -35,16 +35,18 @@ describe('Spending stats · average per day (app)', () => {
   it('shows the average on its own without a budget', async () => {
     await show();
     expect(average()).toBe(
-      'Average per day: €210.00. Spending in the budget, over the trip days so far',
+      'Average per day: €210.00. Spending in the budget over 2 trip days so far (Mar\u00a01–\u20602)',
     );
     expect(screen.getByText('€210.00')).toBeTruthy();
-    expect(screen.getByText('Spending in the budget, over the trip days so far')).toBeTruthy();
+    expect(
+      screen.getByText('Spending in the budget over 2 trip days so far (Mar\u00a01–\u20602)'),
+    ).toBeTruthy();
   });
 
   it('sets it beside the budget per day, never a verdict that could argue with Left today', async () => {
     await show({ budgetPerDay: '416.66' });
     expect(average()).toBe(
-      'Average per day: €210.00. Spending in the budget, over the trip days so far. Budget per day, whole trip: €416.66',
+      'Average per day: €210.00. Spending in the budget over 2 trip days so far (Mar\u00a01–\u20602). Budget per day, whole trip: €416.66',
     );
   });
 
@@ -53,12 +55,27 @@ describe('Spending stats · average per day (app)', () => {
       budgetPerDay: '416.66',
       notInAverage: { beforeTrip: '200.00', laterDays: '163.70', afterTrip: '0.00' },
     });
-    const note =
-      'Spending in the budget, over the trip days so far, not counting €200.00 before the trip or €163.70 booked for later days';
-    expect(screen.getByText(note)).toBeTruthy();
+    const notIn = 'Not in it: €200.00 before the trip · €163.70 booked for later days';
+    expect(screen.getByText(notIn)).toBeTruthy();
     expect(average()).toBe(
-      `Average per day: €210.00. ${note}. Budget per day, whole trip: €416.66`,
+      `Average per day: €210.00. Spending in the budget over 2 trip days so far (Mar\u00a01–\u20602). ${notIn}. Budget per day, whole trip: €416.66`,
     );
+  });
+
+  it('says the stats count every expense when the list is searched or filtered', async () => {
+    await render(
+      <SpendingStats
+        stats={stats}
+        currency="EUR"
+        category=""
+        onCategory={jest.fn()}
+        listFiltered
+        startOpen
+      />,
+    );
+    expect(
+      screen.getByText('Counts every expense, not only the ones the list shows.'),
+    ).toBeTruthy();
   });
 
   it('calls it your budget per day on Mine', async () => {
