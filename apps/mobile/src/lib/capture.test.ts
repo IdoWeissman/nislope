@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   guessCategory,
   isLikelyDuplicate,
+  isTripOn,
   placeCapture,
   readWalletNotification,
   recall,
@@ -289,7 +290,19 @@ describe('merchant memory', () => {
     });
     expect(
       placeCapture({ title: 'Café Roma', text: '€9.00', postedAt: at }, remembering(memory)),
-    ).toMatchObject({ kind: 'confirm', suggestion: { personal: false, category: 'Activities' } });
+    ).toMatchObject({
+      kind: 'confirm',
+      suggestion: { personal: false, category: 'Activities', remembered: true },
+    });
+  });
+
+  it('says the suggestion is Personal by default, not remembered, when I never filed there', () => {
+    const placed = placeCapture(
+      { title: 'Café Roma', text: '€9.00', postedAt: at },
+      remembering({}),
+    );
+    expect(placed).toMatchObject({ suggestion: { personal: true } });
+    expect(placed.kind === 'confirm' && placed.suggestion.remembered).toBeFalsy();
   });
 
   it('recognises the merchant whatever its case and spacing', () => {
@@ -311,6 +324,7 @@ describe('merchant memory', () => {
   });
 
   it('never suggests Shared to a viewer, but keeps the remembered category', () => {
+    // (Personal is then the viewer's only choice, not a remembered one.)
     const memory = rememberChoice({}, 'trip-1', 'Café Roma', { personal: false, category: 'Stay' });
     expect(
       placeCapture(
@@ -352,30 +366,37 @@ describe('isLikelyDuplicate', () => {
   });
 
   it('is a duplicate when I paid an expense of the same amount on the same day', () => {
-    expect(isLikelyDuplicate(cafe, [expense({ viewerShare: '0.00' })], me)).toBe(true);
+    expect(isLikelyDuplicate(cafe, [expense({ viewerShare: '0.00' })], me)).toBeTruthy();
+  });
+
+  it('returns the expense it matches, so the question can name it', () => {
+    const coffee = { ...expense(), id: 'e7', description: 'Coffee' };
+    expect(
+      isLikelyDuplicate(cafe, [expense({ amount: '9.00', tripAmount: '9.00' }), coffee], me),
+    ).toBe(coffee);
   });
 
   it('is a duplicate when someone else paid one I have a share in', () => {
     expect(
       isLikelyDuplicate(cafe, [expense({ paidBy: { id: 'user-2' }, viewerShare: '11.70' })], me),
-    ).toBe(true);
+    ).toBeTruthy();
   });
 
   it('is not when the expense is someone else’s without a share of mine', () => {
     expect(
       isLikelyDuplicate(cafe, [expense({ paidBy: { id: 'user-2' }, viewerShare: '0.00' })], me),
-    ).toBe(false);
+    ).toBeNull();
   });
 
   it('is not on another day, at another amount, or for a settlement', () => {
-    expect(isLikelyDuplicate(cafe, [expense({ spentAt: '2030-05-03T12:00:00.000Z' })], me)).toBe(
-      false,
-    );
-    expect(isLikelyDuplicate(cafe, [expense({ amount: '23.50', tripAmount: '23.50' })], me)).toBe(
-      false,
-    );
-    expect(isLikelyDuplicate(cafe, [expense({ isSettlement: true })], me)).toBe(false);
-    expect(isLikelyDuplicate(cafe, [], me)).toBe(false);
+    expect(
+      isLikelyDuplicate(cafe, [expense({ spentAt: '2030-05-03T12:00:00.000Z' })], me),
+    ).toBeNull();
+    expect(
+      isLikelyDuplicate(cafe, [expense({ amount: '23.50', tripAmount: '23.50' })], me),
+    ).toBeNull();
+    expect(isLikelyDuplicate(cafe, [expense({ isSettlement: true })], me)).toBeNull();
+    expect(isLikelyDuplicate(cafe, [], me)).toBeNull();
   });
 
   it('compares written amounts as numbers ("7" and "7.00")', () => {
@@ -385,12 +406,14 @@ describe('isLikelyDuplicate', () => {
         [expense({ amount: '7', tripAmount: '7' })],
         me,
       ),
-    ).toBe(true);
+    ).toBeTruthy();
   });
 
   it('matches an expense added in another currency by its amount in the trip’s currency', () => {
     // Paid €23.40 by card; I typed it as ₪95.00, which the trip counts as €23.40.
-    expect(isLikelyDuplicate(cafe, [expense({ amount: '95.00', currency: 'ILS' })], me)).toBe(true);
+    expect(
+      isLikelyDuplicate(cafe, [expense({ amount: '95.00', currency: 'ILS' })], me),
+    ).toBeTruthy();
     // Paid $30 in a euro trip; added as $30 by hand.
     expect(
       isLikelyDuplicate(
@@ -398,11 +421,11 @@ describe('isLikelyDuplicate', () => {
         [expense({ amount: '30.00', currency: 'USD', tripAmount: '27.60' })],
         me,
       ),
-    ).toBe(true);
+    ).toBeTruthy();
   });
 
   it('cannot tell without an amount and currency (a payment the phone could not read)', () => {
-    expect(isLikelyDuplicate({ ...cafe, amount: '', currency: null }, [expense()], me)).toBe(false);
+    expect(isLikelyDuplicate({ ...cafe, amount: '', currency: null }, [expense()], me)).toBeNull();
   });
 });
 
@@ -461,5 +484,18 @@ describe('placeCapture with auto-confirm on', () => {
 
   it('asks instead while auto-confirm is off', () => {
     expect(place('€23.40', context({ autoConfirm: false }))).toMatchObject({ kind: 'confirm' });
+  });
+});
+
+describe('isTripOn', () => {
+  const lisbon = { startDate: '2030-05-01', endDate: '2030-05-05', timeZone: 'Europe/Lisbon' };
+  it('is on from its first to its last day, in the trip’s own time zone', () => {
+    expect(isTripOn(lisbon, new Date('2030-05-01T00:30:00.000Z'))).toBe(true);
+    expect(isTripOn(lisbon, new Date('2030-05-05T22:30:00.000Z'))).toBe(true);
+  });
+  it('is off before and after it', () => {
+    expect(isTripOn(lisbon, new Date('2030-04-30T22:30:00.000Z'))).toBe(false);
+    // Midnight after the last day in Lisbon (23:00 UTC in summer).
+    expect(isTripOn(lisbon, new Date('2030-05-05T23:30:00.000Z'))).toBe(false);
   });
 });

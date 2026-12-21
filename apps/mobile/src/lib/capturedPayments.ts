@@ -250,7 +250,7 @@ export async function captureNotification(
     // Shown on each trip with the first one's reading until I choose (never confirmed or filed).
     const first = placeCapture(notification, withMemory, placed.tripIds[0]);
     if (first.kind !== 'toReview' && first.kind !== 'confirm') return { kind: 'ignore' };
-    await store.add({
+    const waiting = await store.add({
       tripId: first.tripId,
       tripIds: placed.tripIds,
       notification,
@@ -259,6 +259,8 @@ export async function captureNotification(
       reason: 'overlappingTrips',
       suggestion: first.suggestion,
     });
+    // A quiet notice: choose the trip in To review (never confirmed or filed).
+    await confirm?.(waiting, 'ask').catch(() => undefined);
     return placed;
   }
   const saved = await store.add({
@@ -268,7 +270,12 @@ export async function captureNotification(
     reason: placed.kind === 'toReview' ? placed.reason : null,
     suggestion: placed.suggestion,
   });
-  if (placed.kind === 'toReview' || !confirm) return placed;
+  if (!confirm) return placed;
+  if (placed.kind === 'toReview') {
+    // A quiet notice for a payment waiting for a choice (which currency); none for one unread.
+    if (placed.reason === 'unclearCurrency') await confirm(saved, 'ask').catch(() => undefined);
+    return placed;
+  }
   await confirm(saved, placed.kind === 'autoFile' ? 'auto' : 'ask').catch(() => undefined);
   // Auto-confirm filed it (it left the phone), or it waits in To review.
   return (await store.get(saved.id)) ? placed : { ...placed, filed: true };

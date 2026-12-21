@@ -129,7 +129,7 @@ describe('captured payments on the phone', () => {
     });
   });
 
-  it('hands each payment it captures for a one-tap confirmation to the confirmer', async () => {
+  it('hands each payment it captures to the confirmer, one waiting for a currency too', async () => {
     const store = createCaptureStore(memoryKeyValue());
     await store.saveContext(context);
     const confirmed: CapturedPayment[] = [];
@@ -137,13 +137,15 @@ describe('captured payments on the phone', () => {
       confirmed.push(p);
     });
     expect(confirmed).toEqual(await store.list('trip-1'));
-    // A payment that can't be filed in one tap ("$" could be many dollars) only waits in To review.
+    // A payment that can't be filed in one tap ("$" could be many dollars) waits in To review; the
+    // confirmer only points there (a quiet notice to choose the currency).
     await captureNotification(
       { title: 'Diner', text: '$12.00', postedAt: during.toISOString() },
       store,
       async (p) => void confirmed.push(p),
     );
-    expect(confirmed).toHaveLength(1);
+    expect(confirmed).toHaveLength(2);
+    expect(confirmed[1]).toMatchObject({ reason: 'unclearCurrency' });
     expect(await store.list('trip-1')).toHaveLength(2);
   });
 
@@ -178,7 +180,8 @@ describe('asking instead of guessing', () => {
       confirmed++;
     });
     expect(placed).toEqual({ kind: 'askTrip', tripIds: ['trip-0', 'trip-1'] });
-    expect(confirmed).toBe(0);
+    // Handed once, for the quiet "Choose the trip in To review." notice.
+    expect(confirmed).toBe(1);
     const [onPorto] = await store.list('trip-0');
     expect(onPorto).toMatchObject({
       reason: 'overlappingTrips',

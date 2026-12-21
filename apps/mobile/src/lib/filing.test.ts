@@ -155,9 +155,19 @@ describe('the duplicate check before filing', () => {
     tripAmount: '23.40',
     spentAt: '2030-05-02T12:00:00.000Z',
     isSettlement: false,
-    paidBy: { __typename: 'User', id: 'user-1' },
+    description: 'Coffee',
+    paidBy: { __typename: 'User', id: 'user-1', name: 'Maya Cohen' },
     viewerShare: '23.40',
   };
+
+  it('tells which expense it matched, so the question can name it', async () => {
+    const { store, payment } = await phoneWithAPayment();
+    const { client } = api({ expenses: [byHand] });
+    expect(await fileCaptured({ client, store }, payment, 'personal')).toEqual({
+      outcome: 'duplicate',
+      match: expect.objectContaining({ id: 'e7', description: 'Coffee', amount: '23.40' }),
+    });
+  });
 
   it('files nothing when I seem to have added it already, and keeps it in To review', async () => {
     const { store, payment } = await phoneWithAPayment();

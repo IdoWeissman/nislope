@@ -7,9 +7,9 @@ import {
 } from './capturedPayments';
 import {
   fileCaptured,
-  filedExpenseState,
-  UndoCapturedFilingDocument,
+  undoFiling,
   type Filing,
+  type UndoOutcome,
   type FilingClient,
   type FilingGroup,
 } from './filing';
@@ -48,12 +48,13 @@ export const ACTION_LABELS: Record<ConfirmAction, string> = {
 };
 
 /**
- * The button rows a notice can carry, suggestion first (notifications are grouped into a category
- * per row, registered once). A viewer only adds personal expenses: no Shared.
+ * The button rows a notice can carry (notifications are grouped into a category per row,
+ * registered once). Personal always comes before Shared, so a thumb learns where each is; the
+ * suggestion is said in words instead. A viewer only adds personal expenses: no Shared. (The key
+ * `personalFirst` names the row's category, `captured-personalFirst`, so it stays.)
  */
 export const ACTION_ROWS = {
   personalFirst: ['personal', 'shared', 'dismiss'],
-  sharedFirst: ['shared', 'personal', 'dismiss'],
   viewer: ['personal', 'dismiss'],
   duplicate: ['skip', 'addAnyway'],
   added: ['undo', 'change'],
@@ -70,20 +71,28 @@ export interface ConfirmationNotice {
   /** The buttons' labels in order; none on a notice that only tells. */
   actions: string[];
   /**
+   * A notice that only points to To review (a payment waiting for a choice): the quiet channel,
+   * and its tap opens the trip's Mine tab.
+   */
+  quiet?: true;
+  /**
    * What the body tap and the buttons need: the payment and its trip, on the duplicate question
    * how it was first filed (what Add anyway files it as), and on "Added …" the filed expense and
    * the payment as it waited (what Undo puts back in To review).
    */
-  data: {
-    capturedId: string;
-    tripId: string;
-    as?: Filing;
-    expenseId?: string;
-    filed?: Omit<CapturedPayment, 'id'>;
-    /** On "Added … as Shared": who it was paid by and split between (Undo checks it's unchanged). */
-    split?: FilingGroup;
-  };
+  data: NoticeData | { reviewTripId: string };
 }
+
+/** What a notice about one captured payment carries. */
+export type NoticeData = {
+  capturedId: string;
+  tripId: string;
+  as?: Filing;
+  expenseId?: string;
+  filed?: Omit<CapturedPayment, 'id'>;
+  /** On "Added … as Shared": who it was paid by and split between (Undo checks it's unchanged). */
+  split?: FilingGroup;
+};
 
 /** The phone's notification shade. */
 export interface Notifier {
@@ -94,10 +103,9 @@ export interface Notifier {
 /** The notification about a captured payment (to replace or clear it from anywhere). */
 export const confirmationId = (capturedId: string) => `captured-${capturedId}`;
 
-/** The button row for a payment: a viewer's, else the suggestion first. */
-export function actionRowOf(payment: CapturedPayment, viewer: boolean): ActionRow {
-  if (viewer) return 'viewer';
-  return payment.suggestion.personal ? 'personalFirst' : 'sharedFirst';
+/** The button row for a payment: a viewer's, else Personal, Shared, Not a trip expense. */
+export function actionRowOf(viewer: boolean): ActionRow {
+  return viewer ? 'viewer' : 'personalFirst';
 }
 
 function notice(
@@ -105,7 +113,7 @@ function notice(
   title: string,
   body: string,
   actions: string[],
-  extra: Omit<ConfirmationNotice['data'], 'capturedId' | 'tripId'> = {},
+  extra: Omit<NoticeData, 'capturedId' | 'tripId'> = {},
 ): ConfirmationNotice {
   return {
     identifier: confirmationId(payment.id),
@@ -154,16 +162,49 @@ export function duplicateQuestionOf(payment: CapturedPayment, as: Filing): Confi
   );
 }
 
-/** "€23.40 at Café Roma" / "Personal, Shared, or Not a trip expense?" */
+/** "Last time here: Shared", when the suggestion is my last choice at the merchant on this trip. */
+export function rememberedLine(payment: Pick<CapturedPayment, 'suggestion'>): string | null {
+  const s = payment.suggestion;
+  return s.remembered ? `Last time here: ${s.personal ? 'Personal' : 'Shared'}` : null;
+}
+
+/**
+ * "€23.40 at Café Roma" / "Personal, Shared, or Not a trip expense?", led by "Last time here:
+ * Shared." when the suggestion comes from my last choice at that merchant.
+ */
 export function confirmationOf(payment: CapturedPayment, viewer: boolean): ConfirmationNotice {
-  const labels = ACTION_ROWS[actionRowOf(payment, viewer)].map((a) => ACTION_LABELS[a]);
+  const labels = ACTION_ROWS[actionRowOf(viewer)].map((a) => ACTION_LABELS[a]);
   const question = `${labels.slice(0, -1).join(', ')}, or ${labels.at(-1)}?`;
+  const remembered = viewer ? null : rememberedLine(payment);
   return notice(
     payment,
     `${amountOf(payment)} at ${payment.suggestion.description}`,
-    question,
+    remembered ? `${remembered}. ${question}` : question,
     labels,
   );
+}
+
+/**
+ * A payment that waits for a choice in To review (which currency, which trip): a quiet notice,
+ * "12.00 at Diner" / "Choose the currency in To review.", with no buttons; its tap opens the trip's
+ * Mine tab. So capture never looks broken. A payment the phone couldn't read gets none.
+ */
+export function waitingNoticeOf(payment: CapturedPayment): ConfirmationNotice | null {
+  const choice =
+    payment.reason === 'overlappingTrips'
+      ? 'trip'
+      : payment.reason === 'unclearCurrency'
+        ? 'currency'
+        : null;
+  if (!choice) return null;
+  return {
+    identifier: confirmationId(payment.id),
+    title: `${amountOf(payment)} at ${payment.suggestion.description}`,
+    body: `Choose the ${choice} in To review.`,
+    actions: [],
+    quiet: true,
+    data: { reviewTripId: payment.tripId },
+  };
 }
 
 /**
@@ -204,7 +245,11 @@ export function createConfirmer({
   client,
 }: Omit<ConfirmationDeps, 'client'> & { client?: ClientSource }): Confirmer {
   return async (payment, how = 'ask') => {
-    if (!oneTap(payment)) return;
+    if (!oneTap(payment)) {
+      const waiting = waitingNoticeOf(payment);
+      if (waiting) await notifier.post(waiting);
+      return;
+    }
     const viewer = await isViewer(store, payment.tripId);
     if (how === 'ask' || !client) {
       await notifier.post(confirmationOf(payment, viewer));
@@ -246,7 +291,7 @@ const actionOf = (identifier: string) =>
 /** The captured payment and trip a notification is about, from its data. */
 export function capturedOf(
   data: unknown,
-): Pick<ConfirmationNotice['data'], 'capturedId' | 'tripId' | 'as' | 'expenseId'> | null {
+): Pick<NoticeData, 'capturedId' | 'tripId' | 'as' | 'expenseId'> | null {
   if (typeof data !== 'object' || !data) return null;
   const { capturedId, tripId, as, expenseId } = data as Record<string, unknown>;
   if (typeof capturedId !== 'string' || !capturedId || typeof tripId !== 'string') return null;
@@ -301,51 +346,45 @@ function undoNotice(
  * wasn't undone; one that can't be deleted (already deleted, offline) puts nothing back and the
  * notice says so.
  */
-async function undoFiling(
+async function undoFromNotice(
   answer: ConfirmationAnswer,
   expenseId: string,
   filed: Omit<CapturedPayment, 'id'>,
   { store, notifier, client }: ConfirmationDeps,
 ): Promise<AnswerOutcome> {
   const as = capturedOf(answer.data)?.as ?? (filed.suggestion.personal ? 'personal' : 'shared');
+  let outcome: UndoOutcome;
   try {
-    const apollo = await clientOf(client);
-    const state = await filedExpenseState(apollo, expenseId, {
+    outcome = await undoFiling({ client: await clientOf(client), store }, expenseId, {
       payment: filed,
       as,
       split: splitOf(answer.data),
     });
-    if (state === 'gone') throw new Error('Expense not found');
-    if (state === 'changed') {
-      await notifier
-        .post(
-          undoNotice(
+  } catch {
+    outcome = 'failed';
+  }
+  if (outcome === 'undone') {
+    await notifier.dismiss(answer.notificationId).catch(() => undefined);
+    return 'undone';
+  }
+  await notifier
+    .post(
+      outcome === 'changed'
+        ? undoNotice(
             answer,
             filed,
             'Didn’t undo',
             'It was changed, so it wasn’t undone. Check the trip’s Mine tab.',
+          )
+        : undoNotice(
+            answer,
+            filed,
+            'Couldn’t undo',
+            'It may have been deleted already, or there’s no connection. Check the trip’s Mine tab.',
           ),
-        )
-        .catch(() => undefined);
-      return 'kept';
-    }
-    await apollo.mutate({ mutation: UndoCapturedFilingDocument, variables: { id: expenseId } });
-  } catch {
-    await notifier
-      .post(
-        undoNotice(
-          answer,
-          filed,
-          'Couldn’t undo',
-          'It may have been deleted already, or there’s no connection. Check the trip’s Mine tab.',
-        ),
-      )
-      .catch(() => undefined);
-    return 'kept';
-  }
-  await store.add(filed);
-  await notifier.dismiss(answer.notificationId).catch(() => undefined);
-  return 'undone';
+    )
+    .catch(() => undefined);
+  return 'kept';
 }
 
 /**
@@ -368,7 +407,7 @@ export async function answerConfirmation(
   if (action === 'undo') {
     const filed = filedOf(answer.data);
     if (!captured.expenseId || !filed) return 'ignored';
-    return undoFiling(answer, captured.expenseId, filed, { store, notifier, client });
+    return undoFromNotice(answer, captured.expenseId, filed, { store, notifier, client });
   }
   const payment = await store.get(captured.capturedId);
   if (!payment) return 'ignored';

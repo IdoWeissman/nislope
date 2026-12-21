@@ -157,13 +157,13 @@ describe('the confirmation right after paying', () => {
     ]);
   });
 
-  it('puts Shared first when I chose Shared at that merchant on this trip before', async () => {
+  it('keeps Personal first, and says when Shared was my last choice at that merchant', async () => {
     const store = createCaptureStore(memoryKeyValue());
     await store.remember('trip-1', 'Café Roma', { personal: false, category: 'Food' });
     const { shown } = await justPaid({}, store);
     expect([...shown.values()][0]).toMatchObject({
-      body: 'Shared, Personal, or Not a trip expense?',
-      actions: ['Shared', 'Personal', 'Not a trip expense'],
+      body: 'Last time here: Shared. Personal, Shared, or Not a trip expense?',
+      actions: ['Personal', 'Shared', 'Not a trip expense'],
     });
   });
 
@@ -598,7 +598,7 @@ describe('auto-confirm (Confirm each payment automatically)', () => {
     });
   });
 
-  it('leaves an unclear currency in To review, unasked and unfiled', async () => {
+  it('leaves an unclear currency in To review unfiled, with only the quiet notice', async () => {
     const store = createCaptureStore(memoryKeyValue());
     await store.saveContext({ homeCurrency: 'ILS', trips: [lisbon] });
     await store.saveSettings({ walletCapture: true, autoConfirm: true });
@@ -610,7 +610,7 @@ describe('auto-confirm (Confirm each payment automatically)', () => {
       createConfirmer({ store, notifier, client }),
     );
     expect(added).toEqual([]);
-    expect(shown.size).toBe(0);
+    expect([...shown.values()]).toMatchObject([{ body: 'Choose the currency in To review.' }]);
     expect(await store.list('trip-1')).toMatchObject([{ reason: 'unclearCurrency' }]);
   });
 
@@ -722,5 +722,50 @@ describe('auto-confirm (Confirm each payment automatically)', () => {
       }),
     ).toBe('ignored');
     expect(deleted).toEqual([]);
+  });
+});
+
+describe('a payment that waits for a choice', () => {
+  it('gets a quiet notice to choose the currency in To review, with no buttons', async () => {
+    const phone = createCaptureStore(memoryKeyValue());
+    await phone.saveContext({ homeCurrency: null, trips: [lisbon] });
+    const { notifier, shown } = shade();
+    await captureNotification(
+      { title: 'Diner', text: '$12.00 with Visa •••• 4242', postedAt: during.toISOString() },
+      phone,
+      createConfirmer({ store: phone, notifier }),
+    );
+    const [payment] = await phone.list('trip-1');
+    expect([...shown.values()]).toEqual([
+      {
+        identifier: confirmationId(payment!.id),
+        title: '12.00 at Diner',
+        body: 'Choose the currency in To review.',
+        actions: [],
+        quiet: true,
+        data: { reviewTripId: 'trip-1' },
+      },
+    ]);
+  });
+
+  it('gets a quiet notice to choose the trip when my trips overlap that day', async () => {
+    const phone = createCaptureStore(memoryKeyValue());
+    const porto = { ...lisbon, id: 'trip-0', startDate: '2030-04-28', endDate: '2030-05-02' };
+    await phone.saveContext({ homeCurrency: null, trips: [lisbon, porto] });
+    const { notifier, shown } = shade();
+    await captureNotification(
+      simulatedPayment(during),
+      phone,
+      createConfirmer({ store: phone, notifier }),
+    );
+    expect([...shown.values()]).toEqual([
+      expect.objectContaining({
+        title: '€23.40 at Café Roma',
+        body: 'Choose the trip in To review.',
+        actions: [],
+        quiet: true,
+        data: { reviewTripId: 'trip-0' },
+      }),
+    ]);
   });
 });

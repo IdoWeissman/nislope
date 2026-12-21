@@ -31,6 +31,11 @@ import { loadToken } from './session';
 
 /** Android's channel for captured-payment notifications (Settings › Notifications shows its name). */
 const CHANNEL = 'captured-payments';
+/**
+ * The quiet channel for a payment that waits for a choice in To review ("Choose the currency in To
+ * review."): the same as To review's reminder (toReviewReminders.ts), default importance.
+ */
+const QUIET_CHANNEL = 'to-review';
 
 /** Show Nislope's notifications while the app is open too ("Simulate a payment" posts one there). */
 Notifications.setNotificationHandler({
@@ -58,11 +63,16 @@ let setUp: Promise<void> | null = null;
 /** The channel and the button categories, once per launch (the background task's included). */
 export function setUpConfirmations(): Promise<void> {
   setUp ??= (async () => {
-    if (Platform.OS === 'android')
+    if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync(CHANNEL, {
         name: 'Payments to confirm',
         importance: Notifications.AndroidImportance.HIGH,
       });
+      await Notifications.setNotificationChannelAsync(QUIET_CHANNEL, {
+        name: 'Payments to review',
+        importance: Notifications.AndroidImportance.DEFAULT,
+      });
+    }
     for (const row of Object.keys(ACTION_ROWS) as ActionRow[])
       await Notifications.setNotificationCategoryAsync(
         categoryId(row),
@@ -92,7 +102,8 @@ export const deviceNotifier: Notifier = {
         data: notice.data,
         categoryIdentifier: categoryOf(notice.actions),
       },
-      trigger: Platform.OS === 'android' ? { channelId: CHANNEL } : null,
+      trigger:
+        Platform.OS === 'android' ? { channelId: notice.quiet ? QUIET_CHANNEL : CHANNEL } : null,
     });
   },
   dismiss: (identifier) => Notifications.dismissNotificationAsync(identifier),

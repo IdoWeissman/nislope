@@ -1,5 +1,6 @@
 import type { ApolloClient } from '@apollo/client';
 import { graphql } from '../gql';
+import type { FilingKnownExpenseFragment } from '../gql/graphql';
 import { CATEGORIES, isLikelyDuplicate, sameMoney } from './capture';
 import { NewExpenseDocument } from './expenseDocuments';
 import type { CapturedPayment, CaptureStore } from './capturedPayments';
@@ -32,6 +33,7 @@ export const FilingGroupDocument = graphql(`
 
   fragment FilingKnownExpense on Expense {
     id
+    description
     amount
     currency
     tripAmount
@@ -39,6 +41,7 @@ export const FilingGroupDocument = graphql(`
     isSettlement
     paidBy {
       id
+      name
     }
     viewerShare
   }
@@ -87,9 +90,16 @@ export async function fileCapturedPayment(
   return (await fileCaptured(deps, payment, as, options)).outcome;
 }
 
-/** What filing did, with the filed expense's id and, for Shared, the split it filed. */
+/** The expense a likely duplicate matched ("Looks like you already added this" names it). */
+export type DuplicateMatch = FilingKnownExpenseFragment;
+
+/**
+ * What filing did: the expense it seems to duplicate, or the filed expense's id and, for Shared,
+ * the split it filed.
+ */
 export type Filed =
-  { outcome: 'duplicate' } | { outcome: 'filed'; expenseId: string; split?: FilingGroup };
+  | { outcome: 'duplicate'; match: DuplicateMatch }
+  | { outcome: 'filed'; expenseId: string; split?: FilingGroup };
 
 /** fileCapturedPayment, also telling the filed expense (auto-confirm's Undo and Change). */
 export async function fileCaptured(
@@ -112,7 +122,8 @@ export async function fileCaptured(
     if (!data?.me || !data.trip) throw new Error('The trip is not there any more.');
     const known = [...data.trip.expenses, ...data.trip.myExpenses];
     const mine = { viewerId: data.me.id, tripCurrency: data.trip.currency };
-    if (!anyway && isLikelyDuplicate(s, known, mine)) return { outcome: 'duplicate' };
+    const match = anyway ? null : isLikelyDuplicate(s, known, mine);
+    if (match) return { outcome: 'duplicate', match };
     split ??= { payerId: data.me.id, memberIds: data.trip.members.map((m) => m.user.id) };
   }
   const { data: filed } = await client.mutate({
@@ -238,4 +249,31 @@ export async function filedExpenseState(
     expense.personal === personal &&
     sameSplit;
   return same ? 'unchanged' : 'changed';
+}
+
+/** What undoing a filing did: deleted it and put the payment back, left it (changed), or failed. */
+export type UndoOutcome = 'undone' | 'changed' | 'failed';
+
+/**
+ * Undo of a filing (auto-confirm's "Added …" notice, To review's "Add all as suggested"): while the
+ * filed expense is unchanged, deletes it and puts the payment back in To review, as it waited. One
+ * changed since (Change, or on the web) is left alone (`changed`); one that can't be deleted
+ * (deleted already, offline) puts nothing back (`failed`).
+ */
+export async function undoFiling(
+  { client, store }: { client: FilingClient; store: CaptureStore },
+  expenseId: string,
+  { payment, as, split }: FiledAs & { payment: Omit<CapturedPayment, 'id'> },
+): Promise<UndoOutcome> {
+  try {
+    const state = await filedExpenseState(client, expenseId, { payment, as, split });
+    if (state === 'changed') return 'changed';
+    if (state === 'gone') return 'failed';
+    await client.mutate({ mutation: UndoCapturedFilingDocument, variables: { id: expenseId } });
+  } catch {
+    return 'failed';
+  }
+  const { id: _id, ...waiting } = payment as CapturedPayment;
+  await store.add(waiting);
+  return 'undone';
 }

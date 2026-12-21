@@ -202,6 +202,11 @@ export interface Suggestion {
   date: string;
   /** When `currency` is null: the currencies its symbol could be, likeliest first. */
   currencies?: readonly string[];
+  /**
+   * `personal` is my last choice at this merchant on this trip ("Last time here: Shared"), not
+   * the Personal default. Absent on payments captured before it was kept.
+   */
+  remembered?: boolean;
 }
 
 /** Why a captured payment waits in To review instead of being offered for one-tap filing. */
@@ -311,6 +316,15 @@ function dayIn(timeZone: string, instant: string): string {
   }
 }
 
+/** Whether a trip is on at an instant: its dates hold that day in the trip's own time zone. */
+export function isTripOn(
+  trip: Pick<CaptureTrip, 'startDate' | 'endDate' | 'timeZone'>,
+  at: Date,
+): boolean {
+  const day = dayIn(trip.timeZone, at.toISOString());
+  return day >= trip.startDate && day <= trip.endDate;
+}
+
 /** An unreadable payment's suggestion: only the day it was paid, the rest for the form. */
 const unread = (trip: CaptureTrip, n: WalletNotification): Suggestion => ({
   personal: true,
@@ -353,14 +367,16 @@ export function placeCapture(
     : currencyChoices(reading.money, trip, context.homeCurrency);
   // My last choice at this merchant on this trip, else Personal; viewers only add personal ones.
   const remembered = recall(context.memory, trip.id, reading.merchant);
+  const viewer = trip.role === 'VIEWER';
   const suggestion: Suggestion = {
-    personal: trip.role === 'VIEWER' || (remembered?.personal ?? true),
+    personal: viewer || (remembered?.personal ?? true),
     amount: reading.amount,
     currency,
     category: guessCategory(reading.merchant, remembered),
     description: reading.merchant,
     date: dayIn(trip.timeZone, n.postedAt),
     ...(currencies && { currencies }),
+    ...(remembered && (!viewer || remembered.personal) && { remembered: true }),
   };
   if (!currency)
     return { kind: 'toReview', tripId: trip.id, reason: 'unclearCurrency', suggestion };
@@ -391,15 +407,16 @@ export function sameMoney(a: string, b: string): boolean {
 /**
  * Whether I seem to have added this payment already: an expense I paid or have a share in, of the
  * same amount (in the currency it was paid in, or in the trip's currency), on the same day. Asked
- * right before filing, so "Looks like you already added this" can offer Skip or Add anyway.
+ * right before filing, so "Looks like you already added this" can offer Skip or Add anyway, naming
+ * the expense it matches (returned; null when there's none).
  */
-export function isLikelyDuplicate(
+export function isLikelyDuplicate<E extends KnownExpense>(
   payment: Pick<Suggestion, 'amount' | 'currency' | 'date'>,
-  expenses: readonly KnownExpense[],
+  expenses: readonly E[],
   { viewerId, tripCurrency }: { viewerId: string; tripCurrency: string },
-): boolean {
-  if (!payment.currency || !payment.amount) return false;
-  return expenses.some(
+): E | null {
+  if (!payment.currency || !payment.amount) return null;
+  const match = expenses.find(
     (e) =>
       !e.isSettlement &&
       (e.paidBy.id === viewerId || (parseCents(e.viewerShare) ?? 0) > 0) &&
@@ -407,4 +424,5 @@ export function isLikelyDuplicate(
       ((e.currency === payment.currency && sameMoney(e.amount, payment.amount)) ||
         (payment.currency === tripCurrency && sameMoney(e.tripAmount, payment.amount))),
   );
+  return match ?? null;
 }
