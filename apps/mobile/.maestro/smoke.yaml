@@ -222,6 +222,14 @@ appId: ${APP_ID}
     timeout: 60000
 - tapOn:
     id: spending-stats
+# While the trip is on the day chart comes first; the left-out line under its key ends it, so the
+# whole chart is on screen.
+- scrollUntilVisible:
+    element: .*is left out of the budget
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: expenses-stats-day-${FONT}
+# Then Average per day and the categories.
 - scrollUntilVisible:
     element: Tap a category to show only its expenses.
     direction: DOWN
@@ -234,12 +242,6 @@ appId: ${APP_ID}
       - assertVisible:
           id: stats-average
 - takeScreenshot: expenses-stats-${FONT}
-# Further down: the day chart (its legend ends with the Today key, so the whole chart is on screen).
-- scrollUntilVisible:
-    element: Today
-    direction: DOWN
-    timeout: 30000
-- takeScreenshot: expenses-stats-day-${FONT}
 - scrollUntilVisible:
     element:
       id: spending-stats
@@ -416,19 +418,18 @@ appId: ${APP_ID}
     timeout: 30000
 - tapOn:
     id: spending-stats
-# Scroll on to the categories' hint, as on Group: stopping at Average per day left it on the
-# screen's bottom edge, under the budget card, with the categories out of the shot.
+# As on Group: the day chart first (down to the left-out line under its key), then the
+# categories' hint.
+- scrollUntilVisible:
+    element: .*is left out of the budget
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: expenses-mine-stats-day-${FONT}
 - scrollUntilVisible:
     element: Tap a category to show only its expenses.
     direction: DOWN
     timeout: 30000
 - takeScreenshot: expenses-mine-stats-${FONT}
-# Further down: the day chart (its legend ends with the Today key, so the whole chart is on screen).
-- scrollUntilVisible:
-    element: Today
-    direction: DOWN
-    timeout: 30000
-- takeScreenshot: expenses-mine-stats-day-${FONT}
 - scrollUntilVisible:
     element:
       id: spending-stats
