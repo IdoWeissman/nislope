@@ -85,7 +85,7 @@ appId: ${APP_ID}
 
 # Mine's Google Wallet offer (1x only): while the trip is on and capture is off, a strip at the top
 # of the Mine tab offers to turn it on. Seen, not answered (capture is turned on in Settings below),
-# then back to Your trips with the trip's "My trips" link.
+# then back to Your trips.
 - runFlow:
     when:
       true: ${FONT == '1x'}
@@ -110,8 +110,16 @@ appId: ${APP_ID}
             visible: Add Google Wallet payments here automatically
           commands:
             - takeScreenshot: expenses-wallet-offer-${FONT}
-      - tapOn: My trips
-      # The trip's own header also reads "Lisbon with the crew", so wait for Your trips' Settings.
+      # Back out of the trip until Your trips (and its Settings button) shows again.
+      - repeat:
+          while:
+            notVisible:
+              id: open-settings
+          times: 4
+          commands:
+            - pressKey: back
+            - waitForAnimationToEnd:
+                timeout: 3000
       - extendedWaitUntil:
           visible:
             id: open-settings
