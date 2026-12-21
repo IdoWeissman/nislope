@@ -32,3 +32,5 @@ Open a trip, then the **Expenses** tab (`/trips/:tripId/expenses`). **Add expens
 - The Budget card shows **Left today** only once a budget is set; without one, editors see **Set a budget** and viewers see no card.
 - With no exchange-rate key, a user with a home currency sees that there's no published rate from EUR to ILS today and shows no converted amounts. Expenses in another currency need a rate typed by hand.
 - Toasts: "Expense added." and "Expense updated."; deleting shows none. The toast covers the bottom of the phone screen for a few seconds.
+
+- Hebrew: `journeys/overview-expenses-hebrew.mjs` opens Overview, Expenses (Group with stats, Add expense, Mine) with `?lang=he` and checks the page is right to left.
