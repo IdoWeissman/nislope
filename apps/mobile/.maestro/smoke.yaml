@@ -376,8 +376,14 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: Add expense
     timeout: 30000
-# The Google Wallet offer shows above the balance while capture lacks notification access (the
-# 1.6x run may go without it): Not now puts it away so the screen below stays where expected.
+# The Google Wallet offer shows above the balance while capture lacks notification access (either
+# run may go without it; it appears once the phone has checked): Not now puts it away so the
+# screen below stays where expected.
+- extendedWaitUntil:
+    visible:
+      id: capture-offer-not-now
+    timeout: 5000
+    optional: true
 - runFlow:
     when:
       visible:
@@ -389,8 +395,9 @@ appId: ${APP_ID}
           notVisible:
             id: capture-offer-not-now
           timeout: 10000
-- extendedWaitUntil:
-    visible: Your balance.*
+- scrollUntilVisible:
+    element: Your balance.*
+    direction: DOWN
     timeout: 30000
 - assertVisible: Add expense
 - assertNotVisible: Try again
