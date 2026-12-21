@@ -521,8 +521,22 @@ appId: ${APP_ID}
           visible: הטיולים שלך
           timeout: 30000
       - takeScreenshot: trips-he-${FONT}
+      # A trip in Hebrew: the Overview and Expenses (right to left, Hebrew words).
+      - tapOn: Lisbon with the crew.*
+      - extendedWaitUntil:
+          visible:
+            id: tab-overview
+          timeout: 30000
+      - assertNotVisible: לנסות שוב
+      - waitForAnimationToEnd
+      - takeScreenshot: overview-he-${FONT}
       - tapOn:
-          id: open-settings
+          id: tab-expenses
+      - extendedWaitUntil:
+          visible: היתרה שלך
+          timeout: 30000
+      - takeScreenshot: expenses-he-${FONT}
+      - openLink: nislope://settings
       - extendedWaitUntil:
           visible: הגדרות
           timeout: 30000
