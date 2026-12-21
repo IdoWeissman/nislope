@@ -6,7 +6,8 @@
 # default font size and (when the app changed) at the largest one the app allows. The large run
 # (FONT=large) checks only what the font size can break: sign-in, every tab with its tab bar, the
 # calendar screen, and adding an expense. Forgot password, search and the pills run at 1x only.
-# Settings also turns on "Add payments from Google Wallet" and simulates a payment made with it: its
+# First (1x) the Lisbon trip's Mine tab shows its offer to add Google Wallet payments (capture is
+# still off), left as it is. Settings also turns on "Add payments from Google Wallet" and simulates a payment made with it: its
 # confirmation notification shows (1x), and unanswered it waits in To review on the Mine tab, where
 # it is filed as Shared. Then (1x) it turns auto-confirm on and simulates another, which is filed
 # straight away and shows on Mine.
@@ -82,6 +83,45 @@ appId: ${APP_ID}
     timeout: 30000
 - takeScreenshot: trips-${FONT}
 
+# Mine's Google Wallet offer (1x only): while the trip is on and capture is off, a strip at the top
+# of the Mine tab offers to turn it on. Seen, not answered (capture is turned on in Settings below),
+# then back to Your trips with the trip's "My trips" link.
+- runFlow:
+    when:
+      true: ${FONT == '1x'}
+    commands:
+      - tapOn: Lisbon with the crew.*
+      - extendedWaitUntil:
+          visible:
+            id: tab-expenses
+          timeout: 30000
+      - tapOn:
+          id: tab-expenses
+      - extendedWaitUntil:
+          visible: Your balance.*
+          timeout: 30000
+      - tapOn: Mine
+      - extendedWaitUntil:
+          visible: Add Google Wallet payments here automatically
+          timeout: 15000
+          optional: true
+      - runFlow:
+          when:
+            visible: Add Google Wallet payments here automatically
+          commands:
+            - takeScreenshot: expenses-wallet-offer-${FONT}
+      - tapOn: My trips
+      - extendedWaitUntil:
+          visible: Lisbon with the crew.*
+          timeout: 30000
+      - runFlow:
+          when:
+            visible:
+              id: update-dialog
+          commands:
+            - tapOn:
+                id: dismiss-update
+
 # Settings: the demo account's name (shared, so it can't change) and its home currency (ILS, from
 # the seed), then a simulated payment, then back to Your trips.
 - tapOn:
@@ -96,14 +136,15 @@ appId: ${APP_ID}
     timeout: 30000
 - assertNotVisible: Try again
 - takeScreenshot: settings-${FONT}
-# Captured payments (Settings · Payments): "Add payments from Google Wallet" on, at both font sizes,
+# Captured payments (Settings · Payments, the first card, so above the currency scrolled to): "Add
+# payments from Google Wallet" on, at both font sizes,
 # as Simulate a payment takes the same way in as a real payment and captures nothing while it's off.
 # Continue saves the switch; ci.sh grants notification access, and without it Android's access
 # page opens, which Back leaves (the switch stays saved, so Simulate still works).
 - scrollUntilVisible:
     element:
       id: wallet-capture
-    direction: DOWN
+    direction: UP
     timeout: 30000
 - tapOn:
     id: wallet-capture
@@ -465,6 +506,19 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: To review
     timeout: 30000
+# Mine's Google Wallet offer shows above To review while capture lacks notification access (the
+# 1.6x run may go without it): Not now puts it away so the payment's buttons stay where expected.
+- runFlow:
+    when:
+      visible:
+        id: capture-offer-not-now
+    commands:
+      - tapOn:
+          id: capture-offer-not-now
+      - extendedWaitUntil:
+          notVisible:
+            id: capture-offer-not-now
+          timeout: 10000
 - assertVisible: Café Roma, €23\.40, .*
 - assertVisible: Not a trip expense
 - assertNotVisible: Try again
