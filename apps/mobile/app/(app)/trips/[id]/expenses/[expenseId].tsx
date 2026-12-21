@@ -7,12 +7,15 @@ import { Text } from '../../../../../src/components/Text';
 import { useTrip } from '../../../../../src/lib/trip';
 import { colors, font, radius, space, TOUCH } from '../../../../../src/theme/tokens';
 import { TripExpensesDocument } from './index';
+import { useMessages } from '../../../../../src/lib/language';
 
 /**
  * Edit expense (rules M1–M4 · Edit expense): the expense form, filled in from what was saved. It
  * reads the expense from the Expenses list (usually already loaded), so it opens at once.
  */
 export default function EditExpenseScreen() {
+  const all = useMessages();
+  const m = all.expenses;
   const { trip, viewerId, canEdit, isOwner } = useTrip();
   const { expenseId } = useLocalSearchParams<{ expenseId: string }>();
   const { data, loading, error, refetch } = useQuery(TripExpensesDocument, {
@@ -38,11 +41,11 @@ export default function EditExpenseScreen() {
       <View style={styles.head}>
         <Pressable accessibilityRole="button" onPress={back} style={styles.headBtn}>
           <Text variant="ui" color={colors.accentStrong} style={{ fontFamily: font.bold }}>
-            Back
+            {all.common.back}
           </Text>
         </Pressable>
         <Text variant="title" accessibilityRole="header" style={{ flex: 1, textAlign: 'center' }}>
-          Edit expense
+          {m.editExpense}
         </Text>
         <View style={styles.headBtn} />
       </View>
@@ -53,14 +56,14 @@ export default function EditExpenseScreen() {
             <Skeleton style={{ height: 240, borderRadius: radius.card }} />
           </>
         ) : error || !data?.trip ? (
-          <ErrorBlock message="We couldn't load this expense." onRetry={() => void refetch()} />
+          <ErrorBlock message={m.app.loadExpenseFailed} onRetry={() => void refetch()} />
         ) : (
           <Text variant="body" color={colors.inkSecondary}>
             {!expense
-              ? 'This expense was deleted.'
+              ? m.app.wasDeleted
               : expense.isSettlement
-                ? "A recorded payment can't be edited. Delete it and record it again."
-                : 'Only the person who paid or the trip owner can edit this expense.'}
+                ? m.app.paymentNoEdit
+                : m.app.onlyPayerEdit}
           </Text>
         )}
       </View>

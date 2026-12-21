@@ -6,8 +6,16 @@ import { colors, font, radius, space, TOUCH } from '../../theme/tokens';
 import { Avatar } from '../Avatar';
 import { TrashIcon } from '../Icons';
 import { Text } from '../Text';
+import { useMessages } from '../../lib/language';
+import { intlLocale } from '../../../../web/src/lib/i18n/locale';
+import { categoryLabel } from '../../../../web/src/lib/expenseFilters';
 
-const DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const shortDate = (iso: string) =>
+  new Intl.DateTimeFormat(intlLocale(), {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(iso));
 
 /**
  * One expense in the Group or Mine list (rules §2 · 05, M1–M4 · Expenses): who paid, the title, the
@@ -43,7 +51,8 @@ export function ExpenseRow({
 }) {
   const money = (decimal: string, currency = tripCurrency) =>
     formatMoney(toNumber(decimal), currency);
-  const nameOf = (u: { id: string; name: string }) => (u.id === viewerId ? 'You' : u.name);
+  const m = useMessages().expenses;
+  const nameOf = (u: { id: string; name: string }) => (u.id === viewerId ? m.you : u.name);
   /** Under an amount: the trip-currency amount (when paid in another) and the home amount. */
   const secondLine = [
     e.currency !== tripCurrency ? money(e.tripAmount) : null,
@@ -95,7 +104,7 @@ export function ExpenseRow({
         disabled={!canChange}
         accessibilityRole={canChange ? 'button' : undefined}
         accessibilityLabel={
-          canChange ? `Edit ${e.description}, ${money(e.amount, e.currency)}` : undefined
+          canChange ? m.app.editLabel(e.description, money(e.amount, e.currency)) : undefined
         }
         onPress={onEdit}
         style={({ pressed }) => [styles.rowMain, pressed && styles.rowPressed]}
@@ -110,17 +119,17 @@ export function ExpenseRow({
             {e.description}
           </Text>
           <Text variant="meta" color={colors.inkMuted}>
-            {e.personal ? 'Personal' : `${nameOf(e.paidBy)} paid`} ·{' '}
-            {DATE.format(new Date(e.spentAt))}
-            {e.isSettlement ? '' : ` · ${e.category}`}
+            {e.personal ? m.personal : m.paid(nameOf(e.paidBy), e.paidBy.id === viewerId)} ·{' '}
+            {shortDate(e.spentAt)}
+            {e.isSettlement ? '' : ` · ${categoryLabel(e.category)}`}
             {!mine && !e.isSettlement && toNumber(e.viewerShare)
-              ? ` · your share ${money(e.viewerShare, e.currency)}`
+              ? m.app.yourShare(money(e.viewerShare, e.currency))
               : ''}
           </Text>
           {e.excludeFromBudget && (
             <View style={styles.marker}>
               <Text variant="meta" color={colors.inkSecondary} style={styles.bold}>
-                Not in budget
+                {m.notInBudget}
               </Text>
             </View>
           )}
@@ -131,7 +140,7 @@ export function ExpenseRow({
       {canDelete && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Delete ${e.description}`}
+          accessibilityLabel={m.delete(e.description)}
           onPress={onDelete}
           style={styles.iconBtn}
         >

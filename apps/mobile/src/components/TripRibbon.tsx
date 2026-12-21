@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { formatDayShort } from '../lib/format';
+import { useMessages } from '../lib/language';
 import { colors, font, radius, space } from '../theme/tokens';
 import { Text } from './Text';
 
@@ -30,6 +31,7 @@ export function TripRibbon({
   today: string;
   onPick: (dayId: string) => void;
 }) {
+  const o = useMessages().overview;
   const track = useRef<ComponentRef<typeof ScrollView>>(null);
   const offsets = useRef(new Map<string, { x: number; width: number }>());
   const width = useRef(0);
@@ -51,7 +53,7 @@ export function TripRibbon({
       onLayout={(e) => (width.current = e.nativeEvent.layout.width)}
       contentContainerStyle={styles.track}
       accessibilityRole="tablist"
-      accessibilityLabel="Trip days"
+      accessibilityLabel={o.app.tripDays}
     >
       {days.map((d) => {
         const on = d.id === selected;
@@ -64,7 +66,13 @@ export function TripRibbon({
             onLayout={(e) => offsets.current.set(d.id, e.nativeEvent.layout)}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            accessibilityLabel={`Day ${d.position + 1}, ${formatDayShort(d.date)}${isToday ? ', today' : ''}. ${bookings} ${bookings === 1 ? 'booking' : 'bookings'}, ${plans} ${plans === 1 ? 'plan' : 'plans'}`}
+            accessibilityLabel={o.app.ribbonDay(
+              d.position + 1,
+              formatDayShort(d.date),
+              isToday,
+              bookings,
+              plans,
+            )}
             onPress={() => onPick(d.id)}
             style={[styles.cell, on ? styles.on : styles.off]}
           >
@@ -73,7 +81,7 @@ export function TripRibbon({
               color={isToday ? colors.accentStrong : colors.inkMuted}
               style={{ letterSpacing: 0, fontFamily: isToday ? font.bold : font.semibold }}
             >
-              {isToday ? 'Today' : `Day ${d.position + 1}`}
+              {isToday ? o.today : o.app.dayShort(d.position + 1)}
             </Text>
             <Text variant="ui" style={{ fontFamily: font.bold }}>
               {formatDayShort(d.date)}

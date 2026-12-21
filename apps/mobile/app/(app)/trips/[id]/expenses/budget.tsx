@@ -12,6 +12,7 @@ import { centsToDecimal, parseCents } from '../../../../../src/lib/shared';
 import { useTrip } from '../../../../../src/lib/trip';
 import { colors, font, space, TOUCH } from '../../../../../src/theme/tokens';
 import { TripExpensesDocument } from './index';
+import { useMessages } from '../../../../../src/lib/language';
 
 const SaveBudgetDocument = graphql(`
   mutation SaveBudget($tripId: ID!, $budget: String) {
@@ -30,29 +31,6 @@ const SaveMyBudgetDocument = graphql(`
   }
 `);
 
-const COPY = {
-  group: {
-    set: 'Set a budget',
-    change: 'Change the budget',
-    hint: (c: string) =>
-      `For the whole group, in ${c}. Expenses in other currencies count at their converted amount.`,
-    remove: 'Remove budget',
-    saved: { set: 'Budget set.', updated: 'Budget updated.', removed: 'Budget removed.' },
-  },
-  personal: {
-    set: 'Set my budget',
-    change: 'Change my budget',
-    hint: (c: string) =>
-      `Just for you, in ${c}. Your personal expenses and your share of shared ones count against it; nobody else sees it.`,
-    remove: 'Remove budget',
-    saved: {
-      set: 'Your budget is set.',
-      updated: 'Your budget is updated.',
-      removed: 'Your budget is removed.',
-    },
-  },
-};
-
 /** The group budget screen; `my-budget` is the same screen for the viewer's own budget. */
 export default function BudgetScreen() {
   return <BudgetForm />;
@@ -64,7 +42,9 @@ export default function BudgetScreen() {
  * §2 · 05 · Personal budget). Saving returns to Expenses with a toast.
  */
 export function BudgetForm({ personal = false }: { personal?: boolean }) {
-  const copy = COPY[personal ? 'personal' : 'group'];
+  const all = useMessages();
+  const b = all.expenses.budget;
+  const copy = b[personal ? 'personal' : 'group'];
   const { trip } = useTrip();
   const client = useApolloClient();
   const toast = useToast();
@@ -91,7 +71,7 @@ export function BudgetForm({ personal = false }: { personal?: boolean }) {
       toast(message);
       back();
     } catch (err) {
-      toast(messageFromError(err, "Couldn't save the budget. Please try again."), 'error');
+      toast(messageFromError(err, all.expenses.app.budgetSaveFailed), 'error');
     }
   }
 
@@ -103,7 +83,7 @@ export function BudgetForm({ personal = false }: { personal?: boolean }) {
       <View style={styles.head}>
         <Pressable accessibilityRole="button" onPress={back} style={styles.headBtn}>
           <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
-            Cancel
+            {all.common.cancel}
           </Text>
         </Pressable>
         <Text variant="title" accessibilityRole="header" style={{ flex: 1, textAlign: 'center' }}>
@@ -114,13 +94,13 @@ export function BudgetForm({ personal = false }: { personal?: boolean }) {
       <View style={styles.content}>
         <TextField
           testID="budget-amount"
-          label={`Budget (${trip.currency})`}
+          label={b.amountLabel(trip.currency)}
           value={shown}
           onChangeText={(v) => setValue(v.replace(',', '.'))}
           keyboardType="decimal-pad"
           placeholder="2500"
           autoFocus
-          error={tried && invalid ? 'Enter an amount like 2500.' : null}
+          error={tried && invalid ? b.invalid : null}
         />
         <Text variant="meta" color={colors.inkSecondary}>
           {copy.hint(trip.currency)}
@@ -130,19 +110,19 @@ export function BudgetForm({ personal = false }: { personal?: boolean }) {
             variant="secondary"
             label={copy.remove}
             disabled={loading}
-            onPress={() => void run(null, copy.saved.removed)}
+            onPress={() => void run(null, copy.savedRemoved)}
             style={{ alignSelf: 'flex-start' }}
           />
         )}
       </View>
       <View style={styles.footer}>
         <Button
-          label={loading ? 'Saving…' : 'Save budget'}
+          label={loading ? all.common.saving : b.save}
           busy={loading}
           onPress={() => {
             setTried(true);
             if (!invalid)
-              void run(centsToDecimal(cents), current ? copy.saved.updated : copy.saved.set);
+              void run(centsToDecimal(cents), current ? copy.savedUpdated : copy.savedSet);
           }}
         />
       </View>

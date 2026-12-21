@@ -37,6 +37,8 @@ import {
 } from '../lib/shared';
 import { useTrip } from '../lib/trip';
 import { colors, font, radius, space, text, TOUCH } from '../theme/tokens';
+import { useMessages } from '../lib/language';
+import { categoryLabel } from '../../../web/src/lib/expenseFilters';
 
 const NewExpenseDocument = graphql(`
   mutation NewExpense($input: AddExpenseInput!) {
@@ -64,10 +66,7 @@ export const ExpenseRateDocument = graphql(`
   }
 `);
 
-const CATEGORIES = ['Food', 'Stay', 'Transport', 'Activities', 'Other'].map((c) => ({
-  value: c,
-  label: c,
-}));
+const CATEGORIES = ['Food', 'Stay', 'Transport', 'Activities', 'Other'];
 const KINDS: { value: 'shared' | 'personal'; label: string }[] = [
   { value: 'shared', label: 'Shared' },
   { value: 'personal', label: 'Personal' },
@@ -100,6 +99,8 @@ export function ExpenseForm({
   startPersonal?: boolean;
 }) {
   const { trip, viewerId, canEdit } = useTrip();
+  const all = useMessages();
+  const t = all.expenses;
   /** Viewers add personal expenses only, so they get a note instead of the control. */
   const kindFixed = !expense && !canEdit;
   /** Why an edited expense can't switch kind, if it can't. */
@@ -154,9 +155,9 @@ export function ExpenseForm({
   const [update, updateState] = useMutation(ChangeExpenseDocument);
   const loading = (expense ? updateState : addState).loading;
   /** A category outside the usual five (an older expense's) stays choosable. */
-  const categories = CATEGORIES.some((c) => c.value === category)
-    ? CATEGORIES
-    : [...CATEGORIES, { value: category, label: category }];
+  const categories = (CATEGORIES.includes(category) ? CATEGORIES : [...CATEGORIES, category]).map(
+    (c) => ({ value: c, label: categoryLabel(c) }),
+  );
 
   const foreign = currency !== trip.currency;
   const rateQuery = useQuery(ExpenseRateDocument, {
@@ -185,7 +186,7 @@ export function ExpenseForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [method, included, values, totalCents, currency, trip.members],
   );
-  const nameOf = (m: { id: string; name: string }) => (m.id === viewerId ? 'You' : m.name);
+  const nameOf = (m: { id: string; name: string }) => (m.id === viewerId ? t.you : m.name);
   const back = () =>
     router.dismissTo({ pathname: '/trips/[id]/expenses', params: { id: trip.id } });
 
@@ -223,10 +224,10 @@ export function ExpenseForm({
       if (expense) await update({ variables: { input: { id: expense.id, ...fields } } });
       else await add({ variables: { input: { tripId: trip.id, ...fields } } });
       await client.refetchQueries({ include: 'active' });
-      toast(expense ? 'Expense updated.' : 'Expense added.');
+      toast(expense ? t.updated : t.added);
       back();
     } catch (err) {
-      toast(messageFromError(err, "Couldn't save the expense. Please try again."), 'error');
+      toast(messageFromError(err, t.app.saveFailed), 'error');
     }
   }
 
@@ -245,11 +246,11 @@ export function ExpenseForm({
           style={styles.headBtn}
         >
           <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
-            Cancel
+            {all.common.cancel}
           </Text>
         </Pressable>
         <Text variant="title" accessibilityRole="header" style={{ flex: 1, textAlign: 'center' }}>
-          {expense ? 'Edit expense' : 'New expense'}
+          {expense ? t.editExpense : t.newExpense}
         </Text>
         <View style={styles.headBtn} />
       </View>
@@ -259,20 +260,20 @@ export function ExpenseForm({
             <View style={styles.note}>
               <Text variant="meta" color={colors.inkSecondary}>
                 <Text variant="meta" style={styles.bold}>
-                  Personal expense.
+                  {t.personalExpense}
                 </Text>{' '}
-                Only you see this expense; it stays out of the group’s totals and balances.
+                {t.personalOnlyYou}
               </Text>
             </View>
           )
         ) : (
           <View style={{ gap: space.xs }}>
             <Segmented
-              label="Expense type"
+              label={t.expenseType}
               kind="radio"
               value={personal ? 'personal' : 'shared'}
               onChange={(k) => setPersonal(k === 'personal')}
-              options={KINDS}
+              options={KINDS.map((k) => ({ value: k.value, label: t.kinds[k.value] }))}
               disabled={!!switchLocked}
             />
             {switchLocked ? (
@@ -282,7 +283,7 @@ export function ExpenseForm({
             ) : (
               personal && (
                 <Text variant="meta" color={colors.inkSecondary}>
-                  Only you see a personal expense. It stays out of the group’s totals and balances.
+                  {t.personalNote}
                 </Text>
               )
             )}
@@ -298,7 +299,7 @@ export function ExpenseForm({
             </Text>
             <TextInput
               testID="expense-amount"
-              accessibilityLabel={`Amount in ${currency}`}
+              accessibilityLabel={t.app.amountIn(currency)}
               aria-labelledby="amount"
               aria-invalid={amountInvalid}
               value={amount}
@@ -318,13 +319,13 @@ export function ExpenseForm({
           </View>
           {(amountInvalid || (tried && totalCents === 0)) && (
             <Text variant="meta" color={colors.negativeInk} accessibilityLiveRegion="polite">
-              {amountInvalid ? 'Use a number like 24.50.' : 'Enter how much it cost.'}
+              {amountInvalid ? t.app.amountInvalid : t.app.amountEmpty}
             </Text>
           )}
         </View>
 
         <PickerField
-          label="Paid in"
+          label={t.paidIn}
           value={currency}
           options={currencies}
           onChange={(c) => {
@@ -336,13 +337,13 @@ export function ExpenseForm({
           <View style={styles.rate}>
             <View style={styles.rateRow}>
               <Text variant="ui" style={[styles.semibold, { flexShrink: 1 }]} nativeID="rate">
-                Exchange rate
+                {t.exchangeRate}
               </Text>
               <View style={styles.rateField}>
                 <Text numberOfLines={1}>1 {currency} =</Text>
                 <TextInput
                   testID="expense-rate"
-                  accessibilityLabel={`Exchange rate, ${trip.currency} for 1 ${currency}`}
+                  accessibilityLabel={t.app.rateLabel(trip.currency, currency)}
                   aria-labelledby="rate"
                   aria-invalid={rate !== '' && !isValidRate(rate)}
                   value={rate}
@@ -358,12 +359,12 @@ export function ExpenseForm({
             </View>
             <Text variant="meta" color={colors.inkSecondary} accessibilityLiveRegion="polite">
               {rateQuery.loading && typedRate === null
-                ? 'Looking up the rate…'
+                ? t.lookingUp
                 : typedRate === null && found
-                  ? `Reference rate for ${formatDay(found.date)}. Change it to match your card statement.`
+                  ? t.referenceRate(formatDay(found.date))
                   : typedRate === null
-                    ? `There's no published rate for ${currency}. Enter the rate from your receipt or card statement.`
-                    : 'Your rate is saved with the expense.'}
+                    ? t.noPublishedRate(currency)
+                    : t.rateSaved}
             </Text>
             {totalCents > 0 && tripCents !== null && (
               <Text variant="meta" style={styles.semibold}>
@@ -372,7 +373,7 @@ export function ExpenseForm({
             )}
             {tried && !rateOk && (
               <Text variant="meta" color={colors.negativeInk}>
-                Enter a rate like 0.92.
+                {t.app.rateInvalid}
               </Text>
             )}
           </View>
@@ -380,17 +381,17 @@ export function ExpenseForm({
 
         <TextField
           testID="expense-description"
-          label="Description"
+          label={t.description}
           value={description}
           onChangeText={setDescription}
-          placeholder="Dinner at Taberna da Rua"
-          error={tried && !description.trim() ? 'Say what it was for.' : null}
+          placeholder={t.app.descriptionPlaceholder}
+          error={tried && !description.trim() ? t.app.descriptionEmpty : null}
         />
         <View style={styles.pair}>
           {!personal && (
             <View style={styles.half}>
               <PickerField
-                label="Paid by"
+                label={t.colPaidBy}
                 value={paidById}
                 options={members.map((m) => ({ value: m.id, label: nameOf(m) }))}
                 onChange={setPaidById}
@@ -399,7 +400,7 @@ export function ExpenseForm({
           )}
           <View style={styles.half}>
             <PickerField
-              label="Category"
+              label={t.category}
               value={category}
               options={categories}
               onChange={setCategory}
@@ -407,7 +408,7 @@ export function ExpenseForm({
           </View>
         </View>
         <PickerField
-          label="Date"
+          label={t.date}
           value={date}
           options={dateOptions(trip.startDate, trip.endDate, date)}
           onChange={setDate}
@@ -428,7 +429,7 @@ export function ExpenseForm({
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text variant="ui" style={styles.semibold}>
-                Split equally, everyone
+                {t.splitEveryone}
               </Text>
               <Text variant="meta" color={colors.inkSecondary}>
                 {preview.hint}
@@ -436,26 +437,26 @@ export function ExpenseForm({
             </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Change the split"
+              accessibilityLabel={t.app.changeSplit}
               onPress={() => setSplitOpen(true)}
               style={styles.change}
             >
               <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
-                Change
+                {t.change}
               </Text>
             </Pressable>
           </View>
         ) : (
           <View style={{ gap: space.s + 2 }}>
             <Text variant="strong" accessibilityRole="header">
-              Split
+              {t.split}
             </Text>
             <Segmented
-              label="Split method"
+              label={t.splitMethod}
               kind="radio"
               value={method}
               onChange={setMethod}
-              options={METHODS}
+              options={METHODS.map((x) => ({ value: x.value, label: t.methods[x.value] }))}
             />
             <View>
               {members.map((m) => {
@@ -486,7 +487,10 @@ export function ExpenseForm({
                     <Avatar name={m.name} index={m.index} />
                     <Text style={{ flex: 1 }}>{nameOf(m)}</Text>
                     <TextInput
-                      accessibilityLabel={`${method === 'PERCENT' ? 'Percent' : 'Amount'} for ${m.name}`}
+                      accessibilityLabel={t.valueFor(
+                        method === 'PERCENT' ? 'PERCENT' : 'EXACT',
+                        m.name,
+                      )}
                       value={values[m.id] ?? ''}
                       onChangeText={(v) => setValues({ ...values, [m.id]: v.replace(',', '.') })}
                       keyboardType="decimal-pad"
@@ -517,8 +521,8 @@ export function ExpenseForm({
         )}
         {!personal && (
           <SwitchRow
-            title="Leave out of budget"
-            description="Still split and settled, but the budget and Left today ignore it."
+            title={t.leaveOut}
+            description={t.leaveOutHint}
             value={excludeFromBudget}
             onChange={setExcludeFromBudget}
             testID="expense-out-of-budget"
@@ -527,7 +531,7 @@ export function ExpenseForm({
       </ScrollView>
       <View style={styles.footer}>
         <Button
-          label={loading ? 'Saving…' : expense ? 'Save changes' : 'Save expense'}
+          label={loading ? all.common.saving : expense ? t.saveChanges : t.saveExpense}
           busy={loading}
           disabled={tried && (!preview.valid || !rateOk || !description.trim())}
           onPress={submit}
@@ -535,11 +539,11 @@ export function ExpenseForm({
       </View>
       {confirming && (
         <ConfirmSheet
-          title="Make this expense personal?"
-          body="Only you will see it. It leaves the group’s list, totals, balances and budget, so everyone it was split with stops sharing it."
-          confirmLabel="Make personal"
+          title={t.makePersonalTitle}
+          body={t.makePersonalBody}
+          confirmLabel={t.makePersonal}
           busy={loading}
-          busyLabel="Saving…"
+          busyLabel={all.common.saving}
           onConfirm={() => void save()}
           onClose={() => setConfirming(false)}
         />

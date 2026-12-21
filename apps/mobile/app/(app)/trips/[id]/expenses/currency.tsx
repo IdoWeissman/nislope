@@ -1,6 +1,6 @@
 import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '../../../../../src/components/Button';
 import { PickerField } from '../../../../../src/components/PickerField';
@@ -12,6 +12,7 @@ import { currencyOptions } from '../../../../../src/lib/shared';
 import { useTrip } from '../../../../../src/lib/trip';
 import { colors, font, space, TOUCH } from '../../../../../src/theme/tokens';
 import { TripExpensesDocument } from './index';
+import { useMessages } from '../../../../../src/lib/language';
 
 const SaveHomeCurrencyDocument = graphql(`
   mutation SaveHomeCurrency($currency: String) {
@@ -32,18 +33,17 @@ export default function HomeCurrencyScreen() {
   const { trip } = useTrip();
   const client = useApolloClient();
   const toast = useToast();
+  const all = useMessages();
+  const t = all.expenses;
   const { data } = useQuery(TripExpensesDocument, { variables: { id: trip.id } });
   const current = data?.me?.homeCurrency ?? null;
   const [picked, setPicked] = useState<string | null>(null);
   const value = picked ?? current ?? NONE;
   const [save, { loading }] = useMutation(SaveHomeCurrencyDocument);
-  const options = useMemo(
-    () => [
-      { value: NONE, label: 'Don’t show another currency' },
-      ...currencyOptions(current ?? undefined).filter((o) => o.value !== trip.currency),
-    ],
-    [current, trip.currency],
-  );
+  const options = [
+    { value: NONE, label: t.noOther },
+    ...currencyOptions(current ?? undefined).filter((o) => o.value !== trip.currency),
+  ];
   const back = () =>
     router.dismissTo({ pathname: '/trips/[id]/expenses', params: { id: trip.id } });
 
@@ -52,14 +52,10 @@ export default function HomeCurrencyScreen() {
     try {
       await save({ variables: { currency } });
       await client.refetchQueries({ include: 'active' });
-      toast(
-        currency
-          ? `Amounts also show in ${currency}.`
-          : 'Amounts show in the trip’s currency only.',
-      );
+      toast(currency ? t.alsoShown(currency) : t.tripOnly);
       back();
     } catch (err) {
-      toast(messageFromError(err, "Couldn't save your currency. Please try again."), 'error');
+      toast(messageFromError(err, t.app.currencySaveFailed), 'error');
     }
   }
 
@@ -68,28 +64,26 @@ export default function HomeCurrencyScreen() {
       <View style={styles.head}>
         <Pressable accessibilityRole="button" onPress={back} style={styles.headBtn}>
           <Text variant="ui" color={colors.accentStrong} style={{ fontFamily: font.bold }}>
-            Cancel
+            {all.common.cancel}
           </Text>
         </Pressable>
         <Text variant="title" accessibilityRole="header" style={{ flex: 1, textAlign: 'center' }}>
-          Your currency
+          {t.yourCurrency}
         </Text>
         <View style={styles.headBtn} />
       </View>
       <View style={styles.content}>
-        <PickerField
-          label="Also show amounts in"
-          value={value}
-          options={options}
-          onChange={setPicked}
-        />
+        <PickerField label={t.alsoShowIn} value={value} options={options} onChange={setPicked} />
         <Text variant="meta" color={colors.inkSecondary}>
-          Each expense at the rate of the day it was spent, and totals at today’s rate. Only you see
-          this, on every trip.
+          {t.homeHint}
         </Text>
       </View>
       <View style={styles.footer}>
-        <Button label={loading ? 'Saving…' : 'Save'} busy={loading} onPress={() => void run()} />
+        <Button
+          label={loading ? all.common.saving : all.common.save}
+          busy={loading}
+          onPress={() => void run()}
+        />
       </View>
     </View>
   );
