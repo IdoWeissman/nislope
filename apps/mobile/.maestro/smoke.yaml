@@ -83,9 +83,9 @@ appId: ${APP_ID}
     timeout: 30000
 - takeScreenshot: trips-${FONT}
 
-# Mine's Google Wallet offer (1x only): while the trip is on and capture is off, a strip at the top
-# of the Mine tab offers to turn it on. Seen, not answered (capture is turned on in Settings below),
-# then back to Your trips.
+# The Google Wallet offer (1x only): while the trip is on and capture is off, a strip at the top
+# of Group (where Expenses opens) and of Mine offers to turn it on. Seen on both, not answered
+# (capture is turned on in Settings below), then back to Your trips.
 - runFlow:
     when:
       true: ${FONT == '1x'}
@@ -98,8 +98,17 @@ appId: ${APP_ID}
       - tapOn:
           id: tab-expenses
       - extendedWaitUntil:
-          visible: Your balance.*
+          visible: Add expense
           timeout: 30000
+      - extendedWaitUntil:
+          visible: Add Google Wallet payments here automatically
+          timeout: 15000
+          optional: true
+      - runFlow:
+          when:
+            visible: Add Google Wallet payments here automatically
+          commands:
+            - takeScreenshot: expenses-wallet-offer-group-${FONT}
       - tapOn: Mine
       - extendedWaitUntil:
           visible: Add Google Wallet payments here automatically
@@ -137,7 +146,7 @@ appId: ${APP_ID}
 - tapOn:
     id: open-settings
 - extendedWaitUntil:
-    visible: Your name, your currency and your account\.
+    visible: Your (payments, your )?name, your currency and your account\.
     timeout: 30000
 # The currency picker sits below the fold, and reads "Your currency: ILS · …. Change".
 - scrollUntilVisible:
@@ -209,7 +218,7 @@ appId: ${APP_ID}
             visible: Personal, Shared, or Not a trip expense\?
           commands:
             - takeScreenshot: payment-confirmation-${FONT}
-# Auto-confirm (1x only, with notification access: "Confirm each payment automatically" is usable
+# Auto-confirm (1x only, with notification access: "Add payments without asking" is usable
 # only while capture is fully on): files a second simulated payment straight away as Personal. Its
 # "Added" banner is best effort, like the confirmation's; the toast and the filed expense on Mine
 # below are not. The first payment was simulated before, so it still waits in To review.
@@ -365,6 +374,22 @@ appId: ${APP_ID}
 # Expenses
 - tapOn:
     id: tab-expenses
+- extendedWaitUntil:
+    visible: Add expense
+    timeout: 30000
+# The Google Wallet offer shows above the balance while capture lacks notification access (the
+# 1.6x run may go without it): Not now puts it away so the screen below stays where expected.
+- runFlow:
+    when:
+      visible:
+        id: capture-offer-not-now
+    commands:
+      - tapOn:
+          id: capture-offer-not-now
+      - extendedWaitUntil:
+          notVisible:
+            id: capture-offer-not-now
+          timeout: 10000
 - extendedWaitUntil:
     visible: Your balance.*
     timeout: 30000
