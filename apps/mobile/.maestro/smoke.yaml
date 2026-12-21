@@ -409,10 +409,11 @@ appId: ${APP_ID}
     visible: Your balance.*
     timeout: 30000
 - assertNotVisible: Couldn't save the expense.*
+# At 1.6x the list sits several screens down; scrolls at speed 40 need the longer wait.
 - scrollUntilVisible:
     element: Smoke test coffee ${FONT}
     direction: DOWN
-    timeout: 30000
+    timeout: 60000
 - takeScreenshot: expense-added-${FONT}
 
 # Its payer switches it to Personal (1x only): saving asks first. The confirmation is closed with
