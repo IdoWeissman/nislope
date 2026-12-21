@@ -111,8 +111,10 @@ appId: ${APP_ID}
           commands:
             - takeScreenshot: expenses-wallet-offer-${FONT}
       - tapOn: My trips
+      # The trip's own header also reads "Lisbon with the crew", so wait for Your trips' Settings.
       - extendedWaitUntil:
-          visible: Lisbon with the crew.*
+          visible:
+            id: open-settings
           timeout: 30000
       - runFlow:
           when:
