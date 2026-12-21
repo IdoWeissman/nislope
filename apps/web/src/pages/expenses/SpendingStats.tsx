@@ -81,6 +81,13 @@ export function SpendingStats({
   const leftOut = leftOutNote(stats.leftOut, stats.total, currency);
   const chosen = category ? categoryLabel(category) : '';
   const summary = statsSummary(stats, currency, leftToday);
+  const tripOn = stats.byDay.some((d) => d.day === stats.today);
+  const dayChart = (
+    <div ref={days} className="flex min-w-0 flex-col gap-2 lg:col-start-2 lg:row-start-1">
+      <DayChart stats={stats} currency={currency} leftToday={leftToday} todayShare={todayShare} />
+      {leftOut && <p className="text-meta text-ink-secondary">{leftOut}</p>}
+    </div>
+  );
 
   return (
     <section
@@ -128,7 +135,9 @@ export function SpendingStats({
           id={bodyId}
           className={`grid gap-x-8 gap-y-4 px-5 pt-1 pb-4 lg:grid-cols-2 ${toggled ? 'motion-safe:transition-opacity motion-safe:duration-(--duration-slide) motion-safe:ease-slide motion-safe:starting:opacity-0' : ''}`}
         >
-          <div className="flex min-w-0 flex-col gap-4">
+          {/* While the trip is on, today leads on a phone: By day comes first (on the right from lg). */}
+          {tripOn && dayChart}
+          <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
             {stats.averagePerDay !== null && (
               <AveragePerDay stats={stats} currency={currency} mine={mine} />
             )}
@@ -208,16 +217,7 @@ export function SpendingStats({
               </p>
             )}
           </div>
-          <div ref={days} className="flex min-w-0 flex-col gap-2">
-            <DayChart
-              stats={stats}
-              currency={currency}
-              mine={mine}
-              leftToday={leftToday}
-              todayShare={todayShare}
-            />
-            {leftOut && <p className="text-meta text-ink-secondary">{leftOut}</p>}
-          </div>
+          {!tripOn && dayChart}
         </div>
       )}
     </section>

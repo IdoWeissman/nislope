@@ -3,6 +3,7 @@ import {
   averageNote,
   barReads,
   dayChart,
+  dayReadout,
   budgetPerDayLine,
   leftOutNote,
   statsSummary,
@@ -48,7 +49,7 @@ describe('dayChart', () => {
     expect(dayChart(stats({ today: '2027-02-01' })).focus).toBe('2027-03-01');
   });
 
-  it('scales to the tallest trip day or the line, so a big deposit before the trip does not flatten the days', () => {
+  it('scales to the tallest trip day, so a big deposit before the trip does not flatten the days', () => {
     const chart = dayChart(stats({ before: { counted: '640.00', leftOut: '0.00' } }));
     const [before, first, second] = chart.bars;
     // The tallest trip day (€55.00) is full height.
@@ -58,22 +59,18 @@ describe('dayChart', () => {
     expect(before!.height).toBe(1);
     expect(before!.capped).toBe(true);
     expect(first!.capped).toBe(false);
-    expect(chart.line).toBeCloseTo(30 / 55);
   });
 
-  it('reaches up to the line when every day is under it', () => {
+  it('draws no whole-trip budget line: today’s share is the only budget mark', () => {
     const chart = dayChart(
       stats({
         byDay: [{ day: '2027-03-01', counted: '15.00', leftOut: '0.00' }],
         today: '2027-03-01',
       }),
     );
-    expect(chart.line).toBe(1);
-    expect(chart.bars[0]!.height).toBe(0.5);
-  });
-
-  it('has no line without a budget', () => {
-    expect(dayChart(stats({ budgetPerDay: null })).line).toBeNull();
+    expect(chart).not.toHaveProperty('line');
+    // The €30.00 budget per day doesn't set the scale either.
+    expect(chart.bars[0]!.height).toBe(1);
   });
 });
 
@@ -196,6 +193,40 @@ describe('averageNote (two short lines under the average)', () => {
     expect(
       averageNote({ ...trip, notInAverage: { ...none, afterTrip: '45.00' } }, 'EUR').notIn,
     ).toBe('Not in it: €45.00 after the trip');
+  });
+});
+
+describe('dayReadout (the two lines above the chart)', () => {
+  const [first, today, later] = dayChart(
+    stats({
+      byDay: [
+        { day: '2027-03-01', counted: '300.00', leftOut: '640.00' },
+        { day: '2027-03-02', counted: '369.60', leftOut: '0.00' },
+        { day: '2027-03-03', counted: '0.00', leftOut: '0.00' },
+      ],
+    }),
+  ).bars;
+
+  it('puts the day and its amount first, and the part left out under it', () => {
+    expect(dayReadout(first!, 'EUR')).toEqual({
+      main: 'Mon, Mar 1: €940.00',
+      detail: '€640.00 left out of the budget',
+    });
+    expect(dayReadout(later!, 'EUR', '-22.20', '347.40')).toEqual({
+      main: 'Wed, Mar 3, still to come: nothing spent',
+      detail: null,
+    });
+  });
+
+  it('gives today its share of what’s left and the Budget card’s Left today, each held together', () => {
+    expect(dayReadout(today!, 'EUR', '-22.20', '347.40')).toEqual({
+      main: 'Today, Tue, Mar 2: €369.60',
+      detail: 'Today’s\u00a0share\u00a0€347.40 · Left\u00a0today\u00a0−\u2060€22.20',
+    });
+    expect(dayReadout(today!, 'EUR', null, null)).toEqual({
+      main: 'Today, Tue, Mar 2: €369.60',
+      detail: null,
+    });
   });
 });
 

@@ -95,6 +95,7 @@ export {
   averageNote,
   barReads,
   dayChart,
+  dayReadout,
   budgetPerDayLine,
   leftOutNote,
   statsSummary,

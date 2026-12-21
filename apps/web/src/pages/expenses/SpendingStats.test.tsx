@@ -218,12 +218,6 @@ describe('SpendingStats', () => {
       show({ startOpen: true });
       expect(days()[1]).toHaveAttribute('aria-current', 'date');
       expect(days()[0]).not.toHaveAttribute('aria-current');
-      expect(within(screen.getByRole('list', { name: 'Key' })).getByText('Today')).toBeVisible();
-    });
-
-    it('leaves Today out of the key when no bar is today', () => {
-      show({ startOpen: true, stats: { ...stats, today: '2027-04-01' } });
-      expect(within(screen.getByRole('list', { name: 'Key' })).queryByText('Today')).toBeNull();
     });
 
     it('adds Before the trip and After the trip bars only when there was spending then', () => {
@@ -245,20 +239,15 @@ describe('SpendingStats', () => {
 
     const legend = () => screen.getByRole('list', { name: 'Key' });
 
-    it('draws the budget per day as a line and names it like Average per day does, with no verdict on a day', () => {
-      show({ startOpen: true, stats: { ...stats, budgetPerDay: '250.00' } });
-      expect(within(legend()).getByText('Budget per day, whole trip: €250.00')).toBeInTheDocument();
+    it('keeps the key short: no whole-trip budget line, no verdict on a day', () => {
+      show({ startOpen: true, stats: { ...stats, budgetPerDay: '250.00' }, todayShare: '347.40' });
+      const items = within(legend()).getAllByRole('listitem');
+      expect(items.map((k) => k.textContent)).toEqual(['In the budget', 'Left out of the budget']);
+      expect(within(legend()).queryByText(/per day/)).toBeNull();
       expect(days()[0]).toHaveTextContent(
         /Mon, Mar 1: €940\.00, of which €640\.00 left out of the budget$/,
       );
       expect(days()[1]).toHaveTextContent(/Today, Tue, Mar 2: €120\.00$/);
-    });
-
-    it('calls the line your budget’s on Mine', () => {
-      show({ startOpen: true, mine: true, stats: { ...stats, budgetPerDay: '133.33' } });
-      expect(
-        within(legend()).getByText('Your budget per day, whole trip: €133.33'),
-      ).toBeInTheDocument();
     });
 
     it('shows a day’s amount above the chart, today first, and another day’s when it is chosen', () => {
@@ -268,28 +257,27 @@ describe('SpendingStats', () => {
       const monday = screen.getByRole('radio', { name: /^Mon, Mar 1/ });
       fireEvent.click(monday);
       expect(monday).toHaveAttribute('aria-checked', 'true');
-      expect(readout).toHaveTextContent(
-        'Mon, Mar 1: €940.00, of which €640.00 left out of the budget',
+      expect(readout).toHaveTextContent('Mon, Mar 1: €940.00');
+      expect(screen.getByTestId('day-readout-detail')).toHaveTextContent(
+        '€640.00 left out of the budget',
       );
     });
 
-    it('repeats the Budget card’s Left today for today, so the chart can’t argue with it', () => {
-      show({ startOpen: true, stats: { ...stats, budgetPerDay: '250.00' }, leftToday: '-22.20' });
-      expect(screen.getByTestId('day-readout')).toHaveTextContent(
-        /^Today, Tue, Mar 2: €120\.00 · Left\stoday\s−\u2060€22\.20$/,
+    it('gives today its share of what’s left and the Budget card’s Left today, under its amount', () => {
+      show({
+        startOpen: true,
+        stats: { ...stats, budgetPerDay: '250.00' },
+        leftToday: '-22.20',
+        todayShare: '347.40',
+      });
+      expect(screen.getByTestId('day-readout')).toHaveTextContent(/^Today, Tue, Mar 2: €120\.00$/);
+      expect(screen.getByTestId('day-readout-detail')).toHaveTextContent(
+        /^Today’s\sshare\s€347\.40 · Left\stoday\s−\u2060€22\.20$/,
       );
-      fireEvent.click(screen.getByRole('radio', { name: /^Mon, Mar 1/ }));
-      expect(screen.getByTestId('day-readout')).not.toHaveTextContent(/Left today/);
-    });
-
-    it('marks today’s share of the budget on today’s bar and keys it', () => {
-      show({ startOpen: true, stats: { ...stats, budgetPerDay: '250.00' }, todayShare: '347.40' });
+      // The tick on today's bar is that share, marked where the detail line starts.
       expect(screen.getByTestId('today-share')).toBeInTheDocument();
-      expect(
-        within(screen.getByRole('list', { name: 'Key' })).getByText(
-          'Today’s share of what’s left: €347.40',
-        ),
-      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('radio', { name: /^Mon, Mar 1/ }));
+      expect(screen.getByTestId('day-readout-detail')).not.toHaveTextContent(/Left today/);
     });
 
     it('offers a way back to today once another day is chosen', () => {
@@ -299,9 +287,11 @@ describe('SpendingStats', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Back to today' }));
       expect(screen.getByTestId('day-readout')).toHaveTextContent(/^Today, Tue, Mar 2/);
       expect(screen.queryByRole('button', { name: 'Back to today' })).toBeNull();
+      // Keyboard focus lands on today's bar, not the page.
+      expect(screen.getByRole('radio', { name: /^Today, Tue, Mar 2/ })).toHaveFocus();
     });
 
-    it('outlines spending booked for later days and keys it, Today first', () => {
+    it('outlines spending booked for later days and keys it', () => {
       show({
         startOpen: true,
         stats: {
@@ -310,7 +300,6 @@ describe('SpendingStats', () => {
         },
       });
       const key = within(screen.getByRole('list', { name: 'Key' })).getAllByRole('listitem');
-      expect(key[0]).toHaveTextContent('Today');
       expect(key.map((k) => k.textContent)).toContain('Booked for later days');
     });
 
@@ -359,9 +348,27 @@ describe('SpendingStats', () => {
       expect(before.querySelector('[data-bar]')).toHaveStyle({ height: '100%' });
     });
 
-    it('has no budget line without a budget', () => {
+    it('has no budget mark without a budget', () => {
       show({ startOpen: true });
       expect(screen.queryByText(/budget per day/i)).toBeNull();
+      expect(screen.queryByTestId('today-share')).toBeNull();
+    });
+
+    it('puts the day chart first while the trip is on, so today’s answer leads on a phone', () => {
+      const { unmount } = show({ startOpen: true });
+      const byDay = screen.getByRole('heading', { name: 'By day' });
+      const average = screen.getByRole('heading', { name: 'Average per day' });
+      expect(
+        byDay.compareDocumentPosition(average) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      unmount();
+      show({ startOpen: true, stats: { ...stats, today: '2027-04-01' } });
+      expect(
+        screen
+          .getByRole('heading', { name: 'By day' })
+          .compareDocumentPosition(screen.getByRole('heading', { name: 'Average per day' })) &
+          Node.DOCUMENT_POSITION_PRECEDING,
+      ).toBeTruthy();
     });
   });
 

@@ -6,8 +6,9 @@
 // `?stats=open` opens it, and tapping a bar filters the list and says so, with "Show them". Then the Mine tab: its stats match
 // `mySpending.stats` (the viewer's share, totalling "My trip"), and a bar filters the Mine list.
 // The day chart (both tabs): a bar per trip day plus the seed's Before the trip bar, today marked
-// (its readout repeating that tab's Left today),
-// the budget-per-day line (the group budget's on Group, Ido's Personal budget's on Mine), no verdicts, and `?stats=day` scrolled
+// (its readout's second line giving today's share of what's left and that tab's Left today, the
+// tick on today's bar), no whole-trip line, a key of at most three entries, no verdicts, By day
+// first in the open card, Back to today keeping focus on today's bar, and `?stats=day` scrolled
 // to it, its readout on today and on a tapped day. Average per day on both tabs matches the API and
 // sits beside that tab's budget per day, says what it counts and what budget spending it leaves out
 // (the API's `notInAverage`). The left-out line matches the API's `leftOut`.
@@ -25,7 +26,7 @@ const STATS = `query($id: ID!) { trip(id: $id) { expenseSummary { total budget {
 const MINE = `query($id: ID!) { trip(id: $id) { mySpending { total budget { leftToday perDay } stats { ${FIELDS} } } } }`;
 
 /** The day chart on screen agrees with the API's stats: bars, Before/After, today, the line. */
-async function checkDays(section, stats, label, mine) {
+async function checkDays(section, stats, label) {
   const bars = section.getByRole('radiogroup', { name: 'Spending by day' }).getByRole('radio');
   const want = stats.byDay.length + (stats.before ? 1 : 0) + (stats.after ? 1 : 0);
   const got = await bars.count();
@@ -39,22 +40,29 @@ async function checkDays(section, stats, label, mine) {
   const today = section.locator('[role="radio"][aria-current="date"]');
   if ((await today.count()) !== 1) throw new Error(`${label}: today not marked once`);
   const key = section.getByRole('list', { name: 'Key' });
-  const split = key.getByText(/^(Your budget|Budget) per day, whole trip: /);
-  if (stats.budgetPerDay === null) {
-    if (await split.count()) throw new Error(`${label}: a budget per day without a budget`);
-  } else {
-    const want = perDay(stats, mine);
-    if ((await split.innerText()) !== want)
-      throw new Error(`${label}: line reads "${await split.innerText()}", want "${want}"`);
-  }
+  // No whole-trip line on the chart: the key holds at most three entries, none of them a budget.
+  const keys = await key.getByRole('listitem').allInnerTexts();
+  if (keys.length > 3 || keys.some((k) => /per day|share/.test(k)))
+    throw new Error(`${label}: key reads ${JSON.stringify(keys)}`);
+  // While the trip is on, By day comes before Average per day in the open card.
+  const order = await section.getByRole('heading', { level: 3 }).allInnerTexts();
+  if (order.map((t) => t.toLowerCase()).indexOf('by day') !== 0)
+    throw new Error(`${label}: By day isn't first: ${JSON.stringify(order)}`);
   // The readout starts on today; the bars are one Tab stop and the arrow keys move the choice.
   const readout = section.getByTestId('day-readout');
   const first = await readout.innerText();
   if (!first.startsWith('Today, ')) throw new Error(`${label}: readout starts on "${first}"`);
-  // Today's readout repeats the Budget card's Left today, so the chart can't argue with it.
+  // Its second line gives today's share of what's left and the Budget card's Left today, so the
+  // chart can't argue with the card.
+  const detail = section.getByTestId('day-readout-detail');
   const verdict = leftToday(stats);
-  if (verdict ? !first.endsWith(` · ${verdict}`) : /Left today/.test(first))
-    throw new Error(`${label}: today's readout should ${verdict ? `end "${verdict}"` : 'have no Left today'}: "${first}"`);
+  const wantDetail = [stats.perDay == null ? null : `Today’s\u00a0share\u00a0${euro(stats.perDay)}`, verdict]
+    .filter(Boolean)
+    .join(' · ');
+  if ((await detail.textContent()) !== wantDetail)
+    throw new Error(`${label}: today's second line reads "${await detail.textContent()}", want "${wantDetail}"`);
+  if ((await section.getByTestId('today-share').count()) !== (stats.perDay == null ? 0 : 1))
+    throw new Error(`${label}: today's tick doesn't match the budget`);
   const tabbable = await bars.evaluateAll((els) => els.filter((e) => e.tabIndex === 0).length);
   if (tabbable !== 1) throw new Error(`${label}: ${tabbable} day bars in the Tab order`);
   await today.focus();
@@ -66,25 +74,23 @@ async function checkDays(section, stats, label, mine) {
   if ((await firstDay.getAttribute('aria-checked')) !== 'true')
     throw new Error(`${label}: tapped day not checked`);
   const picked = await readout.innerText();
-  if (!texts[stats.before ? 1 : 0].endsWith(picked))
+  if (!texts[stats.before ? 1 : 0].includes(picked))
     throw new Error(`${label}: readout after a tap reads "${picked}"`);
-  // Back to today returns the readout to today and goes away.
+  // Choosing a day doesn't move the bars; Back to today returns the readout and focus to today.
+  const box = section.getByTestId('day-chart');
+  const top = async () => (await box.boundingBox()).y;
+  const y0 = await top();
   const back = section.getByRole('button', { name: 'Back to today' });
   await back.click();
+  if ((await top()) !== y0) throw new Error(`${label}: the bars moved when the day changed`);
   if ((await readout.innerText()) !== first) throw new Error(`${label}: Back to today didn't return`);
   if (await back.count()) throw new Error(`${label}: Back to today still shows on today`);
-  // Today's share of what's left (the Budget card's daily figure) is ticked on today's bar and keyed.
-  const share = key.getByText(/^Today’s share of what’s left: /);
-  if (stats.perDay == null) {
-    if (await share.count()) throw new Error(`${label}: a share of what's left without a budget`);
-  } else {
-    const want = `Today’s share of what’s left: ${euro(stats.perDay)}`;
-    if ((await share.innerText()) !== want) throw new Error(`${label}: share key reads "${await share.innerText()}"`);
-    if ((await section.getByTestId('today-share').count()) !== 1) throw new Error(`${label}: no tick on today's bar`);
-  }
-  // The key leads with Today; spending booked for later days is outlined and keyed.
-  const keys = await key.getByRole('listitem').allInnerTexts();
-  if (keys[0].trim() !== 'Today') throw new Error(`${label}: key starts "${keys[0]}"`);
+  if (!(await today.evaluate((el) => el === document.activeElement)))
+    throw new Error(`${label}: focus isn't on today's bar after Back to today`);
+  // A six-day trip with a Before bar fits a phone without scrolling sideways.
+  if (await section.getByRole('region', { name: /scrolls sideways/ }).count())
+    throw new Error(`${label}: the day chart scrolls sideways at ${viewport}`);
+  // Spending booked for later days is outlined and keyed.
   const booked = stats.byDay.some((d) => d.day > stats.today && Number(d.counted) + Number(d.leftOut) > 0);
   if (booked !== keys.some((k) => k.trim() === 'Booked for later days'))
     throw new Error(`${label}: "Booked for later days" key ${booked ? 'missing' : 'without later spending'}`);
@@ -174,7 +180,7 @@ try {
   await section.scrollIntoViewIfNeeded();
   await s.shot('02-open');
   if (!stats.before) throw new Error('the seed has no spending before the trip');
-  await checkDays(section, stats, 'group', false);
+  await checkDays(section, stats, 'group');
   await checkAverage(section, stats, 'group', false);
   await checkLeftOut(section, stats, 'group');
   await page.goto(`${s.base}/trips/${trip.id}/expenses?stats=day`);
@@ -234,7 +240,7 @@ try {
       throw new Error(`Mine bar ${c.category} reads "${text}"`);
   }
   await s.shot('05-mine-open');
-  await checkDays(section, mine.stats, 'mine', true);
+  await checkDays(section, mine.stats, 'mine');
   await checkAverage(section, mine.stats, 'mine', true);
   await checkLeftOut(section, mine.stats, 'mine');
   await page.goto(`${s.base}/trips/${trip.id}/expenses?tab=mine&stats=day`);

@@ -101,6 +101,21 @@ export function SpendingStats({
   const summaryText = [summary.verdict, summary.text].filter(Boolean).join(' · ');
   const leftOut = leftOutNote(stats.leftOut, stats.total, currency);
   const chosen = category ? categoryLabel(category) : '';
+  const tripOn = stats.byDay.some((d) => d.day === stats.today);
+  const byDay = (
+    <View
+      style={{ gap: space.s, marginTop: tripOn ? 0 : space.s, marginBottom: tripOn ? space.s : 0 }}
+    >
+      <View testID="spending-by-day">
+        <DayChart stats={stats} currency={currency} leftToday={leftToday} todayShare={todayShare} />
+      </View>
+      {leftOut && (
+        <Text variant="meta" color={colors.inkSecondary}>
+          {leftOut}
+        </Text>
+      )}
+    </View>
+  );
   const rotate = turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] });
 
   return (
@@ -138,6 +153,8 @@ export function SpendingStats({
       </Pressable>
       {open && (
         <Animated.View style={[styles.body, { opacity: fade }]}>
+          {/* While the trip is on, today's answer leads: By day comes first. */}
+          {tripOn && byDay}
           {stats.averagePerDay !== null && (
             <AveragePerDay stats={stats} currency={currency} mine={mine} />
           )}
@@ -222,20 +239,7 @@ export function SpendingStats({
               Counts every expense, not only the ones the list shows.
             </Text>
           )}
-          <View testID="spending-by-day" style={{ marginTop: space.s }}>
-            <DayChart
-              stats={stats}
-              currency={currency}
-              mine={mine}
-              leftToday={leftToday}
-              todayShare={todayShare}
-            />
-          </View>
-          {leftOut && (
-            <Text variant="meta" color={colors.inkSecondary}>
-              {leftOut}
-            </Text>
-          )}
+          {!tripOn && byDay}
         </Animated.View>
       )}
     </View>

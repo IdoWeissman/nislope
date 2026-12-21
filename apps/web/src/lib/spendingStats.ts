@@ -30,7 +30,7 @@ export interface DayBar {
   label: string;
   counted: number;
   leftOut: number;
-  /** A trip day (the budget line only judges those). */
+  /** A trip day (not Before / After the trip). */
   tripDay: boolean;
   today: boolean;
   /** A trip day after today (its spending is booked ahead). */
@@ -45,8 +45,6 @@ export interface DayChartModel {
   bars: DayBar[];
   /** The day the chart opens on: today, the last day after the trip, the first before it. */
   focus: string;
-  /** The budget line's height, 0 to 1, or null without a budget. */
-  line: number | null;
   /**
    * Where today's share of the budget (the Budget card's "€X a day for the N days left") sits on
    * today's bar, 0 to 1; null without a budget or when no bar is today.
@@ -57,8 +55,10 @@ export interface DayChartModel {
 
 /**
  * The day chart: a bar per trip day with Before / After the trip at the ends. The scale is the
- * tallest trip day or the budget line, so a big booking made before the trip can't flatten the
- * trip days; a Before / After bar taller than that is capped at full height.
+ * tallest trip day or today’s share, so a big booking made before the trip can't flatten the
+ * trip days; a Before / After bar taller than that is capped at full height. There is no
+ * whole-trip budget line: the one budget mark is today's share of what's left, so the chart
+ * can't read "on pace" beside a Left today below zero.
  */
 export function dayChart(stats: ChartDays, todayShare?: string | null): DayChartModel {
   const outside = (key: string, name: string, b: ChartBucket | null) =>
@@ -95,11 +95,9 @@ export function dayChart(stats: ChartDays, todayShare?: string | null): DayChart
     })),
     ...outside('after', 'After the trip', stats.after),
   ];
-  const lineAmount = stats.budgetPerDay === null ? null : toNumber(stats.budgetPerDay);
   const shareAmount = todayShare == null || !raw.some((b) => b.today) ? null : toNumber(todayShare);
   const top = Math.max(
     1,
-    lineAmount ?? 0,
     shareAmount ?? 0,
     ...raw.filter((b) => b.tripDay).map((b) => b.counted + b.leftOut),
   );
@@ -111,7 +109,6 @@ export function dayChart(stats: ChartDays, todayShare?: string | null): DayChart
       return { ...b, height: Math.min(1, spent / top), capped: spent > top };
     }),
     focus: stats.today > last ? last : stats.today < first ? first : stats.today,
-    line: lineAmount === null ? null : lineAmount / top,
     todayShare: shareAmount === null ? null : Math.max(0, shareAmount) / top,
     anyLeftOut: raw.some((b) => b.leftOut > 0),
   };
@@ -140,6 +137,29 @@ export function barReads(bar: DayBar, currency: string, leftToday?: string | nul
   if (bar.leftOut > 0) text += `, of which ${money(bar.leftOut)} left out of the budget`;
   const verdict = bar.today ? leftTodayText(leftToday, currency) : null;
   return verdict ? `${text} · ${verdict}` : text;
+}
+
+/**
+ * The readout above the chart, two lines so it holds still as days are chosen: the day and its
+ * amount, then the part left out of the budget and, for today, its share of what's left and the
+ * Budget card's Left today (each held together), or null.
+ */
+export function dayReadout(
+  bar: DayBar,
+  currency: string,
+  leftToday?: string | null,
+  todayShare?: string | null,
+): { main: string; detail: string | null } {
+  const money = (n: number) => formatMoney(n, currency);
+  const spent = bar.counted + bar.leftOut;
+  const main = spent === 0 ? `${bar.name}: nothing spent` : `${bar.name}: ${money(spent)}`;
+  const parts: string[] = [];
+  if (bar.leftOut > 0) parts.push(`${money(bar.leftOut)} left out of the budget`);
+  if (bar.today && todayShare != null)
+    parts.push(`Today’s\u00a0share\u00a0${money(toNumber(todayShare))}`);
+  const verdict = bar.today ? leftTodayText(leftToday, currency) : null;
+  if (verdict) parts.push(verdict);
+  return { main, detail: parts.length ? parts.join(' · ') : null };
 }
 
 /**

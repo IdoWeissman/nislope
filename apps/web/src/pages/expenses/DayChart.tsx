@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { barReads, budgetPerDayLine, dayChart, type ChartDays } from '../../lib/spendingStats';
-import { formatMoney, toNumber } from '../../lib/format';
+import { barReads, dayChart, dayReadout, type ChartDays } from '../../lib/spendingStats';
+import { formatMoney } from '../../lib/format';
 
 /** A small label over a part of the stats, like the other section labels in the app. */
 export const statsLabel = 'text-xs font-extrabold tracking-[0.06em] text-ink-muted uppercase';
@@ -9,27 +9,26 @@ const pct = (fraction: number) => `${fraction * 100}%`;
 
 /**
  * §2 · 05 · Spending stats · By day: a bar per trip day, what counts against the budget solid and
- * what's left out stacked on it in the tint, with the budget per day as a line over the trip
- * days (drawn over the bars, and never turned into a verdict on a day).
+ * what's left out stacked on it in the tint. No whole-trip budget line: with a budget, the one
+ * budget mark is a tick on today's bar at its share of what's left, named with Left today in the
+ * readout's second line, so the chart says what the Budget card says.
  * Before / After the trip bars sit at the ends when there's such spending; one taller than the
  * trip days is capped at full height with its amount written on it. The bars are one radio group
  * (one Tab stop; arrows, Home and End move): the chosen day's amount shows above the chart
- * (today's to start with), with Back to today once another day is chosen. Today carries the
- * signal mark and, with a budget, a tick at its share of what's left (the Budget card's daily
- * figure, so the bar and Left today read the same way); days still to come sit on a dotted
- * baseline and spending booked for them is outlined, not solid. Wider than the card, it scrolls
+ * (today's to start with), on two reserved lines so the bars hold still, with Back to today
+ * beside the label once another day is chosen (it hands focus back to today's bar). Today carries
+ * the signal mark; days still to come sit on a dotted baseline and spending booked for them is
+ * outlined, not solid. Wider than the card, it scrolls
  * sideways (by keyboard too) and opens on today, or the last day once the trip is over.
  */
 export function DayChart({
   stats,
   currency,
-  mine = false,
   leftToday = null,
   todayShare = null,
 }: {
   stats: ChartDays;
   currency: string;
-  mine?: boolean;
   /** The Budget card's Left today, said beside today's amount. */
   leftToday?: string | null;
   /** The Budget card's daily share of what's left, marked on today's bar. */
@@ -37,12 +36,17 @@ export function DayChart({
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const model = dayChart(stats, todayShare);
-  const { bars, focus, line, anyLeftOut } = model;
+  const { bars, focus, anyLeftOut } = model;
   const hasToday = bars.some((b) => b.today);
   const anyBooked = bars.some((b) => b.future && b.counted + b.leftOut > 0);
   const [picked, setPicked] = useState<string | null>(null);
   const [scrolls, setScrolls] = useState(false);
   const chosen = bars.find((b) => b.key === (picked ?? focus)) ?? bars[0];
+  const readout = chosen ? dayReadout(chosen, currency, leftToday, todayShare) : null;
+  const backToToday = () => {
+    setPicked(null);
+    scroller.current?.querySelector<HTMLElement>(`[data-key="${focus}"]`)?.focus();
+  };
   const pick = (index: number) => {
     const bar = bars[Math.max(0, Math.min(bars.length - 1, index))];
     if (!bar) return;
@@ -75,20 +79,33 @@ export function DayChart({
 
   return (
     <div className="flex flex-col gap-2">
-      <h3 className={statsLabel}>By day</h3>
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
-        <p data-testid="day-readout" className="text-sm font-semibold">
-          {chosen && barReads(chosen, currency, leftToday)}
-        </p>
+      {/* Back to today has a fixed place beside the label, so choosing a day never moves the bars. */}
+      <div className="flex h-5 items-center justify-between gap-3">
+        <h3 className={statsLabel}>By day</h3>
         {hasToday && picked !== null && picked !== focus && (
           <button
             type="button"
-            onClick={() => setPicked(null)}
-            className="min-h-11 text-meta font-semibold text-accent underline-offset-2 hover:underline"
+            onClick={backToToday}
+            className="-my-3 min-h-11 text-meta font-semibold text-accent underline-offset-2 hover:underline"
           >
             Back to today
           </button>
         )}
+      </div>
+      <div className="flex flex-col">
+        <p data-testid="day-readout" className="text-sm font-semibold">
+          {readout?.main}
+        </p>
+        <p
+          data-testid="day-readout-detail"
+          className="flex min-h-5 items-center gap-1.5 text-meta text-ink-secondary"
+        >
+          {chosen?.today && model.todayShare !== null && (
+            // The tick on today's bar, named here instead of in the key.
+            <span aria-hidden="true" className="w-4 shrink-0 border-t-2 border-ink" />
+          )}
+          <span>{readout?.detail}</span>
+        </p>
       </div>
       <div
         ref={scroller}
@@ -107,7 +124,7 @@ export function DayChart({
               <div
                 key={b.key}
                 data-day={b.tripDay ? b.key : undefined}
-                className={`relative flex ${b.tripDay ? 'min-w-11 flex-1' : 'w-14 flex-none'}`}
+                className={`relative flex ${b.tripDay ? 'min-w-11 flex-1' : 'w-11 flex-none'}`}
               >
                 {!b.tripDay && (
                   // A dotted rule sets Before / After apart from the trip days, without widening the chart.
@@ -162,12 +179,6 @@ export function DayChart({
                         style={{ bottom: pct(model.todayShare) }}
                       />
                     )}
-                    {b.tripDay && line !== null && (
-                      <span
-                        className="absolute inset-x-0 z-10 border-t-2 border-dashed border-ink-secondary"
-                        style={{ bottom: pct(line) }}
-                      />
-                    )}
                   </span>
                   <span
                     aria-hidden="true"
@@ -179,7 +190,10 @@ export function DayChart({
                     />
                   </span>
                   {b.capped && (
-                    <span aria-hidden="true" className="text-xs font-semibold text-ink figures">
+                    <span
+                      aria-hidden="true"
+                      className="text-xs font-semibold whitespace-nowrap text-ink figures"
+                    >
                       {formatMoney(b.counted + b.leftOut, currency)}
                     </span>
                   )}
@@ -191,12 +205,6 @@ export function DayChart({
         </div>
       </div>
       <ul aria-label="Key" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-secondary">
-        {hasToday && (
-          <li className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="h-1 w-4 rounded-full bg-signal" />
-            Today
-          </li>
-        )}
         <li className="flex items-center gap-1.5">
           <span aria-hidden="true" className="size-2.5 rounded-chip bg-money" />
           In the budget
@@ -217,21 +225,6 @@ export function DayChart({
               className="size-2.5 rounded-chip border-2 border-money bg-surface"
             />
             Booked for later days
-          </li>
-        )}
-        {stats.budgetPerDay !== null && (
-          <li className="flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className="w-4 border-t-2 border-dashed border-ink-secondary"
-            />
-            {budgetPerDayLine(stats.budgetPerDay, currency, mine)}
-          </li>
-        )}
-        {model.todayShare !== null && todayShare !== null && (
-          <li className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="w-4 border-t-2 border-ink" />
-            Today’s share of what’s left: {formatMoney(toNumber(todayShare), currency)}
           </li>
         )}
       </ul>
