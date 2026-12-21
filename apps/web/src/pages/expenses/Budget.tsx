@@ -9,37 +9,9 @@ import { formatMoney, toNumber } from '../../lib/format';
 import { centsToDecimal, parseCents } from '../../lib/money';
 import { inHome, type HomeRate } from '../../lib/home';
 import { SetMyBudgetDocument, SetTripBudgetDocument, type ExpensesTrip } from './queries';
+import { useMessages } from '../../lib/language';
 
 type BudgetStatus = NonNullable<ExpensesTrip['expenseSummary']['budget']>;
-
-/** What the group budget and the viewer's personal budget say on their card and in the dialog. */
-const COPY = {
-  group: {
-    title: 'Budget',
-    empty: 'Set what the group plans to spend, and see what’s left each day.',
-    set: 'Set a budget',
-    change: 'Change the budget',
-    hint: (c: string) =>
-      `For the whole group, in ${c}. Expenses in other currencies count at their converted amount.`,
-    saved: { set: 'Budget set.', updated: 'Budget updated.', removed: 'Budget removed.' },
-    remove: 'Remove budget',
-  },
-  personal: {
-    title: 'My budget',
-    empty:
-      'Set what you plan to spend: your personal expenses and your share of shared ones. Only you see it.',
-    set: 'Set my budget',
-    change: 'Change my budget',
-    hint: (c: string) =>
-      `Just for you, in ${c}. Your personal expenses and your share of shared ones count against it; nobody else sees it.`,
-    saved: {
-      set: 'Your budget is set.',
-      updated: 'Your budget is updated.',
-      removed: 'Your budget is removed.',
-    },
-    remove: 'Remove budget',
-  },
-};
 
 /**
  * §2 · 05 · Budget: what's left of the trip's budget, a bar of what's been spent, and what can
@@ -63,7 +35,8 @@ export function BudgetCard({
   onEdit: () => void;
   personal?: boolean;
 }) {
-  const copy = COPY[personal ? 'personal' : 'group'];
+  const b = useMessages().expenses.budget;
+  const copy = b[personal ? 'personal' : 'group'];
   const money = (decimal: string) => formatMoney(toNumber(decimal), currency);
   if (!budget) {
     if (!canEdit) return null;
@@ -88,7 +61,6 @@ export function BudgetCard({
   const over = toNumber(budget.remaining) < 0;
   const leftToday = budget.leftToday === null ? null : toNumber(budget.leftToday);
   const filled = `${Math.min(100, total ? Math.round((spent / total) * 100) : 100)}%`;
-  const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
   return (
     <section
@@ -105,29 +77,29 @@ export function BudgetCard({
             onClick={onEdit}
           >
             <PencilIcon size={16} />
-            Edit
+            {b.edit}
           </Button>
         )}
       </div>
       <div className="flex flex-col gap-1">
         <p className={`text-2xl font-extrabold figures ${over ? 'text-negative-ink' : 'text-ink'}`}>
           {over
-            ? `${formatMoney(Math.abs(toNumber(budget.remaining)), currency)} over budget`
-            : `${money(budget.remaining)} left`}
+            ? b.over(formatMoney(Math.abs(toNumber(budget.remaining)), currency))
+            : b.left(money(budget.remaining))}
         </p>
         <p className="text-[13px] text-ink-secondary figures">
-          {money(budget.spent)} spent of {money(budget.total)}
+          {b.spentOf(money(budget.spent), money(budget.total))}
           {inHome(budget.remaining.replace(/^-/, ''), home) &&
-            ` · ${inHome(budget.remaining.replace(/^-/, ''), home)} ${over ? 'over' : 'left'}`}
+            ` · ${(over ? b.homeOver : b.homeLeft)(inHome(budget.remaining.replace(/^-/, ''), home)!)}`}
         </p>
       </div>
       <div
         role="progressbar"
-        aria-label="Budget spent"
+        aria-label={b.spentLabel}
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={Math.min(spent, total)}
-        aria-valuetext={`${money(budget.spent)} of ${money(budget.total)}`}
+        aria-valuetext={b.ofTotal(money(budget.spent), money(budget.total))}
         className="h-2.5 overflow-hidden rounded-full bg-surface-muted"
       >
         <div
@@ -141,11 +113,11 @@ export function BudgetCard({
             className={`flex items-center justify-between gap-3 rounded-card p-3 ${leftToday < 0 ? 'bg-bg' : 'bg-money-tint'}`}
           >
             <span className="flex flex-col">
-              <span className="text-sm font-semibold">Left today</span>
+              <span className="text-sm font-semibold">{b.leftToday}</span>
               <span className="text-[13px] text-ink-secondary figures">
-                {money(budget.perDay)} a day for the {days(budget.daysLeft)} left
+                {b.perDayFor(money(budget.perDay), budget.daysLeft)}
                 {budget.leftToday !== null && inHome(budget.leftToday, home)
-                  ? ` · ${inHome(budget.leftToday, home, leftToday! < 0)} today`
+                  ? ` · ${b.homeToday(inHome(budget.leftToday, home, leftToday! < 0)!)}`
                   : ''}
               </span>
             </span>
@@ -157,11 +129,11 @@ export function BudgetCard({
           </div>
         ) : (
           <p className="text-sm text-ink-secondary figures">
-            <span className="font-semibold text-ink">{money(budget.perDay)} a day</span> for the{' '}
-            {days(budget.daysLeft)} of the trip
+            <span className="font-semibold text-ink">{b.perDay(money(budget.perDay))}</span>{' '}
+            {b.forTheTrip(budget.daysLeft)}
           </p>
         ))}
-      {budget.daysLeft === 0 && <p className="text-[13px] text-ink-muted">The trip has ended.</p>}
+      {budget.daysLeft === 0 && <p className="text-[13px] text-ink-muted">{b.ended}</p>}
     </section>
   );
 }
@@ -185,7 +157,9 @@ export function BudgetDialog({
   onSaved: (message: string) => void;
   personal?: boolean;
 }) {
-  const copy = COPY[personal ? 'personal' : 'group'];
+  const all = useMessages();
+  const b = all.expenses.budget;
+  const copy = b[personal ? 'personal' : 'group'];
   const [value, setValue] = useState(() => (current ? current.replace(/\.00$/, '') : ''));
   const [tried, setTried] = useState(false);
   const group = useMutation(SetTripBudgetDocument);
@@ -205,19 +179,19 @@ export function BudgetDialog({
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (!invalid) void run(centsToDecimal(cents), current ? copy.saved.updated : copy.saved.set);
+    if (!invalid) void run(centsToDecimal(cents), current ? copy.savedUpdated : copy.savedSet);
   };
 
   return (
     <Dialog open onClose={onClose} title={current ? copy.change : copy.set}>
       <form onSubmit={submit} className="flex flex-col gap-5">
         <TextField
-          label={`Budget (${currency})`}
+          label={b.amountLabel(currency)}
           inputMode="decimal"
-          placeholder="e.g. 2500"
+          placeholder={b.placeholder}
           value={value}
           onChange={(e) => setValue(e.target.value.replace(',', '.'))}
-          error={tried && invalid ? 'Enter an amount like 2500.' : null}
+          error={tried && invalid ? b.invalid : null}
           hint={copy.hint(currency)}
           autoFocus
         />
@@ -232,16 +206,16 @@ export function BudgetDialog({
               variant="ghost"
               className="text-negative-ink sm:me-auto"
               disabled={loading}
-              onClick={() => void run(null, copy.saved.removed)}
+              onClick={() => void run(null, copy.savedRemoved)}
             >
               {copy.remove}
             </Button>
           )}
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            {all.common.cancel}
           </Button>
           <Button type="submit" disabled={loading}>
-            {loading ? 'Saving…' : 'Save budget'}
+            {loading ? all.common.saving : b.save}
           </Button>
         </div>
       </form>

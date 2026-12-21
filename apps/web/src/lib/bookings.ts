@@ -135,37 +135,43 @@ export const FILTER_GROUPS = [
     get label() {
       return bt().filters.ALL;
     },
-    types: BOOKING_TYPE_ORDER },
+    types: BOOKING_TYPE_ORDER,
+  },
   {
     value: 'FLIGHT',
     get label() {
       return bt().filters.FLIGHT;
     },
-    types: ['FLIGHT'] },
+    types: ['FLIGHT'],
+  },
   {
     value: 'STAY',
     get label() {
       return bt().filters.STAY;
     },
-    types: ['STAY'] },
+    types: ['STAY'],
+  },
   {
     value: 'THINGS',
     get label() {
       return bt().filters.THINGS;
     },
-    types: ['EVENT', 'ATTRACTION', 'TOUR'] },
+    types: ['EVENT', 'ATTRACTION', 'TOUR'],
+  },
   {
     value: 'TRANSPORT',
     get label() {
       return bt().filters.TRANSPORT;
     },
-    types: ['TRANSPORT', 'CAR_RENTAL'] },
+    types: ['TRANSPORT', 'CAR_RENTAL'],
+  },
   {
     value: 'DINING',
     get label() {
       return bt().filters.DINING;
     },
-    types: ['DINING', 'OTHER'] },
+    types: ['DINING', 'OTHER'],
+  },
 ] as const satisfies readonly { value: string; label: string; types: readonly BookingType[] }[];
 
 export const SOURCE_LABEL: Record<BookingSource, string> = {

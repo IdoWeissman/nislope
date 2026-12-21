@@ -28,18 +28,20 @@ import {
   ExpensesDocument,
   type ExpenseRow,
 } from './expenses/queries';
+import { useMessages } from '../lib/language';
+import { intlLocale } from '../lib/i18n/locale';
+import { categoryLabel } from '../lib/expenseFilters';
 
-const DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+const shortDate = (iso: string) =>
+  new Intl.DateTimeFormat(intlLocale(), { month: 'short', day: 'numeric' }).format(new Date(iso));
 type Tab = 'group' | 'mine';
-const TABS: { value: Tab; label: string }[] = [
-  { value: 'group', label: 'Group' },
-  { value: 'mine', label: 'Mine' },
-];
+const TABS: Tab[] = ['group', 'mine'];
 
 export function ExpensesPage() {
   const { trip, viewerId, canEdit, isOwner } = useTrip();
   const avatarIndex = useMemberIndexOf();
   const toast = useToast();
+  const m = useMessages().expenses;
   // ?add opens the dialog, so Today (and others) can link straight to it; ?edit=<id> edits an
   // expense and ?budget sets the budget (?my-budget the viewer's own), so Back closes them too.
   // ?tab=mine is the Mine tab, kept while a dialog is open over it. ?stats=open opens Spending
@@ -97,24 +99,24 @@ export function ExpensesPage() {
       )
     );
   };
-  const name = (u: { id: string; name: string }) => (u.id === viewerId ? 'You' : u.name);
+  const name = (u: { id: string; name: string }) => (u.id === viewerId ? m.you : u.name);
 
   const header = (
     <PageHeader
-      title="Expenses"
-      subtitle={`Totals in ${trip.currency}${home ? ` · ≈ ${home.currency} at today’s rate` : ''} · split equally unless noted`}
+      title={m.title}
+      subtitle={m.subtitle(trip.currency, home?.currency ?? null)}
       actions={
         <>
           <Button variant="secondary" onClick={() => open('currency')}>
             {homeCurrency && homeCurrency !== trip.currency
-              ? `Also in ${homeCurrency}`
-              : 'Your currency'}
+              ? m.alsoIn(homeCurrency)
+              : m.yourCurrency}
           </Button>
           {/* Anyone, viewers included, can add a personal expense from Mine. */}
           {(canEdit || tab === 'mine') && (
             <Button onClick={() => setAdding(true)}>
               <PlusIcon />
-              Add expense
+              {m.addExpense}
             </Button>
           )}
         </>
@@ -124,10 +126,10 @@ export function ExpensesPage() {
 
   const tabs = (
     <Segmented
-      label="Expenses to show"
+      label={m.tabsLabel}
       value={tab}
       onChange={setTab}
-      options={TABS}
+      options={TABS.map((value) => ({ value, label: m.tabs[value] }))}
       className="w-full sm:w-72"
     />
   );
@@ -154,7 +156,7 @@ export function ExpensesPage() {
       <div className="flex flex-col gap-6">
         {header}
         {tabs}
-        <ErrorState message="We couldn't load expenses." onRetry={() => void refetch()} />
+        <ErrorState message={m.loadFailed} onRetry={() => void refetch()} />
       </div>
     );
 
@@ -178,7 +180,7 @@ export function ExpensesPage() {
     canChange(e) && (
       <button
         type="button"
-        aria-label={`Edit ${e.description}`}
+        aria-label={m.edit(e.description)}
         onClick={() => open('edit', e.id)}
         className={`flex size-11 items-center justify-center rounded-control text-ink-muted hover:text-ink ${className}`}
       >
@@ -190,7 +192,7 @@ export function ExpensesPage() {
     canDelete(e) && (
       <button
         type="button"
-        aria-label={`Delete ${e.description}`}
+        aria-label={m.delete(e.description)}
         onClick={() => setDeleting(e)}
         className={`flex size-11 items-center justify-center rounded-control text-ink-muted hover:text-negative-ink ${className}`}
       >
@@ -204,7 +206,7 @@ export function ExpensesPage() {
         variables: {
           input: {
             tripId: trip.id,
-            description: `${s.from.name} paid ${s.to.name}`,
+            description: m.settlementDescription(s.from.name, s.to.name),
             category: 'Settlement',
             amount: s.amount,
             paidById: s.from.id,
@@ -214,7 +216,7 @@ export function ExpensesPage() {
         },
       });
       await refetch();
-      toast(`Recorded: ${s.from.name} paid ${s.to.name} ${money(s.amount)}.`);
+      toast(m.recorded(s.from.name, s.to.name, money(s.amount)));
     } catch (err) {
       toast(messageFromError(err), 'error');
     }
@@ -229,7 +231,7 @@ export function ExpensesPage() {
           onSaved={() => {
             setAdding(false);
             void refetch();
-            toast('Expense added.');
+            toast(m.added);
             if (fromSetup) void navigate(`/trips/${trip.id}/overview`);
           }}
         />
@@ -242,7 +244,7 @@ export function ExpensesPage() {
           onSaved={() => {
             closeDialog();
             void refetch();
-            toast('Expense updated.');
+            toast(m.updated);
           }}
         />
       )}
@@ -287,13 +289,19 @@ export function ExpensesPage() {
       )}
       {deleting && (
         <ConfirmDialog
-          title="Delete expense?"
+          title={m.deleteTitle}
           body={
             deleting.personal
-              ? `“${deleting.description}” (${money(deleting.amount, false, deleting.currency)}) will be removed.`
-              : `“${deleting.description}” (${money(deleting.amount, false, deleting.currency)}) will be removed and balances recalculated.`
+              ? m.deletePersonal(
+                  deleting.description,
+                  money(deleting.amount, false, deleting.currency),
+                )
+              : m.deleteShared(
+                  deleting.description,
+                  money(deleting.amount, false, deleting.currency),
+                )
           }
-          confirmLabel="Delete"
+          confirmLabel={m.deleteConfirm}
           busy={removing}
           onClose={() => setDeleting(null)}
           onConfirm={async () => {
@@ -317,18 +325,18 @@ export function ExpensesPage() {
         {tabs}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
           <StatTile
-            label="Personal"
+            label={m.personal}
             value={money(t.mySpending.personal)}
             note={inHome(t.mySpending.personal, home)}
           />
           <StatTile
-            label="My share of group"
+            label={m.myShareOfGroup}
             value={money(t.mySpending.groupShare)}
             note={inHome(t.mySpending.groupShare, home)}
           />
           <div className="order-first col-span-2 md:order-none md:col-span-1">
             <StatTile
-              label="My trip"
+              label={m.myTrip}
               value={money(t.mySpending.total)}
               note={inHome(t.mySpending.total, home)}
             />
@@ -399,33 +407,30 @@ export function ExpensesPage() {
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
         <StatTile
-          label="Trip total"
+          label={m.tripTotal}
           value={money(t.expenseSummary.total)}
           note={inHome(t.expenseSummary.total, home)}
         />
         <StatTile
-          label="You paid"
+          label={m.youPaid}
           value={money(t.expenseSummary.viewerPaid)}
           note={inHome(t.expenseSummary.viewerPaid, home)}
         />
         <div className="order-first col-span-2 md:order-none md:col-span-1">
           <StatTile
-            label="Your balance"
+            label={m.yourBalance}
             value={money(t.expenseSummary.viewerBalance, true)}
             tone={balance > 0 ? 'positive' : balance < 0 ? 'negative' : 'default'}
             note={balance ? inHome(t.expenseSummary.viewerBalance, home, true) : null}
           >
             <span className="text-sm font-semibold">
-              {balance > 0 ? 'owed to you' : balance < 0 ? 'you owe' : 'all square'}
+              {balance > 0 ? m.owedToYou : balance < 0 ? m.youOwe : m.allSquare}
             </span>
           </StatTile>
         </div>
       </div>
       {homeCurrency && homeCurrency !== trip.currency && !home && (
-        <p className="-mt-3 text-[13px] text-ink-muted">
-          There’s no published rate from {trip.currency} to {homeCurrency} today, so amounts aren’t
-          shown in {homeCurrency}.
-        </p>
+        <p className="-mt-3 text-[13px] text-ink-muted">{m.noRate(trip.currency, homeCurrency)}</p>
       )}
       {/* In the row so that on a phone Budget, Settle up and Balances come first, then the stats
           right above the list they filter. */}
@@ -449,21 +454,18 @@ export function ExpensesPage() {
         <section
           id="expense-list"
           tabIndex={-1}
-          aria-label="Expense list"
+          aria-label={m.expenseList}
           className="scroll-mt-4 min-w-0 flex-[999_1_460px] rounded-card border border-border bg-surface py-2"
         >
           <div className="flex items-center justify-between px-5 py-3">
-            <h2 className="text-card-title font-bold">Expenses</h2>
+            <h2 className="text-card-title font-bold">{m.title}</h2>
             <span className="text-[13px] text-ink-muted">
-              {t.expenseSummary.expenseCount} total
+              {m.countTotal(t.expenseSummary.expenseCount)}
             </span>
           </div>
           {t.expenses.length === 0 ? (
             <div className="px-5 pb-4">
-              <EmptyState
-                title="No expenses yet"
-                body="Log the first one and Nislope will keep track of who owes whom."
-              />
+              <EmptyState title={m.noExpenses} body={m.noExpensesBody} />
             </div>
           ) : (
             <>
@@ -478,11 +480,11 @@ export function ExpensesPage() {
               {shown.length === 0 && (
                 <div className="px-5 pb-4">
                   <EmptyState
-                    title="No expenses match"
-                    body="Try another word, or clear the filters to see every expense."
+                    title={m.noMatch}
+                    body={m.noMatchBody}
                     action={
                       <Button variant="secondary" onClick={() => setFilter(NO_FILTER)}>
-                        Clear filters
+                        {m.clearFilters}
                       </Button>
                     }
                   />
@@ -502,7 +504,7 @@ export function ExpensesPage() {
                         {e.description}
                       </span>
                       <span className="text-xs text-ink-muted">
-                        {name(e.paidBy)} paid · {DATE.format(new Date(e.spentAt))}
+                        {m.paidOn(name(e.paidBy), shortDate(e.spentAt), e.paidBy.id === viewerId)}
                       </span>
                       {e.excludeFromBudget && (
                         <span className="flex">
@@ -519,7 +521,7 @@ export function ExpensesPage() {
                       {canDelete(e) && (
                         <button
                           type="button"
-                          aria-label={`Delete ${e.description}`}
+                          aria-label={m.delete(e.description)}
                           onClick={() => setDeleting(e)}
                           className="flex size-11 items-center justify-center rounded-control text-ink-muted hover:text-negative-ink"
                         >
@@ -535,19 +537,19 @@ export function ExpensesPage() {
                   <thead>
                     <tr className="text-start text-xs font-semibold text-ink-muted">
                       <th scope="col" className="px-5 py-2.5 font-semibold">
-                        Expense
+                        {m.colExpense}
                       </th>
                       <th scope="col" className="px-3 py-2.5 font-semibold">
-                        Paid by
+                        {m.colPaidBy}
                       </th>
                       <th scope="col" className="px-3 py-2.5 text-end font-semibold">
-                        Amount
+                        {m.colAmount}
                       </th>
                       <th scope="col" className="px-3 py-2.5 text-end font-semibold">
-                        Your share
+                        {m.colYourShare}
                       </th>
                       <th scope="col" className="w-28 px-3 py-2.5">
-                        <span className="sr-only">Actions</span>
+                        <span className="sr-only">{m.colActions}</span>
                       </th>
                     </tr>
                   </thead>
@@ -562,7 +564,7 @@ export function ExpensesPage() {
                               {e.description}
                             </span>
                             <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-muted">
-                              {DATE.format(new Date(e.spentAt))} · {e.category}
+                              {shortDate(e.spentAt)} · {categoryLabel(e.category)}
                               {e.excludeFromBudget && <NotInBudget />}
                             </span>
                           </span>
@@ -590,7 +592,7 @@ export function ExpensesPage() {
                             {canDelete(e) && (
                               <button
                                 type="button"
-                                aria-label={`Delete ${e.description}`}
+                                aria-label={m.delete(e.description)}
                                 onClick={() => setDeleting(e)}
                                 className="flex size-11 items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted hover:text-negative-ink"
                               >
@@ -617,15 +619,15 @@ export function ExpensesPage() {
             onEdit={() => open('budget')}
           />
           <section
-            aria-label="Settle up"
+            aria-label={m.settleUp}
             className="flex flex-col gap-3.5 rounded-card border border-border bg-surface p-5"
           >
             <div className="flex flex-col gap-1">
-              <h2 className="text-card-title font-bold">Settle up</h2>
+              <h2 className="text-card-title font-bold">{m.settleUp}</h2>
               <p className="text-[13px] text-ink-muted">
                 {t.settlements.length === 0
-                  ? 'Everyone is square.'
-                  : `${t.settlements.length} ${t.settlements.length === 1 ? 'payment clears' : 'payments clear'} every balance.`}
+                  ? m.everyoneSquare
+                  : m.paymentsClear(t.settlements.length)}
               </p>
             </div>
             {t.settlements.map((s) => {
@@ -642,8 +644,12 @@ export function ExpensesPage() {
                       <Avatar name={s.to.name} index={avatarIndex(s.to.id)} size="sm" />
                     </span>
                     <span className="min-w-0 flex-1 text-sm">
-                      {name(s.from)} {s.from.id === viewerId ? 'pay' : 'pays'}{' '}
-                      {s.to.id === viewerId ? 'you' : s.to.name}
+                      {m.pays(
+                        name(s.from),
+                        s.to.name,
+                        s.from.id === viewerId,
+                        s.to.id === viewerId,
+                      )}
                     </span>
                     <span className="text-end text-[15px] font-bold figures">
                       {money(s.amount)}
@@ -662,7 +668,7 @@ export function ExpensesPage() {
                       onClick={() => void markPaid(s)}
                     >
                       <CheckIcon size={16} />
-                      Mark {money(s.amount)} paid
+                      {m.markPaid(money(s.amount))}
                     </Button>
                   )}
                 </div>
@@ -671,10 +677,10 @@ export function ExpensesPage() {
           </section>
 
           <section
-            aria-label="Balances"
+            aria-label={m.balances}
             className="flex flex-col gap-3.5 rounded-card border border-border bg-surface p-5"
           >
-            <h2 className="text-card-title font-bold">Balances</h2>
+            <h2 className="text-card-title font-bold">{m.balances}</h2>
             {t.balances.map((b) => {
               const v = toNumber(b.amount);
               const w = `${Math.round((Math.abs(v) / maxAbs) * 100)}%`;
@@ -684,7 +690,7 @@ export function ExpensesPage() {
                   className="grid grid-cols-[92px_minmax(0,1fr)_96px] items-center gap-2.5 text-sm"
                 >
                   <span className="truncate font-semibold">
-                    {b.user.id === viewerId ? `${b.user.name} (you)` : b.user.name}
+                    {b.user.id === viewerId ? m.nameYou(b.user.name) : b.user.name}
                   </span>
                   <div aria-hidden="true" className="flex h-2.5">
                     <div className="flex flex-1 justify-end border-e border-border-input">

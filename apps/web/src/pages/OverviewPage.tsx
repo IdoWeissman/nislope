@@ -492,9 +492,7 @@ export function OverviewPage() {
               </div>
               {panelReminders.length === 0 ? (
                 <p className="pb-3 text-sm text-ink-muted">
-                  {split.board
-                    ? o.remindersOnBoard
-                    : o.remindersNone}
+                  {split.board ? o.remindersOnBoard : o.remindersNone}
                 </p>
               ) : (
                 panelReminders.map((r) => (
@@ -622,11 +620,7 @@ function DepartureBoard({
           {o.endedTitle(tripDays, destination.split(',')[0] ?? destination)}
         </h2>
         <p className="text-sm text-sign-ink-soft">
-          {balance > 0
-            ? o.endedOwed(amount)
-            : balance < 0
-              ? o.endedOwe(amount)
-              : o.endedSettled}
+          {balance > 0 ? o.endedOwed(amount) : balance < 0 ? o.endedOwe(amount) : o.endedSettled}
         </p>
         <Link to={balance ? '../expenses' : '../itinerary'} relative="path" className={SIGN_ACTION}>
           {balance > 0 ? o.seeWhoOwes : balance < 0 ? o.settleUp : o.openItinerary}
@@ -644,9 +638,7 @@ function DepartureBoard({
           {board.todayDone ? o.todayDone : o.noDepartures}
         </h2>
         <p className="text-sm text-sign-ink-soft">
-          {board.todayDone
-            ? o.todayDoneBody
-            : o.noDeparturesBody}
+          {board.todayDone ? o.todayDoneBody : o.noDeparturesBody}
         </p>
         {canEdit && (
           <Link to="../bookings?add" relative="path" className={SIGN_ACTION}>
@@ -820,7 +812,9 @@ function BookingBoard({
               ? [
                   [s.number, b.provider].filter(Boolean).join(' · '),
                   s.arriveLocal &&
-                    o.arrives(`${localTime(s.arriveLocal)}${dayShift(s.departLocal, s.arriveLocal)}`),
+                    o.arrives(
+                      `${localTime(s.arriveLocal)}${dayShift(s.departLocal, s.arriveLocal)}`,
+                    ),
                   flightTime,
                 ]
               : [localDay(b.startLocal), b.location ?? b.provider]

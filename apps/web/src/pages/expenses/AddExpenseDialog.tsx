@@ -10,6 +10,7 @@ import { Segmented } from '../../components/Segmented';
 import type { SplitMethod } from '../../gql/graphql';
 import { currencyOptions } from '../../lib/currencies';
 import { messageFromError } from '../../lib/errors';
+import { categoryLabel } from '../../lib/expenseFilters';
 import { switchLockReason } from '../../lib/expensePermissions';
 import { currencySymbol, formatDay, formatMoney, todayIn } from '../../lib/format';
 import {
@@ -23,18 +24,11 @@ import { useTrip } from '../../lib/trip';
 import { formFromExpense, type EditableExpense } from './editing';
 import { OutOfBudgetSwitch } from './OutOfBudget';
 import { AddExpenseDocument, ExchangeRateDocument, UpdateExpenseDocument } from './queries';
+import { useMessages } from '../../lib/language';
 
 const CATEGORIES = ['Food', 'Stay', 'Transport', 'Activities', 'Other'];
-const METHODS: { value: SplitMethod; label: string }[] = [
-  { value: 'EQUAL', label: 'Equally' },
-  { value: 'PERCENT', label: 'Percent' },
-  { value: 'EXACT', label: 'Exact' },
-];
-
-const KINDS: { value: 'shared' | 'personal'; label: string }[] = [
-  { value: 'shared', label: 'Shared' },
-  { value: 'personal', label: 'Personal' },
-];
+const METHODS: SplitMethod[] = ['EQUAL', 'PERCENT', 'EXACT'];
+const KINDS = ['shared', 'personal'] as const;
 
 /**
  * M4 · Add expense — Shared | Personal first, then a big amount, split method, live per-person
@@ -56,6 +50,8 @@ export function AddExpenseDialog({
   onSaved: () => void;
 }) {
   const { trip, viewerId, canEdit } = useTrip();
+  const all = useMessages();
+  const t = all.expenses;
   /** Viewers add personal expenses only, so they get a note instead of the control. */
   const kindFixed = !expense && !canEdit;
   /** Why an edited expense can't switch kind, if it can't. */
@@ -133,9 +129,7 @@ export function AddExpenseDialog({
       return {
         share: (id: string) => (byId.has(id) ? fmt(byId.get(id)!) : '—'),
         valid: ids.length > 0 && totalCents > 0,
-        hint: ids.length
-          ? `${fmt(shares[ids.length - 1] ?? 0)} each · ${ids.length} ${ids.length === 1 ? 'person' : 'people'}`
-          : 'Choose at least one person.',
+        hint: ids.length ? t.each(fmt(shares[ids.length - 1] ?? 0), ids.length) : t.chooseOne,
       };
     }
     const parsed = members.map((m) => parseCents(values[m.id] || '0'));
@@ -148,21 +142,16 @@ export function AddExpenseDialog({
           return bp ? fmt(Math.round((totalCents * bp) / 10000)) : '—';
         },
         valid: !anyInvalid && sum === 10000 && totalCents > 0,
-        hint:
-          sum === 10000
-            ? 'Percentages add up to 100%'
-            : `Percentages add up to ${centsToDecimal(sum).replace(/\.00$/, '')}% — need 100%`,
+        hint: sum === 10000 ? t.percentOk : t.percentOff(centsToDecimal(sum).replace(/\.00$/, '')),
       };
     }
     return {
       share: () => '',
       valid: !anyInvalid && sum === totalCents && totalCents > 0,
       hint:
-        sum === totalCents
-          ? `Shares add up to ${fmt(totalCents)}`
-          : `Shares add up to ${fmt(sum)} of ${fmt(totalCents)}`,
+        sum === totalCents ? t.sharesOk(fmt(totalCents)) : t.sharesOff(fmt(sum), fmt(totalCents)),
     };
-  }, [method, members, included, values, totalCents]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [method, members, included, values, totalCents, t]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -209,38 +198,34 @@ export function AddExpenseDialog({
   };
 
   return (
-    <Dialog open onClose={onClose} title={expense ? 'Edit expense' : 'New expense'} wide>
+    <Dialog open onClose={onClose} title={expense ? t.editExpense : t.newExpense} wide>
       <form onSubmit={submit} className="flex flex-col gap-5">
         {kindFixed ? (
           personal && (
             <p className="rounded-card bg-surface-muted px-3.5 py-3 text-[13px] text-ink-secondary">
-              <span className="font-semibold text-ink">Personal expense.</span> Only you see this
-              expense; it stays out of the group’s totals and balances.
+              <span className="font-semibold text-ink">{t.personalExpense}</span>{' '}
+              {t.personalOnlyYou}
             </p>
           )
         ) : (
           <div className="flex flex-col gap-1.5">
             <Segmented
-              label="Expense type"
+              label={t.expenseType}
               kind="radio"
               value={personal ? 'personal' : 'shared'}
               onChange={(k) => setPersonal(k === 'personal')}
-              options={KINDS}
+              options={KINDS.map((k) => ({ value: k, label: t.kinds[k] }))}
               disabled={!!switchLocked}
             />
             {switchLocked ? (
               <p className="text-[13px] text-ink-secondary">{switchLocked}</p>
             ) : (
-              personal && (
-                <p className="text-[13px] text-ink-secondary">
-                  Only you see a personal expense. It stays out of the group’s totals and balances.
-                </p>
-              )
+              personal && <p className="text-[13px] text-ink-secondary">{t.personalNote}</p>
             )}
           </div>
         )}
         <label className="flex flex-col items-center gap-1 py-2">
-          <span className="text-[13px] font-semibold text-ink-muted">Amount ({currency})</span>
+          <span className="text-[13px] font-semibold text-ink-muted">{t.amountIn(currency)}</span>
           <span className="flex max-w-full items-baseline justify-center gap-1">
             <span aria-hidden="true" className="text-[28px] font-bold text-ink-muted">
               {currencySymbol(currency)}
@@ -257,7 +242,7 @@ export function AddExpenseDialog({
           </span>
         </label>
         <SelectField
-          label="Paid in"
+          label={t.paidIn}
           value={currency}
           onValueChange={(c) => {
             setCurrency(c);
@@ -268,7 +253,7 @@ export function AddExpenseDialog({
         {foreign && (
           <div className="flex flex-col gap-2 rounded-card bg-surface-muted px-3.5 py-3">
             <label className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="text-sm font-semibold">Exchange rate</span>
+              <span className="text-sm font-semibold">{t.exchangeRate}</span>
               <span className="ms-auto flex items-center gap-1.5 text-sm figures">
                 1 {currency} =
                 <input
@@ -285,51 +270,51 @@ export function AddExpenseDialog({
             </label>
             <p id="expense-rate-hint" className="text-[13px] text-ink-secondary">
               {rateQuery.loading && typedRate === null
-                ? 'Looking up the rate…'
+                ? t.lookingUp
                 : typedRate === null && found
-                  ? `Reference rate for ${formatDay(found.date)}. Change it to match your card statement.`
+                  ? t.referenceRate(formatDay(found.date))
                   : typedRate === null
-                    ? `There's no published rate for ${currency}. Enter the rate from your receipt or card statement.`
-                    : 'Your rate is saved with the expense.'}
+                    ? t.noPublishedRate(currency)
+                    : t.rateSaved}
               {totalCents > 0 && tripCents !== null && (
                 <span className="block font-semibold text-ink figures">
-                  Counts as {formatMoney(tripCents / 100, trip.currency)} in the trip’s totals.
+                  {t.countsAs(formatMoney(tripCents / 100, trip.currency))}
                 </span>
               )}
             </p>
           </div>
         )}
         <TextField
-          label="Description"
+          label={t.description}
           required
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder="e.g. Dinner at Taberna da Rua"
+          placeholder={t.descriptionPlaceholder}
         />
         <div className={`grid gap-3 ${personal ? '' : 'grid-cols-2'}`}>
           {!personal && (
             <SelectField
-              label="Paid by"
+              label={t.colPaidBy}
               value={paidById}
               onValueChange={setPaidById}
               options={members.map((m) => ({
                 value: m.id,
-                label: m.id === viewerId ? 'You' : m.name,
+                label: m.id === viewerId ? t.you : m.name,
               }))}
             />
           )}
           <SelectField
-            label="Category"
+            label={t.category}
             value={category}
             onValueChange={setCategory}
-            options={categories.map((c) => ({ value: c, label: c }))}
+            options={categories.map((c) => ({ value: c, label: categoryLabel(c) }))}
           />
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="expense-date" className="text-sm font-semibold">
-            Date
+            {t.date}
           </label>
-          <DateField id="expense-date" value={date} onChange={setDate} placeholder="Today" />
+          <DateField id="expense-date" value={date} onChange={setDate} placeholder={t.today} />
         </div>
 
         {personal ? null : !splitOpen && method === 'EQUAL' && included.size === members.length ? (
@@ -342,22 +327,22 @@ export function AddExpenseDialog({
               ))}
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="text-sm font-semibold">Split equally, everyone</span>
+              <span className="text-sm font-semibold">{t.splitEveryone}</span>
               <span className="text-[13px] text-ink-secondary figures">{preview.hint}</span>
             </span>
             <Button variant="ghost" className="px-3 text-sm" onClick={() => setSplitOpen(true)}>
-              Change
+              {t.change}
             </Button>
           </div>
         ) : (
           <fieldset className="flex flex-col gap-2.5">
-            <legend className="mb-2.5 text-sm font-semibold">Split</legend>
+            <legend className="mb-2.5 text-sm font-semibold">{t.split}</legend>
             <Segmented
-              label="Split method"
+              label={t.splitMethod}
               kind="radio"
               value={method}
               onChange={setMethod}
-              options={METHODS}
+              options={METHODS.map((m) => ({ value: m, label: t.methods[m] }))}
             />
             <ul className="flex flex-col">
               {members.map((m) => (
@@ -380,18 +365,18 @@ export function AddExpenseDialog({
                       />
                       <Avatar name={m.name} index={m.index} />
                       <span className="flex-1 text-[15px] font-medium">
-                        {m.id === viewerId ? 'You' : m.name}
+                        {m.id === viewerId ? t.you : m.name}
                       </span>
                     </label>
                   ) : (
                     <>
                       <Avatar name={m.name} index={m.index} />
                       <span className="flex-1 text-[15px] font-medium">
-                        {m.id === viewerId ? 'You' : m.name}
+                        {m.id === viewerId ? t.you : m.name}
                       </span>
                       <label className="flex items-center gap-1.5">
                         <span className="sr-only">
-                          {method === 'PERCENT' ? 'Percent' : 'Amount'} for {m.name}
+                          {t.valueFor(method === 'PERCENT' ? 'PERCENT' : 'EXACT', m.name)}
                         </span>
                         <input
                           inputMode="decimal"
@@ -445,15 +430,15 @@ export function AddExpenseDialog({
               !description.trim()
             }
           >
-            {loading ? 'Saving…' : expense ? 'Save changes' : 'Save expense'}
+            {loading ? all.common.saving : expense ? t.saveChanges : t.saveExpense}
           </Button>
         </div>
       </form>
       {confirming && (
         <ConfirmDialog
-          title="Make this expense personal?"
-          body="Only you will see it. It leaves the group’s list, totals, balances and budget, so everyone it was split with stops sharing it."
-          confirmLabel="Make personal"
+          title={t.makePersonalTitle}
+          body={t.makePersonalBody}
+          confirmLabel={t.makePersonal}
           busy={loading}
           onConfirm={() => void save()}
           onClose={() => setConfirming(false)}

@@ -6,6 +6,7 @@ import { averageNote, budgetPerDayLine, leftOutNote, statsSummary } from '../../
 import { loadStatsOpen, saveStatsOpen } from '../../lib/statsSection';
 import { DayChart, statsLabel } from './DayChart';
 import type { ExpensesTrip } from './queries';
+import { useMessages } from '../../lib/language';
 
 type Stats = ExpensesTrip['expenseSummary']['stats'];
 
@@ -54,6 +55,7 @@ export function SpendingStats({
   /** Open with the day chart scrolled into view (links and PR screenshots). */
   showDays?: boolean;
 }) {
+  const s = useMessages().expenses.stats;
   const [open, setOpen] = useState(() => startOpen || showDays || loadStatsOpen());
   const bodyId = useId();
   const hintId = useId();
@@ -92,7 +94,7 @@ export function SpendingStats({
   return (
     <section
       ref={card}
-      aria-label="Spending stats"
+      aria-label={s.title}
       className="scroll-mt-4 rounded-card border border-border bg-surface"
     >
       <h2>
@@ -107,7 +109,7 @@ export function SpendingStats({
         >
           <span className="flex min-w-0 flex-1 flex-col">
             <span id={titleId} className="text-card-title font-bold">
-              Spending stats
+              {s.title}
             </span>
             {/* Left today leads: the one verdict on the budget, the pace after it. */}
             <span id={summaryId} className="text-meta font-normal text-ink-muted">
@@ -142,7 +144,7 @@ export function SpendingStats({
               <AveragePerDay stats={stats} currency={currency} mine={mine} />
             )}
             <div className="flex flex-col gap-1">
-              <h3 className={statsLabel}>By category</h3>
+              <h3 className={statsLabel}>{s.byCategory}</h3>
               <ul className="-mx-2 flex flex-col">
                 {stats.byCategory.map((c) => {
                   const active = category === c.category;
@@ -181,10 +183,7 @@ export function SpendingStats({
               {/* The sentence alone is announced; its button sits beside it. */}
               <div className="flex flex-wrap items-center gap-x-2 text-meta">
                 <p role="status" className="text-ink-secondary">
-                  {chosen &&
-                    (matching === 0
-                      ? `Your search or filters hide every ${chosen} expense`
-                      : `${matching} ${chosen} ${matching === 1 ? 'expense' : 'expenses'} in the list below`)}
+                  {chosen && (matching === 0 ? s.hideAll(chosen) : s.inList(matching, chosen))}
                 </p>
                 {chosen && matching > 0 && onShowList && (
                   <button
@@ -192,7 +191,7 @@ export function SpendingStats({
                     onClick={onShowList}
                     className="min-h-11 font-semibold text-accent underline-offset-2 hover:underline"
                   >
-                    Show them
+                    {s.showThem}
                   </button>
                 )}
                 {chosen && matching === 0 && onClearFilters && (
@@ -201,21 +200,17 @@ export function SpendingStats({
                     onClick={onClearFilters}
                     className="min-h-11 font-semibold text-accent underline-offset-2 hover:underline"
                   >
-                    Clear search and filters
+                    {s.clearAll}
                   </button>
                 )}
               </div>
               {!chosen && (
                 <p id={hintId} className="text-xs text-ink-muted">
-                  Choose a category to show only its expenses.
+                  {s.chooseCategory}
                 </p>
               )}
             </div>
-            {listFiltered && (
-              <p className="text-meta text-ink-muted">
-                Counts every expense, not only the ones the list shows.
-              </p>
-            )}
+            {listFiltered && <p className="text-meta text-ink-muted">{s.countsEvery}</p>}
           </div>
           {!tripOn && dayChart}
         </div>
@@ -239,11 +234,12 @@ function AveragePerDay({
   currency: string;
   mine: boolean;
 }) {
+  const s = useMessages().expenses.stats;
   const plan = budgetPerDayLine(stats.budgetPerDay, currency, mine);
   const note = averageNote(stats, currency);
   return (
-    <div role="group" aria-label="Average per day" className="flex flex-col">
-      <h3 className={statsLabel}>Average per day</h3>
+    <div role="group" aria-label={s.averagePerDay} className="flex flex-col">
+      <h3 className={statsLabel}>{s.averagePerDay}</h3>
       <span className="text-card-title font-bold figures">
         {formatMoney(toNumber(stats.averagePerDay), currency)}
       </span>

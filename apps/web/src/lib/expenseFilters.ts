@@ -1,5 +1,6 @@
 import { formatMoney } from './format';
 import { centsToDecimal, parseCents } from './money';
+import { messagesFor } from './i18n/messages';
 
 /**
  * Filters and search for the expense list (rules §2 · 05 · Filters), shared with the phone app
@@ -35,7 +36,7 @@ const SETTLEMENT = 'Settlement';
 
 /** Recorded payments are saved with the category "Settlement"; people call them payments. */
 export const categoryLabel = (category: string) =>
-  category === SETTLEMENT ? 'Payments' : category;
+  messagesFor().expenses.categories[category] ?? category;
 
 export const isFiltered = (f: ExpenseFilter) =>
   f.query.trim() !== '' || f.category !== '' || f.whose !== 'all';
@@ -101,7 +102,7 @@ export function categoryOptions(
   );
   const all = [...counts.values()].reduce((a, b) => a + b, 0);
   return [
-    { value: '', label: 'All', count: all },
+    { value: '', label: messagesFor().expenses.all, count: all },
     ...ordered.map((c) => ({ value: c, label: categoryLabel(c), count: counts.get(c) ?? 0 })),
   ];
 }
@@ -114,14 +115,15 @@ export function whoseOptions(
   expenses: readonly FilterableExpense[],
   viewerId: string,
 ): { value: string; label: string }[] {
+  const t = messagesFor().expenses;
   const payers = new Map<string, string>();
   for (const e of expenses) if (e.paidBy.id !== viewerId) payers.set(e.paidBy.id, e.paidBy.name);
   return [
-    { value: 'all', label: 'Everyone’s expenses' },
-    { value: `paid:${viewerId}`, label: 'Paid by you' },
+    { value: 'all', label: t.everyones },
+    { value: `paid:${viewerId}`, label: t.paidByYou },
     ...[...payers]
       .sort(([, a], [, b]) => a.localeCompare(b))
-      .map(([id, name]) => ({ value: `paid:${id}`, label: `Paid by ${name}` })),
+      .map(([id, name]) => ({ value: `paid:${id}`, label: t.paidBy(name) })),
   ];
 }
 
@@ -137,5 +139,5 @@ export function filterSummary(
   const cents = shown
     .filter((e) => !e.isSettlement)
     .reduce((sum, e) => sum + (parseCents(e.tripAmount) ?? 0), 0);
-  return `${shown.length} of ${total} · ${formatMoney(Number(centsToDecimal(cents)), currency)}`;
+  return `${messagesFor().expenses.ofTotal(shown.length, total)} · ${formatMoney(Number(centsToDecimal(cents)), currency)}`;
 }

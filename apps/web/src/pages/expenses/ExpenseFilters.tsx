@@ -10,6 +10,7 @@ import {
   type ExpenseFilter,
   type FilterableExpense,
 } from '../../lib/expenseFilters';
+import { useMessages } from '../../lib/language';
 
 /**
  * The expense list's toolbar (rules §2 · 05 · Filters): search, "Whose expenses" (everyone's or by
@@ -35,6 +36,7 @@ export function ExpenseFilters({
   /** The Mine tab: no "Whose expenses", and the summary only counts. */
   mine?: boolean;
 }) {
+  const t = useMessages().expenses;
   const searchId = useId();
   const set = (patch: Partial<ExpenseFilter>) => onChange({ ...filter, ...patch });
   const categories = categoryOptions(expenses, filter, viewerId);
@@ -48,7 +50,7 @@ export function ExpenseFilters({
       <div className="flex flex-wrap gap-2">
         <div className="relative min-w-0 flex-[1_1_220px]">
           <label htmlFor={searchId} className="sr-only">
-            Search expenses
+            {t.searchExpenses}
           </label>
           <SearchIcon
             size={16}
@@ -65,14 +67,14 @@ export function ExpenseFilters({
                 set({ query: '' });
               }
             }}
-            placeholder="Search expenses"
+            placeholder={t.searchExpenses}
             autoComplete="off"
             className="h-11 w-full rounded-control border border-border-input bg-surface pe-11 ps-9 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none [&::-webkit-search-cancel-button]:hidden"
           />
           {filter.query && (
             <button
               type="button"
-              aria-label="Clear search"
+              aria-label={t.clearSearch}
               onClick={() => set({ query: '' })}
               className="absolute top-0 end-0 flex size-11 items-center justify-center rounded-control text-ink-muted hover:text-ink"
             >
@@ -82,7 +84,7 @@ export function ExpenseFilters({
         </div>
         {!mine && (
           <Select
-            aria-label="Whose expenses"
+            aria-label={t.whose}
             value={filter.whose}
             options={whoseOptions(expenses, viewerId)}
             onValueChange={(whose) => set({ whose })}
@@ -96,7 +98,7 @@ export function ExpenseFilters({
         <div className="relative after:pointer-events-none after:absolute after:inset-y-0 after:-end-5 after:w-10 after:bg-linear-to-l rtl:after:bg-linear-to-r after:from-surface after:to-transparent sm:after:hidden">
           <div
             role="group"
-            aria-label="Filter by category"
+            aria-label={t.byCategory}
             className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
           >
             {categories.map((c) => {
@@ -118,9 +120,7 @@ export function ExpenseFilters({
                   <span aria-hidden="true" className="figures text-xs opacity-80">
                     {c.count}
                   </span>
-                  <span className="sr-only">
-                    , {c.count} {c.count === 1 ? 'expense' : 'expenses'}
-                  </span>
+                  <span className="sr-only">, {t.expensesCount(c.count)}</span>
                 </button>
               );
             })}
@@ -132,7 +132,7 @@ export function ExpenseFilters({
         <div className="flex items-center justify-between gap-3">
           <p className="text-[13px] text-ink-secondary figures">
             {mine
-              ? `${shown.length} of ${expenses.length}`
+              ? t.ofTotal(shown.length, expenses.length)
               : filterSummary(shown, expenses.length, currency)}
           </p>
           <button
@@ -140,13 +140,12 @@ export function ExpenseFilters({
             onClick={() => onChange(NO_FILTER)}
             className="-my-2 flex min-h-11 items-center rounded-control px-2 text-sm font-bold text-accent-strong hover:bg-surface-muted"
           >
-            Clear filters
+            {t.clearFilters}
           </button>
         </div>
       )}
       <p aria-live="polite" className="sr-only">
-        {filtered &&
-          `${shown.length} of ${expenses.length} ${expenses.length === 1 ? 'expense' : 'expenses'} shown`}
+        {filtered && t.shownOf(shown.length, expenses.length)}
       </p>
     </div>
   );

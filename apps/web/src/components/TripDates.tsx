@@ -69,9 +69,7 @@ function useChangeDates() {
     try {
       const res = await mutate({ variables: { tripId: trip.id, startDate, endDate } });
       const moved = res.data?.updateTripDates.unplannedCount ?? 0;
-      toast(
-        t.changed(formatDateRange(startDate, endDate)) + (moved ? t.moved(moved) : ''),
-      );
+      toast(t.changed(formatDateRange(startDate, endDate)) + (moved ? t.moved(moved) : ''));
       return true;
     } catch (err) {
       toast(messageFromError(err, t.changeFailed), 'error');
@@ -294,11 +292,7 @@ export function TripDatesDialog({ onClose }: { onClose: () => void }) {
             </button>
           </p>
         )}
-        {shorter && (
-          <p className="text-[13px] text-ink-muted">
-            {m.shorter}
-          </p>
-        )}
+        {shorter && <p className="text-[13px] text-ink-muted">{m.shorter}</p>}
         <Button type="submit" disabled={loading || !!error} className="self-start">
           {loading ? all.common.saving : m.save}
         </Button>

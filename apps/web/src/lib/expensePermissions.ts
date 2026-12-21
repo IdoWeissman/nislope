@@ -1,3 +1,5 @@
+import { messagesFor } from './i18n/messages';
+
 /**
  * Who may delete, edit or switch an expense, as the API decides it (rules §2 · 05). Shared with
  * the app, so the buttons the two show always match.
@@ -34,8 +36,7 @@ export function switchLockReason(
   e: Omit<GuardedExpense, 'isSettlement'>,
   v: Omit<ExpenseViewer, 'isOwner'> & { payerName: (userId: string) => string | undefined },
 ): string | null {
-  if (e.paidBy.id !== v.viewerId)
-    return `Only ${v.payerName(e.paidBy.id) ?? 'the payer'}, who paid, can make this personal.`;
-  if (e.personal && !v.canEdit) return 'Only editors can share an expense.';
+  if (e.paidBy.id !== v.viewerId) return messagesFor().expenses.onlyPayer(v.payerName(e.paidBy.id));
+  if (e.personal && !v.canEdit) return messagesFor().expenses.onlyEditors;
   return null;
 }

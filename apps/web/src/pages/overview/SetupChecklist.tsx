@@ -79,8 +79,7 @@ export function SetupChecklist({
       disabled={loading}
       onClick={() => void hide()}
     >
-      {doneCount === steps.length ? t.done : t.hide}{' '}
-      <span className="sr-only">{t.checklist}</span>
+      {doneCount === steps.length ? t.done : t.hide} <span className="sr-only">{t.checklist}</span>
     </Button>
   );
 

@@ -6,6 +6,7 @@
 import auth from './areas/auth';
 import bookingText from './areas/bookingText';
 import common from './areas/common';
+import expenses from './areas/expenses';
 import format from './areas/format';
 import overview from './areas/overview';
 import settings from './areas/settings';
@@ -15,7 +16,18 @@ import update from './areas/update';
 import { getLocale, type Locale } from './locale';
 import type { Translation } from './translation';
 
-const areas = { common, format, shell, auth, trips, settings, update, bookingText, overview };
+const areas = {
+  common,
+  format,
+  shell,
+  auth,
+  trips,
+  settings,
+  update,
+  bookingText,
+  overview,
+  expenses,
+};
 
 type Areas = typeof areas;
 export type Messages = { [K in keyof Areas]: Translation<Areas[K]['en']> };

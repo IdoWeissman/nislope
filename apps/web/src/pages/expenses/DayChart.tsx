@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { barReads, dayChart, dayReadout, type ChartDays } from '../../lib/spendingStats';
 import { formatMoney } from '../../lib/format';
+import { useMessages } from '../../lib/language';
 
 /** A small label over a part of the stats, like the other section labels in the app. */
 export const statsLabel = 'text-xs font-extrabold tracking-[0.06em] text-ink-muted uppercase';
@@ -34,6 +35,7 @@ export function DayChart({
   /** The Budget card's daily share of what's left, marked on today's bar. */
   todayShare?: string | null;
 }) {
+  const s = useMessages().expenses.stats;
   const scroller = useRef<HTMLDivElement>(null);
   const model = dayChart(stats, todayShare);
   const { bars, focus, anyLeftOut } = model;
@@ -54,10 +56,12 @@ export function DayChart({
     scroller.current?.querySelector<HTMLElement>(`[data-key="${bar.key}"]`)?.focus();
   };
   const onKey = (e: KeyboardEvent, index: number) => {
+    // Arrows follow the reading direction: in Hebrew the first day is on the right.
+    const step = getComputedStyle(e.currentTarget).direction === 'rtl' ? -1 : 1;
     const to = {
-      ArrowRight: index + 1,
+      ArrowRight: index + step,
       ArrowDown: index + 1,
-      ArrowLeft: index - 1,
+      ArrowLeft: index - step,
       ArrowUp: index - 1,
       Home: 0,
       End: bars.length - 1,
@@ -74,21 +78,24 @@ export function DayChart({
     setScrolls(wide);
     const bar = box.querySelector<HTMLElement>(`[data-day="${focus}"]`);
     if (!bar || !wide) return;
-    box.scrollLeft = bar.offsetLeft - box.clientWidth / 2 + bar.offsetWidth / 2;
+    // Right to left, scrollLeft runs from 0 (the start, on the right) down to minus the overflow.
+    const overflow =
+      getComputedStyle(box).direction === 'rtl' ? box.scrollWidth - box.clientWidth : 0;
+    box.scrollLeft = bar.offsetLeft - box.clientWidth / 2 + bar.offsetWidth / 2 - overflow;
   }, [focus]);
 
   return (
     <div className="flex flex-col gap-2">
       {/* Back to today has a fixed place beside the label, so choosing a day never moves the bars. */}
       <div className="flex h-5 items-center justify-between gap-3">
-        <h3 className={statsLabel}>By day</h3>
+        <h3 className={statsLabel}>{s.byDay}</h3>
         {hasToday && picked !== null && picked !== focus && (
           <button
             type="button"
             onClick={backToToday}
             className="-my-3 min-h-11 text-meta font-semibold text-accent underline-offset-2 hover:underline"
           >
-            Back to today
+            {s.backToToday}
           </button>
         )}
       </div>
@@ -112,12 +119,12 @@ export function DayChart({
         data-testid="day-chart"
         {...(scrolls && {
           role: 'region',
-          'aria-label': 'Spending by day, scrolls sideways',
+          'aria-label': s.scrolls,
           tabIndex: 0,
         })}
         className="-mx-2 overflow-x-auto rounded-control px-2 pt-1 pb-1.5"
       >
-        <div role="radiogroup" aria-label="Spending by day" className="flex min-w-full">
+        <div role="radiogroup" aria-label={s.spendingByDay} className="flex min-w-full">
           {bars.map((b, index) => {
             const active = b.key === chosen?.key;
             return (
@@ -204,10 +211,10 @@ export function DayChart({
           })}
         </div>
       </div>
-      <ul aria-label="Key" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-secondary">
+      <ul aria-label={s.key} className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-secondary">
         <li className="flex items-center gap-1.5">
           <span aria-hidden="true" className="size-2.5 rounded-chip bg-money" />
-          In the budget
+          {s.inBudget}
         </li>
         {anyLeftOut && (
           <li className="flex items-center gap-1.5">
@@ -215,7 +222,7 @@ export function DayChart({
               aria-hidden="true"
               className="size-2.5 rounded-chip border border-money bg-money-tint"
             />
-            Left out of the budget
+            {s.leftOutKey}
           </li>
         )}
         {anyBooked && (
@@ -224,7 +231,7 @@ export function DayChart({
               aria-hidden="true"
               className="size-2.5 rounded-chip border-2 border-money bg-surface"
             />
-            Booked for later days
+            {s.bookedLater}
           </li>
         )}
       </ul>

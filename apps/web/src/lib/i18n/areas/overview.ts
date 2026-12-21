@@ -8,8 +8,7 @@ const en = {
   evening: 'Good evening',
   hello: (greeting: string, name: string) => (name ? `${greeting}, ${name}` : greeting),
   dayOf: (weekday: string, n: number, of: number) => `${weekday} · Day ${n} of ${of}`,
-  starts: (when: string, days: number, place: string) =>
-    `Starts ${when} · ${days} days · ${place}`,
+  starts: (when: string, days: number, place: string) => `Starts ${when} · ${days} days · ${place}`,
   ended: (days: number, place: string) => `Trip ended · ${days} days · ${place}`,
   addExpense: 'Add expense',
   addBooking: 'Add booking',
@@ -127,7 +126,8 @@ const en = {
     nearMissLabel: 'Bookings just outside the trip dates',
     oneOutside: (range: string) =>
       ` is outside the trip dates (${range}). What falls outside them isn’t on the itinerary.`,
-    manyOutside: (n: number, range: string) => `${n} bookings are outside the trip dates (${range})`,
+    manyOutside: (n: number, range: string) =>
+      `${n} bookings are outside the trip dates (${range})`,
     manyTail: (names: string) => `: ${names}. What falls outside them isn’t on the itinerary.`,
     changing: 'Changing…',
     changeTo: (range: string) => `Change to ${range}`,
@@ -196,7 +196,8 @@ const he: Translation<typeof en> = {
     `${plural('he', days, { one: 'יום אחד', two: 'יומיים', other: `${days} ימים` })} ב${place}`,
   endedOwed: (amount: string) =>
     `מגיעים לך ${amount}. אפשר לראות מי עוד חייב לך ולסמן תשלומים כשהם מגיעים.`,
-  endedOwe: (amount: string) => `עליך לשלם ${amount}. כדאי לסגור חשבון כדי שכולם יסיימו את הטיול מאוזנים.`,
+  endedOwe: (amount: string) =>
+    `עליך לשלם ${amount}. כדאי לסגור חשבון כדי שכולם יסיימו את הטיול מאוזנים.`,
   endedSettled: 'היתרה שלך מאוזנת. התוכנית וכל ההזמנות נשארות כאן למזכרת.',
   seeWhoOwes: 'מי חייב לך',
   settleUp: 'סגירת חשבון',
@@ -204,7 +205,8 @@ const he: Translation<typeof en> = {
   todayDone: 'זה הכול להיום',
   noDepartures: 'אין עדיין יציאות',
   todayDoneBody: 'אין עוד משהו מתוכנן או מוזמן. אפשר להוסיף את התחנה הבאה כשהיא ידועה.',
-  noDeparturesBody: 'כדאי להוסיף טיסות, לינות וכרטיסים כדי לראות כאן מה הלאה ולקבל תזכורות לפני כל אחד.',
+  noDeparturesBody:
+    'כדאי להוסיף טיסות, לינות וכרטיסים כדי לראות כאן מה הלאה ולקבל תזכורות לפני כל אחד.',
   addABooking: 'הוספת הזמנה',
   plan: 'תוכנית',
   startsIn: (until: string) => `מתחיל ${until}`,
@@ -277,8 +279,7 @@ const he: Translation<typeof en> = {
       n === 1 ? ' תוכנית אחת הועברה ללא מתוכנן.' : ` ${n} תוכניות הועברו ללא מתוכנן.`,
     changeFailed: 'לא הצלחנו לשנות את תאריכי הטיול.',
     nearMissLabel: 'הזמנות שקצת מחוץ לתאריכי הטיול',
-    oneOutside: (range: string) =>
-      ` מחוץ לתאריכי הטיול (${range}). מה שמחוץ להם לא מופיע במסלול.`,
+    oneOutside: (range: string) => ` מחוץ לתאריכי הטיול (${range}). מה שמחוץ להם לא מופיע במסלול.`,
     manyOutside: (n: number, range: string) => `${n} הזמנות מחוץ לתאריכי הטיול (${range})`,
     manyTail: (names: string) => `: ${names}. מה שמחוץ להם לא מופיע במסלול.`,
     changing: 'משנים…',
