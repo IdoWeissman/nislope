@@ -18,3 +18,4 @@ Open a trip, then **Bookings**, then **Add booking** in the header (a second one
 - "Confirmation email" names both a hidden file input and the paste textarea: select by role `textbox`.
 - Without `ANTHROPIC_API_KEY` the importer uses only its rule-based parsers (JSON-LD and text rules); a format they don't know returns nothing. Invented examples live in `apps/api/test/parse.test.ts`; never paste a real person's email.
 - Files are stored in memory (`STORAGE_DRIVER=memory`, set by `up.sh`) and vanish when the API stops.
+- Hebrew: `journeys/bookings-itinerary-hebrew.mjs` opens Bookings, a booking, Add booking, the Itinerary board and a day plan with `?lang=he` and checks the page is right to left.
