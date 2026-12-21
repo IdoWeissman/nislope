@@ -39,7 +39,7 @@ async function checkDays(section, stats, label, mine) {
   const today = section.locator('[role="radio"][aria-current="date"]');
   if ((await today.count()) !== 1) throw new Error(`${label}: today not marked once`);
   const key = section.getByRole('list', { name: 'Key' });
-  const split = key.getByText(/^(Your budget|Budget) per day: /);
+  const split = key.getByText(/^(Your budget|Budget) per day, whole trip: /);
   if (stats.budgetPerDay === null) {
     if (await split.count()) throw new Error(`${label}: a budget per day without a budget`);
   } else {
@@ -83,12 +83,12 @@ const leftToday = (stats) =>
   stats.leftToday == null
     ? null
     : `Left today\u00a0${Number(stats.leftToday) < 0 ? '−\u2060' : ''}${euro(Math.abs(Number(stats.leftToday)))}`;
-/** The "of it left out of the budget" line agrees with the API's leftOut. */
+/** The "€X of the €Y is left out of the budget" line agrees with the API's leftOut and total. */
 async function checkLeftOut(section, stats, label) {
-  const note = section.getByText(/of it left out of the budget$/);
+  const note = section.getByText(/is left out of the budget$/);
   if (Number(stats.leftOut) === 0) {
     if (await note.count()) throw new Error(`${label}: a left-out line with nothing left out`);
-  } else if ((await note.innerText()) !== `${euro(stats.leftOut)} of it left out of the budget`) {
+  } else if ((await note.innerText()) !== `${euro(stats.leftOut)} of the ${euro(stats.total)} is left out of the budget`) {
     throw new Error(`${label}: left-out line reads "${await note.innerText()}"`);
   }
   if (await section.getByText(/ in all/).count()) throw new Error(`${label}: still repeats the total`);
@@ -117,14 +117,16 @@ async function checkAverage(section, stats, label, mine) {
     [n.laterDays, 'booked for later days'],
     [n.afterTrip, 'after the trip'],
   ].filter(([a]) => Number(a) > 0);
-  const note = parts.length
-    ? `Not counted here: ${parts.map(([a, w]) => `${euro(a)} ${w}`).join(', ')}`
+  const said = parts.map(([a, w]) => `${euro(a)} ${w}`);
+  const note = said.length
+    ? `, not counting ${said.length > 1 ? `${said.slice(0, -1).join(', ')} or ${said.at(-1)}` : said[0]}`
     : null;
-  if (note ? !text.includes(note) : /Not counted/.test(text))
+  if (note ? !text.includes(note) : /not counting/.test(text))
     throw new Error(`${label}: average should ${note ? `say "${note}"` : 'leave nothing out'}: "${text}"`);
   s.note(`${label} average`, text);
 }
-const perDay = (stats, mine) => `${mine ? 'Your budget' : 'Budget'} per day: ${euro(stats.budgetPerDay)}`;
+const perDay = (stats, mine) =>
+  `${mine ? 'Your budget' : 'Budget'} per day, whole trip: ${euro(stats.budgetPerDay)}`;
 const euro = (d) => `€${Number(d).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
 let verdict = 'fail';
 try {
