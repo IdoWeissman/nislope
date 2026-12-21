@@ -387,10 +387,13 @@ appId: ${APP_ID}
     when:
       visible: Add Google Wallet payments here automatically
     commands:
-      - tapOn: Not now
+      - tapOn:
+          text: Not now
+          optional: true
       - extendedWaitUntil:
           notVisible: Add Google Wallet payments here automatically
           timeout: 10000
+          optional: true
 - scrollUntilVisible:
     element: Your balance.*
     direction: DOWN
@@ -603,10 +606,13 @@ appId: ${APP_ID}
     when:
       visible: Add Google Wallet payments here automatically
     commands:
-      - tapOn: Not now
+      - tapOn:
+          text: Not now
+          optional: true
       - extendedWaitUntil:
           notVisible: Add Google Wallet payments here automatically
           timeout: 10000
+          optional: true
 - scrollUntilVisible:
     element: To review
     direction: UP
