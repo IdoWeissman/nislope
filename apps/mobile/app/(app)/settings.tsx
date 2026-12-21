@@ -333,7 +333,11 @@ export default function SettingsScreen() {
           <Text variant="headline" accessibilityRole="header">
             Settings
           </Text>
-          <Text color={colors.inkSecondary}>Your name, your currency and your account.</Text>
+          <Text color={colors.inkSecondary}>
+            {walletCaptureSupported()
+              ? 'Your payments, your name, your currency and your account.'
+              : 'Your name, your currency and your account.'}
+          </Text>
         </View>
 
         {loading && !data && (

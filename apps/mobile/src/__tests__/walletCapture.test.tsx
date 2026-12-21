@@ -173,12 +173,19 @@ describe('Settings · Payments (Android)', () => {
     expect(await screen.findByText('maya@example.com')).toBeTruthy();
     expect(screen.queryByRole('switch', { name: 'Add payments from Google Wallet' })).toBeNull();
     expect(screen.queryByText('Payments')).toBeNull();
+    expect(screen.getByText('Your name, your currency and your account.')).toBeTruthy();
+  });
+
+  test('the Settings header names payments where they can be added', async () => {
+    await open(await phone(false));
+    expect(
+      await screen.findByText('Your payments, your name, your currency and your account.'),
+    ).toBeTruthy();
   });
 });
 
-describe('Settings · Payments · Confirm each payment automatically', () => {
-  const autoConfirm = () =>
-    screen.findByRole('switch', { name: 'Confirm each payment automatically' });
+describe('Settings · Payments · Add payments without asking (auto-confirm)', () => {
+  const autoConfirm = () => screen.findByRole('switch', { name: 'Add payments without asking' });
 
   test('sits under the Google Wallet switch, usable only while that is on', async () => {
     await open(await phone(false));

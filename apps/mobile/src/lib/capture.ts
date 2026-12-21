@@ -145,7 +145,7 @@ export interface CaptureContext {
   /** My last choice at each merchant on each trip (rememberChoice); none yet when absent. */
   memory?: MerchantMemory;
   /**
-   * Auto-confirm (this phone's "Confirm each payment automatically"): a payment that could be filed
+   * Auto-confirm (this phone's "Add payments without asking"): a payment that could be filed
    * in one tap is filed straight away as the suggestion instead of asked about.
    */
   autoConfirm?: boolean;

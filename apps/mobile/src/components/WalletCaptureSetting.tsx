@@ -22,7 +22,7 @@ type State =
   | { status: 'error' }
   /**
    * `wanted`: this phone's switch; `granted`: Android's notification access; `autoConfirm`: this
-   * phone's "Confirm each payment automatically"; `offerDismissed`: "Not now" on Mine's offer.
+   * phone's "Add payments without asking"; `offerDismissed`: "Not now" on Mine's offer.
    */
   | {
       status: 'ready';
@@ -159,7 +159,7 @@ export function WalletDisclosure({ capture }: { capture: WalletCapture }) {
 
 /**
  * "Add payments from Google Wallet" (rules M1–M4 · App settings · Payments), with the disclosure
- * before turning it on. Under it, "Confirm each payment automatically" (auto-confirm), usable only
+ * before turning it on. Under it, "Add payments without asking" (auto-confirm), usable only
  * while capture is on.
  */
 export function WalletCaptureSetting() {
@@ -201,7 +201,7 @@ export function WalletCaptureSetting() {
         onChange={(next) => (next ? capture.disclose() : void capture.turnOff())}
       />
       <SwitchRow
-        title="Confirm each payment automatically"
+        title="Add payments without asking"
         description={autoDescription}
         value={autoOn}
         disabled={!on}

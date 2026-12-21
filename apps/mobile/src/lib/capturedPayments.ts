@@ -50,7 +50,7 @@ export interface CaptureSettings {
   /** "Add payments from Google Wallet" (Settings · Payments, Android). */
   walletCapture: boolean;
   /**
-   * "Confirm each payment automatically" (auto-confirm): each payment that could be filed in one
+   * "Add payments without asking" (auto-confirm): each payment that could be filed in one
    * tap is filed as the suggestion. Only while `walletCapture` is on.
    */
   autoConfirm: boolean;
