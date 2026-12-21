@@ -222,11 +222,13 @@ appId: ${APP_ID}
     timeout: 60000
 - tapOn:
     id: spending-stats
-# While the trip is on the day chart comes first; the left-out line under its key ends it, so the
-# whole chart is on screen.
+# While the trip is on the day chart comes first: centred, so its readout, bars and key are all on
+# screen at 1x.
 - scrollUntilVisible:
-    element: .*is left out of the budget
+    element:
+      id: spending-by-day
     direction: DOWN
+    centerElement: true
     timeout: 30000
 - takeScreenshot: expenses-stats-day-${FONT}
 # Then Average per day and the categories.
@@ -418,11 +420,12 @@ appId: ${APP_ID}
     timeout: 30000
 - tapOn:
     id: spending-stats
-# As on Group: the day chart first (down to the left-out line under its key), then the
-# categories' hint.
+# As on Group: the day chart first (centred), then the categories' hint.
 - scrollUntilVisible:
-    element: .*is left out of the budget
+    element:
+      id: spending-by-day
     direction: DOWN
+    centerElement: true
     timeout: 30000
 - takeScreenshot: expenses-mine-stats-day-${FONT}
 - scrollUntilVisible:
