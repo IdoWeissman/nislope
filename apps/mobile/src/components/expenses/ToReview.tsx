@@ -31,21 +31,37 @@ import { ErrorBlock } from '../States';
 import { Text } from '../Text';
 import { useToast } from '../Toast';
 
-/** "Thu 2 May, 13:30" at the destination. */
-function whenPaid(postedAt: string, timeZone: string) {
-  const options: Intl.DateTimeFormatOptions = {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  };
+/** A date-time format at the destination, or on the phone's clock when the zone is unknown. */
+function formatAt(options: Intl.DateTimeFormatOptions, timeZone: string) {
   try {
-    return new Intl.DateTimeFormat('en-GB', { ...options, timeZone }).format(new Date(postedAt));
+    return new Intl.DateTimeFormat('en-GB', { ...options, timeZone });
   } catch {
-    return new Intl.DateTimeFormat('en-GB', options).format(new Date(postedAt));
+    return new Intl.DateTimeFormat('en-GB', options);
   }
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** "Today, 13:30", "Yesterday, 18:40", else "Thu 2 May, 13:30", at the destination. */
+function whenPaid(postedAt: string, timeZone: string, now = new Date()) {
+  const paid = new Date(postedAt);
+  const time = formatAt({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, timeZone);
+  const day = formatAt({ year: 'numeric', month: '2-digit', day: '2-digit' }, timeZone);
+  const paidDay = day.format(paid);
+  if (paidDay === day.format(now)) return `Today, ${time.format(paid)}`;
+  if (paidDay === day.format(new Date(now.getTime() - DAY_MS)))
+    return `Yesterday, ${time.format(paid)}`;
+  return formatAt(
+    {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    },
+    timeZone,
+  ).format(paid);
 }
 
 /** The currencies to offer for an unclear symbol: the ones it could be first, then every other. */
@@ -88,15 +104,15 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /**
  * To review (rules §2 · 05 · To review, GLOSSARY): payments this phone captured on the trip that
  * aren't expenses yet, at the top of the Mine tab. Each row offers Personal and Shared side by side
- * (always in that order; the suggestion checked, and "Last time here: Shared" when it is my last
- * choice at that merchant), "Not a trip expense" as a text action under them (hidden at once and
- * removed after the Undo toast), and opens Add expense filled in from it. The first two rows show,
+ * (always in that order; the suggestion the solid one, with "Suggested: Personal" or "Last time
+ * here: Shared" under them), "Not a trip expense" as a quiet text action beside that line (hidden
+ * at once and removed after the Undo toast), and opens Add expense filled in from it. The first two rows show,
  * the rest behind "Show N more"; with two or more ready, "Add all as suggested" files them in one
  * go with one Undo. A payment Wallet notified but the phone couldn't read shows only its time and
  * Fill in. Instead of guessing it asks: which currency an unclear symbol is, which trip a payment on
  * overlapping trips' day was for (it shows on each of them until chosen), and, when filing finds a
- * likely duplicate, "Looks like you already added this", naming the expense, with Add anyway and
- * Skip. Nothing shows while none wait; the phone reads them at once, so there's no loading state.
+ * likely duplicate, "Looks like you already added this", naming the expense, with Skip and Add
+ * anyway. Nothing shows while none wait; the phone reads them at once, so there's no loading state.
  */
 export function ToReview({
   payments,
@@ -328,7 +344,7 @@ export function ToReview({
         const choices: Filing[] = ready(p)
           ? ['personal', ...(canEdit ? ['shared' as const] : [])]
           : [];
-        const memory = ready(p) && canEdit ? rememberedLine(p) : null;
+        const why = ready(p) && canEdit ? (rememberedLine(p) ?? 'Suggested: Personal') : null;
         const otherTrips = trips.filter((t) => t.id !== trip.id && p.tripIds?.includes(t.id));
         const disabled = busy !== null;
         return (
@@ -384,21 +400,20 @@ export function ToReview({
                 <View style={styles.actions}>
                   <Button
                     variant="secondary"
+                    label="Skip"
+                    accessibilityLabel={`Skip ${s.description}`}
+                    disabled={disabled}
+                    onPress={() => dismiss(p)}
+                    style={styles.action}
+                  />
+                  <Button
+                    variant="secondary"
                     label="Add anyway"
                     testID="to-review-add-anyway"
                     busy={busy === `${p.id}:anyway`}
                     disabled={disabled}
                     onPress={() => void fileAs(p, duplicate.as, true)}
                     style={styles.action}
-                  />
-                </View>
-                <View style={styles.foot}>
-                  <TextAction
-                    label="Skip"
-                    tone="negative"
-                    accessibilityLabel={`Skip ${s.description}`}
-                    disabled={disabled}
-                    onPress={() => dismiss(p)}
                   />
                 </View>
               </View>
@@ -437,10 +452,10 @@ export function ToReview({
                   {choices.map((as) => (
                     <Button
                       key={as}
-                      variant="secondary"
+                      variant={suggested(p) === as ? 'primary' : 'secondary'}
                       label={LABEL[as]}
                       testID={`to-review-${as}`}
-                      selected={suggested(p) === as}
+                      accessibilityHint={suggested(p) === as ? 'Suggested' : undefined}
                       busy={busy === `${p.id}:${as}`}
                       disabled={disabled}
                       onPress={() => void fileAs(p, as)}
@@ -450,11 +465,11 @@ export function ToReview({
                 </View>
                 <View style={styles.foot}>
                   <Text variant="meta" color={colors.inkMuted} style={{ flex: 1 }}>
-                    {memory ?? ''}
+                    {why ?? ''}
                   </Text>
                   <TextAction
                     label="Not a trip expense"
-                    tone="negative"
+                    tone="quiet"
                     disabled={disabled}
                     onPress={() => dismiss(p)}
                   />
@@ -504,7 +519,7 @@ function matchLine(match: DuplicateMatch, viewerId: string) {
   return `Matches “${match.description}”, ${money}, paid by ${who}, on this day.`;
 }
 
-/** A 44px text button: the quiet actions (Not a trip expense, Skip, Show more, Settings). */
+/** A 44px text button: the quiet actions (Not a trip expense, Show more, Settings, Add all). */
 function TextAction({
   label,
   onPress,
@@ -516,7 +531,8 @@ function TextAction({
 }: {
   label: string;
   onPress: () => void;
-  tone?: 'accent' | 'negative';
+  /** `quiet`: an action with Undo (Not a trip expense), in secondary ink, never red. */
+  tone?: 'accent' | 'quiet';
   disabled?: boolean;
   busy?: boolean;
   testID?: string;
@@ -536,9 +552,7 @@ function TextAction({
     >
       <Text
         variant="ui"
-        color={
-          off ? colors.inkMuted : tone === 'negative' ? colors.negativeInk : colors.accentStrong
-        }
+        color={off ? colors.inkMuted : tone === 'quiet' ? colors.inkSecondary : colors.accentStrong}
         style={styles.bold}
       >
         {busy ? `${label}…` : label}

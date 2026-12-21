@@ -591,8 +591,11 @@ describe('To review · a likely duplicate', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Personal' }));
     expect(await screen.findByText('Looks like you already added this')).toBeTruthy();
     expect(screen.getByText('Matches “Coffee”, €23.40, paid by you, on this day.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Skip Café Roma' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add anyway' })).toBeTruthy();
+    // Two equal buttons, Skip first: usually the right answer.
+    expect(screen.getAllByRole('button', { name: /^(Skip Café Roma|Add anyway)$/ })).toEqual([
+      screen.getByRole('button', { name: 'Skip Café Roma' }),
+      screen.getByRole('button', { name: 'Add anyway' }),
+    ]);
     expect(sent.input).toBeNull();
     expect(await store.list(trip.id)).toHaveLength(1);
   });
@@ -725,7 +728,7 @@ describe('To review · sorting it quickly', () => {
     },
   };
 
-  test('keeps Personal before Shared on every row, and checks the suggestion', async () => {
+  test('keeps Personal before Shared on every row, and marks the suggestion', async () => {
     await openMine(await storeWith(roma, bolt));
     const ids = screen
       .getAllByRole('button', { name: /^(Personal|Shared)$/ })
@@ -739,16 +742,21 @@ describe('To review · sorting it quickly', () => {
     const [romaPersonal, romaShared, boltPersonal, boltShared] = screen.getAllByRole('button', {
       name: /^(Personal|Shared)$/,
     });
-    expect(romaPersonal).toBeSelected();
-    expect(romaShared).not.toBeSelected();
-    expect(boltPersonal).not.toBeSelected();
-    expect(boltShared).toBeSelected();
+    // Nothing is checked: a check would read as already added. The suggestion is the hint.
+    for (const b of [romaPersonal, romaShared, boltPersonal, boltShared])
+      expect(b).not.toBeSelected();
+    expect(screen.getAllByHintText('Suggested')).toEqual([romaPersonal, boltShared]);
   });
 
-  test('says why when the suggestion is my last choice there, and nothing for the default', async () => {
+  test('says what it suggests, and why when it is my last choice there', async () => {
     await openMine(await storeWith(roma, bolt));
-    expect(screen.getAllByText(/^Last time here/)).toHaveLength(1);
+    expect(screen.getByText('Suggested: Personal')).toBeTruthy();
     expect(screen.getByText('Last time here: Shared')).toBeTruthy();
+  });
+
+  test('says “Today” for a payment made today at the destination', async () => {
+    await openMine(await storeWith({ ...roma, postedAt: new Date().toISOString() }));
+    expect(screen.getByText(/^Today, \d\d:\d\d$/)).toBeTruthy();
   });
 
   test('shows two payments, and the rest behind “Show N more”', async () => {

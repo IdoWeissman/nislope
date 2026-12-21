@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, type PressableProps } from 'react-native';
 import { colors, radius, space } from '../theme/tokens';
-import { CheckIcon } from './Icons';
 import { Text } from './Text';
 
 type Variant = 'primary' | 'secondary' | 'onSign' | 'destructive' | 'confirmDelete';
@@ -11,8 +10,6 @@ type Variant = 'primary' | 'secondary' | 'onSign' | 'destructive' | 'confirmDele
  * 1.5px border; `onSign` = the white button that sits on a sign-blue panel; `destructive` =
  * `negative-ink` text on no fill (Delete booking); `confirmDelete` = the solid one that confirms it.
  * `icon` sits before the label (Continue with Google's mark); the spinner takes its place while busy.
- * `selected` marks a secondary button as the suggested choice of two (To review's Personal |
- * Shared): accent-tint fill, accent border and a check before the label.
  */
 export function Button({
   label,
@@ -21,27 +18,23 @@ export function Button({
   disabled,
   style,
   icon,
-  selected,
   ...props
 }: Omit<PressableProps, 'children'> & {
   label: string;
   variant?: Variant;
   busy?: boolean;
   icon?: ReactNode;
-  selected?: boolean;
 }) {
   const off = disabled || busy;
-  const lead = selected ? <CheckIcon size={18} color={colors.accentStrong} /> : icon;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: !!off, busy, ...(selected !== undefined && { selected }) }}
+      accessibilityState={{ disabled: !!off, busy }}
       disabled={off}
       {...props}
       style={(state) => [
         styles.base,
         styles[variant],
-        selected && styles.selected,
         state.pressed && pressed[variant],
         off && variant === 'primary' && styles.primaryOff,
         disabled && !busy && variant === 'confirmDelete' && styles.confirmDeleteOff,
@@ -57,7 +50,7 @@ export function Button({
           }
         />
       )}
-      {!busy && lead}
+      {!busy && icon}
       <Text
         variant="strong"
         color={
@@ -91,7 +84,6 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: colors.sign },
   primaryOff: { backgroundColor: colors.accentTintBorder },
   secondary: { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.border },
-  selected: { backgroundColor: colors.accentTint, borderColor: colors.accent },
   onSign: { backgroundColor: colors.surface },
   destructive: { backgroundColor: 'transparent' },
   confirmDelete: { backgroundColor: colors.negativeInk },
