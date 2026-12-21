@@ -1,4 +1,5 @@
 import { dayHeading } from './shared';
+import { messagesFor } from '../../../web/src/lib/i18n/messages';
 
 export interface PickerOption {
   value: string;
@@ -15,7 +16,10 @@ const STEPS = Array.from({ length: 96 }, (_, i) => {
  * Times in 15-minute steps (the web's Time field). A time read from a file (06:10) is kept as an
  * option in its place, so picking never silently rounds it. `empty` labels the "no time" choice.
  */
-export function timeOptions(current: string, empty = 'Any time'): PickerOption[] {
+export function timeOptions(
+  current: string,
+  empty = messagesFor().itinerary.anyTime,
+): PickerOption[] {
   const steps =
     current && !STEPS.some((s) => s.value === current)
       ? [...STEPS, { value: current, label: current }].sort((a, b) =>
