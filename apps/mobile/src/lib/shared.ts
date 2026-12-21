@@ -51,6 +51,7 @@ export { spread } from '../../../web/src/pages/itinerary/mapPins';
 
 /** The expense list's filters and search, the same as the web's. */
 export {
+  categoryLabel,
   categoryOptions,
   filterExpenses,
   filterSummary,
@@ -88,3 +89,18 @@ export { inHome, shareInHome, type HomeRate } from '../../../web/src/lib/home';
 
 /** Every currency an expense can be paid in, the trip's common ones first. */
 export { currencyOptions } from '../../../web/src/lib/currencies';
+
+/** Spending stats' day chart and Average per day wording, the same as the web's. */
+export {
+  averageNote,
+  barReads,
+  dayChart,
+  dayReadout,
+  budgetPerDayLine,
+  leftOutNote,
+  statsSummary,
+  type ChartBucket,
+  type ChartDays,
+  type DayBar,
+  type NotInAverage,
+} from '../../../web/src/lib/spendingStats';

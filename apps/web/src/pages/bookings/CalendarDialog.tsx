@@ -5,6 +5,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Dialog } from '../../components/Dialog';
 import { CopyIcon, DownloadIcon } from '../../components/Icons';
 import { ErrorState, Skeleton } from '../../components/States';
+import { Switch } from '../../components/Switch';
 import { useToast } from '../../components/Toast';
 import { graphql } from '../../gql';
 import type { ReminderPreferencesInput } from '../../gql/graphql';
@@ -215,21 +216,13 @@ export function CalendarDialog({ open, onClose }: { open: boolean; onClose: () =
                     <span className="text-sm font-semibold">{r.title}</span>
                     <span className="text-xs text-ink-muted">{r.when}</span>
                   </span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={on}
+                  <Switch
+                    checked={on}
+                    onChange={() => toggle(r.key)}
                     aria-label={r.title}
                     disabled={disabled}
-                    onClick={() => toggle(r.key)}
-                    className="flex h-11 w-14 shrink-0 items-center justify-center disabled:opacity-50"
-                  >
-                    <span
-                      className={`flex h-[26px] w-11 rounded-full p-[3px] transition-colors ${on ? 'justify-end bg-accent' : 'justify-start bg-border-input'}`}
-                    >
-                      <span className="size-5 rounded-full bg-surface shadow-segment" />
-                    </span>
-                  </button>
+                    className="shrink-0"
+                  />
                 </div>
               );
             })}

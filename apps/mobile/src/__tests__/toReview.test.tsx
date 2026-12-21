@@ -19,7 +19,7 @@ import {
   type CapturedPayment,
 } from '../lib/capturedPayments';
 import { recall } from '../lib/capture';
-import { renderScreen, trip, tripContext } from './render';
+import { renderScreen, trip, tripContext, NO_STATS } from './render';
 import * as ExpoRouter from 'expo-router';
 import * as Notifications from 'expo-notifications';
 
@@ -42,6 +42,7 @@ const expenses = {
           viewerBalance: '0.00',
           expenseCount: 0,
           budget: null,
+          stats: NO_STATS,
         },
         expenses: [],
         myExpenses: [],
@@ -51,6 +52,7 @@ const expenses = {
           groupShare: '0.00',
           total: '0.00',
           budget: null,
+          stats: NO_STATS,
         },
         balances: [],
         settlements: [],

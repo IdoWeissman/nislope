@@ -7,7 +7,39 @@ import ExpensesScreen, { TripExpensesDocument } from '../../app/(app)/trips/[id]
 import type { TripExpensesQuery } from '../gql/graphql';
 import { failing, renderScreen, trip } from './render';
 
+/** Stats with no day chart (the day chart has its own tests). */
+const NO_DAYS = {
+  byDay: [],
+  before: null,
+  after: null,
+  budgetPerDay: null,
+  averagePerDay: null,
+  notInAverage: {
+    __typename: 'NotInAverage' as const,
+    beforeTrip: '0.00',
+    laterDays: '0.00',
+    afterTrip: '0.00',
+  },
+  leftOut: '0.00',
+  today: '2027-03-02',
+};
+
 type Expenses = NonNullable<TripExpensesQuery['trip']>;
+
+jest.mock('expo-secure-store', () => {
+  const store = new Map<string, string>();
+  return {
+    getItemAsync: async (k: string) => store.get(k) ?? null,
+    setItemAsync: async (k: string, v: string) => void store.set(k, v),
+  };
+});
+
+const NO_STATS = {
+  __typename: 'SpendingStats' as const,
+  ...NO_DAYS,
+  total: '0.00',
+  byCategory: [],
+};
 
 const expenses = (overrides: Partial<Expenses> = {}, homeCurrency: string | null = null) => ({
   request: { query: TripExpensesDocument, variables: { id: trip.id } },
@@ -23,6 +55,7 @@ const expenses = (overrides: Partial<Expenses> = {}, homeCurrency: string | null
         homeRate: null,
         expenseSummary: {
           __typename: 'ExpenseSummary',
+          stats: NO_STATS,
           total: '0.00',
           viewerPaid: '0.00',
           viewerBalance: '0.00',
@@ -33,6 +66,7 @@ const expenses = (overrides: Partial<Expenses> = {}, homeCurrency: string | null
         myExpenses: [],
         mySpending: {
           __typename: 'MySpending',
+          stats: NO_STATS,
           personal: '0.00',
           groupShare: '0.00',
           total: '0.00',
@@ -151,6 +185,7 @@ describe('Expenses · Group | Mine', () => {
           myExpenses: [nata],
           mySpending: {
             __typename: 'MySpending',
+            stats: NO_STATS,
             personal: '7.40',
             groupShare: '21.13',
             total: '28.53',
@@ -176,6 +211,7 @@ describe('Expenses · Group | Mine', () => {
         expenses({
           mySpending: {
             __typename: 'MySpending',
+            stats: NO_STATS,
             personal: '7.40',
             groupShare: '21.13',
             total: '28.53',
@@ -212,7 +248,11 @@ describe('Expenses · Group | Mine', () => {
 describe('Expenses', () => {
   test('loading: skeletons and no error', async () => {
     await renderScreen(<ExpensesScreen />, { inTrip: true, mocks: [expenses()] });
-    expect(screen.getAllByTestId('skeleton', { includeHiddenElements: true }).length).toBe(3);
+    expect(screen.getAllByTestId('skeleton', { includeHiddenElements: true }).length).toBe(4);
+    // A 56px row holds Spending stats' place.
+    expect(
+      screen.getByTestId('spending-stats-loading', { includeHiddenElements: true }),
+    ).toBeTruthy();
     expect(screen.queryByText('Try again')).toBeNull();
   });
 
@@ -230,6 +270,7 @@ describe('Expenses', () => {
           expenses: [dinner],
           expenseSummary: {
             __typename: 'ExpenseSummary',
+            stats: NO_STATS,
             total: '84.50',
             viewerPaid: '84.50',
             viewerBalance: '0.00',
@@ -353,6 +394,7 @@ describe('Expenses', () => {
           budget: '2500.00',
           expenseSummary: {
             __typename: 'ExpenseSummary',
+            stats: NO_STATS,
             total: '1000.00',
             viewerPaid: '0.00',
             viewerBalance: '0.00',
@@ -372,7 +414,7 @@ describe('Expenses', () => {
     });
     expect(await screen.findByText('€1,500.00 left')).toBeTruthy();
     expect(screen.getByText('€1,000.00 spent of €2,500.00')).toBeTruthy();
-    expect(screen.getByText('€500.00 a day · 3 days left')).toBeTruthy();
+    expect(screen.getByText('€500.00 a day for the 3 days left')).toBeTruthy();
     expect(screen.getByText('−€20.00')).toBeTruthy();
     expect(screen.getByLabelText('Change the budget')).toBeTruthy();
   });
@@ -395,6 +437,7 @@ describe('Expenses', () => {
             ],
             expenseSummary: {
               __typename: 'ExpenseSummary',
+              stats: NO_STATS,
               total: '84.50',
               viewerPaid: '84.50',
               viewerBalance: '10.00',
@@ -429,5 +472,170 @@ describe('Expenses', () => {
     });
     expect(await screen.findByText("We couldn't load expenses.")).toBeTruthy();
     expect(screen.getByText('Try again')).toBeTruthy();
+  });
+});
+
+describe('Expenses · Spending stats', () => {
+  const stay = { ...dinner, id: 'expense-3', description: 'Hostel', category: 'Stay' };
+  const withStats = () =>
+    expenses({
+      expenses: [dinner, stay],
+      expenseSummary: {
+        __typename: 'ExpenseSummary',
+        total: '169.00',
+        viewerPaid: '169.00',
+        viewerBalance: '0.00',
+        expenseCount: 2,
+        budget: null,
+        stats: {
+          __typename: 'SpendingStats',
+          ...NO_DAYS,
+          total: '169.00',
+          byCategory: [
+            { __typename: 'CategorySpending', category: 'FOOD', amount: '84.50', percent: 50 },
+            { __typename: 'CategorySpending', category: 'Stay', amount: '84.50', percent: 50 },
+          ],
+        },
+      },
+    });
+
+  test('collapsed it names the top category; opened, a category bar filters the list', async () => {
+    await renderScreen(<ExpensesScreen />, { inTrip: true, mocks: [withStats()] });
+    const toggle = await screen.findByRole('button', { name: /^Spending stats/ });
+    expect(screen.getByText('Most on FOOD, 50%')).toBeTruthy();
+    expect(toggle.props.accessibilityState).toMatchObject({ expanded: false });
+    await fireEvent.press(toggle);
+    const bar = screen.getByRole('button', { name: /^Stay, €84\.50, 50% of spending/ });
+    expect(screen.getByText('Dinner at Taberna')).toBeTruthy();
+    await fireEvent.press(bar);
+    expect(screen.queryByText('Dinner at Taberna')).toBeNull();
+    expect(screen.getByText('Hostel')).toBeTruthy();
+    // Collapse again: the choice is remembered on the phone for the next tests.
+    await fireEvent.press(screen.getByRole('button', { name: /^Spending stats/ }));
+  });
+
+  test('a link with ?stats=open opens it', async () => {
+    const linkParams = jest.mocked(ExpoRouter.useLocalSearchParams);
+    linkParams.mockImplementation(() => ({ id: trip.id, stats: 'open' }));
+    try {
+      await renderScreen(<ExpensesScreen />, { inTrip: true, mocks: [withStats()] });
+      const toggle = await screen.findByRole('button', { name: /^Spending stats/ });
+      expect(toggle.props.accessibilityState).toMatchObject({ expanded: true });
+      expect(screen.getByText('Tap a category to show only its expenses.')).toBeTruthy();
+    } finally {
+      linkParams.mockImplementation(() => ({ id: trip.id }));
+    }
+  });
+
+  test('keeps describing the whole tab while the list is searched or filtered to a category', async () => {
+    const linkParams = jest.mocked(ExpoRouter.useLocalSearchParams);
+    linkParams.mockImplementation(() => ({ id: trip.id, stats: 'open' }));
+    try {
+      await renderScreen(<ExpensesScreen />, { inTrip: true, mocks: [withStats()] });
+      await fireEvent.changeText(await screen.findByLabelText('Search expenses'), 'hostel');
+      expect(screen.queryByText('Dinner at Taberna')).toBeNull();
+      expect(screen.getByText('Most on FOOD, 50%')).toBeTruthy();
+      expect(screen.getByRole('button', { name: /^FOOD, €84\.50, 50% of spending/ })).toBeTruthy();
+      await fireEvent.press(screen.getByText('Clear filters'));
+      await fireEvent.press(screen.getByLabelText('Stay, 1 expense'));
+      expect(screen.queryByText('Dinner at Taberna')).toBeNull();
+      expect(screen.getByRole('button', { name: /^FOOD, €84\.50, 50% of spending/ })).toBeTruthy();
+    } finally {
+      linkParams.mockImplementation(() => ({ id: trip.id }));
+    }
+  });
+
+  test('after a category tap it says what the list below shows, with a way to get there', async () => {
+    const focusList = jest
+      .spyOn(ReactNative.AccessibilityInfo, 'sendAccessibilityEvent')
+      .mockImplementation(() => undefined);
+    const linkParams = jest.mocked(ExpoRouter.useLocalSearchParams);
+    linkParams.mockImplementation(() => ({ id: trip.id, stats: 'open' }));
+    try {
+      await renderScreen(<ExpensesScreen />, { inTrip: true, mocks: [withStats()] });
+      await fireEvent.press(
+        await screen.findByRole('button', { name: /^Stay, €84\.50, 50% of spending/ }),
+      );
+      expect(screen.getByText('1 Stay expense in the list below')).toBeTruthy();
+      expect(screen.queryByText('Tap a category to show only its expenses.')).toBeNull();
+      await fireEvent.press(screen.getByRole('button', { name: 'Show them' }));
+      expect(focusList).toHaveBeenCalledWith(expect.anything(), 'focus');
+      // A search that hides the category gets a way out.
+      await fireEvent.changeText(screen.getByLabelText('Search expenses'), 'dinner');
+      expect(screen.getByText('Your search or filters hide every Stay expense')).toBeTruthy();
+      await fireEvent.press(screen.getByRole('button', { name: 'Clear search and filters' }));
+      expect(screen.getByText('1 Stay expense in the list below')).toBeTruthy();
+    } finally {
+      focusList.mockRestore();
+      linkParams.mockImplementation(() => ({ id: trip.id }));
+    }
+  });
+
+  test('left out while the tab has no expenses', async () => {
+    await renderScreen(<ExpensesScreen />, { inTrip: true, mocks: [expenses()] });
+    expect(await screen.findByText(/No expenses yet/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Spending stats/ })).toBeNull();
+  });
+
+  test('on Mine it counts my share, and a category bar filters my list', async () => {
+    const souvenir = {
+      ...dinner,
+      id: 'expense-4',
+      description: 'Fridge magnet',
+      category: 'Souvenirs',
+      amount: '12.00',
+      tripAmount: '12.00',
+      viewerShare: '12.00',
+      personal: true,
+    };
+    const linkParams = jest.mocked(ExpoRouter.useLocalSearchParams);
+    linkParams.mockImplementation(() => ({ id: trip.id, tab: 'mine', stats: 'open' }));
+    try {
+      await renderScreen(<ExpensesScreen />, {
+        inTrip: true,
+        mocks: [
+          expenses({
+            expenses: [dinner],
+            myExpenses: [{ ...dinner, viewerShare: '30.00' }, souvenir],
+            mySpending: {
+              __typename: 'MySpending',
+              personal: '12.00',
+              groupShare: '30.00',
+              total: '42.00',
+              budget: null,
+              stats: {
+                __typename: 'SpendingStats',
+                ...NO_DAYS,
+                total: '42.00',
+                byCategory: [
+                  {
+                    __typename: 'CategorySpending',
+                    category: 'FOOD',
+                    amount: '30.00',
+                    percent: 71,
+                  },
+                  {
+                    __typename: 'CategorySpending',
+                    category: 'Souvenirs',
+                    amount: '12.00',
+                    percent: 29,
+                  },
+                ],
+              },
+            },
+          }),
+        ],
+      });
+      expect(await screen.findByText('My expenses')).toBeTruthy();
+      expect(screen.getByText('Most on FOOD, 71%')).toBeTruthy();
+      expect(screen.getByText('Dinner at Taberna')).toBeTruthy();
+      await fireEvent.press(
+        screen.getByRole('button', { name: /^Souvenirs, €12\.00, 29% of spending/ }),
+      );
+      expect(screen.queryByText('Dinner at Taberna')).toBeNull();
+      expect(screen.getByText('Fridge magnet')).toBeTruthy();
+    } finally {
+      linkParams.mockImplementation(() => ({ id: trip.id }));
+    }
   });
 });

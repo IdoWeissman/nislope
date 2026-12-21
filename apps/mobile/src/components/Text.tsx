@@ -1,3 +1,4 @@
+import type { ComponentRef, Ref } from 'react';
 import { Text as RNText, type TextProps } from 'react-native';
 import { MAX_FONT_SCALE } from '../lib/textScale';
 import { colors, font, lineHeight, scale, text } from '../theme/tokens';
@@ -26,7 +27,11 @@ export function Text({
   color = colors.ink,
   style,
   ...props
-}: TextProps & { variant?: TextVariant; color?: string }) {
+}: TextProps & {
+  variant?: TextVariant;
+  color?: string;
+  ref?: Ref<ComponentRef<typeof RNText>>;
+}) {
   return (
     <RNText
       maxFontSizeMultiplier={MAX_FONT_SCALE}

@@ -6,7 +6,7 @@ import ExpensesScreen, { TripExpensesDocument } from '../../app/(app)/trips/[id]
 import type { TripExpensesQuery } from '../gql/graphql';
 import { createCaptureStore, memoryKeyValue, type CaptureStore } from '../lib/capturedPayments';
 import * as Wallet from '../lib/walletListener';
-import { renderScreen, trip } from './render';
+import { renderScreen, trip, NO_STATS } from './render';
 
 // The native listener (modules/wallet-listener): an Android phone that can capture.
 jest.mock('../lib/walletListener', () => ({
@@ -35,6 +35,7 @@ const expenses = {
           viewerBalance: '0.00',
           expenseCount: 0,
           budget: null,
+          stats: NO_STATS,
         },
         expenses: [],
         myExpenses: [],
@@ -44,6 +45,7 @@ const expenses = {
           groupShare: '0.00',
           total: '0.00',
           budget: null,
+          stats: NO_STATS,
         },
         balances: [],
         settlements: [],

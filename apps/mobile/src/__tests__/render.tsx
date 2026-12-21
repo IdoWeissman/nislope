@@ -112,3 +112,27 @@ export const tripDatesFit: MockLink.MockedResponse = {
   },
   maxUsageCount: Number.POSITIVE_INFINITY,
 };
+
+/** Spending stats with nothing in them, for TripExpenses mocks that aren't about the stats. */
+const NO_DAYS = {
+  byDay: [],
+  before: null,
+  after: null,
+  budgetPerDay: null,
+  averagePerDay: null,
+  notInAverage: {
+    __typename: 'NotInAverage' as const,
+    beforeTrip: '0.00',
+    laterDays: '0.00',
+    afterTrip: '0.00',
+  },
+  leftOut: '0.00',
+  today: '2027-03-02',
+};
+
+export const NO_STATS = {
+  __typename: 'SpendingStats' as const,
+  ...NO_DAYS,
+  total: '0.00',
+  byCategory: [],
+};

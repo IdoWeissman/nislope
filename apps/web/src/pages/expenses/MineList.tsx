@@ -53,7 +53,7 @@ export function MineList({
       className="min-w-0 rounded-card border border-border bg-surface py-2"
     >
       <div className="flex items-center justify-between px-5 py-3">
-        <h2 className="text-[17px] font-bold">My expenses</h2>
+        <h2 className="text-card-title font-bold">My expenses</h2>
         <span className="text-[13px] text-ink-muted">{expenses.length} total</span>
       </div>
       {expenses.length === 0 ? (

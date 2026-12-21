@@ -542,6 +542,68 @@ type ExpenseSummary {
   expenseCount: Int!
   "How the spending compares with the trip's budget; null when there's no budget."
   budget: BudgetStatus
+  "Where the group's money went: shared expenses at their full amount."
+  stats: SpendingStats!
+}
+
+"""
+Where a tab's money went, in the trip's currency (decimal strings). Settlements never count;
+expenses left out of the budget do.
+"""
+type SpendingStats {
+  "All of the tab's spending."
+  total: String!
+  "How much of `total` is left out of the budget (Before/After the trip included)."
+  leftOut: String!
+  "One entry per category (custom ones included), biggest first."
+  byCategory: [CategorySpending!]!
+  "One entry per trip day, first to last, counted on the day it was spent in the trip's time zone."
+  byDay: [DaySpending!]!
+  "Spending dated before the trip's first day; null when there's none."
+  before: SpendingBucket
+  "Spending dated after the trip's last day; null when there's none."
+  after: SpendingBucket
+  "The budget line: the tab's budget over every trip day (Group: the trip's; Mine: the Personal budget). Null without one."
+  budgetPerDay: String
+  "Average per day: spending counted against the budget on trip days from the first day up to today (today included), over those days. Every trip day once the trip is over; null before it starts. Left-out and Before/After spending never count."
+  averagePerDay: String
+  "Spending counted against the budget that the average doesn't include (the budget's Left today does)."
+  notInAverage: NotInAverage!
+  "Today in the trip's time zone (YYYY-MM-DD), where the day chart opens."
+  today: String!
+}
+
+"Spending counted against the budget that Average per day leaves out."
+type NotInAverage {
+  "Dated before the trip's first day."
+  beforeTrip: String!
+  "On trip days after today (booked ahead). Zero once the trip is over."
+  laterDays: String!
+  "Dated after the trip's last day."
+  afterTrip: String!
+}
+
+"One trip day's spending."
+type DaySpending {
+  "YYYY-MM-DD."
+  day: String!
+  "What counts against the budget."
+  counted: String!
+  "What's left out of the budget."
+  leftOut: String!
+}
+
+"Spending outside the trip's days (Before the trip / After the trip)."
+type SpendingBucket {
+  counted: String!
+  leftOut: String!
+}
+
+type CategorySpending {
+  category: String!
+  amount: String!
+  "Of the tab's whole spending, as a whole percent; a tab's percents always add up to 100."
+  percent: Int!
 }
 
 """
@@ -559,6 +621,8 @@ type MySpending {
   leaving out expenses left out of the budget. Null when they haven't set one.
   """
   budget: BudgetStatus
+  "Where the viewer's money went: their personal expenses whole plus their share of shared ones."
+  stats: SpendingStats!
 }
 
 """

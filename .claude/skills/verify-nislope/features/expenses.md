@@ -10,6 +10,7 @@
 - Home currency ("Also in ILS" / "Your currency").
 - Filters above the list: **Search expenses** (with **Clear search**), a whose-expenses select on Group only ("Everyone's expenses", "Paid by …"; no "Ones you're in"), category pills starting with **All**, and **Clear filters**.
 - Leave out of budget: a switch row (`getByRole('switch', { name: 'Leave out of budget' })`) at the end of the form (hidden on Personal; a personal expense is never left out); such rows wear a "Not in budget" pill. They count in Trip total, balances and Settle up, not in the Budget card. The seed's "Flights to Lisbon" (Maya, €640, day 0) is one.
+- **Spending stats** above the list (Group and Mine tabs): see [spending-stats.md](spending-stats.md).
 - Who can do what: a personal expense is only its payer's (any role, viewers too) and nobody else ever sees it; adding a shared one needs edit rights on the trip; deleting and editing also need you to be the trip owner or the payer. Settlement payments can't be edited.
 
 ## How to get to it (user POV)

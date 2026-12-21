@@ -397,6 +397,50 @@ appId: ${APP_ID}
 - runFlow: tab-bar.yaml
 - takeScreenshot: expenses-${FONT}
 
+# Spending stats: open the section, show its category bars, then close it again (the choice is
+# remembered on the phone) and go back up to the header. It sits after Budget, Settle up and
+# Balances, right above the list, so at 1.6x the scroll down to it is a long one.
+- scrollUntilVisible:
+    element:
+      id: spending-stats
+    direction: DOWN
+    timeout: 60000
+- tapOn:
+    id: spending-stats
+# While the trip is on the day chart comes first: centred, so its readout, bars and key are all on
+# screen at 1x.
+- scrollUntilVisible:
+    element:
+      id: spending-by-day
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+- takeScreenshot: expenses-stats-day-${FONT}
+# Then Average per day and the categories.
+- scrollUntilVisible:
+    element: Tap a category to show only its expenses.
+    direction: DOWN
+    timeout: 30000
+# Average per day sits above the categories, so it's in the same shot (at 1x; 1.6x may push it up).
+- runFlow:
+    when:
+      true: ${FONT == '1x'}
+    commands:
+      - assertVisible:
+          id: stats-average
+- takeScreenshot: expenses-stats-${FONT}
+- scrollUntilVisible:
+    element:
+      id: spending-stats
+    direction: UP
+    timeout: 30000
+- tapOn:
+    id: spending-stats
+- scrollUntilVisible:
+    element: Add expense
+    direction: UP
+    timeout: 60000
+
 # Add an expense: the one step that writes. The description carries the font run's name, because
 # both runs share one database.
 - tapOn: Add expense
@@ -448,7 +492,9 @@ appId: ${APP_ID}
     visible: Your balance.*
     timeout: 30000
 - assertNotVisible: Couldn't save the expense.*
-# At 1.6x the list sits several screens down; scrolls at speed 40 need the longer wait.
+# The coffee is the third row of the list, under the balance, Spending stats, budget, Settle up,
+# Balances and the filters: at 1x the scroll there takes about 17s, at 1.6x the same content is
+# much taller and 30s ran out before reaching it.
 - scrollUntilVisible:
     element: Smoke test coffee ${FONT}
     direction: DOWN
@@ -540,10 +586,12 @@ appId: ${APP_ID}
 # from there as Shared (paid by me, split with everyone), it leaves To review. Then the demo
 # account's personal expenses and its share of shared ones, then the form opened from it, which
 # starts on Personal (no Paid by, no split). Nothing is saved there.
+# Back up from the new expense to the tabs: at 1.6x, with the Spending stats card above the list,
+# this is as long a scroll as the one down to it (over 30s at Maestro's speed 40).
 - scrollUntilVisible:
     element: Mine · 1
     direction: UP
-    timeout: 30000
+    timeout: 60000
 - tapOn: Mine · 1
 - waitForAnimationToEnd:
     timeout: 3000
@@ -610,6 +658,35 @@ appId: ${APP_ID}
     direction: DOWN
     timeout: 30000
 - takeScreenshot: expenses-mine-${FONT}
+# Mine's Spending stats (my share), opened above My expenses, then closed again (the choice is
+# remembered on the phone).
+- scrollUntilVisible:
+    element:
+      id: spending-stats
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: spending-stats
+# As on Group: the day chart first (centred), then the categories' hint.
+- scrollUntilVisible:
+    element:
+      id: spending-by-day
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+- takeScreenshot: expenses-mine-stats-day-${FONT}
+- scrollUntilVisible:
+    element: Tap a category to show only its expenses.
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: expenses-mine-stats-${FONT}
+- scrollUntilVisible:
+    element:
+      id: spending-stats
+    direction: UP
+    timeout: 30000
+- tapOn:
+    id: spending-stats
 # The payment auto-confirmed on Settings (1x, when that part ran): filed as a personal expense.
 - runFlow:
     when:
@@ -625,7 +702,7 @@ appId: ${APP_ID}
             visible: Edit Café Roma, €23\.40
           commands:
             - takeScreenshot: expenses-auto-confirmed-${FONT}
-# The list sits under the totals and the budget card (above, after the auto-confirmed row).
+# The list sits right under the stats (above, after the auto-confirmed row).
 - scrollUntilVisible:
     element: My expenses
     direction: UP
