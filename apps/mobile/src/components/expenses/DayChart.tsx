@@ -84,6 +84,10 @@ export function DayChart({
                   : undefined
               }
             >
+              {!b.tripDay && (
+                // A dotted rule sets Before / After apart from the trip days.
+                <View style={[styles.divider, b.key === 'before' ? { right: 0 } : { left: 0 }]} />
+              )}
               <View style={[styles.plot, b.future && styles.future]}>
                 <View testID="stats-bar" style={[styles.stack, { height: b.height * PLOT }]}>
                   {b.leftOut > 0 && <View style={[styles.leftOut, { flexGrow: b.leftOut }]} />}
@@ -120,7 +124,7 @@ export function DayChart({
             text={budgetPerDayLine(stats.budgetPerDay, currency, mine)!}
           />
         )}
-        <Key swatch={styles.markKey} text="Today" />
+        {bars.some((b) => b.today) && <Key swatch={styles.markKey} text="Today" />}
       </View>
     </View>
   );
@@ -162,6 +166,14 @@ const styles = StyleSheet.create({
   markToday: { backgroundColor: colors.signal },
   markKey: { width: 16, height: 4, borderRadius: 999, backgroundColor: colors.signal },
   plot: { height: PLOT, width: '100%', justifyContent: 'flex-end', alignItems: 'center' },
+  divider: {
+    position: 'absolute',
+    top: space.xs,
+    height: PLOT,
+    borderLeftWidth: 1,
+    borderStyle: 'dotted',
+    borderColor: colors.borderInput,
+  },
   line: {
     position: 'absolute',
     left: 0,

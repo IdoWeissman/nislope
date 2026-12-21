@@ -2,13 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDownIcon } from '../../components/Icons';
 import { categoryLabel } from '../../lib/expenseFilters';
 import { formatMoney, toNumber } from '../../lib/format';
-import {
-  averageBasis,
-  budgetPerDayLine,
-  leftOutNote,
-  notInAverageNote,
-  statsSummary,
-} from '../../lib/spendingStats';
+import { averageNote, budgetPerDayLine, leftOutNote, statsSummary } from '../../lib/spendingStats';
 import { loadStatsOpen, saveStatsOpen } from '../../lib/statsSection';
 import { DayChart, statsLabel } from './DayChart';
 import type { ExpensesTrip } from './queries';
@@ -56,6 +50,7 @@ export function SpendingStats({
 }) {
   const [open, setOpen] = useState(() => startOpen || showDays || loadStatsOpen());
   const bodyId = useId();
+  const hintId = useId();
   // The body fades in when opened by hand, not when the page loads with it open.
   const [toggled, setToggled] = useState(false);
   const days = useRef<HTMLDivElement>(null);
@@ -75,7 +70,7 @@ export function SpendingStats({
     setOpen(!open);
     setToggled(true);
   };
-  const leftOut = leftOutNote(stats.leftOut, currency);
+  const leftOut = leftOutNote(stats.leftOut, stats.total, currency);
   const chosen = category ? categoryLabel(category) : '';
 
   return (
@@ -123,15 +118,16 @@ export function SpendingStats({
                       <button
                         type="button"
                         aria-pressed={active}
+                        aria-describedby={chosen ? undefined : hintId}
                         onClick={() => onCategory(active ? '' : c.category)}
-                        className={`grid min-h-11 w-full grid-cols-[minmax(0,7rem)_minmax(0,1fr)_auto] items-center gap-3 rounded-control px-2 text-left text-sm sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto] ${active ? 'bg-money-tint' : 'hover:bg-bg'}`}
+                        className={`grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-control px-2 py-1.5 text-left text-sm sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_7rem] sm:py-0 ${active ? 'bg-money-tint' : 'hover:bg-bg'}`}
                       >
                         <span className={`truncate ${active ? 'font-bold' : 'font-semibold'}`}>
                           {categoryLabel(c.category)}
                         </span>
                         <span
                           aria-hidden="true"
-                          className="h-2.5 overflow-hidden rounded-full bg-surface-muted"
+                          className="order-last col-span-2 h-2.5 overflow-hidden rounded-full bg-surface-muted sm:order-none sm:col-span-1"
                         >
                           <span
                             className="block h-full rounded-full bg-ink-secondary"
@@ -175,7 +171,7 @@ export function SpendingStats({
                 )}
               </div>
               {!chosen && (
-                <p className="text-xs text-ink-muted">
+                <p id={hintId} className="text-xs text-ink-muted">
                   Choose a category to show only its expenses.
                 </p>
               )}
@@ -207,15 +203,13 @@ function AveragePerDay({
   mine: boolean;
 }) {
   const plan = budgetPerDayLine(stats.budgetPerDay, currency, mine);
-  const notCounted = notInAverageNote(stats.notInAverage, currency);
   return (
     <div role="group" aria-label="Average per day" className="flex flex-col">
       <h3 className={statsLabel}>Average per day</h3>
       <span className="text-card-title font-bold figures">
         {formatMoney(toNumber(stats.averagePerDay), currency)}
       </span>
-      <p className="text-meta text-ink-muted">{averageBasis(stats)}</p>
-      {notCounted && <p className="text-meta text-ink-muted">{notCounted}</p>}
+      <p className="text-meta text-ink-muted">{averageNote(stats, currency)}</p>
       {plan && <p className="text-meta text-ink-secondary">{plan}</p>}
     </div>
   );

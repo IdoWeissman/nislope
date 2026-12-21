@@ -90,6 +90,13 @@ export function DayChart({
                 data-day={b.tripDay ? b.key : undefined}
                 className={`relative flex ${b.tripDay ? 'min-w-11 flex-1' : 'w-14 flex-none'}`}
               >
+                {!b.tripDay && (
+                  // A dotted rule sets Before / After apart from the trip days, without widening the chart.
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute top-1 h-32 border-dotted border-border-input lg:h-48 ${b.key === 'before' ? 'right-0 border-r' : 'left-0 border-l'}`}
+                  />
+                )}
                 <button
                   type="button"
                   role="radio"
@@ -103,7 +110,7 @@ export function DayChart({
                 >
                   <span
                     aria-hidden="true"
-                    className={`relative flex h-32 w-full flex-col justify-end ${b.future ? 'border-b border-dotted border-border-input' : ''}`}
+                    className={`relative flex h-32 w-full flex-col justify-end lg:h-48 ${b.future ? 'border-b border-dotted border-border-input' : ''}`}
                   >
                     <span
                       data-bar
@@ -171,10 +178,12 @@ export function DayChart({
             {budgetPerDayLine(stats.budgetPerDay, currency, mine)}
           </li>
         )}
-        <li className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="h-1 w-4 rounded-full bg-signal" />
-          Today
-        </li>
+        {bars.some((b) => b.today) && (
+          <li className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-1 w-4 rounded-full bg-signal" />
+            Today
+          </li>
+        )}
       </ul>
     </div>
   );

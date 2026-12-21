@@ -90,7 +90,7 @@ describe('Spending stats · by day (app)', () => {
         startOpen
       />,
     );
-    expect(screen.getByText('Your budget per day: €133.33')).toBeTruthy();
+    expect(screen.getByText('Your budget per day, whole trip: €133.33')).toBeTruthy();
   });
 
   it('adds Before the trip and After the trip bars only when there was spending then', async () => {
@@ -104,9 +104,17 @@ describe('Spending stats · by day (app)', () => {
     expect(all[4]).toBe('After the trip: €15.00, of which €15.00 left out of the budget');
   });
 
+  it('keys the Today mark only when a bar is today', async () => {
+    const { unmount } = await show();
+    expect(screen.getByText('Today')).toBeTruthy();
+    await unmount();
+    await show({ today: '2027-04-01' });
+    expect(screen.queryByText('Today')).toBeNull();
+  });
+
   it('draws the budget per day as a line with no verdict on a day; none without a budget', async () => {
     const { unmount } = await show({ budgetPerDay: '250.00' });
-    expect(screen.getByText('Budget per day: €250.00')).toBeTruthy();
+    expect(screen.getByText('Budget per day, whole trip: €250.00')).toBeTruthy();
     expect(bars()[0]).toBe('Mon, Mar 1: €940.00, of which €640.00 left out of the budget');
     expect(bars()[1]).toBe('Today, Tue, Mar 2: €120.00');
     await unmount();

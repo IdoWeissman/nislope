@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  averageBasis,
+  averageNote,
   barReads,
   dayChart,
   budgetPerDayLine,
   leftOutNote,
-  notInAverageNote,
   statsSummary,
   type ChartDays,
 } from './spendingStats';
@@ -152,12 +151,14 @@ describe('Left today in the stats', () => {
 });
 
 describe('budgetPerDayLine', () => {
-  it('has one name for the budget over every trip day, wherever it shows', () => {
-    expect(budgetPerDayLine('416.66', 'EUR', false)).toBe('Budget per day: €416.66');
+  it('names the budget over every trip day apart from Left today’s share of what is left', () => {
+    expect(budgetPerDayLine('416.66', 'EUR', false)).toBe('Budget per day, whole trip: €416.66');
   });
 
   it('says it is your budget on Mine', () => {
-    expect(budgetPerDayLine('133.33', 'EUR', true)).toBe('Your budget per day: €133.33');
+    expect(budgetPerDayLine('133.33', 'EUR', true)).toBe(
+      'Your budget per day, whole trip: €133.33',
+    );
   });
 
   it('says nothing without a budget', () => {
@@ -165,43 +166,41 @@ describe('budgetPerDayLine', () => {
   });
 });
 
-describe('notInAverageNote', () => {
+describe('averageNote (one line under the average)', () => {
   const none = { beforeTrip: '0.00', laterDays: '0.00', afterTrip: '0.00' };
-
-  it('names the budget spending the average leaves out, so it squares with Left today', () => {
-    expect(notInAverageNote({ ...none, beforeTrip: '200.00', laterDays: '163.70' }, 'EUR')).toBe(
-      'Not counted here: €200.00 before the trip, €163.70 booked for later days',
-    );
-  });
-
-  it('includes spending after the trip', () => {
-    expect(notInAverageNote({ ...none, afterTrip: '45.00' }, 'EUR')).toBe(
-      'Not counted here: €45.00 after the trip',
-    );
-  });
-
-  it('says nothing when the average leaves nothing out', () => {
-    expect(notInAverageNote(none, 'EUR')).toBeNull();
-  });
-});
-
-describe('averageBasis', () => {
-  const trip = stats({
-    byDay: [
-      { day: '2027-03-01', counted: '0.00', leftOut: '0.00' },
-      { day: '2027-03-02', counted: '0.00', leftOut: '0.00' },
-    ],
-  });
+  const trip = {
+    ...stats({
+      byDay: [
+        { day: '2027-03-01', counted: '0.00', leftOut: '0.00' },
+        { day: '2027-03-02', counted: '0.00', leftOut: '0.00' },
+      ],
+    }),
+    notInAverage: none,
+  };
 
   it('says what the average counts while the trip is on', () => {
-    expect(averageBasis({ ...trip, today: '2027-03-02' })).toBe(
+    expect(averageNote({ ...trip, today: '2027-03-02' }, 'EUR')).toBe(
       'Spending in the budget, over the trip days so far',
     );
   });
 
   it('counts every trip day once the trip is over', () => {
-    expect(averageBasis({ ...trip, today: '2027-03-09' })).toBe(
+    expect(averageNote({ ...trip, today: '2027-03-09' }, 'EUR')).toBe(
       'Spending in the budget, over every trip day',
+    );
+  });
+
+  it('names the budget spending it leaves out in the same sentence, so it squares with Left today', () => {
+    expect(
+      averageNote(
+        { ...trip, notInAverage: { ...none, beforeTrip: '200.00', laterDays: '163.70' } },
+        'EUR',
+      ),
+    ).toBe(
+      'Spending in the budget, over the trip days so far, not counting €200.00 before the trip or €163.70 booked for later days',
+    );
+    expect(averageNote({ ...trip, notInAverage: { ...none, afterTrip: '45.00' } }, 'EUR')).toBe(
+      'Spending in the budget, over the trip days so far, not counting €45.00 after the trip',
     );
   });
 });
@@ -252,10 +251,12 @@ describe('statsSummary (the collapsed line)', () => {
 
 describe('leftOutNote', () => {
   it('says how much of the spending is left out of the budget', () => {
-    expect(leftOutNote('640.00', 'EUR')).toBe('€640.00 of it left out of the budget');
+    expect(leftOutNote('640.00', '2120.00', 'EUR')).toBe(
+      '€640.00 of the €2,120.00 is left out of the budget',
+    );
   });
 
   it('says nothing when none is', () => {
-    expect(leftOutNote('0.00', 'EUR')).toBeNull();
+    expect(leftOutNote('0.00', '2120.00', 'EUR')).toBeNull();
   });
 });

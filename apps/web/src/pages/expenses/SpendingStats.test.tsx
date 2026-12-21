@@ -130,11 +130,13 @@ describe('SpendingStats', () => {
 
   it('says how much is left out of the budget, not the total the tiles above already give', () => {
     const { unmount } = show({ startOpen: true });
-    expect(screen.getByText('€640.00 of it left out of the budget')).toBeInTheDocument();
+    expect(
+      screen.getByText('€640.00 of the €1,000.00 is left out of the budget'),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/in all/)).toBeNull();
     unmount();
     show({ startOpen: true, stats: { ...stats, leftOut: '0.00' } });
-    expect(screen.queryByText(/of it left out of the budget/)).toBeNull();
+    expect(screen.queryByText(/is left out of the budget/)).toBeNull();
   });
 
   it('says what a category tap did to the list below, with a way to get there', () => {
@@ -163,6 +165,13 @@ describe('SpendingStats', () => {
   it('asks to choose a category, which works with a mouse as well as a tap', () => {
     show({ startOpen: true });
     expect(screen.getByText('Choose a category to show only its expenses.')).toBeInTheDocument();
+  });
+
+  it('reads that hint with each category button, so a screen reader knows what it does', () => {
+    show({ startOpen: true });
+    expect(screen.getByRole('button', { name: /Stay/ })).toHaveAccessibleDescription(
+      'Choose a category to show only its expenses.',
+    );
   });
 
   it('is hidden when the tab has no spending', () => {
@@ -198,6 +207,12 @@ describe('SpendingStats', () => {
       show({ startOpen: true });
       expect(days()[1]).toHaveAttribute('aria-current', 'date');
       expect(days()[0]).not.toHaveAttribute('aria-current');
+      expect(within(screen.getByRole('list', { name: 'Key' })).getByText('Today')).toBeVisible();
+    });
+
+    it('leaves Today out of the key when no bar is today', () => {
+      show({ startOpen: true, stats: { ...stats, today: '2027-04-01' } });
+      expect(within(screen.getByRole('list', { name: 'Key' })).queryByText('Today')).toBeNull();
     });
 
     it('adds Before the trip and After the trip bars only when there was spending then', () => {
@@ -221,7 +236,7 @@ describe('SpendingStats', () => {
 
     it('draws the budget per day as a line and names it like Average per day does, with no verdict on a day', () => {
       show({ startOpen: true, stats: { ...stats, budgetPerDay: '250.00' } });
-      expect(within(legend()).getByText('Budget per day: €250.00')).toBeInTheDocument();
+      expect(within(legend()).getByText('Budget per day, whole trip: €250.00')).toBeInTheDocument();
       expect(days()[0]).toHaveTextContent(
         /Mon, Mar 1: €940\.00, of which €640\.00 left out of the budget$/,
       );
@@ -230,7 +245,9 @@ describe('SpendingStats', () => {
 
     it('calls the line your budget’s on Mine', () => {
       show({ startOpen: true, mine: true, stats: { ...stats, budgetPerDay: '133.33' } });
-      expect(within(legend()).getByText('Your budget per day: €133.33')).toBeInTheDocument();
+      expect(
+        within(legend()).getByText('Your budget per day, whole trip: €133.33'),
+      ).toBeInTheDocument();
     });
 
     it('shows a day’s amount above the chart, today first, and another day’s when it is chosen', () => {
@@ -326,14 +343,14 @@ describe('SpendingStats', () => {
     it('sets it beside the budget per day, never a verdict that could argue with Left today', () => {
       const avg = open({ budgetPerDay: '416.66' });
       expect(avg).toHaveTextContent(/^Average per day€210\.00/);
-      expect(within(avg).getByText('Budget per day: €416.66')).toBeInTheDocument();
+      expect(within(avg).getByText('Budget per day, whole trip: €416.66')).toBeInTheDocument();
       expect(avg).not.toHaveTextContent(/under|over the (line|budget)/);
     });
 
     it('calls it your budget per day on Mine', () => {
       show({ stats: { ...stats, budgetPerDay: '133.33' }, startOpen: true, mine: true });
       const avg = screen.getByRole('group', { name: 'Average per day' });
-      expect(within(avg).getByText('Your budget per day: €133.33')).toBeInTheDocument();
+      expect(within(avg).getByText('Your budget per day, whole trip: €133.33')).toBeInTheDocument();
     });
 
     it('says what budget spending it leaves out, so it squares with Left today', () => {
@@ -343,13 +360,13 @@ describe('SpendingStats', () => {
       });
       expect(
         within(avg).getByText(
-          'Not counted here: €200.00 before the trip, €163.70 booked for later days',
+          'Spending in the budget, over the trip days so far, not counting €200.00 before the trip or €163.70 booked for later days',
         ),
       ).toBeInTheDocument();
     });
 
     it('says nothing more when it leaves nothing out', () => {
-      expect(open({})).not.toHaveTextContent(/Not counted/);
+      expect(open({})).not.toHaveTextContent(/not counting/);
     });
 
     it('shows nothing before the trip starts', () => {

@@ -136,7 +136,8 @@ export function barReads(bar: DayBar, currency: string, leftToday?: string | nul
 
 /**
  * The budget over every trip day, under one name wherever it shows (beside Average per day and
- * in the day chart's key). A plain figure, not a verdict. Null without a budget.
+ * in the day chart's key). "whole trip" sets it apart from the Budget card's daily share of what
+ * is left. A plain figure, not a verdict. Null without a budget.
  */
 export function budgetPerDayLine(
   budgetPerDay: string | null,
@@ -145,7 +146,7 @@ export function budgetPerDayLine(
 ): string | null {
   if (budgetPerDay === null) return null;
   const amount = formatMoney(toNumber(budgetPerDay), currency);
-  return `${mine ? 'Your budget' : 'Budget'} per day: ${amount}`;
+  return `${mine ? 'Your budget' : 'Budget'} per day, whole trip: ${amount}`;
 }
 
 /** Budget spending Average per day doesn't include (the API's `notInAverage`). */
@@ -156,10 +157,17 @@ export interface NotInAverage {
 }
 
 /**
- * What the average leaves out that the Budget card's Left today counts, so the two square up:
- * "Not counted here: €200.00 before the trip, €163.70 booked for later days". Null when nothing.
+ * The one line under Average per day: what it counts and, in the same sentence, the budget
+ * spending it leaves out that Left today counts, so the two square up: "Spending in the budget,
+ * over the trip days so far, not counting €200.00 before the trip or €163.70 booked for later days".
  */
-export function notInAverageNote(n: NotInAverage, currency: string): string | null {
+export function averageNote(
+  stats: Pick<ChartDays, 'byDay' | 'today'> & { notInAverage: NotInAverage },
+  currency: string,
+): string {
+  const last = stats.byDay[stats.byDay.length - 1]?.day ?? '';
+  const basis = `Spending in the budget, over ${stats.today > last ? 'every trip day' : 'the trip days so far'}`;
+  const n = stats.notInAverage;
   const parts = [
     [n.beforeTrip, 'before the trip'],
     [n.laterDays, 'booked for later days'],
@@ -167,13 +175,9 @@ export function notInAverageNote(n: NotInAverage, currency: string): string | nu
   ]
     .filter(([amount]) => toNumber(amount!) > 0)
     .map(([amount, where]) => `${formatMoney(toNumber(amount!), currency)} ${where}`);
-  return parts.length ? `Not counted here: ${parts.join(', ')}` : null;
-}
-
-/** What Average per day counts, said under it so it reconciles with the totals above. */
-export function averageBasis(stats: Pick<ChartDays, 'byDay' | 'today'>): string {
-  const last = stats.byDay[stats.byDay.length - 1]?.day ?? '';
-  return `Spending in the budget, over ${stats.today > last ? 'every trip day' : 'the trip days so far'}`;
+  if (!parts.length) return basis;
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} or ${parts.at(-1)}` : parts[0];
+  return `${basis}, not counting ${list}`;
 }
 
 /**
@@ -204,8 +208,10 @@ export function statsSummary(
   return top ? `Most on ${categoryLabel(top.category)}, ${top.percent}%` : '';
 }
 
-/** "€640.00 of it left out of the budget", or null when nothing is. */
-export function leftOutNote(leftOut: string, currency: string): string | null {
+/** "€640.00 of the €2,120.00 is left out of the budget", or null when nothing is. */
+export function leftOutNote(leftOut: string, total: string, currency: string): string | null {
   const amount = toNumber(leftOut);
-  return amount > 0 ? `${formatMoney(amount, currency)} of it left out of the budget` : null;
+  if (amount <= 0) return null;
+  const whole = formatMoney(toNumber(total), currency);
+  return `${formatMoney(amount, currency)} of the ${whole} is left out of the budget`;
 }

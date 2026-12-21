@@ -2,11 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { formatMoney, toNumber } from '../../lib/format';
 import {
-  averageBasis,
+  averageNote,
   budgetPerDayLine,
   categoryLabel,
   leftOutNote,
-  notInAverageNote,
   statsSummary,
   type NotInAverage,
 } from '../../lib/shared';
@@ -93,7 +92,7 @@ export function SpendingStats({
   const money = (decimal: string) => formatMoney(toNumber(decimal), currency);
   const largest = Math.max(1, toNumber(top.amount));
   const summary = statsSummary(stats, currency, mine, leftToday);
-  const leftOut = leftOutNote(stats.leftOut, currency);
+  const leftOut = leftOutNote(stats.leftOut, stats.total, currency);
   const chosen = category ? categoryLabel(category) : '';
   const rotate = turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] });
 
@@ -240,15 +239,12 @@ function AveragePerDay({
 }) {
   const average = formatMoney(toNumber(stats.averagePerDay), currency);
   const plan = budgetPerDayLine(stats.budgetPerDay, currency, mine);
-  const basis = averageBasis(stats);
-  const notCounted = notInAverageNote(stats.notInAverage, currency);
+  const note = averageNote(stats, currency);
   return (
     <View
       testID="stats-average"
       accessible
-      accessibilityLabel={[`Average per day: ${average}`, basis, notCounted, plan]
-        .filter(Boolean)
-        .join('. ')}
+      accessibilityLabel={[`Average per day: ${average}`, note, plan].filter(Boolean).join('. ')}
       style={styles.average}
     >
       <Text variant="label" color={colors.inkMuted}>
@@ -256,13 +252,8 @@ function AveragePerDay({
       </Text>
       <Text variant="title">{average}</Text>
       <Text variant="meta" color={colors.inkMuted}>
-        {basis}
+        {note}
       </Text>
-      {notCounted && (
-        <Text variant="meta" color={colors.inkMuted}>
-          {notCounted}
-        </Text>
-      )}
       {plan && (
         <Text variant="meta" color={colors.inkSecondary}>
           {plan}
