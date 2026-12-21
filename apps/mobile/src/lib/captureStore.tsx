@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { deviceCaptureStore } from './captureDevice';
 import type { CapturedPayment, CaptureStore } from './capturedPayments';
+import { isRemoving, subscribeRemovals } from './removeLater';
 
 const CaptureStoreContext = createContext<CaptureStore | null>(null);
 
@@ -21,8 +22,9 @@ export function useCaptureStore(): CaptureStore {
 }
 
 /**
- * A trip's To review, kept up to date as payments are captured, filed or dismissed. `payments` is
- * null while the phone reads them; `failed` when it couldn't.
+ * A trip's To review, kept up to date as payments are captured, filed or dismissed (a dismissed
+ * one leaves at once, while its Undo toast shows: removeLater.ts). `payments` is null while the
+ * phone reads them; `failed` when it couldn't.
  */
 export function useToReview(tripId: string) {
   const store = useCaptureStore();
@@ -31,7 +33,7 @@ export function useToReview(tripId: string) {
   const load = useCallback(() => {
     store.list(tripId).then(
       (list) => {
-        setPayments(list);
+        setPayments(list.filter((p) => !isRemoving(p.id)));
         setFailed(false);
       },
       () => setFailed(true),
@@ -39,7 +41,12 @@ export function useToReview(tripId: string) {
   }, [store, tripId]);
   useEffect(() => {
     load();
-    return store.subscribe(load);
+    const stopStore = store.subscribe(load);
+    const stopRemovals = subscribeRemovals(load);
+    return () => {
+      stopStore();
+      stopRemovals();
+    };
   }, [store, load]);
   return { payments, failed, reload: load };
 }

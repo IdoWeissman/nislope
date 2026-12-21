@@ -1,43 +1,85 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { colors, radius, space } from '../theme/tokens';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { colors, font, radius, space, TOUCH } from '../theme/tokens';
 import { Text } from './Text';
 
 type Kind = 'info' | 'error';
-const ToastContext = createContext<(message: string, kind?: Kind) => void>(() => undefined);
 
-/** "Saved" and "Couldn't save" notes (rules §1.5 Toast). */
+/** One text button on a toast: Undo, View. */
+export interface ToastAction {
+  label: string;
+  onPress: () => void;
+}
+
+/** How long a toast shows; one with an action stays as long as its Undo works (removeLater.ts). */
+const SHOW_FOR = 4000;
+const SHOW_WITH_ACTION_FOR = 5000;
+
+type Show = (message: string, kind?: Kind | { kind?: Kind; action?: ToastAction }) => void;
+const ToastContext = createContext<Show>(() => undefined);
+
+/** "Saved" and "Couldn't save" notes (rules §1.5 Toast), with at most one action. */
 export const useToast = () => useContext(ToastContext);
 
 /**
- * Toasts: bottom-centre, sign blue (errors negative-ink) with white text, gone after 4s; they sit
- * above the tab bar. Announced to screen readers (polite for info, assertive for errors).
+ * Toasts: bottom-centre, sign blue (errors negative-ink) with white text, gone after 4s (5s with an
+ * action); they sit above the tab bar. Announced to screen readers (polite for info, assertive for
+ * errors). An action (Undo, View) is a bold white text button at the end, 44px tall; pressing it
+ * closes the toast.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toast, setToast] = useState<{ message: string; kind: Kind; id: number } | null>(null);
+  const [toast, setToast] = useState<{
+    message: string;
+    kind: Kind;
+    action?: ToastAction;
+    id: number;
+  } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const show = useCallback((message: string, kind: Kind = 'info') => {
+  const show = useCallback<Show>((message, how = 'info') => {
+    const { kind = 'info', action } = typeof how === 'string' ? { kind: how } : how;
     clearTimeout(timer.current);
-    setToast({ message, kind, id: Date.now() });
-    timer.current = setTimeout(() => setToast(null), 4000);
+    setToast({ message, kind, action, id: Date.now() });
+    timer.current = setTimeout(() => setToast(null), action ? SHOW_WITH_ACTION_FOR : SHOW_FOR);
   }, []);
+  const action = toast?.action;
   return (
     <ToastContext.Provider value={show}>
       {children}
       {toast && (
-        <View pointerEvents="none" style={styles.wrap}>
+        <View pointerEvents="box-none" style={styles.wrap}>
           <View
             key={toast.id}
+            pointerEvents={action ? 'auto' : 'none'}
             accessibilityRole={toast.kind === 'error' ? 'alert' : 'text'}
             accessibilityLiveRegion={toast.kind === 'error' ? 'assertive' : 'polite'}
             style={[
               styles.toast,
+              action && styles.withAction,
               { backgroundColor: toast.kind === 'error' ? colors.negativeInk : colors.sign },
             ]}
           >
-            <Text variant="ui" color={colors.surface} style={{ textAlign: 'center' }}>
+            <Text
+              variant="ui"
+              color={colors.surface}
+              style={action ? styles.messageWithAction : styles.message}
+            >
               {toast.message}
             </Text>
+            {action && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  clearTimeout(timer.current);
+                  setToast(null);
+                  action.onPress();
+                }}
+                style={({ pressed }) => [styles.action, pressed && { opacity: 0.7 }]}
+              >
+                <Text variant="ui" color={colors.surface} style={styles.actionLabel}>
+                  {action.label}
+                </Text>
+              </Pressable>
+            )}
           </View>
         </View>
       )}
@@ -54,4 +96,22 @@ const styles = StyleSheet.create({
     paddingVertical: space.s + 4,
     maxWidth: 420,
   },
+  // the action's 44px target sets the height
+  withAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s,
+    paddingVertical: 0,
+    paddingRight: space.xs,
+  },
+  message: { textAlign: 'center' },
+  messageWithAction: { flexShrink: 1, paddingVertical: space.s + 4 },
+  action: {
+    minHeight: TOUCH,
+    minWidth: TOUCH,
+    paddingHorizontal: space.s + 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionLabel: { fontFamily: font.bold, textDecorationLine: 'underline' },
 });
