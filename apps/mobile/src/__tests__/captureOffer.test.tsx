@@ -83,17 +83,24 @@ describe('Expenses · Mine · the offer to add Google Wallet payments', () => {
     expect(screen.getByRole('button', { name: 'Turn on' })).toBeTruthy();
   });
 
-  test('shows on Group too, which Expenses opens on, pointing to Mine', async () => {
+  test('shows on Group too, as a short strip under Your balance, pointing to Mine', async () => {
     const store = createCaptureStore(memoryKeyValue());
     await renderScreen(<ExpensesScreen />, {
       inTrip: true,
       mocks: [expenses],
       captureStore: store,
     });
-    expect(await screen.findByText(OFFER)).toBeTruthy();
-    expect(screen.getByText(/waits in To review on your Mine tab/)).toBeTruthy();
+    const strip = await screen.findByText('Add Google Wallet payments automatically');
+    expect(screen.getByText('They wait in To review on Mine. Only you see them.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Turn on' })).toBeTruthy();
+    // Under the balance, which Group always leads with.
+    expect(
+      screen.getAllByText(/^(Your balance|Add Google Wallet payments automatically)$/),
+    ).toEqual([screen.getByText('Your balance'), strip]);
     await fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
-    await waitFor(() => expect(screen.queryByText(OFFER)).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByText('Add Google Wallet payments automatically')).toBeNull(),
+    );
     await fireEvent.press(screen.getByRole('tab', { name: /^Mine/ }));
     await screen.findByText('My expenses');
     expect(screen.queryByText(OFFER)).toBeNull();
