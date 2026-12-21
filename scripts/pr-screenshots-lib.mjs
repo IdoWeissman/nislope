@@ -209,6 +209,17 @@ export function screenName(route) {
   );
 }
 
+/**
+ * A screen asked for in Hebrew (`?lang=he`): the route without it, for the app, which can't switch
+ * language from a link (it restarts to turn right to left). Null for any other route.
+ */
+export function hebrewRoute(route) {
+  if (!/[?&]lang=he(&|$)/.test(route)) return null;
+  return route
+    .replace(/([?&])lang=he(&|$)/, (_, before, after) => (after ? before : ''))
+    .replace(/\?$/, '');
+}
+
 /** The "## Screenshots" section of a PR description, comments removed. */
 function screenshotSection(body) {
   const text = stripComments(body);
