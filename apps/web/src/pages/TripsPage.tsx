@@ -9,6 +9,8 @@ import { EmptyState, ErrorState, Skeleton } from '../components/States';
 import { graphql } from '../gql';
 import { daysUntil, formatDateRange } from '../lib/format';
 import { CreateTripDialog } from './CreateTripDialog';
+import { useMessages } from '../lib/language';
+import { type Messages } from '../lib/i18n/messages';
 
 const TripsQuery = graphql(`
   query Trips {
@@ -33,25 +35,28 @@ const TripsQuery = graphql(`
 `);
 
 /** Trip plates: the sign blue, its raised tone, and money green — white type on all three. */
-/** "1 open vote", "3 open votes". */
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 const TINTS = ['bg-sign text-white', 'bg-sign-raised text-white', 'bg-money text-white'];
 
 type Filter = 'upcoming' | 'past';
 
-function status(start: string, end: string) {
+function status(start: string, end: string, tr: Messages['trips']) {
   const toStart = daysUntil(start);
   const toEnd = daysUntil(end);
-  if (toEnd < 0) return { label: 'Past', countdown: '' };
-  if (toStart <= 0) return { label: 'Happening now', countdown: '' };
-  return { label: 'Upcoming', countdown: toStart === 1 ? 'tomorrow' : `in ${toStart} days` };
+  if (toEnd < 0) return { past: true, label: tr.past, countdown: '' };
+  if (toStart <= 0) return { past: false, label: tr.happeningNow, countdown: '' };
+  return {
+    past: false,
+    label: tr.upcoming,
+    countdown: toStart === 1 ? tr.tomorrow : tr.inDays(toStart),
+  };
 }
 
 /** One tick per trip day — the itinerary's columns in miniature; days already lived are filled. */
 function DayStrip({ start, end }: { start: string; end: string }) {
   const total = Math.max(1, daysUntil(end) - daysUntil(start) + 1);
   const lived = Math.min(total, Math.max(0, -daysUntil(start) + 1));
+  const t = useMessages();
   return (
     <span className="flex items-center gap-2">
       <span aria-hidden="true" className="flex min-w-0 flex-1 gap-1">
@@ -62,15 +67,14 @@ function DayStrip({ start, end }: { start: string; end: string }) {
           />
         ))}
       </span>
-      <span className="shrink-0 text-xs font-semibold figures">
-        {total} {total === 1 ? 'day' : 'days'}
-      </span>
+      <span className="shrink-0 text-xs font-semibold figures">{t.common.days(total)}</span>
     </span>
   );
 }
 
 export function TripsPage() {
   const { data, loading, error, refetch } = useQuery(TripsQuery);
+  const tr = useMessages().trips;
   const [filter, setFilter] = useState<Filter>('upcoming');
   const [creating, setCreating] = useState(false);
   /** Skeletons only before the first response — refetches update silently. */
@@ -83,43 +87,41 @@ export function TripsPage() {
     <main className="mx-auto flex max-w-[1240px] flex-col gap-10 px-4 pt-12 pb-16 sm:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h1 className="text-[32px] font-bold tracking-[-0.02em]">Your trips</h1>
+          <h1 className="text-[32px] font-bold tracking-[-0.02em]">{tr.title}</h1>
           {!initialLoading && (
             <p className="text-[15px] text-ink-muted">
-              {upcoming} upcoming · {all.length - upcoming} past
+              {tr.counts(upcoming, all.length - upcoming)}
             </p>
           )}
         </div>
         <Button onClick={() => setCreating(true)}>
           <PlusIcon />
-          New trip
+          {tr.newTrip}
         </Button>
       </div>
 
       <Segmented
-        label="Trip filter"
+        label={tr.filter}
         value={filter}
         onChange={setFilter}
         className="self-start"
         options={[
-          { value: 'upcoming', label: 'Upcoming' },
-          { value: 'past', label: 'Past' },
+          { value: 'upcoming', label: tr.upcoming },
+          { value: 'past', label: tr.past },
         ]}
       />
 
-      {error && (
-        <ErrorState message="We couldn't load your trips." onRetry={() => void refetch()} />
-      )}
+      {error && <ErrorState message={tr.loadFailed} onRetry={() => void refetch()} />}
 
       <section
-        aria-label="Trips"
+        aria-label={tr.trips}
         className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-6"
       >
         {initialLoading &&
           Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-[280px]" />)}
 
         {trips.map((trip, i) => {
-          const s = status(trip.startDate, trip.endDate);
+          const s = status(trip.startDate, trip.endDate, tr);
           return (
             <Link
               key={trip.id}
@@ -131,7 +133,7 @@ export function TripsPage() {
               >
                 <div className="flex items-start justify-between gap-2">
                   <span
-                    className={`rounded-full px-3 py-1.5 text-[13px] font-bold ${s.countdown || s.label === 'Past' ? 'bg-white/15' : 'bg-signal text-sign'}`}
+                    className={`rounded-full px-3 py-1.5 text-[13px] font-bold ${s.countdown || s.past ? 'bg-white/15' : 'bg-signal text-sign'}`}
                   >
                     {s.label}
                   </span>
@@ -161,8 +163,8 @@ export function TripsPage() {
                     max={4}
                   />
                   <span className="text-[13px] text-ink-muted">
-                    {plural(trip.proposalCounts.scheduled, 'activity', 'activities')} ·{' '}
-                    {plural(trip.proposalCounts.proposed, 'open vote', 'open votes')}
+                    {tr.activities(trip.proposalCounts.scheduled)} ·{' '}
+                    {tr.openVotes(trip.proposalCounts.proposed)}
                   </span>
                 </div>
               </div>
@@ -179,13 +181,13 @@ export function TripsPage() {
             <span className="flex size-11 items-center justify-center rounded-full bg-surface-muted">
               <PlusIcon size={20} />
             </span>
-            Plan a new trip
+            {tr.planNew}
           </button>
         )}
       </section>
 
       {!initialLoading && !error && filter === 'past' && trips.length === 0 && (
-        <EmptyState title="No past trips yet" body="Trips move here after their last day." />
+        <EmptyState title={tr.noPast} body={tr.noPastBody} />
       )}
 
       {creating && <CreateTripDialog onClose={() => setCreating(false)} />}

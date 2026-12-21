@@ -1,3 +1,5 @@
+import { intlLocale } from './i18n/locale';
+
 /** Currencies a trip can use: every currency the destination search can suggest (ISO 4217). */
 const CODES = [
   'AED',
@@ -166,7 +168,7 @@ export function currencyOptions(current?: string): { value: string; label: strin
 /** Currency names, where the JavaScript engine has them (the phone's may not). */
 function currencyNames(): Intl.DisplayNames | null {
   try {
-    return new Intl.DisplayNames(['en'], { type: 'currency' });
+    return new Intl.DisplayNames([intlLocale()], { type: 'currency' });
   } catch {
     return null;
   }

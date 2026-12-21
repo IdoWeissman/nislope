@@ -5,26 +5,17 @@ import { SuitcaseIcon, UsersIcon, WalletIcon } from '../components/Icons';
 import { Logo } from '../components/Logo';
 import { MeDocument } from '../lib/session';
 import { TripForm } from './trips/TripForm';
+import { useMessages } from '../lib/language';
 
-const NEXT = [
-  {
-    icon: SuitcaseIcon,
-    t: 'Add your bookings',
-    d: "Drop a confirmation email, PDF or ticket photo and we'll fill in the details.",
-  },
-  { icon: UsersIcon, t: 'Invite the group', d: 'One link to paste into the group chat.' },
-  {
-    icon: WalletIcon,
-    t: 'Add expenses already paid',
-    d: 'Flights, deposits, tickets — log them now and settle up later.',
-  },
-];
+/** Icons for the three next steps; their words are in `auth.next`. */
+const NEXT = [SuitcaseIcon, UsersIcon, WalletIcon];
 
 /**
  * First run after sign-up — rules §2 · 15. The one required step is the trip itself; everything
  * else waits on the trip's Today screen as a checklist. Phone-first: the form leads.
  */
 export function WelcomePage() {
+  const a = useMessages().auth;
   const navigate = useNavigate();
   const { data } = useQuery(MeDocument);
   const first = data?.me?.name.split(' ')[0];
@@ -44,11 +35,11 @@ export function WelcomePage() {
               id="welcome-title"
               className="text-headline-sm font-extrabold tracking-[-0.02em] md:text-headline"
             >
-              Where are you going?
+              {a.whereTo}
             </h1>
             <p className="text-[15px] text-ink-muted">
-              {first ? `Welcome, ${first}. ` : ''}Start with the trip — bookings, friends and
-              expenses come right after.
+              {first ? a.welcomeName(first) : ''}
+              {a.welcomeBody}
             </p>
           </div>
           <TripForm
@@ -56,13 +47,13 @@ export function WelcomePage() {
             actions={({ loading, disabled }) => (
               <div className="mt-2 flex flex-col gap-2">
                 <Button type="submit" disabled={disabled} className="min-h-12 w-full">
-                  {loading ? 'Creating…' : 'Create trip'}
+                  {loading ? a.creating : a.createTrip}
                 </Button>
                 <Link
                   to="/"
                   className="flex min-h-11 items-center justify-center text-sm font-bold text-ink-secondary no-underline hover:text-ink"
                 >
-                  I'll do this later
+                  {a.later}
                 </Link>
               </div>
             )}
@@ -82,25 +73,23 @@ export function WelcomePage() {
             id="welcome-next"
             className="text-headline-sm leading-[1.1] font-extrabold tracking-[-0.02em] md:text-board-sm"
           >
-            Then, on your trip's Today screen
+            {a.thenOnToday}
           </h2>
           <ul className="flex flex-col gap-5">
-            {NEXT.map((n) => (
-              <li key={n.t} className="flex items-start gap-3.5">
+            {NEXT.map((NextIcon, i) => (
+              <li key={i} className="flex items-start gap-3.5">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-sign-raised text-white">
-                  <n.icon size={20} />
+                  <NextIcon size={20} />
                 </span>
                 <span className="flex flex-col gap-0.5">
-                  <strong className="font-bold text-white">{n.t}</strong>
-                  <span className="text-[15px] text-sign-ink-soft">{n.d}</span>
+                  <strong className="font-bold text-white">{a.next[i]!.t}</strong>
+                  <span className="text-[15px] text-sign-ink-soft">{a.next[i]!.d}</span>
                 </span>
               </li>
             ))}
           </ul>
         </div>
-        <p className="text-[13px] text-sign-ink-soft">
-          All three are optional — do them now, later, or let your friends pitch in.
-        </p>
+        <p className="text-[13px] text-sign-ink-soft">{a.allOptional}</p>
       </section>
     </div>
   );

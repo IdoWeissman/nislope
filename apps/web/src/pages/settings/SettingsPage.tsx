@@ -11,22 +11,30 @@ import { currencyOptions } from '../../lib/currencies';
 import { isDemoAccount } from '../../lib/demo';
 import { messageFromError } from '../../lib/errors';
 import { SettingsQuery, UpdateProfileDocument } from './queries';
+import { useMessages, applyLanguage, browserLocale } from '../../lib/language';
+import { messagesFor } from '../../lib/i18n/messages';
+import { LANGUAGE_NAMES } from '../../lib/i18n/languages';
 
 type Me = NonNullable<SettingsData['me']>;
 
 const NONE = 'NONE';
-const METHOD_LABEL = { PASSWORD: 'password', GOOGLE: 'Google' } as const;
 
 /**
- * What the form edits. A new setting (app language) is one more field here, one more field on
+ * What the form edits. A new setting is one more field here, one more field on
  * `UpdateProfileInput`, and one more control in a section below.
  */
 interface Draft {
   name: string;
   homeCurrency: string;
+  /** EN, HE or NONE to follow the device. */
+  language: string;
 }
 
-const draftOf = (me: Me): Draft => ({ name: me.name, homeCurrency: me.homeCurrency ?? NONE });
+const draftOf = (me: Me): Draft => ({
+  name: me.name,
+  homeCurrency: me.homeCurrency ?? NONE,
+  language: me.language ?? NONE,
+});
 
 /** One card on the page: a heading, a line on what it covers, then its rows or fields. */
 function Section({
@@ -95,11 +103,21 @@ function SettingsForm({ me }: { me: Me }) {
   const [draft, setDraft] = useState<Draft>(saved);
   const [nameError, setNameError] = useState<string | null>(null);
   const [save, { loading, error }] = useMutation(UpdateProfileDocument);
+  const t = useMessages();
+  const s = t.settings;
   const demo = isDemoAccount(me.email);
-  const dirty = draft.name.trim() !== saved.name || draft.homeCurrency !== saved.homeCurrency;
+  const dirty =
+    draft.name.trim() !== saved.name ||
+    draft.homeCurrency !== saved.homeCurrency ||
+    draft.language !== saved.language;
   const currencies = [
-    { value: NONE, label: 'Don’t show another currency' },
+    { value: NONE, label: s.noCurrency },
     ...currencyOptions(me.homeCurrency ?? undefined),
+  ];
+  const languages = [
+    { value: NONE, label: s.languageDevice(LANGUAGE_NAMES[browserLocale()]) },
+    { value: 'EN', label: LANGUAGE_NAMES.en },
+    { value: 'HE', label: LANGUAGE_NAMES.he },
   ];
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
@@ -108,14 +126,15 @@ function SettingsForm({ me }: { me: Me }) {
     e.preventDefault();
     const name = draft.name.trim();
     if (!name) {
-      setNameError('Enter your name.');
+      setNameError(s.enterName);
       return;
     }
     setNameError(null);
     const homeCurrency = draft.homeCurrency === NONE ? null : draft.homeCurrency;
+    const language = draft.language === 'EN' || draft.language === 'HE' ? draft.language : null;
     try {
       const res = await save({
-        variables: { input: { ...(demo ? {} : { name }), homeCurrency } },
+        variables: { input: { ...(demo ? {} : { name }), homeCurrency, language } },
       });
       const user = res.data?.updateProfile;
       if (!user) return;
@@ -124,10 +143,16 @@ function SettingsForm({ me }: { me: Me }) {
         client.cache.evict({ id: 'ROOT_QUERY', fieldName: 'trip' });
         client.cache.gc();
       }
-      const next = { name: user.name, homeCurrency: user.homeCurrency ?? NONE };
+      const next = {
+        name: user.name,
+        homeCurrency: user.homeCurrency ?? NONE,
+        language: user.language ?? NONE,
+      };
       setSaved(next);
       setDraft(next);
-      toast('Settings saved.');
+      // The page switches language (and direction) right away; the toast is in the new one.
+      applyLanguage(user.language ?? null);
+      toast(messagesFor().settings.saved);
     } catch {
       /* shown above the Save button */
     }
@@ -135,9 +160,9 @@ function SettingsForm({ me }: { me: Me }) {
 
   return (
     <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-6" noValidate>
-      <Section id="profile" title="Profile" description="How you appear to everyone on your trips.">
+      <Section id="profile" title={s.profile} description={s.profileBody}>
         <TextField
-          label="Name"
+          label={s.name}
           value={draft.name}
           maxLength={60}
           autoComplete="name"
@@ -145,32 +170,31 @@ function SettingsForm({ me }: { me: Me }) {
           className="disabled:bg-surface-muted disabled:text-ink-secondary"
           onChange={(e) => set('name', e.target.value)}
           error={nameError}
-          hint={
-            demo
-              ? 'The Demo account is shared, so its name can’t be changed.'
-              : 'Shown on avatars, expenses and votes.'
-          }
+          hint={demo ? s.demoName : s.nameHint}
         />
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold">Email</span>
+          <span className="text-sm font-semibold">{s.email}</span>
           <span className="text-[15px] break-words text-ink">{me.email}</span>
           <span className="text-[13px] text-ink-muted">
-            Signs in with {me.signInMethods.map((m) => METHOD_LABEL[m]).join(' or ')}.
+            {s.signsInWith(t.common.either(me.signInMethods.map((m) => s.methods[m])))}
           </span>
         </div>
       </Section>
 
-      <Section
-        id="preferences"
-        title="Preferences"
-        description="Only you see these, on every trip and on the app."
-      >
+      <Section id="preferences" title={s.preferences} description={s.preferencesBody}>
         <SelectField
-          label="Your currency"
+          label={s.yourCurrency}
           value={draft.homeCurrency}
           onValueChange={(v) => set('homeCurrency', v)}
           options={currencies}
-          hint="Expenses also shows its amounts in it: each expense at the rate of the day it was spent, totals at today’s rate."
+          hint={s.currencyHint}
+        />
+        <SelectField
+          label={s.language}
+          value={draft.language}
+          onValueChange={(v) => set('language', v)}
+          options={languages}
+          hint={s.languageHint}
         />
       </Section>
 
@@ -188,10 +212,10 @@ function SettingsForm({ me }: { me: Me }) {
             setNameError(null);
           }}
         >
-          Undo changes
+          {s.undo}
         </Button>
         <Button type="submit" disabled={!dirty || loading}>
-          {loading ? 'Saving…' : 'Save changes'}
+          {loading ? t.common.saving : s.saveChanges}
         </Button>
       </div>
     </form>
@@ -202,6 +226,7 @@ function SettingsForm({ me }: { me: Me }) {
 export function SettingsPage() {
   const { data, loading, error, refetch } = useQuery(SettingsQuery);
   const me = data?.me;
+  const s = useMessages().settings;
 
   return (
     <main className="mx-auto flex max-w-[720px] flex-col gap-8 px-4 pt-8 pb-16 sm:px-8 sm:pt-12">
@@ -210,47 +235,31 @@ export function SettingsPage() {
         className="inline-flex min-h-11 items-center gap-1 self-start text-sm font-semibold text-ink-secondary no-underline hover:text-ink"
       >
         <ChevronLeftIcon size={16} aria-hidden="true" />
-        Your trips
+        {s.yourTrips}
       </Link>
 
       <div className="flex flex-col gap-2">
-        <h1 className="text-[26px] font-extrabold tracking-[-0.02em] md:text-[34px]">Settings</h1>
-        <p className="text-[15px] text-ink-secondary">Your name, your currency and your account.</p>
+        <h1 className="text-[26px] font-extrabold tracking-[-0.02em] md:text-[34px]">{s.title}</h1>
+        <p className="text-[15px] text-ink-secondary">{s.subtitle}</p>
       </div>
 
       {loading && !data && (
-        <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading your settings">
+        <div className="flex flex-col gap-6" aria-busy="true" aria-label={s.loading}>
           <Skeleton className="h-[220px]" />
           <Skeleton className="h-[140px]" />
         </div>
       )}
       {error && !me && (
-        <ErrorState
-          message="We couldn't load your settings."
-          onRetry={() => void refetch().catch(() => undefined)}
-        />
+        <ErrorState message={s.loadFailed} onRetry={() => void refetch().catch(() => undefined)} />
       )}
       {me && <SettingsForm key={me.id} me={me} />}
 
       {me && (
-        <Section id="account" title="Account" description="Connected assistants and your data.">
+        <Section id="account" title={s.account} description={s.accountBody}>
           <ul className="flex flex-col divide-y divide-border rounded-control border border-border">
-            <LinkRow
-              to="/settings/ai"
-              title="AI assistants"
-              detail="Connect Claude, Cursor or another MCP client to your trips."
-            />
-            <LinkRow
-              to="/privacy"
-              title="Privacy policy"
-              detail="What Nislope keeps and who can see it."
-            />
-            <LinkRow
-              to="/delete-account"
-              title="Delete account"
-              detail="Erase your name, email and solo trips. Settle up first."
-              danger
-            />
+            <LinkRow to="/settings/ai" title={s.aiAssistants} detail={s.aiDetail} />
+            <LinkRow to="/privacy" title={s.privacy} detail={s.privacyDetail} />
+            <LinkRow to="/delete-account" title={s.deleteAccount} detail={s.deleteDetail} danger />
           </ul>
         </Section>
       )}

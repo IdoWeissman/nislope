@@ -1,8 +1,12 @@
 import * as Popover from '@radix-ui/react-popover';
 import { useState } from 'react';
 import { DayPicker, type ChevronProps } from 'react-day-picker';
+import { enUS, he } from 'react-day-picker/locale';
+import { intlLocale, isRtl } from '../lib/i18n/locale';
+import { useLocale } from '../lib/language';
 import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from './Icons';
 import { usePortalContainer } from './PortalContainer';
+import { useMessages } from '../lib/language';
 
 /** "2027-05-14" ↔ local Date (no time-zone drift: dates are calendar days). */
 const parse = (iso: string | undefined) => {
@@ -12,12 +16,13 @@ const parse = (iso: string | undefined) => {
 };
 const toIso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const LABEL = new Intl.DateTimeFormat('en-US', {
-  weekday: 'short',
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-});
+const label = (d: Date) =>
+  new Intl.DateTimeFormat(intlLocale(), {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(d);
 
 function NavChevron({ orientation, className }: ChevronProps) {
   const Icon =
@@ -42,14 +47,9 @@ export interface DateFieldProps {
 }
 
 /** Date picker: field-styled trigger + calendar popover (react-day-picker). Design rules §1.5 · Date field. */
-export function DateField({
-  value,
-  onChange,
-  min,
-  id,
-  placeholder = 'Select a date',
-  ...aria
-}: DateFieldProps) {
+export function DateField({ value, onChange, min, id, placeholder, ...aria }: DateFieldProps) {
+  const t = useMessages();
+  const rtl = isRtl(useLocale());
   const [open, setOpen] = useState(false);
   const container = usePortalContainer();
   const selected = parse(value);
@@ -60,11 +60,13 @@ export function DateField({
       <Popover.Trigger
         id={id}
         {...aria}
-        className={`flex h-11 w-full items-center justify-between gap-2 rounded-control border bg-surface pr-3 pl-3 text-left text-sm transition-colors hover:border-ink-muted aria-[invalid=true]:border-negative data-[state=open]:border-accent ${
+        className={`flex h-11 w-full items-center justify-between gap-2 rounded-control border bg-surface pe-3 ps-3 text-start text-sm transition-colors hover:border-ink-muted aria-[invalid=true]:border-negative data-[state=open]:border-accent ${
           selected ? 'text-ink' : 'text-ink-muted'
         } border-border-input`}
       >
-        <span className="min-w-0 truncate">{selected ? LABEL.format(selected) : placeholder}</span>
+        <span className="min-w-0 truncate">
+          {selected ? label(selected) : (placeholder ?? t.shell.selectDate)}
+        </span>
         <CalendarIcon size={16} className="shrink-0 text-ink-muted" />
       </Popover.Trigger>
       <Popover.Portal container={container}>
@@ -78,6 +80,8 @@ export function DateField({
         >
           <DayPicker
             mode="single"
+            locale={rtl ? he : enUS}
+            dir={rtl ? 'rtl' : 'ltr'}
             autoFocus
             required={false}
             selected={selected}
@@ -95,7 +99,7 @@ export function DateField({
               month: 'flex flex-col gap-2',
               month_caption: 'flex h-11 items-center px-2',
               caption_label: 'text-[15px] font-bold',
-              nav: 'absolute top-0 right-0 flex gap-1',
+              nav: 'absolute top-0 end-0 flex gap-1',
               button_previous:
                 'flex size-11 items-center justify-center rounded-control text-ink-secondary hover:bg-surface-muted disabled:opacity-40',
               button_next:
@@ -125,7 +129,7 @@ export function DateField({
               }}
               className="min-h-10 rounded-control px-3 text-sm font-semibold text-ink-secondary hover:bg-surface-muted"
             >
-              Clear
+              {t.shell.clear}
             </button>
             <button
               type="button"
@@ -136,7 +140,7 @@ export function DateField({
               }}
               className="min-h-10 rounded-control px-3 text-sm font-semibold text-accent hover:bg-accent-tint disabled:opacity-40"
             >
-              Today
+              {t.shell.today}
             </button>
           </div>
         </Popover.Content>

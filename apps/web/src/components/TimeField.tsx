@@ -1,4 +1,5 @@
 import { Select } from './Select';
+import { useMessages } from '../lib/language';
 
 const NONE = 'none';
 const TIMES = Array.from({ length: 96 }, (_, i) => {
@@ -6,7 +7,7 @@ const TIMES = Array.from({ length: 96 }, (_, i) => {
   const m = String((i % 4) * 15).padStart(2, '0');
   return `${h}:${m}`;
 });
-const OPTIONS = [{ value: NONE, label: 'Any time' }, ...TIMES.map((t) => ({ value: t, label: t }))];
+const TIME_OPTIONS = TIMES.map((t) => ({ value: t, label: t }));
 
 export interface TimeFieldProps {
   /** "HH:mm" (24h) or "" for any time. */
@@ -18,7 +19,9 @@ export interface TimeFieldProps {
 
 /** 24h time in 15-minute steps (rules §1.7). Opens scrolled to the current value. */
 export function TimeField({ value, onChange, id, ...aria }: TimeFieldProps) {
-  const options = value && !TIMES.includes(value) ? [...OPTIONS, { value, label: value }] : OPTIONS;
+  const t = useMessages();
+  const all = [{ value: NONE, label: t.shell.anyTime }, ...TIME_OPTIONS];
+  const options = value && !TIMES.includes(value) ? [...all, { value, label: value }] : all;
   return (
     <Select
       id={id}

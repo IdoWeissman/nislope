@@ -1,6 +1,8 @@
 import * as RadixSelect from '@radix-ui/react-select';
 import { CheckIcon, ChevronDownIcon } from './Icons';
 import { usePortalContainer } from './PortalContainer';
+import { useMessages, useLocale } from '../lib/language';
+import { isRtl } from '../lib/i18n/locale';
 
 export interface SelectOption<T extends string = string> {
   value: T;
@@ -32,7 +34,7 @@ export function Select<T extends string>({
   options,
   value,
   onValueChange,
-  placeholder = 'Select…',
+  placeholder,
   id,
   disabled,
   size = 'md',
@@ -40,8 +42,10 @@ export function Select<T extends string>({
   ...aria
 }: SelectProps<T>) {
   const container = usePortalContainer();
+  const t = useMessages();
   return (
     <RadixSelect.Root
+      dir={isRtl(useLocale()) ? 'rtl' : 'ltr'}
       value={value}
       onValueChange={(v) => onValueChange(v as T)}
       disabled={disabled}
@@ -49,12 +53,12 @@ export function Select<T extends string>({
       <RadixSelect.Trigger
         id={id}
         {...aria}
-        className={`group flex items-center justify-between gap-2 rounded-control border border-border-input bg-surface pr-3 pl-3 text-left text-sm text-ink transition-colors hover:border-ink-muted data-[disabled]:cursor-not-allowed data-[disabled]:border-border data-[disabled]:bg-bg data-[disabled]:text-ink-secondary data-[placeholder]:text-ink-muted aria-[invalid=true]:border-negative data-[state=open]:border-accent ${
+        className={`group flex items-center justify-between gap-2 rounded-control border border-border-input bg-surface pe-3 ps-3 text-start text-sm text-ink transition-colors hover:border-ink-muted data-[disabled]:cursor-not-allowed data-[disabled]:border-border data-[disabled]:bg-bg data-[disabled]:text-ink-secondary data-[placeholder]:text-ink-muted aria-[invalid=true]:border-negative data-[state=open]:border-accent ${
           size === 'md' ? 'h-11 w-full' : 'h-10 w-auto'
         } ${className}`}
       >
         <span className="min-w-0 truncate">
-          <RadixSelect.Value placeholder={placeholder} />
+          <RadixSelect.Value placeholder={placeholder ?? t.shell.select} />
         </span>
         <RadixSelect.Icon className="flex shrink-0 text-ink-muted transition-transform group-data-[state=open]:rotate-180 group-data-[disabled]:opacity-50">
           <ChevronDownIcon size={16} />
@@ -74,10 +78,10 @@ export function Select<T extends string>({
                 key={o.value}
                 value={o.value}
                 disabled={o.disabled}
-                className="relative flex min-h-10 cursor-pointer items-center rounded-control pr-9 pl-3 text-sm outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-muted data-[highlighted]:bg-surface-muted data-[state=checked]:font-semibold data-[state=checked]:text-accent-strong"
+                className="relative flex min-h-10 cursor-pointer items-center rounded-control pe-9 ps-3 text-sm outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-muted data-[highlighted]:bg-surface-muted data-[state=checked]:font-semibold data-[state=checked]:text-accent-strong"
               >
                 <RadixSelect.ItemText>{o.label}</RadixSelect.ItemText>
-                <RadixSelect.ItemIndicator className="absolute right-3 flex text-accent">
+                <RadixSelect.ItemIndicator className="absolute end-3 flex text-accent">
                   <CheckIcon size={16} />
                 </RadixSelect.ItemIndicator>
               </RadixSelect.Item>
