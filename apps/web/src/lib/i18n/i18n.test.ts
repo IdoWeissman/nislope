@@ -64,3 +64,22 @@ describe('Overview and Expenses in Hebrew', () => {
     );
   });
 });
+
+describe('Bookings and Itinerary in Hebrew', () => {
+  it('lists missing details, day plans and travel in Hebrew, and keeps English as it was', async () => {
+    const { missingList } = await import('../bookings');
+    const { durationText, legText, paceLabel } = await import('../../pages/itinerary/planText');
+    expect(missingList(['departure time', 'check-out'])).toBe('departure time and check-out');
+    expect(durationText(80)).toBe('1 h 20 min');
+    expect(legText({ minutes: 12, mode: 'WALK', estimated: true })).toBe('About 12 min walk');
+    expect(paceLabel('RELAXED')).toBe('Relaxed');
+
+    setLocale('he');
+    expect(missingList(['departure time', 'check-out', 'title'])).toBe(
+      'שעת יציאה, צ׳ק-אאוט וכותרת',
+    );
+    expect(durationText(80)).toBe('1 שע׳ 20 דק׳');
+    expect(legText({ minutes: 12, mode: 'WALK', estimated: false })).toBe('12 דק׳ הליכה');
+    expect(paceLabel('RELAXED')).toBe('רגוע');
+  });
+});

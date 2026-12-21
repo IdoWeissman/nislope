@@ -15,8 +15,10 @@ import { Text } from '../../../../../../src/components/Text';
 import { graphql } from '../../../../../../src/gql';
 import type { PlaceDetailViewQuery } from '../../../../../../src/gql/graphql';
 import { todayIn } from '../../../../../../src/lib/format';
-import { PRICE_WORDS } from '../../../../../../src/lib/mapStops';
+import { priceWords } from '../../../../../../src/lib/mapStops';
 import { useTrip } from '../../../../../../src/lib/trip';
+import { intlLocale } from '../../../../../../../web/src/lib/i18n/locale';
+import { useMessages } from '../../../../../../src/lib/language';
 import { colors, font, radius, space, TOUCH } from '../../../../../../src/theme/tokens';
 
 export const PlaceDetailViewDocument = graphql(`
@@ -62,6 +64,7 @@ const weekdayIndex = (timeZone: string) =>
 export default function PlaceDetailScreen() {
   const { placeId, title } = useLocalSearchParams<{ placeId: string; title?: string }>();
   const { trip } = useTrip();
+  const it = useMessages().itinerary;
   const { data, loading, refetch } = useQuery(PlaceDetailViewDocument, {
     variables: { tripId: trip.id, id: placeId },
   });
@@ -80,7 +83,7 @@ export default function PlaceDetailScreen() {
     >
       <ChevronLeftIcon size={16} color={colors.accentStrong} />
       <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
-        Itinerary
+        {it.title}
       </Text>
     </Pressable>
   );
@@ -114,10 +117,7 @@ export default function PlaceDetailScreen() {
             {title}
           </Text>
         ) : null}
-        <ErrorBlock
-          message="We couldn't load this place's details right now."
-          onRetry={() => void refetch()}
-        />
+        <ErrorBlock message={it.place.loadFailed} onRetry={() => void refetch()} />
       </>
     );
   } else {
@@ -147,6 +147,7 @@ export default function PlaceDetailScreen() {
 
 function Details({ d, timeZone }: { d: Details; timeZone: string }) {
   const [week, setWeek] = useState(false);
+  const it = useMessages().itinerary;
   const todayAt = weekdayIndex(timeZone);
   const today = d.openingHours[todayAt];
   const hasFacts = d.kind != null || d.rating != null || d.priceLevel != null;
@@ -161,7 +162,7 @@ function Details({ d, timeZone }: { d: Details; timeZone: string }) {
         <View style={{ gap: space.xs }}>
           <Image
             source={{ uri: d.photoUrl }}
-            accessibilityLabel={`Photo of ${d.name}`}
+            accessibilityLabel={it.place.photoOf(d.name)}
             style={styles.photo}
             resizeMode="cover"
           />
@@ -209,7 +210,10 @@ function Details({ d, timeZone }: { d: Details; timeZone: string }) {
               <View
                 style={styles.rating}
                 accessible
-                accessibilityLabel={`Rated ${d.rating.toFixed(1)} out of 5${d.ratingCount != null ? ` by ${d.ratingCount.toLocaleString('en-US')} people` : ''}`}
+                accessibilityLabel={it.app.rated(
+                  d.rating.toFixed(1),
+                  d.ratingCount != null ? d.ratingCount.toLocaleString(intlLocale()) : null,
+                )}
               >
                 <StarIcon size={14} color={colors.accent} />
                 <Text variant="ui" style={styles.bold}>
@@ -217,14 +221,14 @@ function Details({ d, timeZone }: { d: Details; timeZone: string }) {
                 </Text>
                 {d.ratingCount != null && (
                   <Text variant="ui" color={colors.inkMuted}>
-                    ({d.ratingCount.toLocaleString('en-US')})
+                    ({d.ratingCount.toLocaleString(intlLocale())})
                   </Text>
                 )}
               </View>
             )}
             {d.priceLevel != null && (
               <Text variant="ui" color={colors.inkSecondary}>
-                {PRICE_WORDS[d.priceLevel]}
+                {priceWords()[d.priceLevel]}
               </Text>
             )}
           </View>
@@ -239,7 +243,7 @@ function Details({ d, timeZone }: { d: Details; timeZone: string }) {
                   color={d.openNow ? colors.ink : colors.negativeInk}
                   style={styles.bold}
                 >
-                  {d.openNow ? 'Open now' : 'Closed now'}
+                  {d.openNow ? it.place.openNow : it.place.closedNow}
                 </Text>
               )}
               {today && (
@@ -258,7 +262,7 @@ function Details({ d, timeZone }: { d: Details; timeZone: string }) {
                   style={styles.toggle}
                 >
                   <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
-                    {week ? 'Hide opening hours' : 'All opening hours'}
+                    {week ? it.place.hideHours : it.place.allHours}
                   </Text>
                 </Pressable>
                 {week && (
@@ -293,7 +297,7 @@ function Details({ d, timeZone }: { d: Details; timeZone: string }) {
       <View style={{ gap: space.s }}>
         {d.mapsUrl && (
           <Button
-            label="Open in Google Maps"
+            label={it.place.openInMaps}
             icon={<ExternalIcon size={16} color={colors.surface} />}
             accessibilityRole="link"
             onPress={() => void Linking.openURL(d.mapsUrl!)}
@@ -302,7 +306,7 @@ function Details({ d, timeZone }: { d: Details; timeZone: string }) {
         {d.website && (
           <Button
             variant="secondary"
-            label="Website"
+            label={it.place.website}
             icon={<ExternalIcon size={16} color={colors.ink} />}
             accessibilityRole="link"
             onPress={() => void Linking.openURL(d.website!)}
@@ -310,7 +314,7 @@ function Details({ d, timeZone }: { d: Details; timeZone: string }) {
         )}
       </View>
       <Text variant="meta" color={colors.inkMuted}>
-        Details from Google, as of now.
+        {it.app.fromGoogle}
       </Text>
     </>
   );

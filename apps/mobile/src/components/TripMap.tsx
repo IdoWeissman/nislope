@@ -2,6 +2,7 @@ import * as Linking from 'expo-linking';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { mapsUrl, type MapSection, type MapStop } from '../lib/mapStops';
+import { useMessages } from '../lib/language';
 import { colors, font, radius, space, TOUCH } from '../theme/tokens';
 import { MapCanvas } from './MapCanvas';
 import { MapMark } from './MapMark';
@@ -24,13 +25,15 @@ export function TripMap({
   offMap: number;
   onOpenPlace?: (stop: MapStop) => void;
 }) {
+  const it = useMessages().itinerary;
+  const t = it.app;
   const [selected, setSelected] = useState<string | null>(null);
   const { height } = useWindowDimensions();
 
   if (stops.length === 0)
     return (
       <View style={{ gap: space.s }}>
-        <EmptyBlock message="Nothing on the map for this day yet. Add a plan or propose an idea with a real place, and it shows up here." />
+        <EmptyBlock message={t.mapEmpty} />
         {offMap > 0 && <OffMap count={offMap} />}
       </View>
     );
@@ -45,13 +48,11 @@ export function TripMap({
           height={Math.max(320, Math.round(height * 0.5))}
         />
         <Text variant="meta" color={colors.inkMuted}>
-          {stops.some((s) => s.kind === 'stop')
-            ? 'Plates number the day’s stops in time order.'
-            : 'Nothing on this day has a place yet.'}
+          {stops.some((s) => s.kind === 'stop') ? it.mapView.platesDay : t.noPlaceDay}
         </Text>
       </View>
 
-      <View style={styles.panel} accessibilityLabel="Places on the map">
+      <View style={styles.panel} accessibilityLabel={it.mapView.places}>
         {sections.map((sec, si) => (
           <View key={sec.id} style={si > 0 && styles.divided}>
             <Text
@@ -91,7 +92,7 @@ export function TripMap({
                       {onOpenPlace && (
                         <Pressable
                           accessibilityRole="button"
-                          accessibilityLabel={`Place details for ${s.title}`}
+                          accessibilityLabel={t.placeDetailsFor(s.title)}
                           onPress={() => onOpenPlace(s)}
                           style={styles.open}
                         >
@@ -100,13 +101,13 @@ export function TripMap({
                             color={colors.accentStrong}
                             style={{ fontFamily: font.bold }}
                           >
-                            Place details
+                            {it.placeDetails}
                           </Text>
                         </Pressable>
                       )}
                       <Pressable
                         accessibilityRole="link"
-                        accessibilityLabel={`Open ${s.title} in Google Maps`}
+                        accessibilityLabel={t.openInMapsFor(s.title)}
                         onPress={() => void Linking.openURL(mapsUrl(s.place, s.title))}
                         style={styles.open}
                       >
@@ -115,7 +116,7 @@ export function TripMap({
                           color={colors.accentStrong}
                           style={{ fontFamily: font.bold }}
                         >
-                          Open in Google Maps
+                          {it.place.openInMaps}
                         </Text>
                       </Pressable>
                     </View>
@@ -132,10 +133,10 @@ export function TripMap({
 }
 
 function OffMap({ count }: { count: number }) {
+  const t = useMessages().itinerary.app;
   return (
     <Text variant="meta" color={colors.inkMuted}>
-      {count} {count === 1 ? 'plan has' : 'plans have'} no place yet, so{' '}
-      {count === 1 ? 'it isn’t' : 'they aren’t'} on the map. Pick a place for it on the web.
+      {t.offMap(count)}
     </Text>
   );
 }

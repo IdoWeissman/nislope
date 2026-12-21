@@ -6,6 +6,7 @@ import type { AppPlaceSearchQuery } from '../gql/graphql';
 import { colors, font, radius, space } from '../theme/tokens';
 import { PinIcon } from './Icons';
 import { Text } from './Text';
+import { useMessages } from '../lib/language';
 import { TextField } from './TextField';
 
 const AppPlaceSearchDocument = graphql(`
@@ -50,6 +51,7 @@ export function PlaceField({
 }) {
   const client = useApolloClient();
   // What the person typed (a pick fills the field but doesn't start a new search).
+  const t = useMessages().itinerary.app;
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<{ for: string; options: PlaceOption[] }>({
     for: '',
@@ -85,11 +87,11 @@ export function PlaceField({
   const showList = open && searchable;
   const message =
     status === 'error'
-      ? "Suggestions aren't available right now — type the place."
+      ? t.suggestionsDown
       : status === 'loading' && options.length === 0
-        ? 'Searching…'
+        ? t.searching
         : results.for === query && options.length === 0
-          ? 'No matches — any place works, just type it.'
+          ? t.noMatches
           : null;
 
   return (

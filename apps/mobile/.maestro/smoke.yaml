@@ -536,6 +536,20 @@ appId: ${APP_ID}
           visible: היתרה שלך
           timeout: 30000
       - takeScreenshot: expenses-he-${FONT}
+      - tapOn:
+          id: tab-itinerary
+      - extendedWaitUntil:
+          visible: הוספת תוכנית
+          timeout: 30000
+      - assertNotVisible: לנסות שוב
+      - takeScreenshot: itinerary-he-${FONT}
+      - tapOn:
+          id: tab-bookings
+      - extendedWaitUntil:
+          visible: הוספת הזמנה
+          timeout: 30000
+      - assertNotVisible: לנסות שוב
+      - takeScreenshot: bookings-he-${FONT}
       - openLink: nislope://settings
       - extendedWaitUntil:
           visible: הגדרות
