@@ -314,7 +314,7 @@ function Details({ d, timeZone }: { d: Details; timeZone: string }) {
         )}
       </View>
       <Text variant="meta" color={colors.inkMuted}>
-        {it.app.fromGoogle}
+        {it.place.fromGoogle}
       </Text>
     </>
   );

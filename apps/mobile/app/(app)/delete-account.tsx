@@ -17,6 +17,7 @@ import { API_URL } from '../../src/lib/config';
 import { logRequestError, messageFromError } from '../../src/lib/errors';
 import { useGoogleSignIn } from '../../src/lib/google';
 import { googleErrorMessage } from '../../src/lib/googleErrors';
+import { useMessages } from '../../src/lib/language';
 import { useMe } from '../../src/lib/useMe';
 import { colors, radius, space, TOUCH } from '../../src/theme/tokens';
 
@@ -26,19 +27,13 @@ const DeleteAccountDocument = graphql(`
   }
 `);
 
-const WHAT_HAPPENS = [
-  'Your name, email and password are erased, and you are signed out everywhere.',
-  'Trips where you are the only member are deleted, with their files.',
-  'In trips you share, you leave: ownership passes to the next member, your personal expenses are deleted, and what you shared stays for the group as “Deleted user”.',
-  'Settle any open balance first.',
-];
-
 /**
  * Delete account on the phone (rules M1–M4 · App delete account; Google Play asks for it in the
  * app): what happens, the password, a confirm sheet, then signed out with a toast. An account made
  * with Google (no password) confirms with Google instead of the password field.
  */
 export default function DeleteAccountScreen() {
+  const { account: t, auth, common } = useMessages();
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const client = useApolloClient();
@@ -86,7 +81,7 @@ export default function DeleteAccountScreen() {
       return;
     }
     setConfirming(false);
-    toast('Your account was deleted.');
+    toast(t.app.deleted);
     await client.clearStore().catch(() => undefined);
     await signOut();
   };
@@ -96,13 +91,13 @@ export default function DeleteAccountScreen() {
       <View style={[styles.head, { paddingTop: insets.top + space.xs }]}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back to your trips"
+          accessibilityLabel={t.app.back}
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
           style={styles.back}
         >
           <ChevronLeftIcon size={22} color={colors.surface} />
           <Text variant="strong" color={colors.surface}>
-            Your trips
+            {t.app.yourTrips}
           </Text>
         </Pressable>
       </View>
@@ -112,16 +107,18 @@ export default function DeleteAccountScreen() {
       >
         <View style={{ gap: 4 }}>
           <Text variant="headline" accessibilityRole="header">
-            Delete your account
+            {t.title}
           </Text>
           {me && (
             <Text color={colors.inkSecondary}>
-              Signed in as {me.email}. This can&apos;t be undone.
+              {t.signedInBefore}
+              {me.email}
+              {t.signedInAfter}
             </Text>
           )}
         </View>
         <View style={styles.card}>
-          {WHAT_HAPPENS.map((line) => (
+          {t.app.whatHappens.map((line) => (
             <View key={line} style={styles.point}>
               <Text color={colors.inkSecondary}>•</Text>
               <Text color={colors.inkSecondary} style={{ flex: 1 }}>
@@ -132,9 +129,7 @@ export default function DeleteAccountScreen() {
         </View>
         {googleOnly ? (
           <View style={{ gap: space.s }}>
-            <Text color={colors.inkSecondary}>
-              Your account signs in with Google. Continue with Google to confirm it&apos;s you.
-            </Text>
+            <Text color={colors.inkSecondary}>{t.googleBody}</Text>
             {fieldError && (
               <Text color={colors.negativeInk} accessibilityRole="alert">
                 {fieldError}
@@ -142,20 +137,18 @@ export default function DeleteAccountScreen() {
             )}
             {google.enabled ? (
               <GoogleButton
-                label="Continue with Google to delete"
-                busyLabel="Opening Google…"
+                label={t.continueGoogle}
+                busyLabel={auth.openingGoogle}
                 busy={googleBusy}
                 disabled={loading}
                 onPress={() => void confirmWithGoogle()}
               />
             ) : google.failed ? (
               <>
-                <Text color={colors.negativeInk}>
-                  Couldn&apos;t reach Nislope. Check your connection and try again.
-                </Text>
+                <Text color={colors.negativeInk}>{t.app.unreachable}</Text>
                 <Button
                   variant="secondary"
-                  label="Try again"
+                  label={common.tryAgain}
                   onPress={() => void google.refetch().catch(() => undefined)}
                 />
               </>
@@ -163,9 +156,7 @@ export default function DeleteAccountScreen() {
               !google.loading && (
                 <>
                   <Text color={colors.negativeInk}>
-                    {google.native
-                      ? 'Google sign-in isn’t available right now, so your account can’t be confirmed here.'
-                      : 'Google sign-in isn’t available in this version of the app, so your account can’t be confirmed here.'}
+                    {google.native ? t.app.googleNow : t.app.googleVersion}
                   </Text>
                   <Pressable
                     accessibilityRole="link"
@@ -173,7 +164,7 @@ export default function DeleteAccountScreen() {
                     style={styles.webLink}
                   >
                     <Text variant="strong" color={colors.accentStrong} style={styles.underline}>
-                      Delete it on the web instead
+                      {t.app.onWeb}
                     </Text>
                   </Pressable>
                 </>
@@ -183,7 +174,7 @@ export default function DeleteAccountScreen() {
         ) : (
           <>
             <TextField
-              label="Password"
+              label={t.password}
               password
               autoComplete="current-password"
               value={password}
@@ -195,7 +186,7 @@ export default function DeleteAccountScreen() {
             />
             <Button
               variant="confirmDelete"
-              label="Delete my account"
+              label={t.deleteMine}
               disabled={!password}
               onPress={() => setConfirming(true)}
             />
@@ -203,15 +194,15 @@ export default function DeleteAccountScreen() {
         )}
         <Button
           variant="secondary"
-          label="Keep my account"
+          label={t.keep}
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         />
       </ScrollView>
       {confirming && (
         <ConfirmSheet
-          title="Delete your account?"
-          body="Your account is erased and you are signed out everywhere. This can't be undone."
-          confirmLabel="Delete account"
+          title={t.confirmTitle}
+          body={t.confirmBody}
+          confirmLabel={t.deleteAccount}
           busy={loading}
           onConfirm={() => void confirm()}
           onClose={closeSheet}

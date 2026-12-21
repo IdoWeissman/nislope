@@ -196,7 +196,7 @@ export function PlaceSheet({
                 </a>
               )}
             </div>
-            <p className="text-xs text-ink-muted">Details from Google, as of now.</p>
+            <p className="text-xs text-ink-muted">{t.fromGoogle}</p>
           </>
         )}
       </div>

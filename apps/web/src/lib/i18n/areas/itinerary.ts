@@ -221,9 +221,9 @@ const en = {
     noMatches: 'No matches — any place works, just type it.',
     rated: (rating: string, count: string | null) =>
       `Rated ${rating} out of 5${count ? ` by ${count} people` : ''}`,
-    fromGoogle: 'Details from Google, as of now.',
   },
   place: {
+    fromGoogle: 'Details from Google, as of now.',
     loadFailed: "We couldn't load this place's details right now.",
     photoOf: (name: string) => `Photo of ${name}`,
     openNow: 'Open now',
@@ -455,9 +455,9 @@ const he: Translation<typeof en> = {
     noMatches: 'אין התאמות. כל מקום מתאים, פשוט מקלידים אותו.',
     rated: (rating: string, count: string | null) =>
       `דירוג ${rating} מתוך 5${count ? ` של ${count} אנשים` : ''}`,
-    fromGoogle: 'הפרטים מ-Google, נכון לעכשיו.',
   },
   place: {
+    fromGoogle: 'הפרטים מ-Google, נכון לעכשיו.',
     loadFailed: 'לא הצלחנו לטעון את פרטי המקום כרגע.',
     photoOf: (name: string) => `תמונה של ${name}`,
     openNow: 'פתוח עכשיו',

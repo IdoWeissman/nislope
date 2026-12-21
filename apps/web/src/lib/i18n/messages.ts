@@ -3,6 +3,7 @@
  * holds both languages side by side; the Hebrew object is typed as the English one, so a missing
  * or misnamed key fails the type check. Plain TypeScript, shared by both apps.
  */
+import account from './areas/account';
 import assistant from './areas/assistant';
 import auth from './areas/auth';
 import bookingText from './areas/bookingText';
@@ -37,6 +38,7 @@ const areas = {
   proposals,
   members,
   assistant,
+  account,
 };
 
 type Areas = typeof areas;

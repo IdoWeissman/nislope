@@ -1,6 +1,7 @@
 import { useApolloClient } from '@apollo/client/react';
 import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 import { graphql } from '../gql';
+import { useMessages } from '../lib/language';
 import type { PlaceSuggestionsQuery } from '../gql/graphql';
 import { CloseIcon, PinIcon } from './Icons';
 
@@ -44,6 +45,7 @@ export function PlaceSearchField({
   placeholder?: string;
   autoFocus?: boolean;
 }) {
+  const t = useMessages().common.place;
   const client = useApolloClient();
   const id = useId();
   const listId = `${id}-list`;
@@ -60,7 +62,7 @@ export function PlaceSearchField({
   useEffect(() => {
     if (!searchable) return;
     let cancelled = false;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       setStatus('loading');
       client
         .query({ query: PlaceSuggestionsDocument, variables: { tripId, query } })
@@ -76,7 +78,7 @@ export function PlaceSearchField({
     }, 300);
     return () => {
       cancelled = true;
-      clearTimeout(t);
+      clearTimeout(timer);
     };
   }, [client, query, searchable, tripId]);
 
@@ -84,11 +86,11 @@ export function PlaceSearchField({
   const settled = searchable && status === 'idle' && results.for === query;
   const message =
     status === 'error'
-      ? "Place search isn't available right now — just type a title."
+      ? t.searchFailed
       : status === 'loading' && options.length === 0
-        ? 'Searching places…'
+        ? t.searchingPlaces
         : settled && options.length === 0
-          ? 'No places found — that’s fine, keep it as a title.'
+          ? t.noPlaces
           : null;
   const showList = open && searchable && (options.length > 0 || !!message);
 
@@ -150,7 +152,7 @@ export function PlaceSearchField({
           <ul
             id={listId}
             role="listbox"
-            aria-label={`${label} suggestions`}
+            aria-label={t.suggestions(label)}
             hidden={!showList}
             className="mt-1.5 max-h-72 overflow-y-auto rounded-card border border-border bg-surface py-1 shadow-popover"
           >
@@ -192,18 +194,14 @@ export function PlaceSearchField({
           <button
             type="button"
             onClick={() => onPick(null)}
-            aria-label={`Remove place ${place.name}`}
+            aria-label={t.remove(place.name)}
             className="flex size-11 shrink-0 items-center justify-center rounded-control hover:bg-surface"
           >
             <CloseIcon size={16} />
           </button>
         </div>
       ) : (
-        enabled && (
-          <p className="text-[13px] text-ink-muted">
-            Type a place to find it on the map, or any title.
-          </p>
-        )
+        enabled && <p className="text-[13px] text-ink-muted">{t.hint}</p>
       )}
       <span className="sr-only" aria-live="polite">
         {settled ? `${options.length} place${options.length === 1 ? '' : 's'} found` : ''}

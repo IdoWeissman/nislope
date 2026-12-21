@@ -27,6 +27,18 @@ const en = {
   people: (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`,
   days: (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`,
   nights: (n: number) => `${n} ${n === 1 ? 'night' : 'nights'}`,
+  /** Place fields: a destination (PlaceField) and an activity's place (PlaceSearchField). */
+  place: {
+    suggestions: (label: string) => `${label} suggestions`,
+    suggestFailed: "Suggestions aren't available right now — type the place.",
+    searching: 'Searching…',
+    noMatches: 'No matches — any place works, just type it.',
+    searchFailed: "Place search isn't available right now — just type a title.",
+    searchingPlaces: 'Searching places…',
+    noPlaces: 'No places found — that’s fine, keep it as a title.',
+    remove: (name: string) => `Remove place ${name}`,
+    hint: 'Type a place to find it on the map, or any title.',
+  },
 };
 
 const he: Translation<typeof en> = {
@@ -53,6 +65,17 @@ const he: Translation<typeof en> = {
   days: (n: number) => plural('he', n, { one: 'יום אחד', two: 'יומיים', other: `${n} ימים` }),
   nights: (n: number) =>
     plural('he', n, { one: 'לילה אחד', two: 'שני לילות', other: `${n} לילות` }),
+  place: {
+    suggestions: (label: string) => `הצעות ל${label}`,
+    suggestFailed: 'אין הצעות כרגע, אפשר פשוט להקליד את המקום.',
+    searching: 'מחפשים…',
+    noMatches: 'אין התאמות, כל מקום מתאים, פשוט מקלידים.',
+    searchFailed: 'חיפוש המקומות לא זמין כרגע, אפשר פשוט להקליד כותרת.',
+    searchingPlaces: 'מחפשים מקומות…',
+    noPlaces: 'לא נמצאו מקומות, זה בסדר, אפשר להשאיר ככותרת.',
+    remove: (name: string) => `הסרת המקום ${name}`,
+    hint: 'מקלידים מקום כדי למצוא אותו במפה, או כל כותרת.',
+  },
 };
 
 export default { en, he };

@@ -101,7 +101,7 @@ export function BookingsPage() {
             className="max-sm:order-last max-sm:w-11 max-sm:px-0"
           >
             <BellIcon />
-            <span className="max-sm:hidden">Calendar &amp; reminders</span>
+            <span className="max-sm:hidden">{m.calendarReminders}</span>
           </Button>
         </>
       }
