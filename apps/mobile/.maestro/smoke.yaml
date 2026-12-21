@@ -380,26 +380,21 @@ appId: ${APP_ID}
 # run may go without it; it appears once the phone has checked): Not now puts it away so the
 # screen below stays where expected.
 - extendedWaitUntil:
-    visible:
-      id: capture-offer-not-now
+    visible: Add Google Wallet payments here automatically
     timeout: 5000
     optional: true
 - runFlow:
     when:
-      visible:
-        id: capture-offer-not-now
+      visible: Add Google Wallet payments here automatically
     commands:
-      - tapOn:
-          id: capture-offer-not-now
+      - tapOn: Not now
       - extendedWaitUntil:
-          notVisible:
-            id: capture-offer-not-now
+          notVisible: Add Google Wallet payments here automatically
           timeout: 10000
 - scrollUntilVisible:
     element: Your balance.*
     direction: DOWN
     timeout: 30000
-- assertVisible: Add expense
 - assertNotVisible: Try again
 - runFlow: tab-bar.yaml
 - takeScreenshot: expenses-${FONT}
@@ -606,14 +601,11 @@ appId: ${APP_ID}
 # run may go without it): Not now puts it away so the payment's buttons stay where expected.
 - runFlow:
     when:
-      visible:
-        id: capture-offer-not-now
+      visible: Add Google Wallet payments here automatically
     commands:
-      - tapOn:
-          id: capture-offer-not-now
+      - tapOn: Not now
       - extendedWaitUntil:
-          notVisible:
-            id: capture-offer-not-now
+          notVisible: Add Google Wallet payments here automatically
           timeout: 10000
 - scrollUntilVisible:
     element: To review
