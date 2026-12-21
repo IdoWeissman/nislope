@@ -172,6 +172,13 @@ appId: ${APP_ID}
         id: auto-confirm
     commands:
       - back
+- scrollUntilVisible:
+    element:
+      id: wallet-capture
+    direction: UP
+    timeout: 30000
+    optional: true
+- takeScreenshot: settings-payments-${FONT}
 # Simulate a payment (development and smoke-test builds only): a made-up €23.40 payment at Café
 # Roma made with Google Wallet, captured into the Lisbon trip's To review (filed from Mine below).
 # launchApp clears the app's data, so each font run starts with none waiting.
