@@ -1,4 +1,9 @@
 import type { BookingSource, BookingType } from '../gql/graphql';
+import { intlLocale } from './i18n/locale';
+import { messagesFor } from './i18n/messages';
+import { formatMoney } from './format';
+
+const bt = () => messagesFor().bookingText;
 
 /**
  * Type label + chip — design rules §1.5. Every booked thing wears the same solid Plan-blue chip (a plan
@@ -9,55 +14,73 @@ export const BOOKING_TYPES: Record<
   { label: string; code: string; chip: string; tint: string }
 > = {
   FLIGHT: {
-    label: 'Flight',
+    get label() {
+      return bt().types.FLIGHT;
+    },
     code: 'FLT',
     chip: 'bg-accent-tint text-accent-strong',
     tint: 'bg-accent-tint text-accent-strong',
   },
   STAY: {
-    label: 'Stay',
+    get label() {
+      return bt().types.STAY;
+    },
     code: 'STAY',
     chip: 'bg-accent-tint text-accent-strong',
     tint: 'bg-accent-tint text-accent-strong',
   },
   EVENT: {
-    label: 'Event',
+    get label() {
+      return bt().types.EVENT;
+    },
     code: 'SHOW',
     chip: 'bg-accent-tint text-accent-strong',
     tint: 'bg-accent-tint text-accent-strong',
   },
   ATTRACTION: {
-    label: 'Attraction',
+    get label() {
+      return bt().types.ATTRACTION;
+    },
     code: 'SIGHT',
     chip: 'bg-accent-tint text-accent-strong',
     tint: 'bg-accent-tint text-accent-strong',
   },
   TOUR: {
-    label: 'Tour',
+    get label() {
+      return bt().types.TOUR;
+    },
     code: 'TOUR',
     chip: 'bg-accent-tint text-accent-strong',
     tint: 'bg-accent-tint text-accent-strong',
   },
   TRANSPORT: {
-    label: 'Transport',
+    get label() {
+      return bt().types.TRANSPORT;
+    },
     code: 'RAIL',
     chip: 'bg-accent-tint text-accent-strong',
     tint: 'bg-accent-tint text-accent-strong',
   },
   CAR_RENTAL: {
-    label: 'Car rental',
+    get label() {
+      return bt().types.CAR_RENTAL;
+    },
     code: 'CAR',
     chip: 'bg-accent-tint text-accent-strong',
     tint: 'bg-accent-tint text-accent-strong',
   },
   DINING: {
-    label: 'Dining',
+    get label() {
+      return bt().types.DINING;
+    },
     code: 'FOOD',
     chip: 'bg-accent-tint text-accent-strong',
     tint: 'bg-accent-tint text-accent-strong',
   },
   OTHER: {
-    label: 'Other',
+    get label() {
+      return bt().types.OTHER;
+    },
     code: 'MISC',
     chip: 'bg-accent-tint text-accent-strong',
     tint: 'bg-accent-tint text-accent-strong',
@@ -66,10 +89,30 @@ export const BOOKING_TYPES: Record<
 
 /** The chip on an agenda row for one end of a stay or a car rental (the title says which booking). */
 export const BOOKING_END = {
-  CHECK_IN: { code: 'IN', label: 'Check-in' },
-  CHECK_OUT: { code: 'OUT', label: 'Check-out' },
-  PICK_UP: { code: 'CAR', label: 'Car pick-up' },
-  DROP_OFF: { code: 'CAR', label: 'Car return' },
+  CHECK_IN: {
+    code: 'IN',
+    get label() {
+      return bt().ends.CHECK_IN;
+    },
+  },
+  CHECK_OUT: {
+    code: 'OUT',
+    get label() {
+      return bt().ends.CHECK_OUT;
+    },
+  },
+  PICK_UP: {
+    code: 'CAR',
+    get label() {
+      return bt().ends.PICK_UP;
+    },
+  },
+  DROP_OFF: {
+    code: 'CAR',
+    get label() {
+      return bt().ends.DROP_OFF;
+    },
+  },
 } as const;
 export type BookingEnd = keyof typeof BOOKING_END;
 
@@ -87,43 +130,87 @@ export const BOOKING_TYPE_ORDER: BookingType[] = [
 
 /** Filter groups on the Bookings screen. */
 export const FILTER_GROUPS = [
-  { value: 'ALL', label: 'All', types: BOOKING_TYPE_ORDER },
-  { value: 'FLIGHT', label: 'Flights', types: ['FLIGHT'] },
-  { value: 'STAY', label: 'Stays', types: ['STAY'] },
-  { value: 'THINGS', label: 'Things to do', types: ['EVENT', 'ATTRACTION', 'TOUR'] },
-  { value: 'TRANSPORT', label: 'Transport', types: ['TRANSPORT', 'CAR_RENTAL'] },
-  { value: 'DINING', label: 'Dining', types: ['DINING', 'OTHER'] },
+  {
+    value: 'ALL',
+    get label() {
+      return bt().filters.ALL;
+    },
+    types: BOOKING_TYPE_ORDER },
+  {
+    value: 'FLIGHT',
+    get label() {
+      return bt().filters.FLIGHT;
+    },
+    types: ['FLIGHT'] },
+  {
+    value: 'STAY',
+    get label() {
+      return bt().filters.STAY;
+    },
+    types: ['STAY'] },
+  {
+    value: 'THINGS',
+    get label() {
+      return bt().filters.THINGS;
+    },
+    types: ['EVENT', 'ATTRACTION', 'TOUR'] },
+  {
+    value: 'TRANSPORT',
+    get label() {
+      return bt().filters.TRANSPORT;
+    },
+    types: ['TRANSPORT', 'CAR_RENTAL'] },
+  {
+    value: 'DINING',
+    get label() {
+      return bt().filters.DINING;
+    },
+    types: ['DINING', 'OTHER'] },
 ] as const satisfies readonly { value: string; label: string; types: readonly BookingType[] }[];
 
 export const SOURCE_LABEL: Record<BookingSource, string> = {
-  MANUAL: 'Entered manually',
-  EMAIL: 'Read from email',
-  PDF: 'Read from PDF',
-  IMAGE: 'From a photo',
-  TEXT: 'Read from pasted text',
+  get MANUAL() {
+    return bt().sources.MANUAL;
+  },
+  get EMAIL() {
+    return bt().sources.EMAIL;
+  },
+  get PDF() {
+    return bt().sources.PDF;
+  },
+  get IMAGE() {
+    return bt().sources.IMAGE;
+  },
+  get TEXT() {
+    return bt().sources.TEXT;
+  },
 };
 
 // --- wall-clock strings from the API: "YYYY-MM-DDTHH:mm" (already in the place's local time) ---
 
-const DAY = new Intl.DateTimeFormat('en-US', {
+const DAY_OPTS: Intl.DateTimeFormatOptions = {
   weekday: 'short',
   month: 'short',
   day: 'numeric',
   timeZone: 'UTC',
-});
-const DAY_LONG = new Intl.DateTimeFormat('en-US', {
-  weekday: 'short',
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
+};
+const formatters = new Map<string, Intl.DateTimeFormat>();
+/** Formatters for the current language, made once per language. */
+const dayFormat = (long: boolean) => {
+  const key = `${intlLocale()}:${long}`;
+  let f = formatters.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat(intlLocale(), long ? { ...DAY_OPTS, year: 'numeric' } : DAY_OPTS);
+    formatters.set(key, f);
+  }
+  return f;
+};
 
 const asUtc = (local: string) => new Date(`${local.slice(0, 10)}T00:00:00Z`);
 export const localDay = (local: string | null | undefined) =>
-  local ? DAY.format(asUtc(local)) : null;
+  local ? dayFormat(false).format(asUtc(local)) : null;
 export const localDayLong = (local: string | null | undefined) =>
-  local ? DAY_LONG.format(asUtc(local)) : null;
+  local ? dayFormat(true).format(asUtc(local)) : null;
 /** "Leave by" for a flight: 2 h 30 min before departure, the same rule as the server's reminder. */
 export function leaveBy(departLocal: string | null | undefined): string | null {
   const t = localTime(departLocal);
@@ -154,22 +241,28 @@ export function duration(fromIso: string, toIso: string) {
   if (!Number.isFinite(mins) || mins <= 0) return null;
   const h = Math.floor(mins / 60);
   const m = mins % 60;
-  return [h && `${h} h`, m && `${m} min`].filter(Boolean).join(' ');
+  const t = bt();
+  return [h && t.hours(h), m && t.minutes(m)].filter(Boolean).join(' ');
+}
+
+/** "in 45 min" / "in 3 h 20 min" for a positive number of minutes. */
+function inSpan(mins: number) {
+  const t = bt();
+  if (mins < 60) return t.inTime(t.minutes(mins));
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return t.inTime(m ? `${t.hours(h)} ${t.minutes(m)}` : t.hours(h));
 }
 
 /** "in 45 min", "in 3 h 20 min", "in 2 days"; "now" this minute, "passed" after. */
 export function countdown(iso: string, now = Date.now()) {
   const mins = Math.round((Date.parse(iso) - now) / 60_000);
   // A past time is never "now": a stale item must not read as urgent.
-  if (mins < 0) return 'passed';
-  if (mins === 0) return 'now';
-  if (mins < 60) return `in ${mins} min`;
-  if (mins < 48 * 60) {
-    const h = Math.floor(mins / 60);
-    const m = mins % 60;
-    return `in ${h} h${m ? ` ${m} min` : ''}`;
-  }
-  return `in ${Math.round(mins / 1440)} days`;
+  const t = bt();
+  if (mins < 0) return t.passed;
+  if (mins === 0) return t.now;
+  if (mins < 48 * 60) return inSpan(mins);
+  return t.inDaysCount(Math.round(mins / 1440));
 }
 
 export function fileExt(fileName: string, mime: string) {
@@ -248,7 +341,7 @@ export const ACCEPT =
   '.pdf,.eml,.msg,.png,.jpg,.jpeg,application/pdf,message/rfc822,application/vnd.ms-outlook,image/png,image/jpeg';
 
 export async function uploadBookingFile(tripId: string, file: File): Promise<UploadResult> {
-  if (file.size > MAX_UPLOAD_BYTES) throw new Error('Files can be up to 15 MB.');
+  if (file.size > MAX_UPLOAD_BYTES) throw new Error(bt().tooBig);
   const body = new FormData();
   body.append('file', file);
   const res = await fetch(`/api/trips/${tripId}/attachments`, {
@@ -257,7 +350,7 @@ export async function uploadBookingFile(tripId: string, file: File): Promise<Upl
     credentials: 'include',
   });
   const json = (await res.json().catch(() => ({}))) as Partial<UploadResult> & { error?: string };
-  if (!res.ok) throw new Error(json.error ?? 'Upload failed. Please try again.');
+  if (!res.ok) throw new Error(json.error ?? bt().uploadFailed);
   return json as UploadResult;
 }
 
@@ -276,31 +369,32 @@ export const startOf = (b: WhenLike) => b.segments[0]?.departLocal ?? b.startLoc
 
 /** One-line schedule shown on cards: "06:10 – 10:05 · 4 passengers". */
 export function bookingWhen(b: WhenLike): string {
-  const people = (n: number | null | undefined, one: string, many: string) =>
-    n ? ` · ${n} ${n === 1 ? one : many}` : '';
+  const t = bt();
+  const people = (n: number | null | undefined, words: (n: number) => string) =>
+    n ? ` · ${words(n)}` : '';
   const leg = b.segments[0];
   if (leg) {
     const dep = localTime(leg.departLocal);
     const arr = localTime(leg.arriveLocal);
-    if (!dep) return 'Time missing';
+    if (!dep) return t.timeMissing;
     const span = arr ? `${dep} – ${arr}${dayShift(leg.departLocal, leg.arriveLocal)}` : dep;
     return (
       span +
       (b.type === 'FLIGHT'
-        ? people(b.travellers, 'passenger', 'passengers')
-        : people(b.travellers, 'traveller', 'travellers'))
+        ? people(b.travellers, t.passengers)
+        : people(b.travellers, t.travellers))
     );
   }
   if (b.type === 'STAY') {
     const inn = localDayTime(b.startLocal);
     const out = localDayTime(b.endLocal);
-    if (!inn) return 'Dates missing';
-    return out ? `Check-in ${inn} → check-out ${out}` : `Check-in ${inn} · check-out missing`;
+    if (!inn) return t.datesMissing;
+    return out ? t.stayFull(inn, out) : t.stayNoOut(inn);
   }
   const start = localTime(b.startLocal);
-  if (!start) return b.startLocal ? 'Time not set' : 'Date and time missing';
+  if (!start) return b.startLocal ? t.timeNotSet : t.dateTimeMissing;
   const end = localTime(b.endLocal);
-  const more = people(b.travellers, 'person', 'people');
+  const more = people(b.travellers, t.people);
   // A car kept for days names the return day, or "10:00 – 14:00" would read as one afternoon.
   if (
     b.type === 'CAR_RENTAL' &&
@@ -308,7 +402,7 @@ export function bookingWhen(b: WhenLike): string {
     end &&
     b.endLocal.slice(0, 10) !== b.startLocal?.slice(0, 10)
   )
-    return `${start} → return ${localDayTime(b.endLocal)}${more}`;
+    return t.carReturn(start, localDayTime(b.endLocal)!) + more;
   return (end ? `${start} – ${end}` : start) + more;
 }
 
@@ -319,7 +413,7 @@ export function dayHeading(localDateStr: string, tripStartIso: string, tripEndIs
     Math.round((asUtc(localDateStr).getTime() - asUtc(tripStartIso).getTime()) / 86_400_000) + 1;
   const last =
     Math.round((asUtc(tripEndIso).getTime() - asUtc(tripStartIso).getTime()) / 86_400_000) + 1;
-  return n >= 1 && n <= last ? `${day} · Day ${n}` : day;
+  return n >= 1 && n <= last ? `${day} · ${bt().dayN(n)}` : day;
 }
 
 /** Bookings grouped by the local day they start, in time order; undated ones last. */
@@ -408,10 +502,7 @@ export function bookingPrice(
 ) {
   if (!price) return null;
   try {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency ?? 'EUR',
-    }).format(Number(price));
+    return formatMoney(Number(price), currency ?? 'EUR');
   } catch {
     return `${price} ${currency ?? ''}`.trim();
   }
@@ -438,7 +529,7 @@ export function directions(
   leg?: LegPlace | null,
 ): { url: string; label: string } | null {
   let destination: string | null;
-  let label = 'Directions';
+  let label = bt().directions;
   if (leg && (leg.fromCode || leg.fromName)) {
     const place = leg.fromName ?? leg.fromCode!;
     destination =
@@ -447,7 +538,7 @@ export function directions(
             .filter(Boolean)
             .join(' ')
         : place;
-    label = `Directions to ${leg.fromCode ?? leg.fromName}`;
+    label = bt().directionsTo(leg.fromCode ?? leg.fromName!);
   } else {
     destination = [b.location, b.address].filter(Boolean).join(', ') || null;
   }
@@ -493,11 +584,8 @@ export function agendaStates(
 /** "in 45 min" / "in 3 h 20 min" between two "HH:MM" times on the same day. */
 export function untilTime(now: string, time: string): string {
   const mins = toMinutes(time) - toMinutes(now);
-  if (mins <= 0) return 'now';
-  if (mins < 60) return `in ${mins} min`;
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return `in ${h} h${m ? ` ${m} min` : ''}`;
+  if (mins <= 0) return bt().now;
+  return inSpan(mins);
 }
 
 /** "2027-05-19T15:10" — an instant as wall-clock time in `timeZone`. */
@@ -530,7 +618,8 @@ export const daysFrom = (a: string, b: string) =>
 /** "today", "tomorrow" or "in 12 days" — whole calendar days, not hours. */
 export function inDays(from: string, to: string): string {
   const n = daysFrom(from, to);
-  return n <= 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`;
+  const t = bt();
+  return n <= 0 ? t.today : n === 1 ? t.tomorrow : t.inDaysCount(n);
 }
 
 export interface ReminderTiming {
@@ -548,12 +637,12 @@ export function reminderWhen(r: ReminderTiming, timeZone: string, now = Date.now
   const checkIn = r.kind === 'CHECK_IN_OPENS';
   const at = checkIn ? r.fireAt : r.targetAt;
   const ms = Date.parse(at) - now;
-  if (ms < 0) return checkIn ? 'Open now' : 'Now';
+  if (ms < 0) return checkIn ? bt().openNow : bt().Now;
   if (ms < 12 * 3_600_000) return countdown(at, now);
   const local = wallClock(at, timeZone);
   const today = wallClock(new Date(now).toISOString(), timeZone).slice(0, 10);
   const n = daysFrom(today, local.slice(0, 10));
-  const day = n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : localDay(local)!;
+  const day = n === 0 ? bt().Today : n === 1 ? bt().Tomorrow : localDay(local)!;
   return checkIn ? `${day} · ${local.slice(11, 16)}` : day;
 }
 

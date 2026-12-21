@@ -4,8 +4,10 @@
  * or misnamed key fails the type check. Plain TypeScript, shared by both apps.
  */
 import auth from './areas/auth';
+import bookingText from './areas/bookingText';
 import common from './areas/common';
 import format from './areas/format';
+import overview from './areas/overview';
 import settings from './areas/settings';
 import shell from './areas/shell';
 import trips from './areas/trips';
@@ -13,7 +15,7 @@ import update from './areas/update';
 import { getLocale, type Locale } from './locale';
 import type { Translation } from './translation';
 
-const areas = { common, format, shell, auth, trips, settings, update };
+const areas = { common, format, shell, auth, trips, settings, update, bookingText, overview };
 
 type Areas = typeof areas;
 export type Messages = { [K in keyof Areas]: Translation<Areas[K]['en']> };

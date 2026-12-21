@@ -1,4 +1,5 @@
 import { formatMoney, toNumber } from './format';
+import { messagesFor } from './i18n/messages';
 
 /** The API's BudgetStatus figures this needs (decimal strings in the trip's currency). */
 export interface BudgetFigures {
@@ -26,28 +27,23 @@ export function budgetLine(
   currency: string,
 ): BudgetLine | null {
   if (!budget) return null;
+  const t = messagesFor().overview.budget;
   if (budget.leftToday != null) {
     const left = toNumber(budget.leftToday);
-    return { kind: 'today', label: 'Left today', value: formatMoney(left, currency, left < 0) };
+    return { kind: 'today', label: t.leftToday, value: formatMoney(left, currency, left < 0) };
   }
   if (budget.perDay != null) {
     return {
       kind: 'daily',
-      label: 'Budget',
-      value: `${formatMoney(toNumber(budget.perDay), currency)} a day`,
+      label: t.budget,
+      value: t.perDay(formatMoney(toNumber(budget.perDay), currency)),
     };
   }
   const remaining = toNumber(budget.remaining);
   if (remaining < 0)
-    return { kind: 'over', label: 'Over budget', value: formatMoney(-remaining, currency) };
+    return { kind: 'over', label: t.over, value: formatMoney(-remaining, currency) };
   return null;
 }
-
-const MY_SUFFIX: Record<BudgetLineKind, string> = {
-  today: ' left today',
-  daily: '',
-  over: ' over',
-};
 
 /**
  * The viewer's personal budget in one line under the group's on the Overview (rules §2 · 10):
@@ -60,5 +56,12 @@ export function myBudgetLine(
 ): BudgetLine | null {
   const line = budgetLine(budget, currency);
   if (!line) return null;
-  return { ...line, label: 'Your budget', value: `${line.value}${MY_SUFFIX[line.kind]}` };
+  const t = messagesFor().overview.budget;
+  const value =
+    line.kind === 'today'
+      ? t.myLeftToday(line.value)
+      : line.kind === 'over'
+        ? t.myOver(line.value)
+        : line.value;
+  return { ...line, label: t.yours, value };
 }
