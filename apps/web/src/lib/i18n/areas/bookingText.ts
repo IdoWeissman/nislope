@@ -62,6 +62,15 @@ const en = {
   dayN: (n: number) => `Day ${n}`,
   directions: 'Directions',
   directionsTo: (place: string) => `Directions to ${place}`,
+  /** The API's `missingFields`, said in the current language. */
+  missing: {
+    'departure time': 'departure time',
+    'pick-up time': 'pick-up time',
+    'start time': 'start time',
+    'check-out': 'check-out',
+    'drop-off time': 'drop-off time',
+  } as Record<string, string>,
+  and: (items: string[]) => items.join(' and '),
 };
 
 const he: Translation<typeof en> = {
@@ -125,6 +134,15 @@ const he: Translation<typeof en> = {
   dayN: (n: number) => `יום ${n}`,
   directions: 'הוראות הגעה',
   directionsTo: (place: string) => `הוראות הגעה אל ${place}`,
+  missing: {
+    'departure time': 'שעת יציאה',
+    'pick-up time': 'שעת איסוף',
+    'start time': 'שעת התחלה',
+    'check-out': 'צ׳ק-אאוט',
+    'drop-off time': 'שעת החזרה',
+  },
+  and: (items: string[]) =>
+    items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} ו${items.at(-1)}`,
 };
 
 export default { en, he };

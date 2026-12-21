@@ -668,3 +668,9 @@ export function splitReminders<R extends { kind: string; booking: { id: string }
     others: reminders.filter((r) => !own(r)),
   };
 }
+
+/** The API's `missingFields` in words: "departure time and check-out". */
+export function missingList(fields: readonly string[]): string {
+  const t = bt();
+  return t.and(fields.map((f) => t.missing[f] ?? f));
+}

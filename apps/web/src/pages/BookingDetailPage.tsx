@@ -29,11 +29,14 @@ import {
   localDayLong,
   localDayTime,
   localTime,
+  missingList,
   SOURCE_LABEL,
   uploadBookingFile,
   type BookingDraft,
 } from '../lib/bookings';
 import { formatRelative } from '../lib/format';
+import { intlLocale } from '../lib/i18n/locale';
+import { useMessages } from '../lib/language';
 import { useTrip } from '../lib/trip';
 import { BookingForm } from './bookings/BookingForm';
 import {
@@ -57,6 +60,7 @@ const card = 'rounded-card border border-border bg-surface';
 export function BookingDetailPage() {
   const { bookingId = '' } = useParams();
   const { trip, canEdit } = useTrip();
+  const t = useMessages().bookings.detail;
   const { data, loading, error, refetch } = useQuery(BookingDetailDocument, {
     variables: { id: trip.id, bookingId },
   });
@@ -68,7 +72,7 @@ export function BookingDetailPage() {
       className="flex min-h-11 items-center gap-1.5 self-start text-sm font-semibold no-underline"
     >
       <ChevronLeftIcon size={16} />
-      All bookings
+      {t.allBookings}
     </Link>
   );
 
@@ -88,7 +92,7 @@ export function BookingDetailPage() {
     return (
       <div className="flex flex-col gap-5">
         {back}
-        <ErrorState message="We couldn't load this booking." onRetry={() => void refetch()} />
+        <ErrorState message={t.loadFailed} onRetry={() => void refetch()} />
       </div>
     );
   }
@@ -97,10 +101,7 @@ export function BookingDetailPage() {
     return (
       <div className="flex flex-col gap-5">
         {back}
-        <EmptyState
-          title="Booking not found"
-          body="It may have been deleted by someone on the trip."
-        />
+        <EmptyState title={t.notFound} body={t.notFoundBody} />
       </div>
     );
   }
@@ -117,6 +118,10 @@ interface DetailProps {
 
 function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
   const { trip, viewerId } = useTrip();
+  const msgs = useMessages();
+  const m = msgs.bookings;
+  const c = msgs.common;
+  const t = m.detail;
   const client = useApolloClient();
   const toast = useToast();
   const navigate = useNavigate();
@@ -133,19 +138,15 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
   const [attach] = useMutation(AttachToBookingDocument);
   const [deleteAttachment, { loading: deletingDoc }] = useMutation(DeleteAttachmentDocument);
 
-  const t = BOOKING_TYPES[b.type];
+  const kind = BOOKING_TYPES[b.type];
   const segments = b.segments;
   const seg = segments[Math.min(leg, segments.length - 1)];
   const price = bookingPrice(b.price, b.currency);
   const manageLabel =
-    b.type === 'FLIGHT'
-      ? 'Manage on airline site'
-      : b.type === 'STAY'
-        ? 'Manage reservation'
-        : 'Open on provider site';
+    b.type === 'FLIGHT' ? t.manageAirline : b.type === 'STAY' ? t.manageReservation : t.openOnSite;
   const legLabel = (i: number) =>
-    segments.length === 2 ? (i === 0 ? 'Outbound' : 'Return') : `Leg ${i + 1}`;
-  const subtitle = [t.label, b.provider].filter(Boolean).join(' · ');
+    segments.length === 2 ? (i === 0 ? t.outbound : t.return) : t.leg(i + 1);
+  const subtitle = [kind.label, b.provider].filter(Boolean).join(' · ');
   // Flights and trains: to the departure airport/station of the leg on screen.
   const route = directions(b, seg);
 
@@ -158,7 +159,7 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast('Copy failed — select the code and copy it manually.', 'error');
+      toast(m.copyFailed, 'error');
     }
   }
 
@@ -170,7 +171,7 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
         await attach({ variables: { attachmentId: res.attachment.id, bookingId: b.id } });
       }
       await client.refetchQueries({ include: 'active' });
-      toast(files.length === 1 ? 'Document attached' : `${files.length} documents attached`);
+      toast(t.attached(files.length));
     } catch (err) {
       toast(messageFromError(err), 'error');
     } finally {
@@ -184,7 +185,7 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
       await update({ variables: { id: b.id, input: toBookingInput(editing) } });
       await client.refetchQueries({ include: 'active' });
       setEditing(null);
-      toast('Booking updated');
+      toast(t.updated);
     } catch (err) {
       toast(messageFromError(err), 'error');
     }
@@ -206,9 +207,9 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
         <div className="flex min-w-0 items-center gap-4">
           <span
             aria-hidden="true"
-            className={`flex size-12 shrink-0 items-center justify-center rounded-card text-xs font-bold tracking-[0.04em] ${t.chip}`}
+            className={`flex size-12 shrink-0 items-center justify-center rounded-card text-xs font-bold tracking-[0.04em] ${kind.chip}`}
           >
-            {t.code}
+            {kind.code}
           </span>
           <div className="flex min-w-0 flex-col gap-1">
             <h1 className="text-[26px] font-extrabold tracking-[-0.02em] md:text-[34px]">
@@ -218,7 +219,7 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
           </div>
         </div>
         {b.confirmationCode && (
-          <section aria-label="Confirmation code" className={`${card} w-full px-4 py-3 md:hidden`}>
+          <section aria-label={t.confirmationCode} className={`${card} w-full px-4 py-3 md:hidden`}>
             <ConfirmationCode
               code={b.confirmationCode}
               copied={copied}
@@ -229,7 +230,7 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
         <div className="flex flex-wrap gap-3">
           {canEdit && (
             <Button variant="secondary" onClick={startEditing}>
-              Edit
+              {t.edit}
             </Button>
           )}
           {route && (
@@ -264,11 +265,11 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
         >
           <AlertIcon size={20} className="shrink-0 text-attention-ink" />
           <span className="min-w-0 flex-1 text-sm">
-            Missing {b.missingFields.join(' and ')}, so it can't show on the itinerary yet.
+            {t.missingBody(missingList(b.missingFields))}
           </span>
           {canEdit && (
             <Button variant="secondary" onClick={startEditing}>
-              Add details
+              {m.addDetails}
             </Button>
           )}
         </div>
@@ -280,7 +281,7 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
           {segments.length > 1 && (
             <div
               role="tablist"
-              aria-label="Legs"
+              aria-label={t.legs}
               className="grid grid-flow-col gap-1 rounded-card bg-surface-muted p-1"
             >
               {segments.map((s, i) => (
@@ -300,7 +301,7 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
 
           {seg ? (
             <section
-              aria-label={segments.length > 1 ? legLabel(leg) : 'Schedule'}
+              aria-label={segments.length > 1 ? legLabel(leg) : t.schedule}
               className={`${card} flex flex-col gap-5 px-5 py-5 md:px-6`}
             >
               <span className="text-xs font-bold tracking-[0.04em] text-accent-strong uppercase">
@@ -312,7 +313,7 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
                     {localTime(seg.departLocal) ?? '—'}
                   </span>
                   <span className="truncate text-sm font-semibold">
-                    {seg.fromCode ?? seg.fromName ?? 'From'}
+                    {seg.fromCode ?? seg.fromName ?? t.from}
                   </span>
                   {seg.fromCode && seg.fromName && (
                     <span className="truncate text-xs text-ink-muted">{seg.fromName}</span>
@@ -328,7 +329,7 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
                     <span className="text-base">{dayShift(seg.departLocal, seg.arriveLocal)}</span>
                   </span>
                   <span className="truncate text-sm font-semibold">
-                    {seg.toCode ?? seg.toName ?? 'To'}
+                    {seg.toCode ?? seg.toName ?? t.to}
                   </span>
                   {seg.toCode && seg.toName && (
                     <span className="truncate text-xs text-ink-muted">{seg.toName}</span>
@@ -336,38 +337,36 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
                 </span>
               </div>
               {seg.departTz && seg.arriveTz && seg.departTz !== seg.arriveTz && (
-                <p className="text-xs text-ink-muted">
-                  Times are local: departure in {seg.departTz}, arrival in {seg.arriveTz}.
-                </p>
+                <p className="text-xs text-ink-muted">{t.timesLocal(seg.departTz, seg.arriveTz)}</p>
               )}
             </section>
           ) : (
             <section
-              aria-label="Schedule"
+              aria-label={t.schedule}
               className={`${card} grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3 p-5`}
             >
               <Fact
-                label={b.type === 'STAY' ? 'Check-in' : isCar ? 'Pick-up' : 'Starts'}
-                value={localDayTime(b.startLocal) ?? 'Not set'}
+                label={b.type === 'STAY' ? t.checkIn : isCar ? t.pickUp : t.starts}
+                value={localDayTime(b.startLocal) ?? t.notSet}
               />
               {(b.endLocal || b.type === 'STAY' || isCar) && (
                 <Fact
-                  label={b.type === 'STAY' ? 'Check-out' : isCar ? 'Return' : 'Ends'}
-                  value={localDayTime(b.endLocal) ?? 'Not set'}
+                  label={b.type === 'STAY' ? t.checkOut : isCar ? t.returns : t.ends}
+                  value={localDayTime(b.endLocal) ?? t.notSet}
                 />
               )}
-              {b.location && <Fact label={isCar ? 'Pick-up place' : 'Where'} value={b.location} />}
-              {car?.dropOffLocation && <Fact label="Return place" value={car.dropOffLocation} />}
+              {b.location && <Fact label={isCar ? t.pickUpPlace : t.where} value={b.location} />}
+              {car?.dropOffLocation && <Fact label={t.returnPlace} value={car.dropOffLocation} />}
             </section>
           )}
 
           {car && <CarCard car={car} />}
 
           {(b.address || b.notes) && (
-            <section aria-label="Notes" className={`${card} flex flex-col gap-3 p-5`}>
+            <section aria-label={t.notes} className={`${card} flex flex-col gap-3 p-5`}>
               {b.address && (
                 <p className="text-sm">
-                  <span className="font-semibold">{isCar ? 'Pick-up address' : 'Address'}</span>
+                  <span className="font-semibold">{isCar ? t.pickUpAddress : t.address}</span>
                   <br />
                   {b.address}
                   <br />
@@ -380,7 +379,7 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
                     className="inline-flex min-h-11 items-center gap-1.5 font-semibold"
                   >
                     <PinIcon size={14} />
-                    Get directions
+                    {t.getDirections}
                   </a>
                 </p>
               )}
@@ -395,7 +394,7 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
         <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-4">
           <section aria-labelledby="bk-conf" className={`${card} flex flex-col gap-3.5 p-5`}>
             <h2 id="bk-conf" className="sr-only">
-              Confirmation
+              {t.confirmation}
             </h2>
             {/* On phones the code sits under the title instead (see above). */}
             <div className={b.confirmationCode ? 'hidden md:block' : undefined}>
@@ -409,32 +408,32 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
               className={`grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm ${b.confirmationCode ? 'md:border-t md:border-surface-muted md:pt-3.5' : 'border-t border-surface-muted pt-3.5'}`}
             >
               {b.travellers ? (
-                <DlRow k={b.type === 'FLIGHT' ? 'Passengers' : 'People'} v={String(b.travellers)} />
+                <DlRow k={b.type === 'FLIGHT' ? t.passengers : t.people} v={String(b.travellers)} />
               ) : null}
-              {price && <DlRow k="Price" v={price} />}
+              {price && <DlRow k={t.price} v={price} />}
               <DlRow
-                k="Status"
+                k={t.status}
                 v={
                   b.missingFields.length
-                    ? 'Needs details'
+                    ? t.needsDetails
                     : b.status === 'CANCELLED'
-                      ? 'Cancelled'
-                      : 'Confirmed'
+                      ? t.cancelled
+                      : t.confirmed
                 }
               />
               <DlRow
-                k="Added"
-                v={`${b.createdBy.id === viewerId ? 'You' : b.createdBy.name} · ${formatRelative(b.createdAt)}`}
+                k={t.added}
+                v={`${b.createdBy.id === viewerId ? t.you : b.createdBy.name} · ${formatRelative(b.createdAt)}`}
               />
-              <DlRow k="Source" v={SOURCE_LABEL[b.source]} />
+              <DlRow k={t.source} v={SOURCE_LABEL[b.source]} />
             </dl>
           </section>
 
           <section aria-labelledby="bk-docs" className={`${card} flex flex-col gap-3 p-5`}>
             <h2 id="bk-docs" className="text-[17px] font-bold">
-              Documents
+              {t.documents}
             </h2>
-            {b.attachments.length === 0 && <p className="text-sm text-ink-muted">No files yet.</p>}
+            {b.attachments.length === 0 && <p className="text-sm text-ink-muted">{t.noFiles}</p>}
             {b.attachments.map((a) => (
               <div key={a.id} className="flex items-center gap-3">
                 <span
@@ -455,7 +454,7 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
                 {canEdit && (
                   <button
                     type="button"
-                    aria-label={`Delete ${a.fileName}`}
+                    aria-label={t.deleteFile(a.fileName)}
                     onClick={() => setRemovingDoc(a)}
                     className="flex size-11 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted hover:text-negative-ink"
                   >
@@ -474,10 +473,10 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
                 >
                   <PlusIcon size={16} />
                   {uploading
-                    ? 'Uploading…'
+                    ? t.uploading
                     : b.type === 'FLIGHT'
-                      ? 'Attach boarding passes'
-                      : 'Attach a document'}
+                      ? t.attachPasses
+                      : t.attachDocument}
                 </button>
                 <input
                   ref={fileRef}
@@ -499,10 +498,10 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
 
           <section aria-labelledby="bk-rem" className={`${card} flex flex-col gap-1 p-5`}>
             <h2 id="bk-rem" className="mb-1.5 text-[17px] font-bold">
-              Reminders
+              {t.reminders}
             </h2>
             {reminders.length === 0 ? (
-              <p className="text-sm text-ink-muted">No upcoming reminders for this booking.</p>
+              <p className="text-sm text-ink-muted">{t.noReminders}</p>
             ) : (
               reminders.map((r) => (
                 <div
@@ -511,7 +510,7 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
                 >
                   <span className="text-sm font-semibold">{r.title}</span>
                   <span className="text-xs text-ink-muted">
-                    {new Intl.DateTimeFormat('en-US', {
+                    {new Intl.DateTimeFormat(intlLocale(), {
                       weekday: 'short',
                       month: 'short',
                       day: 'numeric',
@@ -531,13 +530,13 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
               relative="path"
               className="mt-1 flex min-h-11 items-center text-sm font-semibold"
             >
-              Reminder settings
+              {t.reminderSettings}
             </Link>
           </section>
 
           {canEdit && (
             <Button variant="secondary" className="self-start" onClick={() => setMoving(true)}>
-              Move to another trip
+              {t.move}
             </Button>
           )}
 
@@ -548,13 +547,13 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
               onClick={() => setConfirmDelete(true)}
             >
               <TrashIcon size={16} />
-              Delete booking
+              {t.delete}
             </Button>
           )}
         </div>
       </div>
 
-      <Dialog open={editing !== null} onClose={() => setEditing(null)} title="Edit booking" wide>
+      <Dialog open={editing !== null} onClose={() => setEditing(null)} title={t.editTitle} wide>
         {editing && (
           <div className="flex flex-col">
             <BookingForm
@@ -565,13 +564,13 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
             />
             <div className="sticky -bottom-5 -mx-5 -mb-5 mt-6 flex justify-end gap-2 border-t border-border bg-surface px-5 py-4">
               <Button variant="ghost" onClick={() => setEditing(null)}>
-                Cancel
+                {c.cancel}
               </Button>
               <Button
                 disabled={saving || formProblems(editing).includes('title')}
                 onClick={() => void saveEdit()}
               >
-                {saving ? 'Saving…' : 'Save changes'}
+                {saving ? c.saving : t.saveChanges}
               </Button>
             </div>
           </div>
@@ -595,9 +594,9 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
 
       {confirmDelete && (
         <ConfirmDialog
-          title={`Delete ${b.title}?`}
-          body="The booking and its documents are removed for everyone on the trip."
-          confirmLabel="Delete booking"
+          title={t.deleteTitle(b.title)}
+          body={t.deleteBody}
+          confirmLabel={t.delete}
           busy={deleting}
           onClose={() => setConfirmDelete(false)}
           onConfirm={() =>
@@ -608,7 +607,7 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
                 });
                 client.cache.gc();
                 await client.refetchQueries({ include: ['TripShell'] });
-                toast('Booking deleted');
+                toast(t.deleted);
                 void navigate(`/trips/${trip.id}/bookings`, { replace: true });
               })
               .catch((err: unknown) => toast(messageFromError(err), 'error'))
@@ -618,9 +617,9 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
 
       {removingDoc && (
         <ConfirmDialog
-          title={`Delete ${removingDoc.fileName}?`}
-          body="The file is removed from this booking for everyone on the trip."
-          confirmLabel="Delete file"
+          title={t.deleteFileTitle(removingDoc.fileName)}
+          body={t.deleteFileBody}
+          confirmLabel={t.deleteFileConfirm}
           busy={deletingDoc}
           onClose={() => setRemovingDoc(null)}
           onConfirm={() =>
@@ -628,7 +627,7 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
               .then(async () => {
                 await client.refetchQueries({ include: 'active' });
                 setRemovingDoc(null);
-                toast('File deleted');
+                toast(t.fileDeleted);
               })
               .catch((err: unknown) => toast(messageFromError(err), 'error'))
           }
@@ -648,10 +647,11 @@ function ConfirmationCode({
   copied: boolean;
   onCopy: () => void;
 }) {
+  const t = useMessages().bookings.detail;
   return (
     <div className="flex items-center justify-between gap-3">
       <span className="flex min-w-0 flex-col">
-        <span className="text-xs text-ink-muted">Confirmation</span>
+        <span className="text-xs text-ink-muted">{t.confirmation}</span>
         <span
           className={`font-mono font-bold break-all ${(code?.length ?? 0) > 10 ? 'text-lg tracking-[0.04em]' : 'text-2xl tracking-[0.1em]'}`}
         >
@@ -661,7 +661,7 @@ function ConfirmationCode({
       {code && (
         <Button variant="secondary" onClick={onCopy}>
           <CopyIcon size={16} />
-          <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
+          <span aria-live="polite">{copied ? t.copied : t.copy}</span>
         </Button>
       )}
     </div>
@@ -672,21 +672,19 @@ type CarDetails = NonNullable<DetailProps['booking']['carRental']>;
 
 /** The rental car: what it is, who drives, the rules and where to find the desk. */
 function CarCard({ car }: { car: CarDetails }) {
+  const t = useMessages().bookings.detail;
   const rows: [string, string][] = [];
-  if (car.car) rows.push(['Car', car.car]);
-  if (car.gearbox) rows.push(['Gearbox', car.gearbox === 'MANUAL' ? 'Manual' : 'Automatic']);
+  if (car.car) rows.push([t.car, car.car]);
+  if (car.gearbox) rows.push([t.gearbox, car.gearbox === 'MANUAL' ? t.manual : t.automatic]);
   if (car.drivers.length)
-    rows.push([
-      car.drivers.length > 1 ? 'Drivers' : 'Driver',
-      car.drivers.map((d) => d.name).join(', '),
-    ]);
-  if (car.fuelPolicy) rows.push(['Fuel', car.fuelPolicy]);
-  if (car.insurance) rows.push(['Insurance', car.insurance]);
-  if (car.dropOffAddress) rows.push(['Return address', car.dropOffAddress]);
+    rows.push([t.drivers(car.drivers.length), car.drivers.map((d) => d.name).join(', ')]);
+  if (car.fuelPolicy) rows.push([t.fuel, car.fuelPolicy]);
+  if (car.insurance) rows.push([t.insurance, car.insurance]);
+  if (car.dropOffAddress) rows.push([t.returnAddress, car.dropOffAddress]);
   return (
     <section aria-labelledby="bk-car" className={`${card} flex flex-col gap-3 p-5`}>
       <h2 id="bk-car" className="text-[17px] font-bold">
-        Car
+        {t.car}
       </h2>
       {rows.length > 0 && (
         <dl className="m-0 grid grid-cols-[minmax(96px,auto)_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm">
@@ -702,7 +700,7 @@ function CarCard({ car }: { car: CarDetails }) {
       )}
       {car.pickUpInstructions && (
         <div className="flex flex-col gap-1 border-t border-border pt-3 text-sm">
-          <span className="font-semibold">Pick-up instructions</span>
+          <span className="font-semibold">{t.pickUpInstructions}</span>
           <p className="m-0 whitespace-pre-line text-ink-secondary">{car.pickUpInstructions}</p>
         </div>
       )}
