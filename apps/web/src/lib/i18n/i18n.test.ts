@@ -83,3 +83,29 @@ describe('Bookings and Itinerary in Hebrew', () => {
     expect(paceLabel('RELAXED')).toBe('רגוע');
   });
 });
+
+describe('Proposals, Members and the assistant in Hebrew', () => {
+  it('names voters, roles and suggestions in Hebrew, joining Latin names with a maqaf', async () => {
+    const { describeSuggestion } = await import('../assistant');
+    const expense = {
+      id: 'c',
+      tool: 'add_expense' as const,
+      args: { description: 'Taxi', amount: '20', paidBy: 'Ben' },
+    };
+    expect(messagesFor().members.roles.EDITOR).toBe('Editor');
+    expect(describeSuggestion(expense, 'EUR').lines[1]).toBe(
+      'Paid by Ben · split equally with everyone',
+    );
+
+    setLocale('he');
+    const he = messagesFor();
+    expect(he.members.roles.EDITOR).toBe('עורך');
+    expect(he.members.app.shareMessage('Lisbon', 'x')).toBe('הצטרפות ל-Lisbon ב-Nislope: x');
+    expect(he.members.app.shareMessage('ליסבון', 'x')).toBe('הצטרפות לליסבון ב-Nislope: x');
+    expect(he.common.list(['Ana', 'Ben'])).toBe('Ana ו-Ben');
+    expect(describeSuggestion(expense, 'EUR')).toMatchObject({
+      title: 'הוספת הוצאה',
+      lines: [expect.stringContaining('Taxi'), 'שולם ע״י Ben · חלוקה שווה בין כולם'],
+    });
+  });
+});

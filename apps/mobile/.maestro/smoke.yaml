@@ -496,7 +496,7 @@ appId: ${APP_ID}
           timeout: 30000
 
 # Hebrew (1x only): pick עברית in Settings, which turns the app right to left after a restart;
-# shoot Your trips, Settings and the Overview in Hebrew, then switch back to English (the
+# shoot Your trips, Settings, every tab and Members in Hebrew, then switch back to English (the
 # language is saved on the account, and the next run signs in with it).
 - runFlow:
     when:
@@ -550,6 +550,19 @@ appId: ${APP_ID}
           timeout: 30000
       - assertNotVisible: לנסות שוב
       - takeScreenshot: bookings-he-${FONT}
+      - tapOn:
+          id: tab-proposals
+      - extendedWaitUntil:
+          visible: רעיון צריך .* קולות כדי להיכנס למסלול.
+          timeout: 30000
+      - assertNotVisible: לנסות שוב
+      - takeScreenshot: proposals-he-${FONT}
+      # Members, from the header's people button.
+      - tapOn: 'משתתפים, .*'
+      - extendedWaitUntil:
+          visible: הזמנת אנשים
+          timeout: 30000
+      - takeScreenshot: members-he-${FONT}
       - openLink: nislope://settings
       - extendedWaitUntil:
           visible: הגדרות

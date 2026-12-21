@@ -18,3 +18,4 @@ The **Settings** link in the header, next to Sign out: a gear icon on phones, th
 - The demo account's name is locked: the field is disabled with the hint "The Demo account is shared, so its name can't be changed.", and the API refuses the change. Prove name changes with a fresh account from `/sign-up`, and say so in the report.
 - Once Hebrew is saved every label is Hebrew ("שמירת השינויים", toast "ההגדרות נשמרו."): look things up by their Hebrew names after saving, and always put the language back.
 - Changing the currency changes the Expenses page (converted amounts, "Also in ..."), so always put it back.
+- Proposals, Members, AI assistants and what the API writes: `journeys/proposals-members-hebrew.mjs` opens those pages with `?lang=he`, checks a day plan has no English notes, and gets a Hebrew API error from Delete account (refused for the demo account, so nothing is deleted). The API answers in the `Accept-Language` the web and app send.
