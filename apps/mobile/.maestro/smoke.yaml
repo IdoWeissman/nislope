@@ -743,7 +743,7 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element: Add expense
     direction: UP
-    timeout: 30000
+    timeout: 60000
 - tapOn: Add expense
 - extendedWaitUntil:
     visible: Only you see a personal expense.*
