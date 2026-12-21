@@ -1,5 +1,14 @@
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
+import { screenReaderChanged, undoTime } from '../lib/undoTime';
 import { colors, font, radius, space, TOUCH } from '../theme/tokens';
 import { Text } from './Text';
 
@@ -11,9 +20,8 @@ export interface ToastAction {
   onPress: () => void;
 }
 
-/** How long a toast shows; one with an action stays as long as its Undo works (removeLater.ts). */
+/** How long a toast shows; one with an action stays as long as its Undo works (undoTime.ts). */
 const SHOW_FOR = 4000;
-const SHOW_WITH_ACTION_FOR = 5000;
 
 type Show = (message: string, kind?: Kind | { kind?: Kind; action?: ToastAction }) => void;
 const ToastContext = createContext<Show>(() => undefined);
@@ -23,7 +31,7 @@ export const useToast = () => useContext(ToastContext);
 
 /**
  * Toasts: bottom-centre, sign blue (errors negative-ink) with white text, gone after 4s (5s with an
- * action); they sit above the tab bar. Announced to screen readers (polite for info, assertive for
+ * action, 10s with a screen reader on); they sit above the tab bar. Announced to screen readers (polite for info, assertive for
  * errors). An action (Undo, View) is a bold white text button at the end, 44px tall; pressing it
  * closes the toast.
  */
@@ -35,11 +43,24 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     id: number;
   } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Undo lasts longer with a screen reader on (undoTime.ts): keep it told.
+  useEffect(() => {
+    let live = true;
+    AccessibilityInfo.isScreenReaderEnabled().then(
+      (on) => live && screenReaderChanged(on),
+      () => undefined,
+    );
+    const sub = AccessibilityInfo.addEventListener('screenReaderChanged', screenReaderChanged);
+    return () => {
+      live = false;
+      sub.remove();
+    };
+  }, []);
   const show = useCallback<Show>((message, how = 'info') => {
     const { kind = 'info', action } = typeof how === 'string' ? { kind: how } : how;
     clearTimeout(timer.current);
     setToast({ message, kind, action, id: Date.now() });
-    timer.current = setTimeout(() => setToast(null), action ? SHOW_WITH_ACTION_FOR : SHOW_FOR);
+    timer.current = setTimeout(() => setToast(null), action ? undoTime() : SHOW_FOR);
   }, []);
   const action = toast?.action;
   return (

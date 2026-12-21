@@ -4,7 +4,10 @@
  * a mis-tap loses nothing. Kept outside any screen, so leaving Mine still removes it on time.
  */
 
-/** How long Undo can bring a dismissed payment back (the Undo toast shows as long). */
+import { undoTime } from './undoTime';
+
+/** How long Undo can bring a dismissed payment back (the Undo toast shows as long); 10s with a
+ * screen reader on (undoTime). */
 export const REMOVE_DELAY = 5000;
 
 interface Pending {
@@ -28,7 +31,7 @@ export function subscribeRemovals(listener: () => void): () => void {
 }
 
 /**
- * Hides a payment now and runs `remove` after REMOVE_DELAY. Returns Undo: true when it was in
+ * Hides a payment now and runs `remove` once Undo's time is up (undoTime). Returns Undo: true when it was in
  * time (nothing is removed and the payment shows again), false once it's gone.
  */
 export function removeLater(id: string, remove: () => Promise<void>): () => boolean {
@@ -45,7 +48,7 @@ export function removeLater(id: string, remove: () => Promise<void>): () => bool
           pending.delete(id);
           changed();
         });
-    }, REMOVE_DELAY),
+    }, undoTime()),
   };
   pending.set(id, entry);
   changed();

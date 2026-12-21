@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isRemoving, removeLater, REMOVE_DELAY, subscribeRemovals } from './removeLater';
+import { screenReaderChanged, undoTime } from './undoTime';
 
 describe('removeLater (Not a trip expense, Skip)', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -33,5 +34,20 @@ describe('removeLater (Not a trip expense, Skip)', () => {
     const undo = removeLater('cap-3', async () => undefined);
     await vi.advanceTimersByTimeAsync(REMOVE_DELAY);
     expect(undo()).toBe(false);
+  });
+
+  it('gives a screen reader user twice as long (10s)', async () => {
+    screenReaderChanged(true);
+    try {
+      expect(undoTime()).toBe(10_000);
+      const remove = vi.fn(async () => undefined);
+      removeLater('cap-4', remove);
+      await vi.advanceTimersByTimeAsync(REMOVE_DELAY);
+      expect(remove).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(10_000 - REMOVE_DELAY);
+      expect(remove).toHaveBeenCalledTimes(1);
+    } finally {
+      screenReaderChanged(false);
+    }
   });
 });
