@@ -182,8 +182,7 @@ appId: ${APP_ID}
     commands:
       - back
 - scrollUntilVisible:
-    element:
-      id: wallet-capture
+    element: On this phone only\. Changes apply straight away\.
     direction: UP
     timeout: 30000
     optional: true
@@ -546,11 +545,10 @@ appId: ${APP_ID}
     direction: UP
     timeout: 30000
 - tapOn: Mine · 1
-- extendedWaitUntil:
-    visible: To review
-    timeout: 30000
-# Mine's Google Wallet offer shows above To review while capture lacks notification access (the
-# 1.6x run may go without it): Not now puts it away so the payment's buttons stay where expected.
+- waitForAnimationToEnd:
+    timeout: 3000
+# The Google Wallet offer shows above To review while capture lacks notification access (either
+# run may go without it): Not now puts it away so the payment's buttons stay where expected.
 - runFlow:
     when:
       visible:
@@ -562,6 +560,15 @@ appId: ${APP_ID}
           notVisible:
             id: capture-offer-not-now
           timeout: 10000
+- scrollUntilVisible:
+    element: To review
+    direction: UP
+    timeout: 30000
+    optional: true
+- scrollUntilVisible:
+    element: Not a trip expense
+    direction: DOWN
+    timeout: 30000
 - assertVisible: Café Roma, €23\.40, .*
 - assertVisible: Not a trip expense
 - assertNotVisible: Try again
