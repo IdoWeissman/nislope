@@ -9,6 +9,7 @@ import { PlainLayout } from '../components/PlainLayout';
 import { graphql } from '../gql';
 import { messageFromError } from '../lib/errors';
 import { GoogleCancelled, useGoogleSignIn } from '../lib/google';
+import { useMessages } from '../lib/language';
 import { clearSnapshots } from '../lib/overviewSnapshot';
 import { MeDocument } from '../lib/session';
 
@@ -18,19 +19,13 @@ const DeleteAccountDocument = graphql(`
   }
 `);
 
-const WHAT_HAPPENS = [
-  'Your name, email and password are erased, any linked Google account is unlinked, and you are signed out everywhere.',
-  'Trips where you are the only member are deleted, with their files.',
-  'In trips you share, you leave: ownership passes to the next member, your personal expenses are deleted, and what you shared stays for the group as “Deleted user”.',
-  'Settle any open balance first.',
-];
-
 /**
  * Delete account — rules §2 · 18. Public (it's the URL on the Google Play listing): signed out it
  * explains and offers sign in; signed in it asks for the password (or, for an account made with Google, a fresh Continue with
  * Google), confirms, then deletes.
  */
 export function DeleteAccountPage() {
+  const { account: t, auth, common } = useMessages();
   const client = useApolloClient();
   const { data, loading: meLoading } = useQuery(MeDocument);
   const [password, setPassword] = useState('');
@@ -63,7 +58,7 @@ export function DeleteAccountPage() {
       setConfirming(true);
     } catch (err) {
       if (!(err instanceof GoogleCancelled)) {
-        setGoogleError(err instanceof Error ? err.message : 'Google sign-in did not finish.');
+        setGoogleError(err instanceof Error ? err.message : t.googleDidntFinish);
       }
     } finally {
       setOpening(false);
@@ -81,12 +76,10 @@ export function DeleteAccountPage() {
     setDone(true);
   };
 
-  const heading = (
-    <h1 className="text-headline-sm font-extrabold tracking-[-0.02em]">Delete your account</h1>
-  );
+  const heading = <h1 className="text-headline-sm font-extrabold tracking-[-0.02em]">{t.title}</h1>;
   const list = (
-    <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[15px] leading-relaxed text-ink-secondary">
-      {WHAT_HAPPENS.map((line) => (
+    <ul className="flex list-disc flex-col gap-1.5 ps-5 text-[15px] leading-relaxed text-ink-secondary">
+      {t.whatHappens.map((line) => (
         <li key={line}>{line}</li>
       ))}
     </ul>
@@ -95,14 +88,12 @@ export function DeleteAccountPage() {
   if (done) {
     return (
       <PlainLayout>
-        <h1 className="text-headline-sm font-extrabold tracking-[-0.02em]">
-          Your account was deleted
-        </h1>
+        <h1 className="text-headline-sm font-extrabold tracking-[-0.02em]">{t.deletedTitle}</h1>
         <p role="status" className="text-[15px] text-ink-secondary">
-          Thanks for trying Nislope. You can create a new account any time.
+          {t.deletedBody}
         </p>
         <Link to="/sign-in" className="flex min-h-11 items-center self-start text-sm font-bold">
-          Go to sign in
+          {t.goToSignIn}
         </Link>
       </PlainLayout>
     );
@@ -112,7 +103,10 @@ export function DeleteAccountPage() {
     return (
       <PlainLayout>
         {heading}
-        <div className="h-40 animate-pulse rounded-card bg-surface-muted" aria-label="Loading" />
+        <div
+          className="h-40 animate-pulse rounded-card bg-surface-muted"
+          aria-label={common.loading}
+        />
       </PlainLayout>
     );
   }
@@ -121,19 +115,16 @@ export function DeleteAccountPage() {
     return (
       <PlainLayout>
         {heading}
-        <p className="text-[15px] text-ink-secondary">
-          Sign in to the account you want to delete. You can also delete it in the Nislope app: Your
-          trips → Delete account.
-        </p>
+        <p className="text-[15px] text-ink-secondary">{t.signedOutBody}</p>
         {list}
         <Link
           to="/sign-in?next=%2Fdelete-account"
           className="inline-flex h-12 items-center justify-center self-start rounded-control bg-sign px-5 text-[15px] font-bold text-white no-underline hover:bg-sign-raised hover:text-white"
         >
-          Sign in to delete your account
+          {t.signInToDelete}
         </Link>
         <Link to="/privacy" className="flex min-h-11 items-center self-start text-sm font-bold">
-          Privacy policy
+          {t.privacy}
         </Link>
       </PlainLayout>
     );
@@ -143,15 +134,14 @@ export function DeleteAccountPage() {
     <PlainLayout>
       {heading}
       <p className="text-[15px] text-ink-secondary">
-        You&apos;re signed in as <strong className="text-ink">{me.email}</strong>. This can&apos;t
-        be undone.
+        {t.signedInBefore}
+        <strong className="text-ink">{me.email}</strong>
+        {t.signedInAfter}
       </p>
       {list}
       {withGoogle ? (
         <div className="flex max-w-[400px] flex-col gap-4">
-          <p className="text-[15px] text-ink-secondary">
-            Your account signs in with Google. Continue with Google to confirm it&apos;s you.
-          </p>
+          <p className="text-[15px] text-ink-secondary">{t.googleBody}</p>
           {(googleError || error) && (
             <p role="alert" className="text-sm text-negative-ink">
               {googleError ?? messageFromError(error)}
@@ -159,25 +149,22 @@ export function DeleteAccountPage() {
           )}
           {google.clientId || google.loading ? (
             <GoogleButton
-              busy={opening ? 'Opening Google…' : null}
+              busy={opening ? auth.openingGoogle : null}
               disabled={loading || !google.clientId}
               onClick={() => void confirmWithGoogle()}
-              label="Continue with Google to delete"
+              label={t.continueGoogle}
             />
           ) : (
-            <p className="text-sm text-negative-ink">
-              Google sign-in isn&apos;t available right now, so the account can&apos;t be confirmed.
-              Please try again later.
-            </p>
+            <p className="text-sm text-negative-ink">{t.googleUnavailable}</p>
           )}
           <Link to="/" className="flex min-h-11 items-center text-sm font-bold">
-            Keep my account
+            {t.keep}
           </Link>
         </div>
       ) : (
         <form onSubmit={onSubmit} className="flex max-w-[400px] flex-col gap-4" noValidate>
           <label className="flex flex-col gap-1.5 text-sm font-semibold">
-            Password
+            {t.password}
             <input
               type="password"
               autoComplete="current-password"
@@ -197,18 +184,18 @@ export function DeleteAccountPage() {
             </p>
           )}
           <Button type="submit" disabled={!password || loading} variant="danger" className="h-12">
-            Delete my account
+            {t.deleteMine}
           </Button>
           <Link to="/" className="flex min-h-11 items-center text-sm font-bold">
-            Keep my account
+            {t.keep}
           </Link>
         </form>
       )}
       {confirming && (
         <ConfirmDialog
-          title="Delete your account?"
-          body="Your account is erased and you are signed out everywhere. This can't be undone."
-          confirmLabel={loading ? 'Deleting…' : 'Delete account'}
+          title={t.confirmTitle}
+          body={t.confirmBody}
+          confirmLabel={loading ? t.deleting : t.deleteAccount}
           busy={loading}
           onClose={() => {
             setConfirming(false);

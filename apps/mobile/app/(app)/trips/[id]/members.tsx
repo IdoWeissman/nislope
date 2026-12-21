@@ -13,8 +13,9 @@ import { graphql } from '../../../../src/gql';
 import type { TripRole } from '../../../../src/gql/graphql';
 import { logRequestError, messageFromError } from '../../../../src/lib/errors';
 import { toNumber } from '../../../../src/lib/format';
+import { useMessages } from '../../../../src/lib/language';
 import { WEB_URL } from '../../../../src/lib/config';
-import { memberAction, ROLE_LABEL, ROLE_OPTIONS } from '../../../../src/lib/members';
+import { memberAction, roleOptions } from '../../../../src/lib/members';
 import { useTrip, type TripShell } from '../../../../src/lib/trip';
 import { colors, font, radius, space, TOUCH } from '../../../../src/theme/tokens';
 
@@ -67,6 +68,7 @@ type Member = TripShell['members'][number];
  */
 export default function MembersScreen() {
   const { trip, viewerId, isOwner } = useTrip();
+  const t = useMessages().members;
   const toast = useToast();
   const client = useApolloClient();
   const [removing, setRemoving] = useState<Member | null>(null);
@@ -104,7 +106,7 @@ export default function MembersScreen() {
     if (role === m.role) return;
     try {
       await updateRole({ variables: { tripId: trip.id, userId: m.user.id, role } });
-      toast(`${m.user.name} is now ${ROLE_LABEL[role].toLowerCase()}.`);
+      toast(t.app.nowRole(m.user.name, t.roles[role]));
     } catch (err) {
       logRequestError('UpdateMemberRole', err);
       toast(messageFromError(err), 'error');
@@ -123,10 +125,10 @@ export default function MembersScreen() {
     }
     setRemoving(null);
     if (self) {
-      toast(`You left ${trip.name}.`);
+      toast(t.app.left(trip.name));
       leaveTrip();
     } else {
-      toast(`${removing.user.name} was removed from the trip.`);
+      toast(t.removed(removing.user.name));
       void client.refetchQueries({ include: ['TripShell'] }).catch(() => undefined);
     }
   };
@@ -141,10 +143,10 @@ export default function MembersScreen() {
       >
         <View style={{ gap: 2 }}>
           <Text variant="headline" accessibilityRole="header">
-            Members
+            {t.title}
           </Text>
           <Text variant="meta" color={colors.inkMuted}>
-            Owners manage the trip. Editors add and vote. Viewers can only look.
+            {t.subtitle}
           </Text>
         </View>
 
@@ -152,7 +154,7 @@ export default function MembersScreen() {
 
         <View style={styles.list}>
           <Text variant="title" accessibilityRole="header" style={styles.listHead}>
-            On this trip · {trip.members.length}
+            {t.app.onTrip(trip.members.length)}
           </Text>
           {trip.members.map((m, index) => {
             const isSelf = m.user.id === viewerId;
@@ -171,7 +173,7 @@ export default function MembersScreen() {
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text variant="strong" numberOfLines={1}>
                       {m.user.name}
-                      {isSelf && ' (you)'}
+                      {isSelf && t.youSuffix}
                     </Text>
                     <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
                       {m.user.email}
@@ -180,7 +182,7 @@ export default function MembersScreen() {
                   {canChange ? (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`Role for ${m.user.name}: ${ROLE_LABEL[m.role]}. Change`}
+                      accessibilityLabel={t.app.roleA11y(m.user.name, t.roles[m.role])}
                       onPress={() => setRoleFor(m)}
                       style={({ pressed }) => [
                         styles.role,
@@ -188,14 +190,14 @@ export default function MembersScreen() {
                       ]}
                     >
                       <Text variant="ui" style={styles.semibold}>
-                        {ROLE_LABEL[m.role]}
+                        {t.roles[m.role]}
                       </Text>
                       <ChevronDownIcon size={16} color={colors.inkSecondary} />
                     </Pressable>
                   ) : (
                     <View style={styles.roleText}>
                       <Text variant="ui" color={colors.inkSecondary} style={styles.semibold}>
-                        {ROLE_LABEL[m.role]}
+                        {t.roles[m.role]}
                       </Text>
                     </View>
                   )}
@@ -208,9 +210,9 @@ export default function MembersScreen() {
                 {(action.kind === 'remove' || action.kind === 'leave') && (
                   <Button
                     variant="destructive"
-                    label={action.kind === 'leave' ? 'Leave trip' : 'Remove'}
+                    label={action.kind === 'leave' ? t.leaveTrip : t.remove}
                     accessibilityLabel={
-                      action.kind === 'leave' ? 'Leave this trip' : `Remove ${m.user.name}`
+                      action.kind === 'leave' ? t.app.leaveA11y : t.app.removeA11y(m.user.name)
                     }
                     onPress={() => setRemoving(m)}
                     style={styles.aside}
@@ -226,23 +228,19 @@ export default function MembersScreen() {
 
       {roleFor && (
         <OptionSheet
-          title={`Role for ${roleFor.user.name}`}
+          title={t.roleFor(roleFor.user.name)}
           value={roleFor.role}
-          options={ROLE_OPTIONS}
+          options={roleOptions()}
           onPick={(role) => void changeRole(roleFor, role as TripRole)}
           onClose={() => setRoleFor(null)}
         />
       )}
       {removing && (
         <ConfirmSheet
-          title={removingSelf ? 'Leave this trip?' : `Remove ${removing.user.name}?`}
-          body={
-            removingSelf
-              ? 'You will lose access until someone invites you again. Your personal expenses on this trip will be deleted.'
-              : `${removing.user.name} will lose access to this trip, and their personal expenses on it will be deleted.`
-          }
-          confirmLabel={removingSelf ? 'Leave trip' : 'Remove'}
-          busyLabel={removingSelf ? 'Leaving…' : 'Removing…'}
+          title={removingSelf ? t.leaveTitle : t.removeTitle(removing.user.name)}
+          body={removingSelf ? t.leaveBody : t.app.removeBody(removing.user.name)}
+          confirmLabel={removingSelf ? t.leaveTrip : t.remove}
+          busyLabel={removingSelf ? t.app.leaving : t.app.removing}
           busy={removingBusy}
           onConfirm={() => void confirmRemove()}
           onClose={() => setRemoving(null)}
@@ -254,6 +252,7 @@ export default function MembersScreen() {
 
 /** Owners only: a role, a link that works for 7 days, and the phone's share sheet to send it. */
 function InviteCard({ tripId, tripName }: { tripId: string; tripName: string }) {
+  const t = useMessages().members;
   const toast = useToast();
   const [role, setRole] = useState<TripRole>('EDITOR');
   const [link, setLink] = useState<string | null>(null);
@@ -266,34 +265,34 @@ function InviteCard({ tripId, tripName }: { tripId: string; tripName: string }) 
       if (token) setLink(`${WEB_URL}/join/${token}`);
     } catch (err) {
       logRequestError('CreateInvite', err);
-      toast(messageFromError(err, "Couldn't create the link. Please try again."), 'error');
+      toast(messageFromError(err, t.app.createFailed), 'error');
     }
   };
 
   const share = async () => {
     if (!link) return;
     try {
-      await Share.share({ message: `Join ${tripName} on Nislope: ${link}`, url: link });
+      await Share.share({ message: t.app.shareMessage(tripName, link), url: link });
     } catch {
       // No share sheet here (the web preview): the web's Members page has Copy link.
-      toast("Sharing isn't available here.", 'error');
+      toast(t.app.shareUnavailable, 'error');
     }
   };
 
   return (
-    <View style={styles.card} accessibilityLabel="Invite people">
+    <View style={styles.card} accessibilityLabel={t.invite}>
       <View style={{ gap: 2 }}>
         <Text variant="title" accessibilityRole="header">
-          Invite people
+          {t.invite}
         </Text>
         <Text variant="meta" color={colors.inkMuted}>
-          Anyone with the link can join for 7 days.
+          {t.inviteBody}
         </Text>
       </View>
       <PickerField
-        label="Role"
+        label={t.role}
         value={role}
-        options={ROLE_OPTIONS}
+        options={roleOptions()}
         onChange={(r) => {
           setRole(r as TripRole);
           setLink(null);
@@ -303,7 +302,7 @@ function InviteCard({ tripId, tripName }: { tripId: string; tripName: string }) 
         <>
           <View style={styles.linkBox}>
             <Text variant="meta" color={colors.inkMuted}>
-              Invite link · ready to share
+              {t.app.linkReady}
             </Text>
             <Text variant="ui" color={colors.inkSecondary} numberOfLines={2}>
               {link}
@@ -311,24 +310,24 @@ function InviteCard({ tripId, tripName }: { tripId: string; tripName: string }) 
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Share invite link"
+            accessibilityLabel={t.app.shareLabel}
             onPress={() => void share()}
             style={({ pressed }) => [styles.shareButton, pressed && { opacity: 0.85 }]}
           >
             <ShareIcon size={18} color={colors.surface} />
             <Text variant="strong" color={colors.surface}>
-              Share link
+              {t.app.shareLink}
             </Text>
           </Pressable>
           <Button
             variant="secondary"
-            label="New link"
+            label={t.newLink}
             busy={loading}
             onPress={() => void generate()}
           />
         </>
       ) : (
-        <Button label="Create invite link" busy={loading} onPress={() => void generate()} />
+        <Button label={t.createLink} busy={loading} onPress={() => void generate()} />
       )}
     </View>
   );
@@ -344,6 +343,7 @@ function DeleteTripCard({
   tripName: string;
   onDeleted: () => void;
 }) {
+  const t = useMessages().members;
   const toast = useToast();
   const [confirming, setConfirming] = useState(false);
   const [deleteTrip, { loading }] = useMutation(DeleteTripDocument);
@@ -357,7 +357,7 @@ function DeleteTripCard({
       return;
     }
     setConfirming(false);
-    toast(`${tripName} was deleted.`);
+    toast(t.deleted(tripName));
     onDeleted();
   };
 
@@ -365,11 +365,10 @@ function DeleteTripCard({
     <View style={[styles.card, styles.danger]}>
       <View style={{ gap: 4 }}>
         <Text variant="title" accessibilityRole="header">
-          Delete this trip
+          {t.deleteHeading}
         </Text>
         <Text variant="meta" color={colors.inkMuted}>
-          Removes the itinerary, ideas, expenses, bookings and uploaded documents for everyone. This
-          can&apos;t be undone.
+          {t.deleteBody}
         </Text>
       </View>
       <Pressable
@@ -382,14 +381,14 @@ function DeleteTripCard({
       >
         <TrashIcon size={16} color={colors.negativeInk} />
         <Text variant="strong" color={colors.negativeInk}>
-          Delete trip
+          {t.deleteTrip}
         </Text>
       </Pressable>
       {confirming && (
         <ConfirmSheet
-          title={`Delete ${tripName}?`}
-          body="Everything in this trip — plans, ideas and votes, expenses, bookings and their documents — is permanently deleted for every member."
-          confirmLabel="Delete trip"
+          title={t.deleteTitle(tripName)}
+          body={t.deleteConfirmBody}
+          confirmLabel={t.deleteTrip}
           busy={loading}
           onConfirm={() => void confirm()}
           onClose={() => setConfirming(false)}

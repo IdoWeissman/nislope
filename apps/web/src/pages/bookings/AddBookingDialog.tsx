@@ -12,10 +12,13 @@ import {
   ACCEPT,
   BOOKING_TYPES,
   fileExt,
+  missingList,
   SOURCE_LABEL,
   uploadBookingFile,
   type BookingDraft,
 } from '../../lib/bookings';
+import { messagesFor } from '../../lib/i18n/messages';
+import { useMessages } from '../../lib/language';
 import { useTrip } from '../../lib/trip';
 import { BookingForm } from './BookingForm';
 import { formProblems, formStateFrom, toBookingInput, type BookingFormState } from './formState';
@@ -27,6 +30,8 @@ interface FileItem {
   ext: string;
   status: 'reading' | 'done' | 'error';
   message: string;
+  /** The importer found at least one booking in it. */
+  found?: boolean;
   attachmentId?: string;
 }
 
@@ -43,19 +48,14 @@ const nextKey = () => `k${++seq}`;
 
 /** What the importer found, in words: "Found 2 flights · 4 passengers". */
 function foundLabel(drafts: BookingDraft[], kind: string) {
-  if (drafts.length === 0) {
-    return kind === 'IMAGE'
-      ? 'Saved as a photo — add the details'
-      : 'No booking found — add the details';
-  }
+  const t = messagesFor().bookings.add;
+  if (drafts.length === 0) return kind === 'IMAGE' ? t.savedAsPhoto : t.noneFound;
   const counts = new Map<string, number>();
   for (const d of drafts) counts.set(d.type, (counts.get(d.type) ?? 0) + 1);
   const parts = [...counts].map(([type, n]) => {
-    const label = BOOKING_TYPES[type as BookingDraft['type']].label.toLowerCase();
-    return `${n} ${label}${n === 1 ? '' : 's'}`;
+    return t.typeCount(n, BOOKING_TYPES[type as BookingDraft['type']].label);
   });
-  const people = drafts[0]?.travellers;
-  return `Found ${parts.join(', ')}${people ? ` · ${people} ${people === 1 ? 'person' : 'people'}` : ''}`;
+  return t.found(parts, drafts[0]?.travellers);
 }
 
 /** Add booking: upload / paste → review → save. Design canvas "Add booking" + "Review bookings". */
@@ -70,6 +70,8 @@ export function AddBookingDialog({
   returnTo?: string;
 }) {
   const { trip } = useTrip();
+  const msgs = useMessages();
+  const t = msgs.bookings.add;
   const people = trip.members.map((m) => m.user);
   const client = useApolloClient();
   const toast = useToast();
@@ -119,7 +121,7 @@ export function AddBookingDialog({
       name: f.name,
       ext: fileExt(f.name, f.type),
       status: 'reading',
-      message: 'Reading…',
+      message: t.reading,
     }));
     setFiles((prev) => [...prev, ...entries]);
     await Promise.all(
@@ -147,6 +149,7 @@ export function AddBookingDialog({
                     ...f,
                     status: 'done',
                     message: foundLabel(res.drafts, res.kind),
+                    found: res.drafts.length > 0,
                     attachmentId: res.attachment.id,
                   }
                 : f,
@@ -170,18 +173,19 @@ export function AddBookingDialog({
         (d) => ({ ...d, segments: d.segments ?? [] }) as BookingDraft,
       );
       if (drafts.length === 0) {
-        toast("We couldn't find a booking in that text. You can enter it manually.", 'error');
+        toast(t.noneInText, 'error');
         return;
       }
-      setItems((prev) => [...prev, ...toItems(drafts, 'TEXT', 'Pasted email', null)]);
+      setItems((prev) => [...prev, ...toItems(drafts, 'TEXT', t.pastedEmail, null)]);
       setFiles((prev) => [
         ...prev,
         {
           key: nextKey(),
-          name: 'Pasted email text',
+          name: t.pastedEmailText,
           ext: 'TEXT',
           status: 'done',
           message: foundLabel(drafts, 'TEXT'),
+          found: true,
         },
       ]);
       setPasteText('');
@@ -241,7 +245,7 @@ export function AddBookingDialog({
         if (data?.createBooking.id) ids.push(data.createBooking.id);
       }
       await client.refetchQueries({ include: 'active' });
-      toast(ids.length === 1 ? 'Booking added' : `${ids.length} bookings added`);
+      toast(t.added(ids.length));
       reset();
       onClose();
       if (returnTo) void navigate(returnTo);
@@ -250,7 +254,7 @@ export function AddBookingDialog({
       // Keep what wasn't saved so nothing is lost.
       setItems((prev) => prev.slice(ids.length));
       setCurrent(0);
-      toast(messageFromError(err, "Some bookings couldn't be saved. Please try again."), 'error');
+      toast(messageFromError(err, t.someFailed), 'error');
       if (ids.length) await client.refetchQueries({ include: 'active' });
     } finally {
       setSaving(false);
@@ -276,7 +280,7 @@ export function AddBookingDialog({
     <Dialog
       open={open}
       onClose={cancel}
-      title={step === 'collect' ? 'Add booking' : 'Review bookings'}
+      title={step === 'collect' ? t.title : t.reviewTitle}
       wide={step === 'collect'}
       extraWide={step === 'review'}
     >
@@ -298,12 +302,9 @@ export function AddBookingDialog({
             <span className="flex size-12 items-center justify-center rounded-card bg-accent-tint text-accent">
               <UploadIcon size={22} />
             </span>
-            <span className="text-[15px] font-semibold">
-              Drop confirmation emails, PDFs or screenshots
-            </span>
+            <span className="text-[15px] font-semibold">{t.drop}</span>
             <span className="text-[13px] text-ink-muted">
-              or <span className="font-semibold text-accent">choose files</span> · PDF, EML, MSG,
-              PNG, JPG · up to 15 MB each
+              {t.or} <span className="font-semibold text-accent">{t.chooseFiles}</span> {t.formats}
             </span>
             <input
               ref={inputRef}
@@ -324,14 +325,14 @@ export function AddBookingDialog({
               aria-expanded={pasteOpen}
               onClick={() => setPasteOpen((v) => !v)}
             >
-              Paste email text
+              {t.pasteText}
             </Button>
             <Button
               variant="secondary"
               className="sm:hidden"
               onClick={() => cameraRef.current?.click()}
             >
-              Take a photo
+              {t.takePhoto}
             </Button>
             <input
               ref={cameraRef}
@@ -346,18 +347,18 @@ export function AddBookingDialog({
               }}
             />
             <Button variant="ghost" onClick={enterManually}>
-              Enter manually
+              {t.enterManually}
             </Button>
           </div>
 
           {pasteOpen && (
             <div className="flex flex-col gap-3">
               <TextAreaField
-                label="Confirmation email"
+                label={t.emailLabel}
                 rows={5}
                 value={pasteText}
                 onChange={(e) => setPasteText(e.target.value)}
-                placeholder="Paste the whole email, including the booking reference"
+                placeholder={t.emailPlaceholder}
               />
               <Button
                 variant="secondary"
@@ -365,7 +366,7 @@ export function AddBookingDialog({
                 disabled={pasteText.trim().length < 20 || parsing}
                 onClick={() => void readPasted()}
               >
-                {parsing ? 'Reading…' : 'Read text'}
+                {parsing ? t.reading : t.readText}
               </Button>
             </div>
           )}
@@ -392,7 +393,7 @@ export function AddBookingDialog({
                           ? 'text-negative-ink'
                           : f.status === 'reading'
                             ? 'text-ink-muted'
-                            : f.message.startsWith('Found')
+                            : f.found
                               ? 'text-accent-strong'
                               : 'text-attention-ink'
                       }`}
@@ -403,7 +404,7 @@ export function AddBookingDialog({
                   {f.status !== 'reading' && (
                     <button
                       type="button"
-                      aria-label={`Remove ${f.name}`}
+                      aria-label={t.remove(f.name)}
                       onClick={() => removeFile(f)}
                       className="flex size-11 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted"
                     >
@@ -415,36 +416,27 @@ export function AddBookingDialog({
             </ul>
           )}
 
-          <p className="text-[13px] text-ink-muted">
-            Files are private to this trip. Nislope reads the booking details airlines and hotels
-            include in their emails and PDFs; you check everything before it's saved.
-          </p>
+          <p className="text-[13px] text-ink-muted">{t.privacy}</p>
 
           <div className={footer}>
             <Button variant="ghost" onClick={cancel}>
-              Cancel
+              {msgs.common.cancel}
             </Button>
             <Button disabled={items.length === 0 || reading} onClick={() => setStep('review')}>
-              {reading
-                ? 'Reading…'
-                : items.length === 0
-                  ? 'Review bookings'
-                  : `Review ${items.length} booking${items.length === 1 ? '' : 's'}`}
+              {reading ? t.reading : t.review(items.length)}
             </Button>
           </div>
         </div>
       ) : (
         <div className="flex flex-col gap-5">
-          <p className="text-sm text-ink-muted">
-            Check what we read before it's added to the trip.
-          </p>
+          <p className="text-sm text-ink-muted">{t.checkFirst}</p>
           <div className="flex flex-col gap-5 md:flex-row">
             <nav
-              aria-label="Found bookings"
+              aria-label={t.foundBookings}
               className="flex shrink-0 gap-2 overflow-x-auto md:w-[240px] md:flex-col md:overflow-visible"
             >
               {items.map((it, i) => {
-                const t = BOOKING_TYPES[it.form.type];
+                const kind = BOOKING_TYPES[it.form.type];
                 const p = problems[i]!;
                 return (
                   <button
@@ -452,7 +444,7 @@ export function AddBookingDialog({
                     type="button"
                     aria-current={i === current ? 'true' : undefined}
                     onClick={() => setCurrent(i)}
-                    className={`flex min-h-14 min-w-[200px] items-center gap-3 rounded-card border px-3 py-2 text-left md:min-w-0 ${
+                    className={`flex min-h-14 min-w-[200px] items-center gap-3 rounded-card border px-3 py-2 text-start md:min-w-0 ${
                       i === current
                         ? 'border-accent bg-accent-tint'
                         : 'border-border bg-surface hover:bg-surface-muted'
@@ -460,18 +452,18 @@ export function AddBookingDialog({
                   >
                     <span
                       aria-hidden="true"
-                      className={`flex h-9 w-12 shrink-0 items-center justify-center rounded-chip text-xs font-bold ${t.chip}`}
+                      className={`flex h-9 w-12 shrink-0 items-center justify-center rounded-chip text-xs font-bold ${kind.chip}`}
                     >
-                      {t.code}
+                      {kind.code}
                     </span>
                     <span className="flex min-w-0 flex-col">
                       <span className="truncate text-sm font-semibold">
-                        {it.form.title || 'Untitled booking'}
+                        {it.form.title || t.untitled}
                       </span>
                       <span
                         className={`text-xs font-semibold ${p.length ? 'text-attention-ink' : 'text-accent-strong'}`}
                       >
-                        {p.length ? `Needs ${p.join(' and ')}` : 'Ready'}
+                        {p.length ? t.needs(missingList(p)) : t.ready}
                       </span>
                     </span>
                   </button>
@@ -493,7 +485,7 @@ export function AddBookingDialog({
                       setCurrent((c) => Math.max(0, Math.min(c, items.length - 2)));
                     }}
                   >
-                    Remove
+                    {t.removeOne}
                   </Button>
                 </div>
                 <BookingForm
@@ -507,32 +499,26 @@ export function AddBookingDialog({
                 />
               </div>
             )}
-            {!cur && (
-              <p className="flex-1 text-sm text-ink-muted">
-                Nothing left to review. Go back to add a file.
-              </p>
-            )}
+            {!cur && <p className="flex-1 text-sm text-ink-muted">{t.nothingLeft}</p>}
           </div>
 
           <div className={footer}>
             <span className="text-sm text-ink-muted" aria-live="polite">
               {blocked
-                ? `${blocked} need${blocked === 1 ? 's' : ''} a title`
+                ? t.needTitle(blocked)
                 : incomplete
-                  ? `${items.length - incomplete} ready · ${incomplete} can be finished later`
-                  : `${items.length} ready`}
+                  ? t.someLater(items.length - incomplete, incomplete)
+                  : t.allReady(items.length)}
             </span>
             <div className="flex flex-wrap gap-2">
               <Button variant="ghost" onClick={() => setStep('collect')}>
-                Back
+                {msgs.common.back}
               </Button>
               <Button
                 disabled={saving || items.length === 0 || blocked > 0}
                 onClick={() => void saveAll()}
               >
-                {saving
-                  ? 'Saving…'
-                  : `Save ${items.length} booking${items.length === 1 ? '' : 's'}`}
+                {saving ? msgs.common.saving : t.save(items.length)}
               </Button>
             </div>
           </div>

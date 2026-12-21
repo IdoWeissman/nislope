@@ -5,6 +5,7 @@ import { AuthLayout, authInputCls } from '../components/AuthLayout';
 import { Button } from '../components/Button';
 import { graphql } from '../gql';
 import { codeFromError, messageFromError } from '../lib/errors';
+import { useMessages } from '../lib/language';
 
 const RequestPasswordResetDocument = graphql(`
   mutation RequestPasswordReset($email: String!, $next: String) {
@@ -17,6 +18,7 @@ const RequestPasswordResetDocument = graphql(`
  * name the problem: no account, too many emails this hour, or email not available.
  */
 export function ForgotPasswordPage() {
+  const a = useMessages().auth;
   const [params] = useSearchParams();
   const [email, setEmail] = useState(params.get('email') ?? '');
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -37,17 +39,16 @@ export function ForgotPasswordPage() {
 
   if (sentTo) {
     return (
-      <AuthLayout label="Check your email">
+      <AuthLayout label={a.checkEmail}>
         <div className="flex flex-col gap-2">
-          <h1 className="text-headline-sm font-extrabold tracking-[-0.02em]">Check your email</h1>
+          <h1 className="text-headline-sm font-extrabold tracking-[-0.02em]">{a.checkEmail}</h1>
           <p className="text-[15px] text-ink-muted" role="status">
-            We've sent a reset link to <strong className="text-ink">{sentTo}</strong>. It works for
-            30 minutes.
+            {a.sentLinkBefore}
+            <strong className="text-ink">{sentTo}</strong>
+            {a.sentLinkAfter}
           </p>
         </div>
-        <p className="text-sm text-ink-muted">
-          Didn't get it? Check your spam folder, or send it again.
-        </p>
+        <p className="text-sm text-ink-muted">{a.didntGetIt}</p>
         {error && (
           <p role="alert" className="text-sm text-negative-ink">
             {messageFromError(error)}
@@ -59,10 +60,10 @@ export function ForgotPasswordPage() {
           disabled={loading}
           onClick={() => void send(sentTo)}
         >
-          {loading ? 'Sending…' : 'Send it again'}
+          {loading ? a.sending : a.sendAgain}
         </Button>
         <Link to={back} className="flex min-h-11 items-center justify-center text-sm font-bold">
-          Back to sign in
+          {a.backToSignIn}
         </Link>
       </AuthLayout>
     );
@@ -70,18 +71,14 @@ export function ForgotPasswordPage() {
 
   const code = codeFromError(error);
   return (
-    <AuthLayout label="Forgot password">
+    <AuthLayout label={a.forgotLabel}>
       <form onSubmit={onSubmit} className="flex flex-col gap-5" noValidate>
         <div className="flex flex-col gap-2">
-          <h1 className="text-headline-sm font-extrabold tracking-[-0.02em]">
-            Forgot your password?
-          </h1>
-          <p className="text-[15px] text-ink-muted">
-            Enter your account's email and we'll send you a link to choose a new one.
-          </p>
+          <h1 className="text-headline-sm font-extrabold tracking-[-0.02em]">{a.forgotTitle}</h1>
+          <p className="text-[15px] text-ink-muted">{a.forgotBody}</p>
         </div>
         <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          Email
+          {a.email}
           <input
             type="email"
             autoComplete="email"
@@ -89,7 +86,7 @@ export function ForgotPasswordPage() {
             autoFocus
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
+            placeholder={a.emailPlaceholder}
             aria-invalid={code === 'ACCOUNT_NOT_FOUND' ? true : undefined}
             className={authInputCls}
           />
@@ -102,16 +99,16 @@ export function ForgotPasswordPage() {
                 to={`/sign-up?${new URLSearchParams({ ...(params.get('next') ? { next: params.get('next')! } : {}) })}`}
                 className="font-bold"
               >
-                Create an account
+                {a.createAnAccount}
               </Link>
             )}
           </p>
         )}
         <Button type="submit" disabled={loading || !email.trim()} className="h-12">
-          {loading ? 'Sending…' : 'Send reset link'}
+          {loading ? a.sending : a.sendResetLink}
         </Button>
         <Link to={back} className="flex min-h-11 items-center justify-center text-sm font-bold">
-          Back to sign in
+          {a.backToSignIn}
         </Link>
       </form>
     </AuthLayout>

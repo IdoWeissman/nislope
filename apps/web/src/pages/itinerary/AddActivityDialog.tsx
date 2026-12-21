@@ -2,6 +2,7 @@ import { useMutation } from '@apollo/client/react';
 import { useState, type FormEvent } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
+import { useMessages } from '../../lib/language';
 import { TextField, TimeInputField } from '../../components/Fields';
 import { PlaceSearchField, type PlaceMatch } from '../../components/PlaceSearchField';
 import { useMaps } from '../../lib/maps';
@@ -31,6 +32,8 @@ export function AddActivityDialog({ tripId, dayId, dayLabel, onClose }: Props) {
     onCompleted: onClose,
   });
 
+  const msgs = useMessages();
+  const t = msgs.itinerary.add;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     void add({
@@ -50,23 +53,23 @@ export function AddActivityDialog({ tripId, dayId, dayLabel, onClose }: Props) {
   };
 
   return (
-    <Dialog open onClose={onClose} title={`Add activity · ${dayLabel}`}>
+    <Dialog open onClose={onClose} title={t.title(dayLabel)}>
       <form onSubmit={submit} className="flex min-h-full flex-col gap-4">
         <PlaceSearchField
           tripId={tripId}
-          label="What"
+          label={t.what}
           value={title}
           onChange={setTitle}
           place={place}
           onPick={setPlace}
           enabled={placesEnabled}
-          placeholder="e.g. Time Out Market, or Pack day"
+          placeholder={t.whatPlaceholder}
           autoFocus
         />
         <div className="grid grid-cols-2 gap-3">
-          <TimeInputField label="Time" value={startTime} onChange={setStartTime} />
+          <TimeInputField label={t.time} value={startTime} onChange={setStartTime} />
           <TextField
-            label={`Cost pp (${currencySymbol(currency)})`}
+            label={t.costPp(currencySymbol(currency))}
             inputMode="decimal"
             placeholder="0.00"
             value={cost}
@@ -75,10 +78,10 @@ export function AddActivityDialog({ tripId, dayId, dayLabel, onClose }: Props) {
         </div>
         {!place && (
           <TextField
-            label="Location"
+            label={t.location}
             value={location}
             onChange={(e) => setLocation(e.target.value)}
-            placeholder="Neighbourhood or address"
+            placeholder={t.locationPlaceholder}
           />
         )}
         {error && (
@@ -89,10 +92,10 @@ export function AddActivityDialog({ tripId, dayId, dayLabel, onClose }: Props) {
         {/* Footer sits on the sheet's bottom edge on phones (thumb reach) and sticks if the form scrolls. */}
         <div className="sticky bottom-0 -mx-5 mt-auto -mb-5 flex justify-end gap-3 border-t border-border bg-surface px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            {msgs.common.cancel}
           </Button>
           <Button type="submit" disabled={loading || !title.trim()}>
-            {loading ? 'Adding…' : 'Add to itinerary'}
+            {loading ? t.adding : t.add}
           </Button>
         </div>
       </form>

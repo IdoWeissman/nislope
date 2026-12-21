@@ -4,6 +4,7 @@ import { colors, space } from '../theme/tokens';
 import { AuthPage } from './AuthPage';
 import { Button } from './Button';
 import { Text } from './Text';
+import { useMessages } from '../lib/language';
 
 export function UpdateRequired({
   minimum,
@@ -15,19 +16,17 @@ export function UpdateRequired({
   checking: boolean;
 }) {
   const onPlay = playStoreUrl() !== null;
+  const u = useMessages().update;
   return (
     <AuthPage
-      title="Update Nislope to continue"
+      title={u.requiredTitle}
       intro={
-        <Text color={colors.inkSecondary}>
-          This version ({APP_VERSION}) no longer works with Nislope. Get version {minimum} or later
-          {onPlay ? ' from Google Play' : ' from your app store'}. Your trips are all still there.
-        </Text>
+        <Text color={colors.inkSecondary}>{u.requiredBody(APP_VERSION, minimum, onPlay)}</Text>
       }
     >
       <View style={styles.actions} testID="update-required">
-        {onPlay && <Button label="Update on Google Play" onPress={openStore} />}
-        <Button variant="secondary" label="Check again" busy={checking} onPress={onRecheck} />
+        {onPlay && <Button label={u.updateOnPlay} onPress={openStore} />}
+        <Button variant="secondary" label={u.checkAgain} busy={checking} onPress={onRecheck} />
       </View>
     </AuthPage>
   );

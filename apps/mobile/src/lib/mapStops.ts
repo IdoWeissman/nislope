@@ -1,3 +1,4 @@
+import { messagesFor } from '../../../web/src/lib/i18n/messages';
 import { BOOKING_TYPES } from './shared';
 
 /** A place as the API sends it. */
@@ -80,7 +81,7 @@ export function mapStops({
       place: stay.place,
     };
     stops.push(s);
-    sections.push({ id: 'stay', label: 'Where you’re staying', stops: [s] });
+    sections.push({ id: 'stay', label: messagesFor().itinerary.mapView.staying, stops: [s] });
   }
 
   const day: MapStop[] = [];
@@ -143,7 +144,7 @@ export function mapStops({
   }
   if (idea.length) {
     stops.push(...idea);
-    sections.push({ id: 'ideas', label: 'Ideas without a day', stops: idea });
+    sections.push({ id: 'ideas', label: messagesFor().itinerary.mapView.ideasNoDay, stops: idea });
   }
 
   return { stops, sections, offMap };
@@ -156,4 +157,4 @@ export function mapsUrl(place: MapPlace, title: string) {
 }
 
 /** Google's price levels (0–4) in words, as the web's place sheet says them. */
-export const PRICE_WORDS = ['Free', 'Inexpensive', 'Moderate', 'Expensive', 'Very expensive'];
+export const priceWords = () => messagesFor().itinerary.place.prices;

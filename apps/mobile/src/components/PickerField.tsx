@@ -5,6 +5,7 @@ import { colors, radius, space, TOUCH } from '../theme/tokens';
 import { ChevronDownIcon } from './Icons';
 import { OptionSheet } from './Sheet';
 import { Text } from './Text';
+import { useMessages } from '../lib/language';
 
 /**
  * The phone's select (rules §1.5 Select): a labelled 48px field showing the choice and a chevron;
@@ -30,7 +31,8 @@ export function PickerField({
   sheetTitle?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const shown = options.find((o) => o.value === value)?.label ?? (value || 'Not set');
+  const sh = useMessages().shell;
+  const shown = options.find((o) => o.value === value)?.label ?? (value || sh.notSet);
   return (
     <View style={styles.wrap}>
       <View style={styles.labelRow}>
@@ -39,7 +41,7 @@ export function PickerField({
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${shown}. Change`}
+        accessibilityLabel={sh.changeField(label, shown)}
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen(true)}
         style={({ pressed }) => [

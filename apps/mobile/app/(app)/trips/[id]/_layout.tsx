@@ -18,6 +18,7 @@ import {
   type TripContextValue,
 } from '../../../../src/lib/trip';
 import { colors, font, space, TOUCH } from '../../../../src/theme/tokens';
+import { useMessages, mirrored } from '../../../../src/lib/language';
 
 // Back from any tab goes to the Overview first, then out of the trip.
 export const unstable_settings = { anchor: 'overview' };
@@ -30,6 +31,8 @@ export default function TripLayout() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const client = useApolloClient();
+  const t = useMessages();
+  const sh = t.shell;
   const { data, loading, error, refetch } = useQuery(TripShellDocument, { variables: { id } });
   const trip = data?.trip;
   const meId = data?.me?.id;
@@ -61,11 +64,11 @@ export default function TripLayout() {
     <View style={[styles.header, { paddingTop: insets.top + space.xs }]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="My trips"
+        accessibilityLabel={sh.myTrips}
         onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         style={styles.back}
       >
-        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" style={mirrored()}>
           <Path
             d="M15 18l-6-6 6-6"
             stroke={colors.surface}
@@ -93,7 +96,7 @@ export default function TripLayout() {
       {trip && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Members, ${trip.members.length}`}
+          accessibilityLabel={sh.membersCount(trip.members.length)}
           onPress={() => router.navigate({ pathname: '/trips/[id]/members', params: { id } })}
           style={({ pressed }) => [styles.members, pressed && { opacity: 0.7 }]}
         >
@@ -104,7 +107,7 @@ export default function TripLayout() {
         <View
           style={styles.live}
           accessible
-          accessibilityLabel={liveError ? 'Reconnecting' : 'Live updates on'}
+          accessibilityLabel={liveError ? sh.reconnectingShort : sh.liveOn}
         >
           <View
             style={[
@@ -117,7 +120,7 @@ export default function TripLayout() {
             color={liveError ? colors.signInkSoft : colors.surface}
             style={{ fontFamily: font.bold }}
           >
-            {liveError ? 'Reconnecting…' : 'Live'}
+            {liveError ? sh.reconnecting : sh.live}
           </Text>
         </View>
       )}
@@ -136,12 +139,9 @@ export default function TripLayout() {
               <Skeleton style={{ height: 220, borderRadius: 12 }} />
             </>
           ) : data && !data.trip ? (
-            <ErrorBlock
-              message="This trip doesn't exist or you're not a member of it."
-              onRetry={() => router.replace('/')}
-            />
+            <ErrorBlock message={sh.noSuchTrip} onRetry={() => router.replace('/')} />
           ) : (
-            <ErrorBlock message="We couldn't load this trip." onRetry={() => void refetch()} />
+            <ErrorBlock message={sh.loadTripFailed} onRetry={() => void refetch()} />
           )}
         </View>
       </View>
@@ -151,11 +151,11 @@ export default function TripLayout() {
   const attention = {
     bookings:
       value.trip.bookingStats.needsDetails > 0
-        ? `${value.trip.bookingStats.needsDetails} missing details`
+        ? sh.missingDetails(value.trip.bookingStats.needsDetails)
         : undefined,
     proposals:
       value.trip.proposalCounts.proposed > 0
-        ? `${value.trip.proposalCounts.proposed} open votes`
+        ? sh.openVotes(value.trip.proposalCounts.proposed)
         : undefined,
   };
 
@@ -167,12 +167,12 @@ export default function TripLayout() {
           screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}
           tabBar={(props) => <TabBar {...props} attention={attention} />}
         >
-          <Tabs.Screen name="overview" options={{ title: 'Overview' }} />
-          <Tabs.Screen name="itinerary" options={{ title: 'Itinerary' }} />
-          <Tabs.Screen name="bookings" options={{ title: 'Bookings' }} />
-          <Tabs.Screen name="proposals" options={{ title: 'Proposals' }} />
-          <Tabs.Screen name="expenses" options={{ title: 'Expenses' }} />
-          <Tabs.Screen name="members" options={{ title: 'Members' }} />
+          <Tabs.Screen name="overview" options={{ title: sh.sections.overview }} />
+          <Tabs.Screen name="itinerary" options={{ title: sh.sections.itinerary }} />
+          <Tabs.Screen name="bookings" options={{ title: sh.sections.bookings }} />
+          <Tabs.Screen name="proposals" options={{ title: sh.sections.proposals }} />
+          <Tabs.Screen name="expenses" options={{ title: sh.sections.expenses }} />
+          <Tabs.Screen name="members" options={{ title: sh.sections.members }} />
         </Tabs>
       </View>
     </TripContext.Provider>

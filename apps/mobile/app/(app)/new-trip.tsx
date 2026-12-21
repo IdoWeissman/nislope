@@ -1,7 +1,7 @@
 import { useMutation } from '@apollo/client/react';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -22,6 +22,7 @@ import { logRequestError, messageFromError } from '../../src/lib/errors';
 import { currencyOptions } from '../../src/lib/shared';
 import { phoneZone, tripDays, zoneName } from '../../src/lib/zones';
 import { colors, font, space, TOUCH } from '../../src/theme/tokens';
+import { useMessages } from '../../src/lib/language';
 
 const AppCreateTripDocument = graphql(`
   mutation AppCreateTrip($input: CreateTripInput!) {
@@ -42,6 +43,8 @@ const MAX_DAYS = 60;
  */
 export default function NewTripScreen() {
   const insets = useSafeAreaInsets();
+  const t = useMessages();
+  const tr = t.trips;
   const [name, setName] = useState('');
   const [destination, setDestination] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -51,7 +54,7 @@ export default function NewTripScreen() {
   const [place, setPlace] = useState<PlaceOption | null>(null);
   const [currencyNote, setCurrencyNote] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
-  const currencies = useMemo(() => currencyOptions(currency), [currency]);
+  const currencies = currencyOptions(currency); // names in the current language
   const [create, { loading, error }] = useMutation(AppCreateTripDocument, {
     // Your trips is cached: the new trip must be on it when you come back.
     update: (cache) => {
@@ -65,20 +68,20 @@ export default function NewTripScreen() {
     setPlace(p);
     if (p.currency) {
       setCurrency(p.currency);
-      setCurrencyNote(`Set from ${p.country} — change it if you'll pay in something else.`);
+      setCurrencyNote(tr.currencyFrom(p.country));
     }
   };
 
   const errors = {
-    name: name.trim() ? null : 'Name the trip.',
-    destination: destination.trim() ? null : 'Say where you’re going.',
-    startDate: startDate ? null : 'Choose the first day.',
+    name: name.trim() ? null : tr.nameTheTrip,
+    destination: destination.trim() ? null : tr.sayWhere,
+    startDate: startDate ? null : tr.chooseFirstDay,
     endDate: !endDate
-      ? 'Choose the last day.'
+      ? tr.chooseLastDay
       : startDate && endDate < startDate
-        ? 'End date must be after the start date.'
+        ? tr.endBeforeStart
         : startDate && tripDays(startDate, endDate) > MAX_DAYS
-          ? `Trips can be at most ${MAX_DAYS} days long.`
+          ? tr.maxDays(MAX_DAYS)
           : null,
   };
   // Field errors show after the first try; a wrong date order shows as soon as it happens.
@@ -117,11 +120,11 @@ export default function NewTripScreen() {
       <View style={[styles.head, { paddingTop: insets.top + space.xs }]}>
         <Pressable accessibilityRole="button" onPress={back} style={styles.headBtn}>
           <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
-            Cancel
+            {t.common.cancel}
           </Text>
         </Pressable>
         <Text variant="title" accessibilityRole="header" style={{ flex: 1, textAlign: 'center' }}>
-          New trip
+          {tr.newTrip}
         </Text>
         <View style={styles.headBtn} />
       </View>
@@ -130,27 +133,27 @@ export default function NewTripScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <TextField
-          label="Trip name"
+          label={tr.name}
           value={name}
           onChangeText={setName}
-          placeholder="e.g. Lisbon with the crew"
+          placeholder={tr.namePlaceholder}
           autoCapitalize="sentences"
           error={shown('name')}
         />
         <PlaceField
-          label="Destination"
+          label={tr.destination}
           value={destination}
           onChange={(text) => {
             setDestination(text);
             if (place && text !== place.destination) setPlace(null);
           }}
           onPick={pickPlace}
-          placeholder="City or country"
+          placeholder={tr.destinationPlaceholder}
           error={shown('destination')}
-          hint={place ? `Times on this trip use ${zoneName(place.timeZone)}.` : undefined}
+          hint={place ? tr.timesUse(zoneName(place.timeZone)) : undefined}
         />
         <DateField
-          label="Start date"
+          label={tr.startDate}
           value={startDate}
           onChange={(d) => {
             setStartDate(d);
@@ -160,14 +163,14 @@ export default function NewTripScreen() {
           error={shown('startDate')}
         />
         <DateField
-          label="End date"
+          label={tr.endDate}
           value={endDate}
           min={startDate || undefined}
           onChange={setEndDate}
           error={shown('endDate')}
         />
         <PickerField
-          label="Currency"
+          label={tr.currency}
           value={currency}
           options={currencies}
           onChange={(c) => {
@@ -178,11 +181,11 @@ export default function NewTripScreen() {
         />
         {error && (
           <Text accessibilityRole="alert" color={colors.negativeInk}>
-            {messageFromError(error, "Couldn't create the trip. Please try again.")}
+            {messageFromError(error, tr.createFailed)}
           </Text>
         )}
         <Button
-          label={loading ? 'Creating…' : 'Create trip'}
+          label={loading ? tr.creating : tr.createTrip}
           busy={loading}
           onPress={() => void submit()}
         />

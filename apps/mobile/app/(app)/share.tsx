@@ -9,6 +9,7 @@ import { EmptyBlock, ErrorBlock, Skeleton } from '../../src/components/States';
 import { Text } from '../../src/components/Text';
 import { graphql } from '../../src/gql';
 import { daysUntil, formatDateRange, todayIn } from '../../src/lib/format';
+import { useMessages } from '../../src/lib/language';
 import { fromShareIntent, putSharedImport } from '../../src/lib/sharedImport';
 import { fileExt } from '../../src/lib/shared';
 import { colors, font, radius, space, TOUCH } from '../../src/theme/tokens';
@@ -33,6 +34,8 @@ const ShareTripsDocument = graphql(`
  * already being read.
  */
 export default function ShareScreen() {
+  const { account, trips: tripText } = useMessages();
+  const msg = account.share;
   const insets = useSafeAreaInsets();
   const { shareIntent, resetShareIntent } = useShareIntentContext();
   const shared = useMemo(() => fromShareIntent(shareIntent), [shareIntent]);
@@ -69,7 +72,7 @@ export default function ShareScreen() {
       <View style={[styles.head, { paddingTop: insets.top + space.xs }]}>
         <Pressable accessibilityRole="button" onPress={close} style={styles.headBtn}>
           <Text variant="ui" color={colors.surface} style={styles.bold}>
-            Cancel
+            {msg.cancel}
           </Text>
         </Pressable>
         <Text
@@ -78,17 +81,17 @@ export default function ShareScreen() {
           accessibilityRole="header"
           style={{ flex: 1, textAlign: 'center' }}
         >
-          Add to a trip
+          {msg.title}
         </Text>
         <View style={styles.headBtn} />
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         {nothing ? (
-          <EmptyBlock message="Nothing came through to add. Share a confirmation email, PDF or screenshot to Nislope." />
+          <EmptyBlock message={msg.nothing} />
         ) : (
           <View style={styles.card}>
             <Text variant="label" color={colors.inkMuted}>
-              SHARED WITH NISLOPE
+              {msg.shared}
             </Text>
             {shared.files.map((f) => (
               <View key={f.uri} style={styles.file}>
@@ -113,7 +116,7 @@ export default function ShareScreen() {
         {!nothing && (
           <>
             <Text variant="strong" accessibilityRole="header">
-              Which trip is it for?
+              {msg.which}
             </Text>
             {loading && !data ? (
               <>
@@ -121,9 +124,9 @@ export default function ShareScreen() {
                 <Skeleton style={{ height: 64, borderRadius: radius.card }} />
               </>
             ) : error && !data ? (
-              <ErrorBlock message="We couldn't load your trips." onRetry={() => void refetch()} />
+              <ErrorBlock message={tripText.loadFailed} onRetry={() => void refetch()} />
             ) : trips.length === 0 ? (
-              <EmptyBlock message="You don't have a trip you can add bookings to yet. Plan one on Nislope for the web, then share again." />
+              <EmptyBlock message={msg.noTrips} />
             ) : (
               <View style={styles.list}>
                 {trips.map((t, i) => (

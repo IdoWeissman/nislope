@@ -2,19 +2,12 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { BookingType } from '../gql/graphql';
 import { BOOKING_TYPES, type AgendaState } from '../lib/shared';
+import { useMessages } from '../lib/language';
 import { scaledWidth } from '../lib/textScale';
 import { colors, font, radius, space } from '../theme/tokens';
 import { PinIcon } from './Icons';
 import { Skeleton } from './States';
 import { Text } from './Text';
-
-const STATE_SR: Record<AgendaState, string> = {
-  done: 'Done, ',
-  now: 'Happening now, ',
-  next: 'Next, ',
-  ahead: '',
-  untimed: '',
-};
 
 export interface AgendaRowItem {
   time?: string | null;
@@ -44,9 +37,18 @@ export function AgendaRow({
   onOpenPlace?: () => void;
 }) {
   const { fontScale } = useWindowDimensions();
+  const o = useMessages().overview;
+  const stateSr =
+    state === 'done'
+      ? `${o.stateDone}, `
+      : state === 'now'
+        ? `${o.stateNow}, `
+        : state === 'next'
+          ? `${o.stateNext}, `
+          : '';
   const done = state === 'done';
   const type = item.booking ? BOOKING_TYPES[item.booking.type] : null;
-  const label = `${STATE_SR[state]}${item.time ?? 'Any time'}, ${type ? type.label : 'Plan'}: ${item.title}${item.subtitle ? `, ${item.subtitle}` : ''}`;
+  const label = `${stateSr}${item.time ?? o.anyTime}, ${type ? type.label : o.plan}: ${item.title}${item.subtitle ? `, ${item.subtitle}` : ''}`;
   const Main = onOpenPlace ? Pressable : View;
   return (
     <View style={[styles.row, !first && styles.hairline, state === 'now' && styles.nowRow]}>
@@ -55,7 +57,7 @@ export function AgendaRow({
         {...(onOpenPlace
           ? {
               accessibilityRole: 'button' as const,
-              accessibilityLabel: `${label}. Place details`,
+              accessibilityLabel: `${label}. ${o.app.placeDetails}`,
               onPress: onOpenPlace,
               android_ripple: { color: colors.surfaceMuted },
             }
@@ -90,7 +92,7 @@ export function AgendaRow({
                   color={state === 'now' ? colors.sign : colors.accentStrong}
                   style={{ letterSpacing: 0 }}
                 >
-                  {state === 'now' ? 'Now' : 'Next'}
+                  {state === 'now' ? o.now : o.next}
                 </Text>
               </View>
             )}
@@ -107,7 +109,7 @@ export function AgendaRow({
             <View style={styles.place}>
               <PinIcon size={14} color={colors.accentStrong} />
               <Text variant="meta" color={colors.accentStrong} style={{ fontFamily: font.bold }}>
-                Place details
+                {o.app.placeDetails}
               </Text>
             </View>
           )}

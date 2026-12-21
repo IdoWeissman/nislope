@@ -1,4 +1,6 @@
 /** Client for the trip assistant: status, streaming answers (SSE over fetch) and confirm. */
+import { getLocale, intlLocale } from './i18n/locale';
+import { messagesFor } from './i18n/messages';
 
 export type SourceKind = 'TRIP' | 'BOOKING' | 'ACTIVITY' | 'EXPENSE' | 'DOCUMENT';
 export type SuggestTool = 'add_booking' | 'propose_activity' | 'add_expense';
@@ -34,11 +36,14 @@ export interface AssistantStatus {
 
 async function errorFrom(res: Response): Promise<Error> {
   const body = (await res.json().catch(() => null)) as { error?: string } | null;
-  return new Error(body?.error ?? 'Something went wrong. Please try again.');
+  return new Error(body?.error ?? messagesFor().common.somethingWrong);
 }
 
 export async function fetchStatus(tripId: string): Promise<AssistantStatus> {
-  const res = await fetch(`/api/trips/${tripId}/assistant`, { credentials: 'include' });
+  const res = await fetch(`/api/trips/${tripId}/assistant`, {
+    credentials: 'include',
+    headers: { 'accept-language': getLocale() },
+  });
   if (!res.ok) throw await errorFrom(res);
   return (await res.json()) as AssistantStatus;
 }
@@ -72,7 +77,7 @@ export async function ask(
   const res = await fetch(`/api/trips/${tripId}/assistant/ask`, {
     method: 'POST',
     credentials: 'include',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'accept-language': getLocale() },
     body: JSON.stringify({ question, history }),
     signal,
   });
@@ -91,7 +96,7 @@ export async function confirmSuggestion(tripId: string, s: Suggestion): Promise<
   const res = await fetch(`/api/trips/${tripId}/assistant/confirm`, {
     method: 'POST',
     credentials: 'include',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'accept-language': getLocale() },
     body: JSON.stringify({ tool: s.tool, args: s.args }),
   });
   if (!res.ok) throw await errorFrom(res);
@@ -145,39 +150,41 @@ export function describeSuggestion(
   currency: string,
 ): { title: string; lines: string[] } {
   const a = s.args as Record<string, string | string[] | number | undefined>;
+  const t = messagesFor().assistant.suggest;
   const money = (v: unknown, cur = currency) =>
-    v ? new Intl.NumberFormat('en', { style: 'currency', currency: cur }).format(Number(v)) : null;
+    v
+      ? new Intl.NumberFormat(intlLocale(), { style: 'currency', currency: cur }).format(Number(v))
+      : null;
   switch (s.tool) {
     case 'add_expense':
       return {
-        title: 'Add expense',
+        title: t.addExpense,
         lines: [
           `${a.description} · ${money(a.amount)}`,
-          `Paid by ${a.paidBy === 'me' || !a.paidBy ? 'you' : a.paidBy} · split equally${
-            Array.isArray(a.splitBetween)
-              ? ` between ${a.splitBetween.join(', ')}`
-              : ' with everyone'
-          }`,
+          t.paidBy(
+            a.paidBy === 'me' || !a.paidBy ? null : String(a.paidBy),
+            Array.isArray(a.splitBetween) ? a.splitBetween : null,
+          ),
         ],
       };
     case 'propose_activity':
       return {
-        title: 'Propose an activity',
+        title: t.propose,
         lines: [
           String(a.title),
           [
             a.date,
             a.startTime,
             a.location,
-            a.costPerPerson && `${money(a.costPerPerson)} per person`,
+            a.costPerPerson && t.perPerson(money(a.costPerPerson) ?? ''),
           ]
             .filter(Boolean)
-            .join(' · ') || 'For the group to vote on',
+            .join(' · ') || t.forVote,
         ],
       };
     case 'add_booking':
       return {
-        title: 'Add booking',
+        title: t.addBooking,
         lines: [
           `${String(a.title)}${a.provider ? ` · ${a.provider}` : ''}`,
           [

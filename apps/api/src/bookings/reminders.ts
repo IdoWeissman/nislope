@@ -2,17 +2,23 @@ import type { ReminderPreference } from '../generated/prisma/client.js';
 import type { BookingModel, ReminderModel } from '../graphql/models.js';
 import { readCarRental } from './carRental.js';
 import { instantToLocal, localTime, localToInstant } from '../lib/time.js';
+import { intlTag, type Locale } from '../i18n/locale.js';
+import { textFor } from '../i18n/text.js';
 
-const DAY = new Intl.DateTimeFormat('en-US', {
-  weekday: 'short',
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-});
+const dayFormat = (locale: Locale) =>
+  new Intl.DateTimeFormat(intlTag(locale), {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
 
 /** "2027-05-14T06:10" → "Fri, May 14 at 06:10" (the string is already in the place's local time). */
-export const friendlyLocal = (local: string) =>
-  `${DAY.format(new Date(`${local.slice(0, 10)}T00:00:00Z`))} at ${local.slice(11, 16)}`;
+export const friendlyLocal = (local: string, locale: Locale = 'en') =>
+  textFor(locale).reminders.at(
+    dayFormat(locale).format(new Date(`${local.slice(0, 10)}T00:00:00Z`)),
+    local.slice(11, 16),
+  );
 
 const HOUR = 3_600_000;
 export const DEFAULT_PREFS = {
@@ -47,7 +53,9 @@ export function computeReminders(
   bookings: BookingModel[],
   prefs: Prefs,
   tripZone: string,
+  locale: Locale = 'en',
 ): ReminderModel[] {
+  const t = textFor(locale).reminders;
   const out: ReminderModel[] = [];
   for (const b of bookings) {
     if (b.status === 'CANCELLED') continue;
@@ -63,8 +71,8 @@ export function computeReminders(
           out.push({
             key: `${b.id}:${s.id}:checkin`,
             kind: 'CHECK_IN_OPENS',
-            title: 'Online check-in opens',
-            body: `${label} · departs ${friendlyLocal(instantToLocal(s.departsAt, dz))}`,
+            title: t.checkInOpens,
+            body: t.departs(label, friendlyLocal(instantToLocal(s.departsAt, dz), locale)),
             fireAt: new Date(s.departsAt.getTime() - 24 * HOUR),
             targetAt: s.departsAt,
             booking: b,
@@ -78,8 +86,8 @@ export function computeReminders(
           out.push({
             key: `${b.id}:${s.id}:leave`,
             kind: 'LEAVE_FOR_AIRPORT',
-            title: `Leave for the airport by ${localTime(leaveAt, dz)}`,
-            body: `${label} departs at ${localTime(s.departsAt, dz)}. Recommended 2 h 30 min before.`,
+            title: t.leaveForAirport(localTime(leaveAt, dz)),
+            body: t.leaveBody(label, localTime(s.departsAt, dz)),
             fireAt: new Date(leaveAt.getTime() - HOUR),
             targetAt: leaveAt,
             booking: b,
@@ -94,7 +102,7 @@ export function computeReminders(
       out.push({
         key: `${b.id}:checkout`,
         kind: 'CHECK_OUT',
-        title: `Check out by ${localTime(b.endsAt, tz)}`,
+        title: t.checkOut(localTime(b.endsAt, tz)),
         body: b.title,
         fireAt,
         targetAt: b.endsAt,
@@ -103,18 +111,15 @@ export function computeReminders(
     }
 
     if (b.type === 'CAR_RENTAL' && b.endsAt && prefs.checkOut) {
-      const flight = flightAfter(bookings, b.endsAt, tz);
+      const flight = flightAfter(bookings, b.endsAt, tz, locale);
       // Where the car goes back: the drop-off when it isn't the pick-up place.
       const car = readCarRental(b.details);
       const place = car?.dropOffAddress ?? car?.dropOffLocation ?? b.address ?? b.location;
       out.push({
         key: `${b.id}:return`,
         kind: 'RETURN_CAR',
-        title: `Return the car by ${localTime(b.endsAt, tz)}`,
-        body: [
-          [b.title, place].filter(Boolean).join(' · '),
-          flight && `Your flight ${flight} the same day.`,
-        ]
+        title: t.returnCar(localTime(b.endsAt, tz)),
+        body: [[b.title, place].filter(Boolean).join(' · '), flight && t.flightSameDay(flight)]
           .filter(Boolean)
           .join('. '),
         fireAt: new Date(b.endsAt.getTime() - 2 * HOUR),
@@ -129,10 +134,10 @@ export function computeReminders(
         kind: 'STARTING_SOON',
         title:
           b.type === 'CAR_RENTAL'
-            ? `Pick up the car at ${localTime(b.startsAt, tz)}`
-            : `${b.title} starts at ${localTime(b.startsAt, tz)}`,
+            ? t.pickUpCar(localTime(b.startsAt, tz))
+            : t.startsAt(b.title, localTime(b.startsAt, tz)),
         body:
-          [b.location, b.confirmationCode && `Ref. ${b.confirmationCode}`]
+          [b.location, b.confirmationCode && t.ref(b.confirmationCode)]
             .filter(Boolean)
             .join(' · ') || b.title,
         fireAt: new Date(b.startsAt.getTime() - HOUR),
@@ -148,7 +153,12 @@ export function computeReminders(
  * The first flight leg departing after a car is returned, on the same local day:
  * "TP 1350 departs at 21:05" — so the return reminder says what it is for.
  */
-function flightAfter(bookings: BookingModel[], returnAt: Date, tz: string): string | null {
+function flightAfter(
+  bookings: BookingModel[],
+  returnAt: Date,
+  tz: string,
+  locale: Locale,
+): string | null {
   const day = instantToLocal(returnAt, tz).slice(0, 10);
   const legs = bookings
     .filter((x) => x.type === 'FLIGHT' && x.status !== 'CANCELLED')
@@ -161,7 +171,10 @@ function flightAfter(bookings: BookingModel[], returnAt: Date, tz: string): stri
     .sort((a, b) => a.departsAt.getTime() - b.departsAt.getTime());
   const s = legs[0];
   if (!s) return null;
-  return `${s.number ? `${s.number} ` : ''}departs at ${localTime(s.departsAt, s.departTz ?? tz)}`;
+  return textFor(locale).reminders.flightDeparts(
+    s.number ?? null,
+    localTime(s.departsAt, s.departTz ?? tz),
+  );
 }
 
 /** Reminders that are still relevant (the thing hasn't happened yet). */

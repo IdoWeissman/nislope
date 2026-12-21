@@ -25,6 +25,9 @@ import { WEB_URL } from '../../src/lib/config';
 import { messageFromError } from '../../src/lib/errors';
 import { currencyOptions } from '../../src/lib/shared';
 import { colors, radius, space, TOUCH } from '../../src/theme/tokens';
+import { useMessages, applyLanguage, deviceLocale } from '../../src/lib/language';
+import { messagesFor } from '../../../web/src/lib/i18n/messages';
+import { LANGUAGE_NAMES } from '../../../web/src/lib/i18n/languages';
 
 const SettingsScreenDocument = graphql(`
   query SettingsScreen {
@@ -34,6 +37,7 @@ const SettingsScreenDocument = graphql(`
       email
       signInMethods
       homeCurrency
+      language
     }
   }
 `);
@@ -44,6 +48,7 @@ const SaveSettingsDocument = graphql(`
       id
       name
       homeCurrency
+      language
     }
   }
 `);
@@ -51,17 +56,22 @@ const SaveSettingsDocument = graphql(`
 type Me = NonNullable<SettingsScreenQuery['me']>;
 
 const NONE = 'NONE';
-const METHOD_LABEL = { PASSWORD: 'password', GOOGLE: 'Google' } as const;
 /** The shared Demo account (GLOSSARY): anyone can use it, so its name stays as seeded. */
 const isDemo = (email: string) => email.trim().toLowerCase() === 'demo@nislope.app';
 
-/** What the form edits; a new setting (app language) is one more field here and on the input. */
+/** What the form edits; a new setting is one more field here and on the input. */
 interface Draft {
   name: string;
   homeCurrency: string;
+  /** EN, HE or NONE to follow the phone. */
+  language: string;
 }
 
-const draftOf = (me: Me): Draft => ({ name: me.name, homeCurrency: me.homeCurrency ?? NONE });
+const draftOf = (me: Me): Draft => ({
+  name: me.name,
+  homeCurrency: me.homeCurrency ?? NONE,
+  language: me.language ?? NONE,
+});
 
 function Section({ title, line, children }: { title: string; line: string; children: ReactNode }) {
   return (
@@ -120,24 +130,37 @@ function SettingsForm({ me }: { me: Me }) {
   const [nameError, setNameError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [save, { loading }] = useMutation(SaveSettingsDocument);
+  const t = useMessages();
+  const s = t.settings;
   const demo = isDemo(me.email);
-  const dirty = draft.name.trim() !== saved.name || draft.homeCurrency !== saved.homeCurrency;
+  const dirty =
+    draft.name.trim() !== saved.name ||
+    draft.homeCurrency !== saved.homeCurrency ||
+    draft.language !== saved.language;
   const currencies = [
-    { value: NONE, label: 'Don’t show another currency' },
+    { value: NONE, label: s.noCurrency },
     ...currencyOptions(me.homeCurrency ?? undefined),
+  ];
+  const languages = [
+    { value: NONE, label: s.languageDevicePhone(LANGUAGE_NAMES[deviceLocale()]) },
+    { value: 'EN', label: LANGUAGE_NAMES.en },
+    { value: 'HE', label: LANGUAGE_NAMES.he },
   ];
 
   async function run() {
     const name = draft.name.trim();
     if (!name) {
-      setNameError('Enter your name.');
+      setNameError(s.enterName);
       return;
     }
     setNameError(null);
     setError(null);
     const homeCurrency = draft.homeCurrency === NONE ? null : draft.homeCurrency;
+    const language = draft.language === 'EN' || draft.language === 'HE' ? draft.language : null;
     try {
-      const res = await save({ variables: { input: { ...(demo ? {} : { name }), homeCurrency } } });
+      const res = await save({
+        variables: { input: { ...(demo ? {} : { name }), homeCurrency, language } },
+      });
       const user = res.data?.updateProfile;
       if (!user) return;
       if (draft.homeCurrency !== saved.homeCurrency) {
@@ -145,20 +168,26 @@ function SettingsForm({ me }: { me: Me }) {
         client.cache.evict({ id: 'ROOT_QUERY', fieldName: 'trip' });
         client.cache.gc();
       }
-      const next = { name: user.name, homeCurrency: user.homeCurrency ?? NONE };
+      const next = {
+        name: user.name,
+        homeCurrency: user.homeCurrency ?? NONE,
+        language: user.language ?? NONE,
+      };
       setSaved(next);
       setDraft(next);
-      toast('Settings saved.');
+      // Switches the strings now; a switch between left-to-right and Hebrew restarts the app.
+      await applyLanguage(user.language ?? null);
+      toast(messagesFor().settings.saved);
     } catch (err) {
-      setError(messageFromError(err, "Couldn't save your settings. Please try again."));
+      setError(messageFromError(err, s.saveFailed));
     }
   }
 
   return (
     <>
-      <Section title="Profile" line="How you appear to everyone on your trips.">
+      <Section title={s.profile} line={s.profileBody}>
         <TextField
-          label="Name"
+          label={s.name}
           value={draft.name}
           maxLength={60}
           autoComplete="name"
@@ -172,28 +201,34 @@ function SettingsForm({ me }: { me: Me }) {
         />
         {!nameError && (
           <Text variant="meta" color={colors.inkMuted}>
-            {demo
-              ? 'The Demo account is shared, so its name can’t be changed.'
-              : 'Shown on avatars, expenses and votes.'}
+            {demo ? s.demoName : s.nameHint}
           </Text>
         )}
         <View style={{ gap: 2 }}>
-          <Text variant="strong">Email</Text>
+          <Text variant="strong">{s.email}</Text>
           <Text>{me.email}</Text>
           <Text variant="meta" color={colors.inkMuted}>
-            Signs in with {me.signInMethods.map((m) => METHOD_LABEL[m]).join(' or ')}.
+            {s.signsInWith(t.common.either(me.signInMethods.map((m) => s.methods[m])))}
           </Text>
         </View>
       </Section>
 
-      <Section title="Preferences" line="Only you see these, on every trip and on the web.">
+      <Section title={s.preferences} line={s.preferencesBodyPhone}>
         <PickerField
-          label="Your currency"
+          label={s.yourCurrency}
           value={draft.homeCurrency}
           options={currencies}
-          sheetTitle="Your currency"
+          sheetTitle={s.yourCurrency}
           onChange={(v) => setDraft((d) => ({ ...d, homeCurrency: v }))}
-          hint="Expenses also shows its amounts in it: each expense at the rate of the day it was spent, totals at today’s rate."
+          hint={s.currencyHint}
+        />
+        <PickerField
+          label={s.language}
+          value={draft.language}
+          options={languages}
+          sheetTitle={s.language}
+          onChange={(v) => setDraft((d) => ({ ...d, language: v }))}
+          hint={s.languageHintPhone}
         />
       </Section>
 
@@ -203,7 +238,7 @@ function SettingsForm({ me }: { me: Me }) {
         </Text>
       )}
       <Button
-        label={loading ? 'Saving…' : 'Save changes'}
+        label={loading ? t.common.saving : s.saveChanges}
         busy={loading}
         disabled={!dirty}
         onPress={() => void run()}
@@ -211,7 +246,7 @@ function SettingsForm({ me }: { me: Me }) {
       {dirty && !loading && (
         <Button
           variant="secondary"
-          label="Undo changes"
+          label={s.undo}
           onPress={() => {
             setDraft(saved);
             setNameError(null);
@@ -232,6 +267,7 @@ export default function SettingsScreen() {
   const { data, loading, error, refetch } = useQuery(SettingsScreenDocument);
   const [refreshing, setRefreshing] = useState(false);
   const me = data?.me;
+  const s = useMessages().settings;
 
   const refresh = async () => {
     setRefreshing(true);
@@ -247,13 +283,13 @@ export default function SettingsScreen() {
       <View style={[styles.head, { paddingTop: insets.top + space.xs }]}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back to your trips"
+          accessibilityLabel={s.backToTrips}
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
           style={styles.back}
         >
           <ChevronLeftIcon size={22} color={colors.surface} />
           <Text variant="strong" color={colors.surface}>
-            Your trips
+            {s.yourTrips}
           </Text>
         </Pressable>
       </View>
@@ -264,9 +300,9 @@ export default function SettingsScreen() {
       >
         <View style={{ gap: 4 }}>
           <Text variant="headline" accessibilityRole="header">
-            Settings
+            {s.title}
           </Text>
-          <Text color={colors.inkSecondary}>Your name, your currency and your account.</Text>
+          <Text color={colors.inkSecondary}>{s.subtitle}</Text>
         </View>
 
         {loading && !data && (
@@ -277,25 +313,25 @@ export default function SettingsScreen() {
         )}
         {error && !me && (
           <ErrorBlock
-            message="We couldn't load your settings."
+            message={s.loadFailed}
             onRetry={() => void refetch().catch(() => undefined)}
           />
         )}
         {me && <SettingsForm key={me.id} me={me} />}
 
         {me && (
-          <Section title="Account" line="Your data and your account.">
+          <Section title={s.account} line={s.accountBodyPhone}>
             <View style={styles.rows}>
               <Row
-                title="Privacy policy"
-                detail="What Nislope keeps and who can see it."
+                title={s.privacy}
+                detail={s.privacyDetail}
                 link
                 onPress={() => void Linking.openURL(`${WEB_URL}/privacy`)}
               />
               <View style={styles.hairline} />
               <Row
-                title="Delete account"
-                detail="Erase your name, email and solo trips. Settle up first."
+                title={s.deleteAccount}
+                detail={s.deleteDetail}
                 danger
                 onPress={() => router.push('/delete-account')}
               />

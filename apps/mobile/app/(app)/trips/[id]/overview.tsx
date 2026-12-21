@@ -17,6 +17,9 @@ import { OutsideTripBookings, useRefetchTripDates } from '../../../../src/compon
 import { graphql } from '../../../../src/gql';
 import type { DayAgendaQuery, TripOverviewQuery } from '../../../../src/gql/graphql';
 import { formatMoney, nowHHMM, todayIn, toNumber } from '../../../../src/lib/format';
+import { useMessages } from '../../../../src/lib/language';
+import { intlLocale } from '../../../../../web/src/lib/i18n/locale';
+import type { Messages } from '../../../../../web/src/lib/i18n/messages';
 import { budgetLine, myBudgetLine } from '../../../../src/lib/shared';
 import {
   BOOKING_TYPES,
@@ -131,15 +134,15 @@ export const DayAgendaDocument = graphql(`
 type UpNext = NonNullable<NonNullable<TripOverviewQuery['trip']>['upNext']>;
 
 const utcDay = (date: string) => new Date(`${date}T00:00:00Z`);
-const WEEKDAY = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' });
-const MONTH_DAY = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-});
+const weekdayName = (d: Date) =>
+  new Intl.DateTimeFormat(intlLocale(), { weekday: 'long', timeZone: 'UTC' }).format(d);
+const monthDay = (d: Date) =>
+  new Intl.DateTimeFormat(intlLocale(), { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(
+    d,
+  );
 const LEAVE_BEFORE_MS = 150 * 60_000;
 
-function greeting(timeZone: string, nowMs: number) {
+function greeting(timeZone: string, nowMs: number, o: Messages['overview']) {
   let hour = new Date(nowMs).getHours();
   try {
     hour = Number(
@@ -150,12 +153,13 @@ function greeting(timeZone: string, nowMs: number) {
   } catch {
     /* keep the phone's own hour */
   }
-  return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  return hour < 12 ? o.morning : hour < 18 ? o.afternoon : o.evening;
 }
 
 /** Overview (rules §2 · 10): the day as the headline, the departure board, today, the money. */
 export default function OverviewScreen() {
   const { trip, viewerId, canEdit } = useTrip();
+  const o = useMessages().overview;
   const nowMs = useNow();
   const today = todayIn(trip.timeZone, new Date(nowMs));
   const me = trip.members.find((m) => m.user.id === viewerId)?.user.name.split(' ')[0] ?? '';
@@ -181,17 +185,17 @@ export default function OverviewScreen() {
   const endDate = trip.endDate.slice(0, 10);
   const tripDays = daysFrom(startDate, endDate) + 1;
   const phase = today < startDate ? 'before' : today > endDate ? 'ended' : 'during';
-  const hello = `${greeting(trip.timeZone, nowMs)}${me ? `, ${me}` : ''}`;
+  const hello = o.hello(greeting(trip.timeZone, nowMs, o), me);
   const title =
     phase === 'during'
-      ? `${WEEKDAY.format(utcDay(today))} · Day ${daysFrom(startDate, today) + 1} of ${tripDays}`
+      ? o.dayOf(weekdayName(utcDay(today)), daysFrom(startDate, today) + 1, tripDays)
       : hello;
   const status =
     phase === 'during'
-      ? `${hello} · ${MONTH_DAY.format(utcDay(today))} · ${trip.destination}`
+      ? `${hello} · ${monthDay(utcDay(today))} · ${trip.destination}`
       : phase === 'before'
-        ? `Starts ${inDays(today, startDate)} · ${tripDays} days · ${trip.destination}`
-        : `Trip ended · ${tripDays} days · ${trip.destination}`;
+        ? o.starts(inDays(today, startDate), tripDays, trip.destination)
+        : o.ended(tripDays, trip.destination);
 
   const refetchTripDates = useRefetchTripDates();
   const refresh = async () => {
@@ -217,16 +221,14 @@ export default function OverviewScreen() {
   let body: React.ReactNode;
   if (!t && (loading || !error)) {
     body = (
-      <View style={{ gap: space.l }} accessibilityLabel="Loading today…">
+      <View style={{ gap: space.l }} accessibilityLabel={o.loadingToday}>
         <Skeleton tone={colors.signRaised} style={{ height: 196, borderRadius: radius.card }} />
         <Skeleton style={{ height: 220, borderRadius: radius.card }} />
         <Skeleton tone={colors.moneyTint} style={{ height: 132, borderRadius: radius.card }} />
       </View>
     );
   } else if (!t) {
-    body = (
-      <ErrorBlock message="We couldn't load the trip overview." onRetry={() => void refetch()} />
-    );
+    body = <ErrorBlock message={o.loadFailed} onRetry={() => void refetch()} />;
   } else {
     const agenda = agendaQuery.data?.trip?.agenda ?? [];
     const dayDate = day?.date.slice(0, 10);
@@ -267,7 +269,7 @@ export default function OverviewScreen() {
       ) : boardBooking ? (
         <BookingBoard
           upNext={boardBooking}
-          label={later ? `Next booking · ${localDay(upNextDay) ?? ''}` : 'Up next'}
+          label={later ? o.nextBooking(localDay(upNextDay) ?? '') : o.upNext}
           later={later}
           nowMs={nowMs}
           reminder={
@@ -279,23 +281,19 @@ export default function OverviewScreen() {
         />
       ) : phase === 'ended' ? (
         <SignPanel
-          title={`That was ${tripDays} ${tripDays === 1 ? 'day' : 'days'} in ${trip.destination.split(',')[0]}`}
+          title={o.endedTitle(tripDays, trip.destination.split(',')[0] ?? trip.destination)}
           body={
             balance > 0
-              ? `You're owed ${formatMoney(balance, trip.currency)}.`
+              ? o.app.endedOwed(formatMoney(balance, trip.currency))
               : balance < 0
-                ? `You owe ${formatMoney(-balance, trip.currency)}.`
-                : "Everyone's settled up."
+                ? o.app.endedOwe(formatMoney(-balance, trip.currency))
+                : o.app.endedSettled
           }
         />
       ) : (
         <SignPanel
-          title={isToday && agenda.length > 0 ? "That's everything for today" : 'No departures yet'}
-          body={
-            isToday && agenda.length > 0
-              ? 'Nothing else is booked or planned for today.'
-              : 'Flights, stays and tickets you add show up here, next one first.'
-          }
+          title={isToday && agenda.length > 0 ? o.todayDone : o.noDepartures}
+          body={isToday && agenda.length > 0 ? o.app.todayDoneBody : o.app.noDeparturesBody}
         />
       );
 
@@ -311,7 +309,11 @@ export default function OverviewScreen() {
         {!later && board}
         <Timetable
           heading={
-            isToday ? 'Today' : day ? `Day ${day.position + 1} · ${localDay(dayDate)}` : 'Today'
+            isToday
+              ? o.today
+              : day
+                ? o.dayHeading(day.position + 1, localDay(dayDate) ?? '')
+                : o.today
           }
           agenda={agenda}
           states={states}
@@ -334,7 +336,10 @@ export default function OverviewScreen() {
                 // The viewer's own budget under the group's, or alone when the group has none.
                 myBudgetLine(t.mySpending.budget, trip.currency),
               ].filter((l) => l !== null)}
-              summary={`${t.expenseSummary.expenseCount} ${t.expenseSummary.expenseCount === 1 ? 'expense' : 'expenses'} · ${formatMoney(toNumber(t.expenseSummary.total), trip.currency)} spent`}
+              summary={o.app.spent(
+                t.expenseSummary.expenseCount,
+                formatMoney(toNumber(t.expenseSummary.total), trip.currency),
+              )}
               onPress={() => router.navigate(`/trips/${trip.id}/expenses`)}
             />
             <WaitingPanel tripId={trip.id} />
@@ -389,14 +394,15 @@ function PlanBoard({
   until: string;
 }) {
   const row = useBoardRow();
+  const o = useMessages().overview;
   return (
     <View style={styles.board}>
       <View style={styles.boardHead}>
         <Text variant="meta" color={colors.signInkSoft} style={{ fontFamily: font.bold }}>
-          Up next · Plan
+          {o.app.upNextPlan}
         </Text>
         <Text variant="meta" color={colors.signal} style={{ fontFamily: font.bold }}>
-          Starts {until}
+          {o.startsIn(until)}
         </Text>
       </View>
       <View style={[styles.pad, ...row]}>
@@ -432,10 +438,11 @@ function BookingBoard({
   reminder?: { title: string; when: string } | undefined;
 }) {
   const row = useBoardRow();
+  const o = useMessages().overview;
   const { booking: b, segment: s } = upNext;
   const type = BOOKING_TYPES[b.type];
   const route = directions(b, s);
-  const verb = b.type === 'FLIGHT' ? 'Departs' : b.type === 'STAY' ? 'Check-in' : 'Starts';
+  const verb = b.type === 'FLIGHT' ? o.departs : b.type === 'STAY' ? o.checkIn : o.startsVerb;
   const time = s ? localTime(s.departLocal) : localTime(b.startLocal);
   const flightTime = s?.arrivesAt ? duration(s.departsAt, s.arrivesAt) : null;
   const leaveAhead = s ? Date.parse(s.departsAt) - LEAVE_BEFORE_MS > nowMs : false;
@@ -448,7 +455,7 @@ function BookingBoard({
       ? [
           [s.number, b.provider].filter(Boolean).join(' · '),
           s.arriveLocal &&
-            `arrives ${localTime(s.arriveLocal)}${dayShift(s.departLocal, s.arriveLocal)}`,
+            o.arrives(`${localTime(s.arriveLocal)}${dayShift(s.departLocal, s.arriveLocal)}`),
           flightTime,
         ]
       : [localDay(b.startLocal), b.location ?? b.provider]
@@ -467,7 +474,7 @@ function BookingBoard({
           color={later ? colors.signInkSoft : colors.signal}
           style={{ fontFamily: font.bold }}
         >
-          {verb} {countdown(upNext.startsAt, nowMs)}
+          {o.verbWhen(verb, countdown(upNext.startsAt, nowMs))}
         </Text>
       </View>
       <View style={[styles.pad, { gap: space.m }]}>
@@ -502,7 +509,7 @@ function BookingBoard({
               <View
                 style={styles.code}
                 accessible
-                accessibilityLabel={`Confirmation code ${b.confirmationCode.split('').join(' ')}`}
+                accessibilityLabel={o.app.code(b.confirmationCode.split('').join(' '))}
               >
                 <Text selectable style={styles.codeText}>
                   {b.confirmationCode}
@@ -514,7 +521,7 @@ function BookingBoard({
             {leave && (
               <View style={{ alignItems: 'flex-end' }}>
                 <Text variant="label" color={colors.signInkSoft} style={{ letterSpacing: 0 }}>
-                  Leave by
+                  {o.leaveBy}
                 </Text>
                 <Text variant={later ? 'timetable' : 'headline'} color={colors.surface}>
                   {later ? `${localDay(s?.departLocal)?.split(',')[0] ?? ''} ` : ''}
@@ -528,15 +535,15 @@ function BookingBoard({
       <View style={styles.boardFoot}>
         {route && (
           <SignLink
-            label="Directions"
-            hint="Opens Google Maps"
+            label={o.directions}
+            hint={o.app.opensMaps}
             onPress={() => void Linking.openURL(route.url)}
           />
         )}
         {b.bookingUrl && (
           <SignLink
-            label="Manage"
-            hint="Opens the booking site"
+            label={o.manage}
+            hint={o.app.opensSite}
             onPress={() => void Linking.openURL(b.bookingUrl!)}
           />
         )}
@@ -583,15 +590,16 @@ function Timetable({
   canEdit: boolean;
   tripId: string;
 }) {
+  const o = useMessages().overview;
   const free =
     openIdeas > 0
       ? {
-          label: `${openIdeas} ${openIdeas === 1 ? 'idea is' : 'ideas are'} waiting for votes`,
+          label: o.ideasWaiting(openIdeas),
           onPress: () => router.navigate(`/trips/${tripId}/proposals`),
         }
       : canEdit
         ? {
-            label: 'Add to the itinerary',
+            label: o.addToItinerary,
             onPress: () => router.navigate(`/trips/${tripId}/itinerary`),
           }
         : undefined;
@@ -604,11 +612,11 @@ function Timetable({
         <AgendaSkeleton />
       ) : error ? (
         <View style={{ padding: space.m }}>
-          <ErrorBlock message="We couldn't load this day's plan." onRetry={onRetry} />
+          <ErrorBlock message={o.dayLoadFailed} onRetry={onRetry} />
         </View>
       ) : agenda.length === 0 ? (
         <View style={{ padding: space.m }}>
-          <EmptyBlock message="Nothing planned for this day yet." action={free} />
+          <EmptyBlock message={o.nothingPlanned} action={free} />
         </View>
       ) : (
         <>
@@ -628,7 +636,7 @@ function Timetable({
                 { flexDirection: 'column', alignItems: 'flex-start' },
               ]}
             >
-              <Text variant="strong">The rest of the day is free.</Text>
+              <Text variant="strong">{o.restFree}</Text>
               {free && (
                 <Pressable
                   accessibilityRole="link"
@@ -661,25 +669,25 @@ function BalancePanel({
   summary: string;
   onPress: () => void;
 }) {
+  const o = useMessages().overview;
   const owe = balance < 0;
   const figure = formatMoney(balance, currency, true);
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={`Your balance, ${figure}`}
+      accessibilityLabel={o.app.balanceLabel(figure)}
       accessibilityHint={[summary, ...budgets.map((b) => `${b.label}, ${b.value}`)].join('. ')}
       onPress={onPress}
       style={[styles.balance, { backgroundColor: owe ? colors.negativeInk : colors.money }]}
     >
       <Text variant="ui" color={colors.surface} style={{ fontFamily: font.bold }}>
-        Your balance
+        {o.yourBalance}
       </Text>
       <Text variant="count" color={colors.surface}>
         {figure}
       </Text>
       <Text variant="ui" color={colors.surface}>
-        {owe ? 'You owe the group' : balance > 0 ? 'The group owes you' : "You're settled up"} ·{' '}
-        {summary}
+        {owe ? o.app.oweGroup : balance > 0 ? o.app.groupOwes : o.app.settled} · {summary}
       </Text>
       {budgets.length > 0 && (
         // The budgets' one number for today, so nobody has to open Expenses for it.
@@ -702,17 +710,18 @@ function BalancePanel({
 
 function WaitingPanel({ tripId }: { tripId: string }) {
   const { trip } = useTrip();
+  const o = useMessages().overview;
   const ideas = trip.proposalCounts.proposed;
   const { total, needsDetails } = trip.bookingStats;
   return (
     <View style={[styles.panel, { paddingHorizontal: space.m }]}>
       <Text variant="title" accessibilityRole="header" style={{ paddingVertical: space.m - 4 }}>
-        Waiting on the group
+        {o.waitingOnGroup}
       </Text>
       <WaitingRow
         mark={colors.vote}
-        label="Open ideas"
-        note={ideas ? 'Vote to put them on the plan' : 'Nothing to vote on'}
+        label={o.openIdeas}
+        note={ideas ? o.app.voteToPlan : o.nothingToVote}
         count={ideas}
         countColor={colors.vote}
         onPress={() => router.navigate(`/trips/${tripId}/proposals`)}
@@ -720,8 +729,8 @@ function WaitingPanel({ tripId }: { tripId: string }) {
       {total > 0 && (
         <WaitingRow
           mark={needsDetails ? colors.negative : colors.accent}
-          label="Bookings"
-          note={needsDetails ? 'Missing details' : 'All confirmed'}
+          label={o.bookings}
+          note={needsDetails ? o.missingDetails : o.allConfirmed}
           count={needsDetails || total}
           countColor={needsDetails ? colors.negativeInk : colors.accentStrong}
           onPress={() => router.navigate(`/trips/${tripId}/bookings`)}

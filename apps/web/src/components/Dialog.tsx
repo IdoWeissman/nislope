@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CloseIcon } from './Icons';
 import { PortalContainerContext } from './PortalContainer';
+import { useMessages } from '../lib/language';
 
 interface DialogProps {
   open: boolean;
@@ -22,6 +23,7 @@ export function Dialog({
   wide = false,
   extraWide = false,
 }: DialogProps) {
+  const t = useMessages();
   const ref = useRef<HTMLDialogElement>(null);
   const [container, setContainer] = useState<HTMLDialogElement | null>(null);
 
@@ -53,7 +55,7 @@ export function Dialog({
               <h2 className="text-[17px] font-bold">{title}</h2>
               <button
                 type="button"
-                aria-label="Close"
+                aria-label={t.common.close}
                 onClick={onClose}
                 className="flex size-11 items-center justify-center rounded-control text-ink-secondary hover:bg-surface-muted"
               >

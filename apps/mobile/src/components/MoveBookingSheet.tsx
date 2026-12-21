@@ -11,6 +11,7 @@ import { Sheet } from './Sheet';
 import { EmptyBlock, ErrorBlock, Skeleton } from './States';
 import { Text } from './Text';
 import { useToast } from './Toast';
+import { useMessages } from '../lib/language';
 
 const MoveTargetsDocument = graphql(`
   query MoveTargets($tripId: ID!, $bookingId: ID!) {
@@ -59,6 +60,7 @@ export function MoveBookingSheet({
   /** Called after the move, with the trip it went to. */
   onMoved: (toTripId: string) => void | Promise<void>;
 }) {
+  const m = useMessages().bookings.move;
   const toast = useToast();
   const { data, loading, error, refetch } = useQuery(MoveTargetsDocument, {
     variables: { tripId, bookingId },
@@ -74,10 +76,10 @@ export function MoveBookingSheet({
     try {
       await move({ variables: { id: bookingId, toTripId: target.id } });
     } catch (err) {
-      toast(messageFromError(err, "Couldn't move the booking."), 'error');
+      toast(messageFromError(err, m.failed), 'error');
       return;
     }
-    toast(`Moved ${title} to ${target.name}.`);
+    toast(m.moved(title, target.name));
     onClose();
     // The booking has moved: a failed refresh isn't a failed move.
     await Promise.resolve(onMoved(target.id)).catch(() => undefined);
@@ -85,13 +87,13 @@ export function MoveBookingSheet({
 
   return (
     <Sheet
-      title="Move to another trip"
+      title={m.title}
       onClose={onClose}
       footer={
         <Button
           busy={moving}
           disabled={!target}
-          label={moving ? 'Moving…' : target ? `Move to ${target.name}` : 'Move booking'}
+          label={moving ? m.moving : target ? m.moveTo(target.name) : m.moveBooking}
           onPress={() => void submit()}
         />
       }
@@ -101,17 +103,17 @@ export function MoveBookingSheet({
           <Text variant="ui" style={styles.bold}>
             {title}
           </Text>{' '}
-          moves with its legs and documents. A plan that stands for it stays on this trip.
+          {m.body}
         </Text>
         {loading && !data ? (
-          <View accessibilityLabel="Loading trips" style={{ gap: space.s }}>
+          <View accessibilityLabel={m.loading} style={{ gap: space.s }}>
             <Skeleton style={styles.skeleton} />
             <Skeleton style={styles.skeleton} />
           </View>
         ) : error && !data ? (
-          <ErrorBlock message="We couldn't load your trips." onRetry={() => void refetch()} />
+          <ErrorBlock message={m.loadFailed} onRetry={() => void refetch()} />
         ) : targets.length === 0 ? (
-          <EmptyBlock message="No other trip you can edit. Create one on the web, then come back." />
+          <EmptyBlock message={m.noTargetApp} />
         ) : (
           <View accessibilityRole="radiogroup" style={{ gap: space.s }}>
             {targets.map(({ trip: t, containsBooking }) => {
@@ -121,7 +123,7 @@ export function MoveBookingSheet({
                   key={t.id}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: on }}
-                  accessibilityLabel={`${t.name}, ${t.destination}, ${formatDateRange(t.startDate, t.endDate)}${containsBooking ? ', dates fit' : ''}`}
+                  accessibilityLabel={`${t.name}, ${t.destination}, ${formatDateRange(t.startDate, t.endDate)}${containsBooking ? m.datesFitSr : ''}`}
                   onPress={() => setChosen(t.id)}
                   style={[styles.row, on && styles.rowOn]}
                 >
@@ -139,7 +141,7 @@ export function MoveBookingSheet({
                   {containsBooking && (
                     <View style={styles.fit}>
                       <Text variant="label" color={colors.accentStrong}>
-                        Dates fit
+                        {m.datesFit}
                       </Text>
                     </View>
                   )}

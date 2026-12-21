@@ -6,6 +6,7 @@ import { SelectField } from '../../components/Fields';
 import { currencyOptions } from '../../lib/currencies';
 import { messageFromError } from '../../lib/errors';
 import { SetHomeCurrencyDocument } from './queries';
+import { useMessages } from '../../lib/language';
 
 const NONE = 'NONE';
 
@@ -24,10 +25,12 @@ export function HomeCurrencyDialog({
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
+  const all = useMessages();
+  const t = all.expenses;
   const [value, setValue] = useState(current ?? NONE);
   const [save, { loading, error }] = useMutation(SetHomeCurrencyDocument);
   const options = [
-    { value: NONE, label: 'Don’t show another currency' },
+    { value: NONE, label: t.noOther },
     ...currencyOptions(current ?? undefined).filter((o) => o.value !== tripCurrency),
   ];
 
@@ -36,25 +39,21 @@ export function HomeCurrencyDialog({
     const currency = value === NONE ? null : value;
     try {
       await save({ variables: { currency } });
-      onSaved(
-        currency
-          ? `Amounts also show in ${currency}.`
-          : 'Amounts show in the trip’s currency only.',
-      );
+      onSaved(currency ? t.alsoShown(currency) : t.tripOnly);
     } catch {
       /* rendered below */
     }
   };
 
   return (
-    <Dialog open onClose={onClose} title="Your currency">
+    <Dialog open onClose={onClose} title={t.yourCurrency}>
       <form onSubmit={submit} className="flex flex-col gap-5">
         <SelectField
-          label="Also show amounts in"
+          label={t.alsoShowIn}
           value={value}
           onValueChange={setValue}
           options={options}
-          hint={`Each expense at the rate of the day it was spent, and totals at today’s rate. Only you see this, on every trip.`}
+          hint={t.homeHint}
         />
         {error && (
           <p role="alert" className="text-sm text-negative-ink">
@@ -63,10 +62,10 @@ export function HomeCurrencyDialog({
         )}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            {all.common.cancel}
           </Button>
           <Button type="submit" disabled={loading}>
-            {loading ? 'Saving…' : 'Save'}
+            {loading ? all.common.saving : all.common.save}
           </Button>
         </div>
       </form>

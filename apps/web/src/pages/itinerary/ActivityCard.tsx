@@ -4,6 +4,7 @@ import { Avatar } from '../../components/Avatar';
 import { PlaceSheet } from '../../components/PlaceSheet';
 import { AlertIcon, ClockIcon, PinIcon } from '../../components/Icons';
 import { BOOKING_TYPES } from '../../lib/bookings';
+import { useMessages } from '../../lib/language';
 import { formatMoney, isPast, toNumber } from '../../lib/format';
 import { useTrip } from '../../lib/trip';
 import { DayDateContext } from './dayDate';
@@ -41,6 +42,7 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
   },
   ref,
 ) {
+  const t = useMessages().itinerary;
   const booked = a.booking ? BOOKING_TYPES[a.booking.type] : null;
   const { trip } = useTrip();
   const date = useContext(DayDateContext);
@@ -70,7 +72,7 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
               {a.startTime}
             </span>
           ) : (
-            <span className="text-xs text-ink-muted">Any time</span>
+            <span className="text-xs text-ink-muted">{t.anyTime}</span>
           )}
           {state && !done && <StatePill state={state} />}
         </span>
@@ -79,9 +81,9 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
       <h3
         className={`text-sm leading-snug font-semibold text-balance ${done ? 'text-ink-muted' : ''}`}
       >
-        {done && <span className="sr-only">Done: </span>}
-        {state === 'now' && <span className="sr-only">Happening now: </span>}
-        {state === 'next' && <span className="sr-only">Next: </span>}
+        {done && <span className="sr-only">{t.doneSr}</span>}
+        {state === 'now' && <span className="sr-only">{t.nowSr}</span>}
+        {state === 'next' && <span className="sr-only">{t.nextSr}</span>}
         {/* its own direction run, so a Hebrew title reads right to left */}
         <bdi dir="auto">{a.title}</bdi>
       </h3>
@@ -97,8 +99,8 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
                 className="-my-3 flex min-h-11 min-w-0 items-center gap-1.5 font-semibold text-accent-strong"
               >
                 <PinIcon size={14} className="shrink-0" />
-                <span className="truncate">{a.location ?? 'Place details'}</span>
-                <span className="sr-only">: place details for {a.title}</span>
+                <span className="truncate">{a.location ?? t.placeDetails}</span>
+                <span className="sr-only">{t.placeDetailsFor(a.title)}</span>
               </button>
               <span aria-hidden="true">·</span>
             </>
@@ -112,11 +114,13 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
             )
           )}
           <span className="shrink-0 figures">
-            {a.costPerPerson ? `${formatMoney(toNumber(a.costPerPerson), currency)} pp` : 'Free'}
+            {a.costPerPerson
+              ? t.perPerson(formatMoney(toNumber(a.costPerPerson), currency))
+              : t.free}
           </span>
         </span>
-        <span title={`Added by ${a.createdBy.name}`} className="shrink-0">
-          <span className="sr-only">Added by {a.createdBy.name}</span>
+        <span title={t.addedBy(a.createdBy.name)} className="shrink-0">
+          <span className="sr-only">{t.addedBy(a.createdBy.name)}</span>
           <span aria-hidden="true">
             <Avatar name={a.createdBy.name} index={avatarIndex} size="sm" />
           </span>
@@ -140,7 +144,7 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
             {booked.code}
           </span>
           <span className="min-w-0 truncate">
-            Booked
+            {t.booked}
             {a.booking.confirmationCode && (
               <>
                 {' · '}

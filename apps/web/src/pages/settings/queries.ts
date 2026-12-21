@@ -8,6 +8,7 @@ export const SettingsQuery = graphql(`
       email
       signInMethods
       homeCurrency
+      language
     }
   }
 `);
@@ -19,6 +20,7 @@ export const UpdateProfileDocument = graphql(`
       id
       name
       homeCurrency
+      language
     }
   }
 `);

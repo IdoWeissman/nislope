@@ -12,7 +12,7 @@ function detailsFor(ctx: Context, googlePlaceId: string) {
   if (!memo) detailsMemo.set(ctx, (memo = new Map()));
   let pending = memo.get(googlePlaceId);
   if (!pending) {
-    pending = ctx.places.details(googlePlaceId).catch((err: unknown) => {
+    pending = ctx.places.details(googlePlaceId, { language: ctx.locale }).catch((err: unknown) => {
       console.warn('Place details failed:', err instanceof Error ? err.message : err);
       return null;
     });

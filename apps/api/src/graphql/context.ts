@@ -11,6 +11,7 @@ import { placesFromEnv } from '../places/service.js';
 import { routesFromEnv } from '../planning/service.js';
 import type { GoogleRoutes } from '../planning/travel.js';
 import { frankfurterRates, type RatesClient } from '../lib/fx.js';
+import { localeFromHeader, type Locale } from '../i18n/locale.js';
 
 export interface Context {
   db: Db;
@@ -32,6 +33,8 @@ export interface Context {
   routes: GoogleRoutes | null;
   /** Exchange rates for expenses in another currency than the trip's. */
   rates: RatesClient;
+  /** The language people-facing text goes out in (errors, reminders, day-plan notes). */
+  locale: Locale;
   /** Present for HTTP operations; absent over WebSocket. */
   req?: Request;
   res?: Response;
@@ -55,6 +58,7 @@ export function buildContext(
     places?: PlacesClient | null;
     routes?: GoogleRoutes | null;
     rates?: RatesClient;
+    locale?: Locale;
   },
   http?: { req: Request; res: Response },
 ): Context {
@@ -66,6 +70,7 @@ export function buildContext(
     places: placesFromEnv(base.env),
     routes: routesFromEnv(base.env),
     rates: defaultRates,
+    locale: localeFromHeader(http?.req.headers['accept-language']),
     ...base,
     ...http,
     loaders: createLoaders(base.db, base.viewerId),

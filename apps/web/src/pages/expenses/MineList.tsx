@@ -3,14 +3,22 @@ import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
 import { PlusIcon } from '../../components/Icons';
 import { EmptyState } from '../../components/States';
-import { filterExpenses, NO_FILTER, type ExpenseFilter } from '../../lib/expenseFilters';
+import {
+  categoryLabel,
+  filterExpenses,
+  NO_FILTER,
+  type ExpenseFilter,
+} from '../../lib/expenseFilters';
+import { intlLocale } from '../../lib/i18n/locale';
 import { formatMoney, toNumber } from '../../lib/format';
 import { shareInHome, type HomeRate } from '../../lib/home';
 import { ExpenseFilters } from './ExpenseFilters';
 import { NotInBudget } from './OutOfBudget';
 import type { ExpenseRow } from './queries';
+import { useMessages } from '../../lib/language';
 
-const DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+const shortDate = (iso: string) =>
+  new Intl.DateTimeFormat(intlLocale(), { month: 'short', day: 'numeric' }).format(new Date(iso));
 
 /**
  * The Mine tab's list (rules §2 · 05 · Mine tab): the viewer's personal expenses and the shared
@@ -44,27 +52,29 @@ export function MineList({
   actions: (e: ExpenseRow) => ReactNode;
   onAdd: () => void;
 }) {
+  const all = useMessages();
+  const t = all.expenses;
   const shown = filterExpenses(expenses, filter, viewerId);
   const money = (decimal: string, c: string) => formatMoney(toNumber(decimal), c);
 
   return (
     <section
-      aria-label="My expenses"
+      aria-label={t.myExpenses}
       className="min-w-0 rounded-card border border-border bg-surface py-2"
     >
       <div className="flex items-center justify-between px-5 py-3">
-        <h2 className="text-card-title font-bold">My expenses</h2>
-        <span className="text-[13px] text-ink-muted">{expenses.length} total</span>
+        <h2 className="text-card-title font-bold">{t.myExpenses}</h2>
+        <span className="text-[13px] text-ink-muted">{t.countTotal(expenses.length)}</span>
       </div>
       {expenses.length === 0 ? (
         <div className="px-5 pb-4">
           <EmptyState
-            title="Nothing of yours yet"
-            body="Add your first personal expense: only you see it. Shared expenses you’re part of show here too."
+            title={t.nothingYet}
+            body={t.nothingYetBody}
             action={
               <Button className="mt-2" onClick={onAdd}>
                 <PlusIcon />
-                Add personal expense
+                {t.addPersonal}
               </Button>
             }
           />
@@ -83,11 +93,11 @@ export function MineList({
           {shown.length === 0 && (
             <div className="px-5 pb-4">
               <EmptyState
-                title="No expenses match"
-                body="Try another word, or clear the filters to see all of yours."
+                title={t.noMatch}
+                body={t.noMatchMineBody}
                 action={
                   <Button variant="secondary" onClick={() => onFilter(NO_FILTER)}>
-                    Clear filters
+                    {t.clearFilters}
                   </Button>
                 }
               />
@@ -104,11 +114,14 @@ export function MineList({
                   <span className="text-sm font-semibold">{e.description}</span>
                   <span className="text-xs text-ink-muted">
                     {e.personal ? (
-                      <span className="font-semibold text-ink-secondary">Personal</span>
+                      <span className="font-semibold text-ink-secondary">{t.personal}</span>
                     ) : (
-                      `${e.paidBy.id === viewerId ? 'You' : e.paidBy.name} paid`
+                      t.paid(
+                        e.paidBy.id === viewerId ? t.you : e.paidBy.name,
+                        e.paidBy.id === viewerId,
+                      )
                     )}{' '}
-                    · {DATE.format(new Date(e.spentAt))} · {e.category}
+                    · {shortDate(e.spentAt)} · {categoryLabel(e.category)}
                   </span>
                   {e.excludeFromBudget && (
                     <span className="flex">
@@ -116,7 +129,7 @@ export function MineList({
                     </span>
                   )}
                 </span>
-                <span className="text-right text-sm font-bold figures">
+                <span className="text-end text-sm font-bold figures">
                   {e.personal ? (
                     <>
                       {money(e.amount, e.currency)}
@@ -124,10 +137,10 @@ export function MineList({
                     </>
                   ) : (
                     <>
-                      <span className="sr-only">Your share </span>
+                      <span className="sr-only">{t.yourShareSr}</span>
                       {money(e.viewerShare, e.currency)}
                       <span className="block text-xs font-normal text-ink-muted">
-                        of {money(e.amount, e.currency)}
+                        {t.ofAmount(money(e.amount, e.currency))}
                       </span>
                       {shareInHome(e, home) && (
                         <span className="block text-xs font-normal text-ink-muted">
@@ -137,7 +150,7 @@ export function MineList({
                     </>
                   )}
                 </span>
-                <span className="-mr-2 flex">{actions(e)}</span>
+                <span className="-me-2 flex">{actions(e)}</span>
               </li>
             ))}
           </ul>

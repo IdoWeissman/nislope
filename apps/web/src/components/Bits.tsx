@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { Avatar } from './Avatar';
+import { useMessages } from '../lib/language';
 
 export function LiveIndicator({
   online = true,
-  label = 'Live',
+  label,
   labelClassName = '',
 }: {
   online?: boolean;
@@ -11,13 +12,16 @@ export function LiveIndicator({
   /** e.g. `sr-only` to keep only the dot on the narrowest phones */
   labelClassName?: string;
 }) {
+  const t = useMessages();
   // Always sits on the blue sign (rail or phone header).
   return (
     <span
       className={`flex items-center gap-2 text-[13px] font-semibold ${online ? 'text-white' : 'text-sign-ink-soft'}`}
     >
       <span className={`size-2 rounded-full ${online ? 'bg-live' : 'bg-sign-ink-soft'}`} />
-      <span className={labelClassName}>{online ? label : 'Reconnecting…'}</span>
+      <span className={labelClassName}>
+        {online ? (label ?? t.shell.live) : t.shell.reconnecting}
+      </span>
     </span>
   );
 }
@@ -33,13 +37,13 @@ export function AvatarStack({
 }) {
   const shown = people.slice(0, max);
   return (
-    <div className="flex pr-2">
+    <div className="flex pe-2">
       {shown.map((p) => (
         <Avatar key={p.id} name={p.name} index={p.index} stacked ringClassName={ringClassName} />
       ))}
       {people.length > max && (
         <span
-          className={`-mr-2 flex size-8 items-center justify-center rounded-full border-2 ${ringClassName} bg-surface-muted text-xs font-bold text-ink-secondary`}
+          className={`-me-2 flex size-8 items-center justify-center rounded-full border-2 ${ringClassName} bg-surface-muted text-xs font-bold text-ink-secondary`}
         >
           +{people.length - max}
         </span>

@@ -24,6 +24,7 @@ import {
   groupRowsByDay,
   localDay,
   localTime,
+  missingList,
   type BookingRow,
 } from '../lib/bookings';
 import { isPast, nowHHMM, todayIn } from '../lib/format';
@@ -32,6 +33,8 @@ import { OutsideDatesNotice } from '../components/TripDates';
 import { AddBookingDialog } from './bookings/AddBookingDialog';
 import { CalendarDialog } from './bookings/CalendarDialog';
 import { BookingsDocument, type BookingSummary } from './bookings/queries';
+import { useMessages } from '../lib/language';
+import { messagesFor } from '../lib/i18n/messages';
 
 type FilterValue = (typeof FILTER_GROUPS)[number]['value'];
 type Row = BookingRow<BookingSummary>;
@@ -42,6 +45,7 @@ type Row = BookingRow<BookingSummary>;
  */
 export function BookingsPage() {
   const { trip, canEdit } = useTrip();
+  const m = useMessages().bookings;
   const [params, setParams] = useSearchParams();
   const foldKey = `nislope:bookings-earlier:${trip.id}`;
   const [showEarlier, setShowEarlierState] = useState(() => {
@@ -78,26 +82,26 @@ export function BookingsPage() {
 
   const header = (
     <PageHeader
-      title="Bookings"
-      subtitle="Tickets, reservations and confirmations for the whole group."
+      title={m.title}
+      subtitle={m.subtitle}
       subtitleClassName="max-sm:hidden"
       actions={
         <>
           {canEdit && (
             <Button onClick={() => open('add')} className="max-sm:flex-1">
               <PlusIcon />
-              Add booking
+              {m.addBooking}
             </Button>
           )}
           {/* Set once, so on phones it folds to an icon beside the primary. */}
           <Button
             variant="secondary"
             onClick={() => open('calendar')}
-            aria-label="Calendar & reminders"
+            aria-label={m.calendarReminders}
             className="max-sm:order-last max-sm:w-11 max-sm:px-0"
           >
             <BellIcon />
-            <span className="max-sm:hidden">Calendar &amp; reminders</span>
+            <span className="max-sm:hidden">{m.calendarReminders}</span>
           </Button>
         </>
       }
@@ -130,7 +134,7 @@ export function BookingsPage() {
     return (
       <div className="flex flex-col gap-6">
         {header}
-        <ErrorState message="We couldn't load the bookings." onRetry={() => void refetch()} />
+        <ErrorState message={m.loadFailed} onRetry={() => void refetch()} />
       </div>
     );
   }
@@ -141,13 +145,13 @@ export function BookingsPage() {
       <div className="flex flex-col gap-6">
         {header}
         <EmptyState
-          title="No bookings yet"
-          body="Add a confirmation email, PDF or ticket photo and we'll fill in the details — flights, stays, shows and more."
+          title={m.noBookings}
+          body={m.noBookingsBody}
           action={
             canEdit && (
               <Button onClick={() => open('add')}>
                 <PlusIcon />
-                Add your first booking
+                {m.addFirst}
               </Button>
             )
           }
@@ -207,8 +211,8 @@ export function BookingsPage() {
       <AlertIcon size={18} className="shrink-0" />
       <span className="min-w-0 flex-1 truncate">
         {needsDetails.length === 1
-          ? `${first.title} needs ${first.missingFields.join(' and ')}`
-          : `${needsDetails.length} bookings need details`}
+          ? m.needs(first.title, missingList(first.missingFields))
+          : m.needDetails(needsDetails.length)}
       </span>
       <span aria-hidden="true">→</span>
     </Link>
@@ -220,10 +224,10 @@ export function BookingsPage() {
       <OutsideDatesNotice />
 
       {/* phones: a fade at the right edge says the pill row scrolls */}
-      <div className="relative after:pointer-events-none after:absolute after:inset-y-0 after:-right-4 after:w-10 after:bg-linear-to-l after:from-bg after:to-transparent sm:after:hidden">
+      <div className="relative after:pointer-events-none after:absolute after:inset-y-0 after:-end-4 after:w-10 after:bg-linear-to-l rtl:after:bg-linear-to-r after:from-bg after:to-transparent sm:after:hidden">
         <div
           role="group"
-          aria-label="Filter by type"
+          aria-label={m.filterByType}
           className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
         >
           {FILTER_GROUPS.map((g) => {
@@ -247,9 +251,7 @@ export function BookingsPage() {
                 <span aria-hidden="true" className="figures text-xs opacity-80">
                   {count}
                 </span>
-                <span className="sr-only">
-                  , {count} {count === 1 ? 'booking' : 'bookings'}
-                </span>
+                <span className="sr-only">, {m.countBookings(count)}</span>
               </button>
             );
           })}
@@ -260,24 +262,27 @@ export function BookingsPage() {
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card border border-attention bg-tint-orange px-4 py-2 text-sm">
           <AlertIcon size={20} className="shrink-0 text-attention-ink" />
           <span>
-            <strong>{first.title}</strong> is missing {first.missingFields.join(' and ')}
-            {needsDetails.length > 1 && `, and ${needsDetails.length - 1} more need details`}.
+            <strong>
+              <bdi>{first.title}</bdi>
+            </strong>
+            {m.isMissing(missingList(first.missingFields))}
+            {needsDetails.length > 1 && m.moreNeed(needsDetails.length - 1)}.
           </span>
           <Link to={first.id} className="flex min-h-11 items-center font-bold text-attention-ink">
-            Add details
+            {m.addDetails}
           </Link>
         </p>
       )}
 
       {shown.length === 0 ? (
         <EmptyState
-          title="No bookings of this type"
-          body="Add a confirmation email, PDF or ticket photo and we'll file it here."
+          title={m.noneOfType}
+          body={m.noneOfTypeBody}
           action={
             canEdit && (
               <Button variant="secondary" onClick={() => open('add')}>
                 <PlusIcon />
-                Add booking
+                {m.addBooking}
               </Button>
             )
           }
@@ -289,12 +294,9 @@ export function BookingsPage() {
               type="button"
               aria-expanded={showEarlier}
               onClick={() => setShowEarlier(!showEarlier)}
-              className="flex min-h-12 items-center justify-between gap-3 rounded-card border border-border bg-surface px-5 text-left text-sm font-bold text-ink-secondary hover:bg-bg"
+              className="flex min-h-12 items-center justify-between gap-3 rounded-card border border-border bg-surface px-5 text-start text-sm font-bold text-ink-secondary hover:bg-bg"
             >
-              <span>
-                Earlier · {earlier.length} {earlier.length === 1 ? 'day' : 'days'}, {earlierRows}{' '}
-                {earlierRows === 1 ? 'booking' : 'bookings'}
-              </span>
+              <span>{m.earlier(earlier.length, earlierRows)}</span>
               <ChevronDownIcon
                 size={18}
                 className={`transition-transform duration-200 ${showEarlier ? 'rotate-180' : ''}`}
@@ -313,11 +315,11 @@ export function BookingsPage() {
                 <h2 id={id} className="flex items-center gap-2 text-[15px] font-extrabold">
                   {isToday && (
                     <span className="rounded-full bg-signal px-2 py-0.5 text-xs font-extrabold text-sign">
-                      Today
+                      {m.today}
                     </span>
                   )}
                   <span className={isToday ? 'text-ink' : 'text-ink-secondary'}>
-                    {g.date ? dayHeading(g.date, trip.startDate, trip.endDate) : 'No date yet'}
+                    {g.date ? dayHeading(g.date, trip.startDate, trip.endDate) : m.noDate}
                   </span>
                 </h2>
                 <ol
@@ -355,6 +357,7 @@ function BookingLine({
   today?: string;
 }) {
   const toast = useToast();
+  const m = useMessages().bookings;
   const b = r.booking;
   const t = BOOKING_TYPES[b.type];
   const leg = r.leg;
@@ -369,12 +372,12 @@ function BookingLine({
   const when = staying
     ? staying
     : needs
-      ? `Missing ${b.missingFields.join(' and ')}`
+      ? m.missing(missingList(b.missingFields))
       : leg
         ? [
             `${localTime(leg.departLocal)}${leg.arriveLocal ? ` – ${localTime(leg.arriveLocal)}${dayShift(leg.departLocal, leg.arriveLocal)}` : ''}`,
-            r.legCount > 1 && `Leg ${r.legNo} of ${r.legCount}`,
-            b.travellers && `${b.travellers} ${b.travellers === 1 ? 'passenger' : 'passengers'}`,
+            r.legCount > 1 && m.leg(r.legNo, r.legCount),
+            b.travellers && m.passengers(b.travellers),
           ]
             .filter(Boolean)
             .join(' · ')
@@ -382,21 +385,16 @@ function BookingLine({
   const files = b.attachments.length;
   // Price belongs to the booking, so a multi-leg trip shows it once, on its first leg.
   const price = r.legNo <= 1 ? bookingPrice(b.price, b.currency) : null;
-  const meta = [
-    b.provider,
-    leg?.number,
-    price,
-    files > 0 && `${files} ${files === 1 ? 'document' : 'documents'}`,
-  ]
+  const meta = [b.provider, leg?.number, price, files > 0 && m.documents(files)]
     .filter(Boolean)
     .join(' · ');
 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(b.confirmationCode ?? '');
-      toast(`Copied ${b.confirmationCode}`);
+      toast(m.copied(b.confirmationCode ?? ''));
     } catch {
-      toast('Copy failed — select the code and copy it manually.', 'error');
+      toast(m.copyFailed, 'error');
     }
   };
 
@@ -410,11 +408,11 @@ function BookingLine({
           }`}
         >
           {staying
-            ? 'Now'
+            ? m.now
             : (time ?? (
                 <>
                   <span aria-hidden="true">––:––</span>
-                  <span className="sr-only">No time</span>
+                  <span className="sr-only">{m.noTime}</span>
                 </>
               ))}
         </span>
@@ -439,20 +437,20 @@ function BookingLine({
             className={`text-base font-bold no-underline after:absolute after:inset-0 focus-visible:outline-none ${done || cancelled ? 'text-ink-muted hover:text-ink-muted' : 'text-ink hover:text-ink'}`}
           >
             <span className="sr-only">
-              {done ? 'Done: ' : next ? 'Next: ' : ''}
+              {done ? m.doneSr : next ? m.nextSr : ''}
               {t.label}
-              {time ? ` at ${time}` : ''}:{' '}
+              {time ? m.atTime(time) : ''}:{' '}
             </span>
             <span>{route ?? b.title}</span>
           </Link>
           {next && (
             <span className="rounded-full bg-signal px-2 py-0.5 text-xs font-extrabold text-sign">
-              Next
+              {m.next}
             </span>
           )}
           {cancelled && (
             <span className="rounded-chip bg-surface-muted px-2 py-0.5 text-xs font-bold text-ink-secondary">
-              Cancelled
+              {m.cancelled}
             </span>
           )}
         </span>
@@ -470,7 +468,7 @@ function BookingLine({
             <button
               type="button"
               onClick={() => void copy()}
-              aria-label={`Copy confirmation code ${b.confirmationCode}`}
+              aria-label={m.copyCode(b.confirmationCode)}
               className={`flex min-h-11 items-center gap-2 rounded-control border border-border bg-bg px-3 font-mono text-[15px] font-extrabold tracking-[0.1em] hover:border-border-input ${done ? 'text-ink-muted' : 'text-sign'}`}
             >
               {b.confirmationCode}
@@ -482,7 +480,7 @@ function BookingLine({
               href={b.bookingUrl}
               target="_blank"
               rel="noreferrer"
-              aria-label={`Open ${route ?? b.title} on the provider's site`}
+              aria-label={m.openOnSite(route ?? b.title)}
               className="flex size-11 items-center justify-center rounded-control text-ink-secondary hover:bg-surface-muted"
             >
               <ExternalIcon size={16} />
@@ -511,12 +509,12 @@ function stayingLine(r: Row, today: string): string {
       Math.round((day(endLocal.slice(0, 10)) - day(startDay)) / 86_400_000),
     );
     const night = Math.min(nights, Math.round((day(today) - day(startDay)) / 86_400_000) + 1);
-    return `Staying · night ${night} of ${nights} · check-out ${until}`;
+    return messagesFor().bookings.staying(night, nights, until);
   }
   if (r.booking.type === 'CAR_RENTAL') {
     const days = Math.round((day(endLocal.slice(0, 10)) - day(startDay)) / 86_400_000) + 1;
     const n = Math.min(days, Math.round((day(today) - day(startDay)) / 86_400_000) + 1);
-    return `Car rental · day ${n} of ${days} · return ${until}`;
+    return messagesFor().bookings.carDay(n, days, until);
   }
-  return `In progress · until ${until}`;
+  return messagesFor().bookings.inProgress(until);
 }

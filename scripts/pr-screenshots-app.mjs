@@ -11,11 +11,12 @@
  * (nislope://trips/<id>/expenses/add); `:trip`, `:booking` and `:place` become the demo trip, a
  * booking and a place it uses, looked up from the API (API_URL, default http://localhost:4000). Screenshots are named for the
  * screen (`expenses-add.png`), the same names the web ones get, so both land in one table row.
+ * A route with `?lang=he` is taken with the app switched to Hebrew (`members-lang-he.png`).
  * Writes no flow when the change shows no app screen.
  */
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-import { appScreens, fillRoute, screenName } from './pr-screenshots-lib.mjs';
+import { appScreens, fillRoute, hebrewRoute, screenName } from './pr-screenshots-lib.mjs';
 
 const args = process.argv.slice(2);
 const value = (name) => {
@@ -111,7 +112,10 @@ const ids = await discover();
 const signedOut = screens.filter((s) =>
   /^\/(sign-in|sign-up|forgot-password|reset-password\/:reset)$/.test(s),
 );
-const signedIn = screens.filter((s) => !signedOut.includes(s));
+// Screens asked for in Hebrew (`?lang=he`) are taken last, signed in, after switching the app to
+// עברית in Settings (it restarts to turn right to left), then the app goes back to English.
+const hebrew = screens.filter((s) => !signedOut.includes(s) && hebrewRoute(s) !== null);
+const signedIn = screens.filter((s) => !signedOut.includes(s) && !hebrew.includes(s));
 
 // Lets the screen load and settle before the screenshot (Maestro has no plain sleep).
 const settle = [
@@ -192,6 +196,39 @@ for (const route of signedIn) {
   }
   // Opening a screen by link can fail (a route that doesn't exist); the others still run.
   lines.push(`- openLink: nislope:/${path}`, ...settle, `- takeScreenshot: ${screenName(route)}`);
+}
+// Settings → Language, pick one, save; the app restarts in it and opens on Your trips.
+const switchLanguage = (field, option, save, home) => [
+  '- openLink: nislope://settings',
+  '- scrollUntilVisible:',
+  `    element: '${field}: .*'`,
+  '    direction: DOWN',
+  '    timeout: 30000',
+  `- tapOn: '${field}: .*'`,
+  `- tapOn: ${option}`,
+  '- scrollUntilVisible:',
+  `    element: ${save}`,
+  '    direction: DOWN',
+  '    timeout: 30000',
+  `- tapOn: ${save}`,
+  '- stopApp',
+  '- launchApp',
+  '- extendedWaitUntil:',
+  `    visible: ${home}`,
+  '    timeout: 30000',
+];
+const hebrewPaths = hebrew
+  .map((route) => [route, fillRoute(hebrewRoute(route), ids)])
+  .filter(([route, path]) => {
+    if (path === null) console.log(`– ${route}: the demo data has nothing to show it with`);
+    return path !== null;
+  });
+if (hebrewPaths.length > 0) {
+  lines.push(...switchLanguage('Language', 'עברית', 'Save changes', 'הטיולים שלך'));
+  for (const [route, path] of hebrewPaths) {
+    lines.push(`- openLink: nislope:/${path}`, ...settle, `- takeScreenshot: ${screenName(route)}`);
+  }
+  lines.push(...switchLanguage('שפה', 'English', 'שמירת השינויים', 'Your trips'));
 }
 writeFileSync(flow, `${lines.join('\n')}\n`);
 console.log(`Flow for ${screens.length} app screens: ${screens.join(', ')} → ${flow}`);

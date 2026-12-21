@@ -34,7 +34,7 @@ export function PrivacyPage() {
       </p>
 
       <Section title="What we collect">
-        <ul className="flex list-disc flex-col gap-1.5 pl-5">
+        <ul className="flex list-disc flex-col gap-1.5 ps-5">
           <li>
             <strong className="text-ink">Your account:</strong> your name, email address and
             password. The password is stored only as a secure hash.
@@ -67,7 +67,7 @@ export function PrivacyPage() {
           Only to run Nislope for you and your group: showing your trips, sending the reminder
           emails you turn on, and the features below that use other services.
         </p>
-        <ul className="flex list-disc flex-col gap-1.5 pl-5">
+        <ul className="flex list-disc flex-col gap-1.5 ps-5">
           <li>
             <strong className="text-ink">Reading bookings:</strong> when you import a confirmation,
             its text or file is sent to Anthropic&apos;s AI service to read the booking details.

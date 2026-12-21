@@ -46,9 +46,11 @@ import {
   localDayLong,
   localDayTime,
   localTime,
+  missingList,
   reminderWhen,
 } from '../../../../../src/lib/shared';
 import { useTrip } from '../../../../../src/lib/trip';
+import { useMessages } from '../../../../../src/lib/language';
 import { useNow } from '../../../../../src/lib/useNow';
 import { colors, font, radius, space, text, TOUCH } from '../../../../../src/theme/tokens';
 
@@ -142,6 +144,7 @@ export default function BookingDetailScreen() {
     variables: { id: trip.id, bookingId },
   });
   const [refreshing, setRefreshing] = useState(false);
+  const m = useMessages().bookings;
 
   const back = (
     <Pressable
@@ -153,7 +156,7 @@ export default function BookingDetailScreen() {
     >
       <ChevronLeftIcon size={16} color={colors.accentStrong} />
       <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
-        All bookings
+        {m.detail.allBookings}
       </Text>
     </Pressable>
   );
@@ -169,11 +172,9 @@ export default function BookingDetailScreen() {
       </>
     );
   } else if (error && !data) {
-    body = <ErrorBlock message="We couldn't load this booking." onRetry={() => void refetch()} />;
+    body = <ErrorBlock message={m.detail.loadFailed} onRetry={() => void refetch()} />;
   } else if (!data?.trip?.booking) {
-    body = (
-      <EmptyBlock message="Booking not found. It may have been deleted by someone on the trip." />
-    );
+    body = <EmptyBlock message={m.app.notFound} />;
   } else {
     const b = data.trip.booking;
     body = (
@@ -218,6 +219,9 @@ function Detail({
 }) {
   const { trip, viewerId, canEdit } = useTrip();
   const nowMs = useNow();
+  const msgs = useMessages();
+  const m = msgs.bookings;
+  const t = m.detail;
   const [leg, setLeg] = useState(initialLeg ?? '0');
   const type = BOOKING_TYPES[b.type];
   const segments = b.segments;
@@ -227,18 +231,14 @@ function Detail({
   const car = isCar ? b.carRental : null;
   const route = directions(b, seg);
   const manageLabel =
-    b.type === 'FLIGHT'
-      ? 'Manage on airline site'
-      : b.type === 'STAY'
-        ? 'Manage reservation'
-        : 'Open on provider site';
+    b.type === 'FLIGHT' ? t.manageAirline : b.type === 'STAY' ? t.manageReservation : t.openOnSite;
   const legLabel = (i: number) =>
-    segments.length === 2 ? (i === 0 ? 'Outbound' : 'Return') : `Leg ${i + 1}`;
+    segments.length === 2 ? (i === 0 ? t.outbound : t.return) : t.leg(i + 1);
   const status = b.missingFields.length
-    ? 'Needs details'
+    ? t.needsDetails
     : b.status === 'CANCELLED'
-      ? 'Cancelled'
-      : 'Confirmed';
+      ? t.cancelled
+      : t.confirmed;
   const client = useApolloClient();
   const toast = useToast();
   const [attaching, setAttaching] = useState(false);
@@ -261,7 +261,7 @@ function Detail({
     try {
       picked = await get();
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Couldn't open that.", 'error');
+      toast(err instanceof Error ? err.message : m.app.openFailed, 'error');
       return;
     }
     if (!picked.length) return;
@@ -272,7 +272,7 @@ function Detail({
         await attach({ variables: { attachmentId: res.attachment.id, bookingId: b.id } });
       }
       await client.refetchQueries({ include: 'active' });
-      toast(picked.length === 1 ? 'Document attached' : `${picked.length} documents attached`);
+      toast(t.attached(picked.length));
     } catch (err) {
       toast(err instanceof Error ? err.message : messageFromError(err), 'error');
     } finally {
@@ -286,11 +286,11 @@ function Detail({
       client.cache.evict({ id: client.cache.identify({ __typename: 'Booking', id: b.id }) });
       client.cache.gc();
       await client.refetchQueries({ include: 'active' });
-      toast('Booking deleted');
+      toast(t.deleted);
       setConfirmDelete(false);
       router.dismissTo({ pathname: '/trips/[id]/bookings', params: { id: trip.id } });
     } catch (err) {
-      toast(messageFromError(err, "Couldn't delete the booking. Please try again."), 'error');
+      toast(messageFromError(err, m.app.deleteFailed), 'error');
     }
   }
 
@@ -299,9 +299,9 @@ function Detail({
       await removeAttachment({ variables: { id } });
       await client.refetchQueries({ include: 'active' });
       setRemovingDoc(null);
-      toast('File deleted');
+      toast(t.fileDeleted);
     } catch (err) {
-      toast(messageFromError(err, "Couldn't delete the file. Please try again."), 'error');
+      toast(messageFromError(err, m.app.deleteFileFailed), 'error');
     }
   }
 
@@ -327,7 +327,7 @@ function Detail({
       {b.confirmationCode && (
         <View style={[styles.card, { gap: space.xs }]}>
           <Text variant="meta" color={colors.inkMuted}>
-            Confirmation · press and hold to copy
+            {m.app.confirmationHold}
           </Text>
           <CodePlate code={b.confirmationCode} large />
         </View>
@@ -350,7 +350,7 @@ function Detail({
               onPress={() => void Linking.openURL(route.url)}
             />
           )}
-          {canEdit && <Button variant="secondary" label="Edit booking" onPress={edit} />}
+          {canEdit && <Button variant="secondary" label={t.editTitle} onPress={edit} />}
         </View>
       )}
 
@@ -358,13 +358,11 @@ function Detail({
         <View style={styles.alert} accessibilityRole="summary">
           <AlertIcon size={20} color={colors.attentionInk} />
           <View style={{ flex: 1, gap: space.s }}>
-            <Text variant="ui">
-              Missing {b.missingFields.join(' and ')}, so it can't show on the itinerary yet.
-            </Text>
+            <Text variant="ui">{t.missingBody(missingList(b.missingFields))}</Text>
             {canEdit && (
               <Button
                 variant="secondary"
-                label="Add details"
+                label={m.addDetails}
                 onPress={edit}
                 style={{ alignSelf: 'flex-start' }}
               />
@@ -375,7 +373,7 @@ function Detail({
 
       {segments.length > 1 && (
         <Segmented
-          label="Legs"
+          label={t.legs}
           value={leg}
           onChange={setLeg}
           options={segments.map((s, i) => ({ value: String(i), label: legLabel(i) }))}
@@ -385,7 +383,7 @@ function Detail({
       {seg ? (
         <View
           style={[styles.card, { gap: space.m }]}
-          accessibilityLabel={segments.length > 1 ? legLabel(Number(leg)) : 'Schedule'}
+          accessibilityLabel={segments.length > 1 ? legLabel(Number(leg)) : t.schedule}
         >
           <Text variant="label" color={colors.accentStrong}>
             {[localDayLong(seg.departLocal), seg.number].filter(Boolean).join(' · ').toUpperCase()}
@@ -396,7 +394,7 @@ function Detail({
                 {localTime(seg.departLocal) ?? '—'}
               </Text>
               <Text variant="ui" numberOfLines={1} style={styles.semibold}>
-                {seg.fromCode ?? seg.fromName ?? 'From'}
+                {seg.fromCode ?? seg.fromName ?? t.from}
               </Text>
               {seg.fromCode && seg.fromName && (
                 <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
@@ -418,7 +416,7 @@ function Detail({
                 <Text variant="ui">{dayShift(seg.departLocal, seg.arriveLocal)}</Text>
               </Text>
               <Text variant="ui" numberOfLines={1} style={styles.semibold}>
-                {seg.toCode ?? seg.toName ?? 'To'}
+                {seg.toCode ?? seg.toName ?? t.to}
               </Text>
               {seg.toCode && seg.toName && (
                 <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
@@ -429,24 +427,24 @@ function Detail({
           </View>
           {seg.departTz && seg.arriveTz && seg.departTz !== seg.arriveTz && (
             <Text variant="meta" color={colors.inkMuted}>
-              Times are local: departure in {seg.departTz}, arrival in {seg.arriveTz}.
+              {t.timesLocal(seg.departTz, seg.arriveTz)}
             </Text>
           )}
         </View>
       ) : (
         <View style={[styles.card, styles.facts]}>
           <Fact
-            label={b.type === 'STAY' ? 'Check-in' : isCar ? 'Pick-up' : 'Starts'}
-            value={localDayTime(b.startLocal) ?? 'Not set'}
+            label={b.type === 'STAY' ? t.checkIn : isCar ? t.pickUp : t.starts}
+            value={localDayTime(b.startLocal) ?? t.notSet}
           />
           {(b.endLocal || b.type === 'STAY' || isCar) && (
             <Fact
-              label={b.type === 'STAY' ? 'Check-out' : isCar ? 'Return' : 'Ends'}
-              value={localDayTime(b.endLocal) ?? 'Not set'}
+              label={b.type === 'STAY' ? t.checkOut : isCar ? t.returns : t.ends}
+              value={localDayTime(b.endLocal) ?? t.notSet}
             />
           )}
-          {b.location && <Fact label={isCar ? 'Pick-up place' : 'Where'} value={b.location} />}
-          {car?.dropOffLocation && <Fact label="Return place" value={car.dropOffLocation} />}
+          {b.location && <Fact label={isCar ? t.pickUpPlace : t.where} value={b.location} />}
+          {car?.dropOffLocation && <Fact label={t.returnPlace} value={car.dropOffLocation} />}
         </View>
       )}
 
@@ -457,7 +455,7 @@ function Detail({
           {b.address && (
             <View>
               <Text variant="ui" style={styles.semibold}>
-                {isCar ? 'Pick-up address' : 'Address'}
+                {isCar ? t.pickUpAddress : t.address}
               </Text>
               <Text variant="ui" selectable>
                 {b.address}
@@ -473,7 +471,7 @@ function Detail({
               >
                 <PinIcon size={14} color={colors.accentStrong} />
                 <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
-                  Get directions
+                  {t.getDirections}
                 </Text>
               </Pressable>
             </View>
@@ -488,31 +486,31 @@ function Detail({
 
       <View style={styles.card}>
         {b.travellers ? (
-          <DlRow k={b.type === 'FLIGHT' ? 'Passengers' : 'People'} v={String(b.travellers)} />
+          <DlRow k={b.type === 'FLIGHT' ? t.passengers : t.people} v={String(b.travellers)} />
         ) : null}
-        {price && <DlRow k="Price" v={price} />}
-        <DlRow k="Status" v={status} />
+        {price && <DlRow k={t.price} v={price} />}
+        <DlRow k={t.status} v={status} />
         <DlRow
-          k="Added"
-          v={`${b.createdBy.id === viewerId ? 'You' : b.createdBy.name} · ${formatRelative(b.createdAt, nowMs)}`}
+          k={t.added}
+          v={`${b.createdBy.id === viewerId ? t.you : b.createdBy.name} · ${formatRelative(b.createdAt, nowMs)}`}
         />
-        <DlRow k="Source" v={SOURCE_LABEL[b.source]} />
+        <DlRow k={t.source} v={SOURCE_LABEL[b.source]} />
       </View>
 
       <View style={[styles.card, { gap: space.xs }]}>
         <Text variant="title" accessibilityRole="header">
-          Documents
+          {t.documents}
         </Text>
         {b.attachments.length === 0 ? (
           <Text variant="ui" color={colors.inkMuted}>
-            No files yet.
+            {t.noFiles}
           </Text>
         ) : (
           b.attachments.map((a) => (
             <View key={a.id} style={styles.docRow}>
               <Pressable
                 accessibilityRole="link"
-                accessibilityLabel={`Open ${a.fileName}, ${fileSize(a.sizeBytes)}`}
+                accessibilityLabel={m.app.openFile(a.fileName, fileSize(a.sizeBytes))}
                 onPress={() => void Linking.openURL(a.url)}
                 style={styles.doc}
               >
@@ -526,14 +524,14 @@ function Detail({
                     {a.fileName}
                   </Text>
                   <Text variant="meta" color={colors.inkMuted}>
-                    {fileSize(a.sizeBytes)} · open
+                    {fileSize(a.sizeBytes)} · {m.app.open}
                   </Text>
                 </View>
               </Pressable>
               {canEdit && (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Delete ${a.fileName}`}
+                  accessibilityLabel={t.deleteFile(a.fileName)}
                   onPress={() => setRemovingDoc(a)}
                   style={styles.iconBtn}
                 >
@@ -553,11 +551,7 @@ function Detail({
           >
             <PlusIcon size={16} color={colors.inkSecondary} />
             <Text variant="ui" color={colors.inkSecondary} style={styles.semibold}>
-              {uploading
-                ? 'Uploading…'
-                : b.type === 'FLIGHT'
-                  ? 'Attach boarding passes'
-                  : 'Attach a document'}
+              {uploading ? t.uploading : b.type === 'FLIGHT' ? t.attachPasses : t.attachDocument}
             </Text>
           </Pressable>
         )}
@@ -565,11 +559,11 @@ function Detail({
 
       <View style={[styles.card, { gap: space.xs }]}>
         <Text variant="title" accessibilityRole="header">
-          Reminders
+          {t.reminders}
         </Text>
         {reminders.length === 0 ? (
           <Text variant="ui" color={colors.inkMuted}>
-            No upcoming reminders for this booking.
+            {t.noReminders}
           </Text>
         ) : (
           reminders.map((r, i) => (
@@ -591,7 +585,7 @@ function Detail({
           style={styles.reminderLink}
         >
           <Text variant="ui" color={colors.accentStrong} style={styles.semibold}>
-            Reminder settings
+            {t.reminderSettings}
           </Text>
         </Pressable>
       </View>
@@ -599,7 +593,7 @@ function Detail({
       {canMoveBooking(canEdit) && (
         <Button
           variant="secondary"
-          label="Move to another trip"
+          label={t.move}
           onPress={() => setMovingBooking(true)}
           style={{ alignSelf: 'flex-start' }}
         />
@@ -608,27 +602,27 @@ function Detail({
       {canEdit && (
         <Button
           variant="destructive"
-          label="Delete booking"
+          label={t.delete}
           onPress={() => setConfirmDelete(true)}
           style={{ alignSelf: 'flex-start' }}
         />
       )}
 
       {attaching && (
-        <Sheet title="Attach a document" onClose={() => setAttaching(false)}>
+        <Sheet title={t.attachDocument} onClose={() => setAttaching(false)}>
           <AttachOption
             icon={<UploadIcon size={20} color={colors.accent} />}
-            label="Choose a file"
+            label={m.app.chooseFile}
             onPress={() => void addDocuments(pickDocuments)}
           />
           <AttachOption
             icon={<CameraIcon size={20} color={colors.accent} />}
-            label="Take a photo"
+            label={m.app.takePhoto}
             onPress={() => void addDocuments(takePhoto)}
           />
           <AttachOption
             icon={<ImageIcon size={20} color={colors.accent} />}
-            label="Choose photos"
+            label={m.app.choosePhotos}
             onPress={() => void addDocuments(pickPhotos)}
           />
         </Sheet>
@@ -650,9 +644,9 @@ function Detail({
       )}
       {confirmDelete && (
         <ConfirmSheet
-          title={`Delete ${b.title}?`}
-          body="The booking and its documents are removed for everyone on the trip."
-          confirmLabel="Delete booking"
+          title={t.deleteTitle(b.title)}
+          body={t.deleteBody}
+          confirmLabel={t.delete}
           busy={deleting}
           onConfirm={() => void deleteBooking()}
           onClose={() => setConfirmDelete(false)}
@@ -660,9 +654,9 @@ function Detail({
       )}
       {removingDoc && (
         <ConfirmSheet
-          title={`Delete ${removingDoc.fileName}?`}
-          body="The file is removed from this booking for everyone on the trip."
-          confirmLabel="Delete file"
+          title={t.deleteFileTitle(removingDoc.fileName)}
+          body={t.deleteFileBody}
+          confirmLabel={t.deleteFileConfirm}
           busy={deletingDoc}
           onConfirm={() => void deleteDocument(removingDoc.id)}
           onClose={() => setRemovingDoc(null)}
@@ -729,21 +723,19 @@ type CarDetails = NonNullable<Full['carRental']>;
 
 /** The rental car (rules M1–M4 · App booking detail): what it is, who drives, where the desk is. */
 function CarCard({ car }: { car: CarDetails }) {
+  const t = useMessages().bookings.detail;
   const rows: [string, string][] = [];
-  if (car.car) rows.push(['Car', car.car]);
-  if (car.gearbox) rows.push(['Gearbox', car.gearbox === 'MANUAL' ? 'Manual' : 'Automatic']);
+  if (car.car) rows.push([t.car, car.car]);
+  if (car.gearbox) rows.push([t.gearbox, car.gearbox === 'MANUAL' ? t.manual : t.automatic]);
   if (car.drivers.length)
-    rows.push([
-      car.drivers.length > 1 ? 'Drivers' : 'Driver',
-      car.drivers.map((d) => d.name).join(', '),
-    ]);
-  if (car.fuelPolicy) rows.push(['Fuel', car.fuelPolicy]);
-  if (car.insurance) rows.push(['Insurance', car.insurance]);
-  if (car.dropOffAddress) rows.push(['Return address', car.dropOffAddress]);
+    rows.push([t.drivers(car.drivers.length), car.drivers.map((d) => d.name).join(', ')]);
+  if (car.fuelPolicy) rows.push([t.fuel, car.fuelPolicy]);
+  if (car.insurance) rows.push([t.insurance, car.insurance]);
+  if (car.dropOffAddress) rows.push([t.returnAddress, car.dropOffAddress]);
   return (
     <View style={[styles.card, { gap: space.xs }]}>
       <Text variant="title" accessibilityRole="header">
-        Car
+        {t.car}
       </Text>
       {rows.map(([k, v]) => (
         <DlRow key={k} k={k} v={v} />
@@ -751,7 +743,7 @@ function CarCard({ car }: { car: CarDetails }) {
       {car.pickUpInstructions && (
         <View style={styles.carNote}>
           <Text variant="ui" style={styles.semibold}>
-            Pick-up instructions
+            {t.pickUpInstructions}
           </Text>
           <Text variant="ui" color={colors.inkSecondary} selectable>
             {car.pickUpInstructions}

@@ -1,4 +1,5 @@
 import { CombinedGraphQLErrors } from '@apollo/client/errors';
+import { messagesFor } from '../../../web/src/lib/i18n/messages';
 import { API_URL } from './config';
 
 /**
@@ -20,7 +21,7 @@ const USER_CODES = new Set([
  */
 export function messageFromError(
   err: unknown,
-  fallback = "Couldn't reach Nislope. Check your connection and try again.",
+  fallback = messagesFor().common.unreachable,
 ): string {
   if (CombinedGraphQLErrors.is(err)) {
     const first = err.errors[0];

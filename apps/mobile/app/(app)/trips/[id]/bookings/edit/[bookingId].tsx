@@ -25,6 +25,7 @@ import {
   type BookingFormState,
 } from '../../../../../../src/lib/shared';
 import { useTrip } from '../../../../../../src/lib/trip';
+import { useMessages } from '../../../../../../src/lib/language';
 import { colors, font, radius, space, TOUCH } from '../../../../../../src/theme/tokens';
 
 const BookingToEditDocument = graphql(`
@@ -82,6 +83,8 @@ const BookingToEditDocument = graphql(`
 export default function EditBookingScreen() {
   const { bookingId } = useLocalSearchParams<{ bookingId: string }>();
   const { trip } = useTrip();
+  const msgs = useMessages();
+  const m = msgs.bookings;
   const client = useApolloClient();
   const toast = useToast();
   const { data, loading, error, refetch } = useQuery(BookingToEditDocument, {
@@ -111,10 +114,10 @@ export default function EditBookingScreen() {
     try {
       await save({ variables: { id: booking.id, input: toBookingInput(f) } });
       await client.refetchQueries({ include: 'active' });
-      toast('Booking updated');
+      toast(m.detail.updated);
       done();
     } catch (err) {
-      toast(messageFromError(err, "Couldn't save the changes. Please try again."), 'error');
+      toast(messageFromError(err, m.app.saveFailed), 'error');
     }
   }
 
@@ -134,11 +137,11 @@ export default function EditBookingScreen() {
       <View style={styles.head}>
         <Pressable accessibilityRole="button" onPress={done} style={styles.headBtn}>
           <Text variant="ui" color={colors.accentStrong} style={{ fontFamily: font.bold }}>
-            Cancel
+            {msgs.common.cancel}
           </Text>
         </Pressable>
         <Text variant="title" accessibilityRole="header" style={{ flex: 1, textAlign: 'center' }}>
-          Edit booking
+          {m.detail.editTitle}
         </Text>
         <View style={styles.headBtn} />
       </View>
@@ -151,9 +154,9 @@ export default function EditBookingScreen() {
             <Skeleton style={{ height: 160, borderRadius: radius.card }} />
           </>
         ) : error && !data ? (
-          <ErrorBlock message="We couldn't load this booking." onRetry={() => void refetch()} />
+          <ErrorBlock message={m.detail.loadFailed} onRetry={() => void refetch()} />
         ) : !f ? (
-          <EmptyBlock message="Booking not found. It may have been deleted by someone on the trip." />
+          <EmptyBlock message={m.app.notFound} />
         ) : (
           <BookingForm value={f} onChange={setForm} />
         )}
@@ -161,7 +164,7 @@ export default function EditBookingScreen() {
       {f && (
         <View style={styles.footer}>
           <Button
-            label={saving ? 'Saving…' : 'Save changes'}
+            label={saving ? msgs.common.saving : m.detail.saveChanges}
             busy={saving}
             disabled={blocked}
             onPress={() => void submit()}

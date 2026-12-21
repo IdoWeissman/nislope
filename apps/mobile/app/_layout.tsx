@@ -10,13 +10,14 @@ import { router, Stack } from 'expo-router';
 import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '../src/components/Toast';
 import { UpdateRequired } from '../src/components/UpdateRequired';
 import { useAppUpdate, useRefreshOnForeground } from '../src/lib/appUpdate';
 import { AuthProvider, useAuth } from '../src/lib/auth';
 import { takeInvite } from '../src/lib/invite';
+import { initLanguage } from '../src/lib/language';
 import { colors } from '../src/theme/tokens';
 
 void SplashScreen.preventAutoHideAsync();
@@ -31,7 +32,14 @@ function Routes() {
     Archivo_700Bold,
     Archivo_800ExtraBold,
   });
-  const ready = fontsLoaded && status !== 'loading';
+  // The language (and the layout direction it needs) is set before the first screen draws.
+  const [languageReady, setLanguageReady] = useState(false);
+  useEffect(() => {
+    void initLanguage().then((restarting) => {
+      if (!restarting) setLanguageReady(true);
+    });
+  }, []);
+  const ready = fontsLoaded && languageReady && status !== 'loading';
   const update = useAppUpdate();
   useRefreshOnForeground(update.recheck);
   useEffect(() => {

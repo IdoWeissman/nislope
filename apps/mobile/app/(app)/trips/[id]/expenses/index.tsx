@@ -37,6 +37,7 @@ import {
   NO_FILTER,
 } from '../../../../../src/lib/shared';
 import { formatMoney, toNumber } from '../../../../../src/lib/format';
+import { useMessages } from '../../../../../src/lib/language';
 import { inHome } from '../../../../../src/lib/shared';
 import { isLargeText } from '../../../../../src/lib/textScale';
 import { useTrip } from '../../../../../src/lib/trip';
@@ -197,10 +198,7 @@ type Expense = Trip['expenses'][number];
 type Settlement = Trip['settlements'][number];
 
 type Tab = 'group' | 'mine';
-const TABS: { value: Tab; label: string }[] = [
-  { value: 'group', label: 'Group' },
-  { value: 'mine', label: 'Mine' },
-];
+const TABS: Tab[] = ['group', 'mine'];
 
 /**
  * Expenses on the phone (rules §2 · 05 and M1–M4 · Expenses): your balance first, then Settle up
@@ -211,6 +209,7 @@ export default function ExpensesScreen() {
   const { trip, viewerId, canEdit, isOwner } = useTrip();
   const stacked = isLargeText(useWindowDimensions().fontScale);
   const toast = useToast();
+  const m = useMessages().expenses;
   const { data, loading, error, refetch } = useQuery(TripExpensesDocument, {
     variables: { id: trip.id },
   });
@@ -285,7 +284,7 @@ export default function ExpensesScreen() {
         variables: {
           input: {
             tripId: trip.id,
-            description: `${s.from.name} paid ${s.to.name}`,
+            description: m.settlementDescription(s.from.name, s.to.name),
             category: 'Settlement',
             amount: s.amount,
             paidById: s.from.id,
@@ -295,9 +294,9 @@ export default function ExpensesScreen() {
         },
       });
       await refetch();
-      toast(`Recorded: ${s.from.name} paid ${s.to.name} ${money(s.amount)}.`);
+      toast(m.recorded(s.from.name, s.to.name, money(s.amount)));
     } catch (err) {
-      toast(messageFromError(err, "Couldn't record the payment. Please try again."), 'error');
+      toast(messageFromError(err, m.app.recordFailed), 'error');
     }
   };
 
@@ -307,9 +306,9 @@ export default function ExpensesScreen() {
       await remove({ variables: { id: deleting.id } });
       setDeleting(null);
       await refetch();
-      toast('Expense deleted.');
+      toast(m.app.deleted);
     } catch (err) {
-      toast(messageFromError(err, "Couldn't delete the expense. Please try again."), 'error');
+      toast(messageFromError(err, m.app.deleteFailed), 'error');
     }
   };
 
@@ -317,27 +316,33 @@ export default function ExpensesScreen() {
     <View style={stacked ? styles.headStack : styles.headRow}>
       <View style={[stacked ? styles.headTextStacked : styles.headText, { gap: 2 }]}>
         <Text variant="headline" accessibilityRole="header">
-          Expenses
+          {m.title}
         </Text>
         <Text variant="meta" color={colors.inkMuted}>
-          Totals in {trip.currency}
-          {home ? ` · ≈ ${home.currency} at today’s rate` : ''} · split equally unless noted
+          {m.subtitle(trip.currency, home?.currency ?? null)}
         </Text>
         <Pressable accessibilityRole="button" onPress={chooseCurrency} style={styles.currencyLink}>
           <Text variant="meta" color={colors.accentStrong} style={styles.bold}>
             {homeCurrency && homeCurrency !== trip.currency
-              ? `Also in ${homeCurrency} · Change`
-              : 'Show amounts in your currency'}
+              ? m.app.alsoInChange(homeCurrency)
+              : m.app.showInYours}
           </Text>
         </Pressable>
       </View>
       {/* Anyone, viewers included, can add a personal expense from Mine. */}
       {(canEdit || tab === 'mine') && (
-        <Button label="+ Expense" accessibilityLabel="Add expense" onPress={add} />
+        <Button label={m.app.plusExpense} accessibilityLabel={m.addExpense} onPress={add} />
       )}
     </View>
   );
-  const tabs = <Segmented label="Expenses to show" value={tab} onChange={setTab} options={TABS} />;
+  const tabs = (
+    <Segmented
+      label={m.tabsLabel}
+      value={tab}
+      onChange={setTab}
+      options={TABS.map((value) => ({ value, label: m.tabs[value] }))}
+    />
+  );
 
   let body;
   if (loading && !data) {
@@ -353,7 +358,7 @@ export default function ExpensesScreen() {
       </>
     );
   } else if (error || !data?.trip) {
-    body = <ErrorBlock message="We couldn't load expenses." onRetry={() => void refetch()} />;
+    body = <ErrorBlock message={m.loadFailed} onRetry={() => void refetch()} />;
   } else {
     const t = data.trip;
     const balance = toNumber(t.expenseSummary.viewerBalance);
@@ -418,11 +423,11 @@ export default function ExpensesScreen() {
         <>
           <View
             accessible
-            accessibilityLabel={`Your balance, ${money(t.expenseSummary.viewerBalance, true)}`}
+            accessibilityLabel={m.app.balanceLabel(money(t.expenseSummary.viewerBalance, true))}
             style={[styles.balance, { backgroundColor: owe ? colors.negativeInk : colors.money }]}
           >
             <Text variant="ui" color={colors.surface} style={styles.bold}>
-              Your balance
+              {m.yourBalance}
             </Text>
             <Text variant="count" color={colors.surface}>
               {money(t.expenseSummary.viewerBalance, true)}
@@ -433,16 +438,16 @@ export default function ExpensesScreen() {
               </Text>
             )}
             <Text variant="ui" color={colors.surface}>
-              {owe ? 'You owe the group' : balance > 0 ? 'The group owes you' : "You're all square"}
+              {owe ? m.app.oweGroup : balance > 0 ? m.app.groupOwes : m.app.allSquare}
             </Text>
             <View style={styles.statRow}>
               <Stat
-                label="Trip total"
+                label={m.tripTotal}
                 value={money(t.expenseSummary.total)}
                 note={inHome(t.expenseSummary.total, home)}
               />
               <Stat
-                label="You paid"
+                label={m.youPaid}
                 value={money(t.expenseSummary.viewerPaid)}
                 note={inHome(t.expenseSummary.viewerPaid, home)}
               />
@@ -450,8 +455,7 @@ export default function ExpensesScreen() {
           </View>
           {homeCurrency && homeCurrency !== trip.currency && !home && (
             <Text variant="meta" color={colors.inkMuted}>
-              There’s no published rate from {trip.currency} to {homeCurrency} today, so amounts
-              aren’t shown in {homeCurrency}.
+              {m.noRate(trip.currency, homeCurrency)}
             </Text>
           )}
           {budget ? (
@@ -466,15 +470,15 @@ export default function ExpensesScreen() {
               <View style={styles.card}>
                 <View style={{ gap: 2 }}>
                   <Text variant="title" accessibilityRole="header">
-                    Budget
+                    {m.budget.group.title}
                   </Text>
                   <Text variant="meta" color={colors.inkMuted}>
-                    Set what the group plans to spend, and see what’s left each day.
+                    {m.budget.group.empty}
                   </Text>
                 </View>
                 <Button
                   variant="secondary"
-                  label="Set a budget"
+                  label={m.budget.group.set}
                   onPress={setBudget}
                   style={{ alignSelf: 'flex-start' }}
                 />
@@ -485,12 +489,12 @@ export default function ExpensesScreen() {
           <View style={styles.card}>
             <View style={{ gap: 2 }}>
               <Text variant="title" accessibilityRole="header">
-                Settle up
+                {m.settleUp}
               </Text>
               <Text variant="meta" color={colors.inkMuted}>
                 {t.settlements.length === 0
-                  ? 'Everyone is square.'
-                  : `${t.settlements.length} ${t.settlements.length === 1 ? 'payment clears' : 'payments clear'} every balance.`}
+                  ? m.everyoneSquare
+                  : m.paymentsClear(t.settlements.length)}
               </Text>
             </View>
             {t.settlements.map((s) => {
@@ -523,7 +527,7 @@ export default function ExpensesScreen() {
                   {canEdit && (mine || isOwner) && (
                     <Button
                       variant="secondary"
-                      label={`Mark ${money(s.amount)} paid`}
+                      label={m.markPaid(money(s.amount))}
                       disabled={recording}
                       onPress={() => void markPaid(s)}
                       style={{ alignSelf: 'flex-end', minHeight: TOUCH }}
@@ -537,7 +541,7 @@ export default function ExpensesScreen() {
           {t.balances.length > 0 && (
             <View style={styles.card}>
               <Text variant="title" accessibilityRole="header">
-                Balances
+                {m.balances}
               </Text>
               {t.balances.map((b) => {
                 const v = toNumber(b.amount);
@@ -547,10 +551,14 @@ export default function ExpensesScreen() {
                     key={b.user.id}
                     style={styles.balanceRow}
                     accessible
-                    accessibilityLabel={`${b.user.name}${b.user.id === viewerId ? ' (you)' : ''}, ${money(b.amount, true)}`}
+                    accessibilityLabel={m.app.balanceRow(
+                      b.user.name,
+                      b.user.id === viewerId,
+                      money(b.amount, true),
+                    )}
                   >
                     <Text variant="ui" numberOfLines={1} style={[styles.semibold, { width: 88 }]}>
-                      {b.user.id === viewerId ? `${b.user.name} (you)` : b.user.name}
+                      {b.user.id === viewerId ? m.nameYou(b.user.name) : b.user.name}
                     </Text>
                     <View style={styles.bars}>
                       <View style={[styles.half, styles.left]}>
@@ -594,17 +602,17 @@ export default function ExpensesScreen() {
           >
             <View style={styles.listHead}>
               <Text ref={listHead} variant="title" accessibilityRole="header">
-                Recent
+                {m.app.recent}
               </Text>
               <Text variant="meta" color={colors.inkMuted}>
-                {t.expenseSummary.expenseCount} total
+                {m.countTotal(t.expenseSummary.expenseCount)}
               </Text>
             </View>
             {t.expenses.length === 0 ? (
               <View style={{ padding: space.m }}>
                 <EmptyBlock
-                  message="No expenses yet. Log the first one and Nislope keeps track of who owes whom."
-                  action={canEdit ? { label: 'Add the first expense', onPress: add } : undefined}
+                  message={m.app.empty}
+                  action={canEdit ? { label: m.app.addFirst, onPress: add } : undefined}
                 />
               </View>
             ) : (
@@ -620,8 +628,8 @@ export default function ExpensesScreen() {
                 {shown.length === 0 && (
                   <View style={{ padding: space.m, paddingTop: 0 }}>
                     <EmptyBlock
-                      message="No expenses match. Try another word, or clear the filters."
-                      action={{ label: 'Clear filters', onPress: () => setFilter(NO_FILTER) }}
+                      message={m.app.noMatch}
+                      action={{ label: m.clearFilters, onPress: () => setFilter(NO_FILTER) }}
                     />
                   </View>
                 )}
@@ -646,9 +654,13 @@ export default function ExpensesScreen() {
       </ScrollView>
       {deleting && (
         <ConfirmSheet
-          title="Delete expense?"
-          body={`“${deleting.description}” (${money(deleting.amount, false, deleting.currency)}) will be removed${deleting.personal ? '' : ' and balances recalculated'}.`}
-          confirmLabel="Delete"
+          title={m.deleteTitle}
+          body={m.app.deleteBody(
+            deleting.description,
+            money(deleting.amount, false, deleting.currency),
+            !!deleting.personal,
+          )}
+          confirmLabel={m.deleteConfirm}
           busy={removing}
           onConfirm={() => void confirmDelete()}
           onClose={() => setDeleting(null)}

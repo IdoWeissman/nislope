@@ -1,4 +1,6 @@
 import { Platform } from 'react-native';
+import { getLocale } from '../../../web/src/lib/i18n/locale';
+import { messagesFor } from '../../../web/src/lib/i18n/messages';
 import { API_URL } from './config';
 import { logRequestError } from './errors';
 import { loadToken } from './session';
@@ -28,6 +30,7 @@ function post(url: string, body: FormData, token: string | null) {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', url);
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.setRequestHeader('Accept-Language', getLocale());
     xhr.timeout = TIMEOUT_MS;
     xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText });
     xhr.onerror = () => reject(new Error('Network request failed'));
@@ -43,7 +46,7 @@ function post(url: string, body: FormData, token: string | null) {
  * `[nislope] Upload … failed · API <url>`, like a failed GraphQL request.
  */
 export async function uploadBookingFile(tripId: string, f: PickedFile): Promise<UploadResult> {
-  if (f.size && f.size > MAX_UPLOAD_BYTES) throw new Error('Files can be up to 15 MB.');
+  if (f.size && f.size > MAX_UPLOAD_BYTES) throw new Error(messagesFor().bookingText.tooBig);
   const body = new FormData();
   // The web preview hands over a File; on a phone React Native sends the file at its uri.
   if (Platform.OS === 'web' && f.file) body.append('file', f.file, f.name);
@@ -56,7 +59,7 @@ export async function uploadBookingFile(tripId: string, f: PickedFile): Promise<
     res = await post(url, body, token);
   } catch (err) {
     logRequestError(what, err);
-    throw new Error("Couldn't reach Nislope. Check your connection and try again.", {
+    throw new Error(messagesFor().common.unreachable, {
       cause: err,
     });
   }
@@ -68,7 +71,7 @@ export async function uploadBookingFile(tripId: string, f: PickedFile): Promise<
   }
   if (res.status < 200 || res.status >= 300) {
     logRequestError(what, new Error(`HTTP ${res.status}: ${json.error ?? 'no message'}`));
-    throw new Error(json.error ?? 'Upload failed. Please try again.');
+    throw new Error(json.error ?? messagesFor().bookingText.uploadFailed);
   }
   return json as UploadResult;
 }

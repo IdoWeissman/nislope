@@ -5,6 +5,7 @@ import { useTrip } from '../lib/trip';
 import { colors, space } from '../theme/tokens';
 import { EmptyBlock } from './States';
 import { Text } from './Text';
+import { useMessages } from '../lib/language';
 
 /**
  * A section that hasn't come to the phone yet (see the mobile plan's milestones). It says so and
@@ -12,6 +13,7 @@ import { Text } from './Text';
  */
 export function ComingSoon({ title, path, what }: { title: string; path: string; what: string }) {
   const { trip } = useTrip();
+  const sh = useMessages().shell;
   return (
     <ScrollView contentContainerStyle={styles.pad}>
       <Text variant="headline" accessibilityRole="header">
@@ -19,9 +21,9 @@ export function ComingSoon({ title, path, what }: { title: string; path: string;
       </Text>
       <Text color={colors.inkSecondary}>{what}</Text>
       <EmptyBlock
-        message={`${title} is coming to the app soon. Until then, it's on Nislope for the web.`}
+        message={sh.comingSoon(title)}
         action={{
-          label: `Open ${title} on the web`,
+          label: sh.openOnWeb(title),
           onPress: () => void Linking.openURL(`${API_URL}/trips/${trip.id}/${path}`),
         }}
       />

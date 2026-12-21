@@ -6,6 +6,7 @@ import { EmptyState, Skeleton } from '../components/States';
 import { graphql } from '../gql';
 import { messageFromError } from '../lib/errors';
 import { MeDocument } from '../lib/session';
+import { useMessages } from '../lib/language';
 
 const InvitePreviewDocument = graphql(`
   query InvitePreview($token: String!) {
@@ -33,6 +34,7 @@ const JoinTripDocument = graphql(`
 
 /** Landing page for invite links: /join/:token */
 export function JoinPage() {
+  const a = useMessages().auth;
   const { token = '' } = useParams();
   const navigate = useNavigate();
   const { data, loading } = useQuery(InvitePreviewDocument, { variables: { token } });
@@ -50,21 +52,21 @@ export function JoinPage() {
           <Skeleton className="h-64" />
         ) : !invite ? (
           <EmptyState
-            title="This invite link doesn't work"
-            body="It may have expired. Ask the trip owner for a new link."
+            title={a.inviteBrokenTitle}
+            body={a.inviteBrokenBody}
             action={
               <Link to="/" className="font-semibold text-accent">
-                Go to Nislope
+                {a.goToNislope}
               </Link>
             }
           />
         ) : (
           <section className="flex flex-col gap-6 rounded-card border border-border bg-surface p-6 text-center">
             <div className="flex flex-col gap-2">
-              <p className="text-sm text-ink-muted">{invite.invitedBy} invited you to</p>
+              <p className="text-sm text-ink-muted">{a.invitedYouTo(invite.invitedBy)}</p>
               <h1 className="text-[28px] font-bold tracking-[-0.02em]">{invite.tripName}</h1>
               <p className="text-[15px] text-ink-secondary">
-                {invite.destination} · as {invite.role === 'EDITOR' ? 'an Editor' : 'a Viewer'}
+                {invite.destination} · {a.asRole(invite.role === 'EDITOR')}
               </p>
             </div>
             {invite.alreadyMember ? (
@@ -72,7 +74,7 @@ export function JoinPage() {
                 to={`/trips/${invite.tripId}`}
                 className="flex min-h-12 items-center justify-center rounded-control bg-sign font-bold text-white no-underline"
               >
-                Open trip
+                {a.openTrip}
               </Link>
             ) : data?.me ? (
               <Button
@@ -84,7 +86,7 @@ export function JoinPage() {
                     .catch(() => {})
                 }
               >
-                {joining ? 'Joining…' : 'Join trip'}
+                {joining ? a.joining : a.joinTrip}
               </Button>
             ) : (
               <div className="flex flex-col gap-3">
@@ -92,13 +94,13 @@ export function JoinPage() {
                   to={`/sign-up?next=${next}`}
                   className="flex min-h-12 items-center justify-center rounded-control bg-sign font-bold text-white no-underline"
                 >
-                  Create an account to join
+                  {a.createToJoin}
                 </Link>
                 <Link
                   to={`/sign-in?next=${next}`}
                   className="flex min-h-12 items-center justify-center rounded-control border border-border-input font-semibold text-ink no-underline"
                 >
-                  I already have an account
+                  {a.haveAnAccount}
                 </Link>
               </div>
             )}

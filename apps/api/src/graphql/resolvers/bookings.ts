@@ -171,6 +171,7 @@ export const bookingResolvers: Resolvers = {
         await ctx.loaders.bookingsByTrip.load(t.id),
         await myPrefs(ctx, t.id),
         t.timeZone,
+        ctx.locale,
       );
       return upcoming(list).slice(0, Math.max(1, Math.min(limit ?? 5, 50)));
     },

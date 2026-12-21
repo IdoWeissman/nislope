@@ -50,6 +50,3 @@ export function loadGoogleMaps(key: string): Promise<void> {
   });
   return loading;
 }
-
-/** "Inexpensive" … "Very expensive", Google's 0–4 price level in words. */
-export const PRICE_WORDS = ['Free', 'Inexpensive', 'Moderate', 'Expensive', 'Very expensive'];

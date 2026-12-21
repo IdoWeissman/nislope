@@ -8,6 +8,7 @@ import {
   type LegState,
 } from '../lib/shared';
 import { useTrip } from '../lib/trip';
+import { useMessages } from '../lib/language';
 import { colors, font, radius, space, TOUCH } from '../theme/tokens';
 import { CloseIcon, PlusIcon } from './Icons';
 import { PickerField } from './PickerField';
@@ -31,6 +32,7 @@ const emptyLeg = (): LegState => ({
 
 /** "Read from file", "Check this" or "Not found" beside a field's label on an imported booking. */
 function Badge({ kind }: { kind: 'read' | 'check' | 'missing' | null }) {
+  const t = useMessages().bookings.form;
   if (!kind) return null;
   return (
     <Text
@@ -38,7 +40,7 @@ function Badge({ kind }: { kind: 'read' | 'check' | 'missing' | null }) {
       color={kind === 'read' ? colors.accentStrong : colors.attentionInk}
       style={{ fontFamily: font.semibold }}
     >
-      {kind === 'read' ? 'Read from file' : kind === 'check' ? 'Check this' : 'Not found'}
+      {kind === 'read' ? t.readFromFile : kind === 'check' ? t.checkThis : t.notFound}
     </Text>
   );
 }
@@ -59,6 +61,7 @@ export function BookingForm({
   showProvenance?: boolean;
 }) {
   const { trip } = useTrip();
+  const m = useMessages().bookings.form;
   const set = <K extends keyof BookingFormState>(k: K, v: BookingFormState[K]) =>
     onChange({ ...f, [k]: v });
   const badge = (...keys: string[]) =>
@@ -74,8 +77,8 @@ export function BookingForm({
   const missingStart = !showLegs && !f.startDate;
   const isStay = f.type === 'STAY';
   const isCar = f.type === 'CAR_RENTAL';
-  const startLabel = isStay ? 'Check-in' : isCar ? 'Pick-up' : 'Starts';
-  const endLabel = isStay ? 'Check-out' : isCar ? 'Drop-off' : 'Ends';
+  const startLabel = isStay ? m.checkIn : isCar ? m.pickUp : m.starts;
+  const endLabel = isStay ? m.checkOut : isCar ? m.dropOff : m.ends;
   const setCar = (patch: Partial<CarState>) => set('car', { ...f.car, ...patch });
   const carText = (
     key: 'car' | 'fuelPolicy' | 'insurance' | 'dropOffLocation' | 'dropOffAddress',
@@ -125,7 +128,7 @@ export function BookingForm({
     <View style={{ gap: space.l - 4 }}>
       <View style={{ gap: space.s }}>
         <Text variant="strong" nativeID="booking-type">
-          Type
+          {m.type}
         </Text>
         <View accessibilityRole="radiogroup" aria-labelledby="booking-type" style={styles.types}>
           {BOOKING_TYPE_ORDER.map((t) => {
@@ -158,26 +161,26 @@ export function BookingForm({
       </View>
 
       <TextField
-        label="Title"
+        label={m.title}
         aside={<Badge kind={badge('title')} />}
         value={f.title}
         onChangeText={(v) => set('title', v)}
-        placeholder="Fado night · Casa da Saudade"
-        error={showProvenance && !f.title.trim() ? 'Give it a title to save it.' : null}
+        placeholder={m.titlePlaceholder}
+        error={showProvenance && !f.title.trim() ? m.titleError : null}
       />
       <TextField
-        label={f.type === 'FLIGHT' ? 'Airline' : 'Provider'}
+        label={f.type === 'FLIGHT' ? m.airline : m.provider}
         aside={<Badge kind={badge('provider')} />}
         value={f.provider}
         onChangeText={(v) => set('provider', v)}
-        placeholder={f.type === 'FLIGHT' ? 'TAP Air Portugal' : 'Company or venue'}
+        placeholder={f.type === 'FLIGHT' ? m.airlinePlaceholder : m.providerPlaceholder}
       />
 
       {showLegs ? (
         <View style={{ gap: space.m - 4 }}>
           <View style={styles.labelRow}>
             <Text variant="strong" accessibilityRole="header">
-              {f.type === 'FLIGHT' ? 'Flights' : 'Legs'}
+              {f.type === 'FLIGHT' ? m.flights : m.legs}
             </Text>
             <Badge kind={badge('segments')} />
           </View>
@@ -185,12 +188,14 @@ export function BookingForm({
             <View key={i} style={styles.leg}>
               <View style={styles.labelRow}>
                 <Text variant="ui" color={colors.inkSecondary} style={{ fontFamily: font.bold }}>
-                  {f.type === 'FLIGHT' ? 'Flight' : 'Leg'} {i + 1}
+                  {f.type === 'FLIGHT' ? m.flightN(i + 1) : m.legN(i + 1)}
                 </Text>
                 {f.legs.length > 1 && (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`Remove ${f.type === 'FLIGHT' ? 'flight' : 'leg'} ${i + 1}`}
+                    accessibilityLabel={
+                      f.type === 'FLIGHT' ? m.removeFlight(i + 1) : m.removeLeg(i + 1)
+                    }
                     onPress={() =>
                       set(
                         'legs',
@@ -204,16 +209,16 @@ export function BookingForm({
                 )}
               </View>
               <TextField
-                label={f.type === 'FLIGHT' ? 'Flight no.' : 'Number'}
+                label={f.type === 'FLIGHT' ? m.flightNo : m.number}
                 value={l.number}
                 onChangeText={(v) => setLeg(i, { number: v })}
-                placeholder={f.type === 'FLIGHT' ? 'TP 1394' : 'Optional'}
+                placeholder={f.type === 'FLIGHT' ? 'TP 1394' : m.optional}
                 autoCapitalize="characters"
               />
               <View style={styles.pair}>
                 <View style={styles.half}>
                   <TextField
-                    label="From"
+                    label={m.from}
                     value={l.from}
                     onChangeText={(v) => setLeg(i, { from: v })}
                     placeholder={f.type === 'FLIGHT' ? 'TLV' : 'Station'}
@@ -221,7 +226,7 @@ export function BookingForm({
                 </View>
                 <View style={styles.half}>
                   <TextField
-                    label="To"
+                    label={m.to}
                     value={l.to}
                     onChangeText={(v) => setLeg(i, { to: v })}
                     placeholder={f.type === 'FLIGHT' ? 'LIS' : 'Station'}
@@ -231,42 +236,42 @@ export function BookingForm({
               <View style={styles.pair}>
                 <View style={styles.wide}>
                   <PickerField
-                    label="Departs"
+                    label={m.departs}
                     value={l.departDate}
                     options={dates(l.departDate)}
                     onChange={(v) => setLeg(i, { departDate: v })}
                     invalid={!l.departDate}
-                    hint={!l.departDate ? 'Needed to show it on the itinerary.' : undefined}
-                    sheetTitle="Departure date"
+                    hint={!l.departDate ? m.neededForItinerary : undefined}
+                    sheetTitle={m.departureDate}
                   />
                 </View>
                 <View style={styles.narrow}>
                   <PickerField
-                    label="Time"
+                    label={m.timeLabel}
                     value={l.departTime}
-                    options={timeOptions(l.departTime, 'No time')}
+                    options={timeOptions(l.departTime, m.noTime)}
                     onChange={(v) => setLeg(i, { departTime: v })}
-                    sheetTitle="Departure time"
+                    sheetTitle={m.departureTime}
                   />
                 </View>
               </View>
               <View style={styles.pair}>
                 <View style={styles.wide}>
                   <PickerField
-                    label="Arrives"
+                    label={m.arrives}
                     value={l.arriveDate}
-                    options={dates(l.arriveDate, 'Not set')}
+                    options={dates(l.arriveDate, m.notSet)}
                     onChange={(v) => setLeg(i, { arriveDate: v })}
-                    sheetTitle="Arrival date"
+                    sheetTitle={m.arrivalDate}
                   />
                 </View>
                 <View style={styles.narrow}>
                   <PickerField
-                    label="Time"
+                    label={m.timeLabel}
                     value={l.arriveTime}
-                    options={timeOptions(l.arriveTime, 'No time')}
+                    options={timeOptions(l.arriveTime, m.noTime)}
                     onChange={(v) => setLeg(i, { arriveTime: v })}
-                    sheetTitle="Arrival time"
+                    sheetTitle={m.arrivalTime}
                   />
                 </View>
               </View>
@@ -279,7 +284,7 @@ export function BookingForm({
           >
             <PlusIcon size={16} color={colors.inkSecondary} />
             <Text variant="ui" color={colors.inkSecondary} style={{ fontFamily: font.semibold }}>
-              Add {f.type === 'FLIGHT' ? 'flight' : 'leg'}
+              {f.type === 'FLIGHT' ? m.addFlight : m.addLeg}
             </Text>
           </Pressable>
         </View>
@@ -296,16 +301,16 @@ export function BookingForm({
                 options={dates(f.startDate)}
                 onChange={(v) => set('startDate', v)}
                 invalid={missingStart}
-                hint={missingStart ? 'Needed to show it on the itinerary.' : undefined}
+                hint={missingStart ? m.neededForItinerary : undefined}
               />
             </View>
             <View style={styles.narrow}>
               <PickerField
-                label="Time"
+                label={m.timeLabel}
                 value={f.startTime}
-                options={timeOptions(f.startTime, 'No time')}
+                options={timeOptions(f.startTime, m.noTime)}
                 onChange={(v) => set('startTime', v)}
-                sheetTitle={`${startLabel} time`}
+                sheetTitle={m.time(startLabel)}
               />
             </View>
           </View>
@@ -315,17 +320,17 @@ export function BookingForm({
                 label={endLabel}
                 aside={<Badge kind={badge('endLocal')} />}
                 value={f.endDate}
-                options={dates(f.endDate, 'Not set')}
+                options={dates(f.endDate, m.notSet)}
                 onChange={(v) => set('endDate', v)}
               />
             </View>
             <View style={styles.narrow}>
               <PickerField
-                label="Time"
+                label={m.timeLabel}
                 value={f.endTime}
-                options={timeOptions(f.endTime, 'No time')}
+                options={timeOptions(f.endTime, m.noTime)}
                 onChange={(v) => set('endTime', v)}
-                sheetTitle={`${endLabel} time`}
+                sheetTitle={m.time(endLabel)}
               />
             </View>
           </View>
@@ -336,7 +341,7 @@ export function BookingForm({
               style={styles.textBtn}
             >
               <Text variant="ui" color={colors.accentStrong} style={{ fontFamily: font.bold }}>
-                Add departure and arrival details
+                {m.addLegDetails}
               </Text>
             </Pressable>
           )}
@@ -344,11 +349,11 @@ export function BookingForm({
       )}
 
       <TextField
-        label="Confirmation code"
+        label={m.confirmationCode}
         aside={<Badge kind={badge('confirmationCode')} />}
         value={f.confirmationCode}
         onChangeText={(v) => set('confirmationCode', v)}
-        placeholder="Optional"
+        placeholder={m.optional}
         autoCapitalize="characters"
         autoCorrect={false}
         style={{ fontFamily: 'monospace', letterSpacing: 1.5 }}
@@ -356,17 +361,17 @@ export function BookingForm({
       <View style={styles.pair}>
         <View style={styles.half}>
           <TextField
-            label={f.type === 'DINING' ? 'Party size' : isStay ? 'Guests' : 'Travellers'}
+            label={f.type === 'DINING' ? m.partySize : isStay ? m.guests : m.travellers}
             aside={<Badge kind={badge('travellers')} />}
             value={f.travellers}
             onChangeText={(v) => set('travellers', v.replace(/\D/g, '').slice(0, 2))}
             keyboardType="number-pad"
-            placeholder="Optional"
+            placeholder={m.optional}
           />
         </View>
         <View style={styles.half}>
           <TextField
-            label="Price"
+            label={m.price}
             aside={<Badge kind={badge('price')} />}
             value={f.price}
             onChangeText={(v) => set('price', v)}
@@ -376,7 +381,7 @@ export function BookingForm({
         </View>
       </View>
       <PickerField
-        label="Currency"
+        label={m.currency}
         aside={<Badge kind={badge('currency')} />}
         value={f.currency}
         options={CURRENCIES}
@@ -384,23 +389,23 @@ export function BookingForm({
       />
       {!showLegs && (
         <TextField
-          label={isStay ? 'Address' : 'Location'}
+          label={isStay ? m.address : m.location}
           aside={<Badge kind={badge(isStay ? 'address' : 'location', 'address')} />}
           value={isStay ? f.address : f.location}
           onChangeText={(v) => set(isStay ? 'address' : 'location', v)}
-          placeholder={isStay ? 'Street, city' : 'Venue, neighbourhood or address'}
+          placeholder={isStay ? m.addressPlaceholder : m.locationPlaceholder}
         />
       )}
       {isCar && (
         <View style={styles.car}>
           <Text variant="title" accessibilityRole="header">
-            Car
+            {m.car}
           </Text>
-          {carText('car', 'Car', 'Renault Clio or similar')}
+          {carText('car', m.car, m.carPlaceholder)}
           <View style={{ gap: space.s }}>
             <View style={styles.labelRow}>
               <Text variant="strong" nativeID="booking-gearbox">
-                Gearbox
+                {m.gearbox}
               </Text>
               <Badge kind={badge('carRental.gearbox')} />
             </View>
@@ -411,7 +416,7 @@ export function BookingForm({
             >
               {(['MANUAL', 'AUTOMATIC'] as const).map((g) =>
                 chip(
-                  g === 'MANUAL' ? 'Manual' : 'Automatic',
+                  g === 'MANUAL' ? m.manual : m.automatic,
                   f.car.gearbox === g,
                   () => setCar({ gearbox: f.car.gearbox === g ? '' : g }),
                   'radio',
@@ -422,7 +427,7 @@ export function BookingForm({
           <View style={{ gap: space.s }}>
             <View style={styles.labelRow}>
               <Text variant="strong" nativeID="booking-drivers">
-                Drivers
+                {m.drivers}
               </Text>
               <Badge kind={badge('carRental.drivers')} />
             </View>
@@ -447,48 +452,48 @@ export function BookingForm({
               color={f.car.unmatchedDrivers.length ? colors.attentionInk : colors.inkMuted}
             >
               {f.car.unmatchedDrivers.length
-                ? `The file also names ${f.car.unmatchedDrivers.join(', ')}, who isn't on this trip.`
-                : 'The main driver first. Only people on this trip can be drivers.'}
+                ? m.unmatchedDrivers(f.car.unmatchedDrivers.join(', '))
+                : m.driversHint}
             </Text>
           </View>
-          {carText('fuelPolicy', 'Fuel policy', 'Full to full')}
-          {carText('insurance', 'Insurance', 'Collision damage waiver, excess €1,200')}
-          {carText('dropOffLocation', 'Drop-off place', 'Only if it isn’t the pick-up place')}
-          {carText('dropOffAddress', 'Drop-off address', 'Street, city')}
+          {carText('fuelPolicy', m.fuelPolicy, m.fuelPlaceholder)}
+          {carText('insurance', m.insurance, m.insurancePlaceholder)}
+          {carText('dropOffLocation', m.dropOffPlace, m.dropOffPlaceHint)}
+          {carText('dropOffAddress', m.dropOffAddress, m.addressPlaceholder)}
           <TextField
-            label="Pick-up instructions"
+            label={m.pickUpInstructions}
             aside={<Badge kind={badge('carRental.pickUpInstructions')} />}
             value={f.car.pickUpInstructions}
             onChangeText={(v) => setCar({ pickUpInstructions: v })}
-            placeholder="Where the desk is, what to bring"
+            placeholder={m.pickUpPlaceholder}
             multiline
             style={styles.notes}
           />
         </View>
       )}
       <TextField
-        label="Booking link"
+        label={m.bookingLink}
         aside={<Badge kind={badge('bookingUrl')} />}
         value={f.bookingUrl}
         onChangeText={(v) => set('bookingUrl', v)}
-        placeholder="https://… (manage or view the booking)"
+        placeholder={m.bookingLinkPlaceholder}
         keyboardType="url"
         autoCapitalize="none"
         autoCorrect={false}
       />
       <TextField
-        label="Notes"
+        label={m.notes}
         aside={<Badge kind={badge('notes')} />}
         value={f.notes}
         onChangeText={(v) => set('notes', v)}
-        placeholder="Door codes, what to bring, who has the tickets…"
+        placeholder={m.notesPlaceholder}
         multiline
         style={styles.notes}
       />
       <Text variant="meta" color={colors.inkMuted}>
         {showLegs && f.legs.some((l) => l.departTz || l.arriveTz)
-          ? 'Times are local at each airport or station.'
-          : `Times are local to ${zone}.`}
+          ? m.timesLocalEach
+          : m.timesLocalTo(zone)}
       </Text>
     </View>
   );

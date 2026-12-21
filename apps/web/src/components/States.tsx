@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Button } from './Button';
+import { useMessages } from '../lib/language';
 
 /** Empty / error / loading blocks — design rules §1.8. */
 
@@ -22,6 +23,7 @@ export function EmptyState({
 }
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  const t = useMessages();
   return (
     <div
       role="alert"
@@ -30,7 +32,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
       <p className="text-sm text-attention-ink">{message}</p>
       {onRetry && (
         <Button variant="secondary" onClick={onRetry}>
-          Try again
+          {t.common.tryAgain}
         </Button>
       )}
     </div>

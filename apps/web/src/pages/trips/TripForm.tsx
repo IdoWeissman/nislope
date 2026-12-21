@@ -5,6 +5,8 @@ import { PlaceField, type PlaceOption } from '../../components/PlaceField';
 import { graphql } from '../../gql';
 import { currencyOptions } from '../../lib/currencies';
 import { messageFromError } from '../../lib/errors';
+import { useMessages } from '../../lib/language';
+import { intlLocale } from '../../lib/i18n/locale';
 
 const CreateTripDocument = graphql(`
   mutation CreateTrip($input: CreateTripInput!) {
@@ -14,12 +16,10 @@ const CreateTripDocument = graphql(`
   }
 `);
 
-const CURRENCIES = currencyOptions();
-
 /** "Japan Time" for Asia/Tokyo — the zone people know, not its database id. */
 const zoneName = (timeZone: string) => {
   try {
-    const part = new Intl.DateTimeFormat('en', { timeZone, timeZoneName: 'longGeneric' })
+    const part = new Intl.DateTimeFormat(intlLocale(), { timeZone, timeZoneName: 'longGeneric' })
       .formatToParts(new Date())
       .find((p) => p.type === 'timeZoneName');
     return part?.value ?? timeZone;
@@ -48,6 +48,8 @@ export function TripForm({
   onCreated: (tripId: string) => void;
   actions: (state: { loading: boolean; disabled: boolean }) => ReactNode;
 }) {
+  const tr = useMessages().trips;
+  const currencies = currencyOptions(); // names in the current language
   const [name, setName] = useState('');
   const [destination, setDestination] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -62,7 +64,7 @@ export function TripForm({
     setPlace(p);
     if (p.currency) {
       setCurrency(p.currency);
-      setCurrencyNote(`Set from ${p.country} — change it if you'll pay in something else.`);
+      setCurrencyNote(tr.currencyFrom(p.country));
     }
   };
   const [create, { loading, error }] = useMutation(CreateTripDocument, {
@@ -92,15 +94,15 @@ export function TripForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <TextField
-        label="Trip name"
+        label={tr.name}
         required
         value={name}
         onChange={(e) => setName(e.target.value)}
-        placeholder="e.g. Lisbon with the crew"
+        placeholder={tr.namePlaceholder}
         autoFocus
       />
       <PlaceField
-        label="Destination"
+        label={tr.destination}
         required
         value={destination}
         onChange={(text) => {
@@ -108,27 +110,27 @@ export function TripForm({
           if (place && text !== place.destination) setPlace(null);
         }}
         onPick={pickPlace}
-        placeholder="City or country"
-        hint={place ? `Times on this trip use ${zoneName(place.timeZone)}.` : undefined}
+        placeholder={tr.destinationPlaceholder}
+        hint={place ? tr.timesUse(zoneName(place.timeZone)) : undefined}
       />
       <div className="grid grid-cols-2 gap-3">
-        <DateInputField label="Start date" value={startDate} onChange={setStartDate} />
+        <DateInputField label={tr.startDate} value={startDate} onChange={setStartDate} />
         <DateInputField
-          label="End date"
+          label={tr.endDate}
           min={startDate || undefined}
           value={endDate}
           onChange={setEndDate}
-          error={datesInvalid ? 'End date must be after the start date.' : null}
+          error={datesInvalid ? tr.endBeforeStart : null}
         />
       </div>
       <SelectField
-        label="Currency"
+        label={tr.currency}
         value={currency}
         onValueChange={(c) => {
           setCurrency(c);
           setCurrencyNote(null);
         }}
-        options={CURRENCIES}
+        options={currencies}
         hint={currencyNote ?? undefined}
       />
       {error && (

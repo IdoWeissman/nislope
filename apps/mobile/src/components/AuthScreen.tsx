@@ -23,6 +23,7 @@ import { GoogleButton } from './GoogleButton';
 import { Logo } from './Logo';
 import { Text } from './Text';
 import { TextField } from './TextField';
+import { useMessages } from '../lib/language';
 
 const CreateMobileSessionDocument = graphql(`
   mutation CreateMobileSession($input: SignInInput!) {
@@ -74,6 +75,8 @@ type Field = 'name' | 'email' | 'password';
  */
 export function AuthScreen({ mode }: { mode: 'signIn' | 'signUp' }) {
   const insets = useSafeAreaInsets();
+  const t = useMessages();
+  const a = t.auth;
   const { signIn } = useAuth();
   const google = useGoogleSignIn();
   const params = useLocalSearchParams<{ email?: string }>();
@@ -154,17 +157,16 @@ export function AuthScreen({ mode }: { mode: 'signIn' | 'signUp' }) {
 
   const validate = (field?: Field) => {
     const next = { ...errors, form: undefined };
-    if (isSignUp && (!field || field === 'name'))
-      next.name = name.trim() ? undefined : 'Enter your name.';
+    if (isSignUp && (!field || field === 'name')) next.name = name.trim() ? undefined : a.enterName;
     if (!field || field === 'email')
-      next.email = EMAIL_RE.test(email.trim()) ? undefined : 'Enter your email address.';
+      next.email = EMAIL_RE.test(email.trim()) ? undefined : a.enterEmail;
     if (!field || field === 'password')
       next.password = !password
         ? isSignUp
-          ? 'Choose a password.'
-          : 'Enter your password.'
+          ? a.choosePassword
+          : a.enterPassword
         : isSignUp && password.length < MIN_PASSWORD
-          ? `Use at least ${MIN_PASSWORD} characters.`
+          ? a.useAtLeast(MIN_PASSWORD)
           : undefined;
     setErrors(next);
     setAccountExists(false);
@@ -219,19 +221,19 @@ export function AuthScreen({ mode }: { mode: 'signIn' | 'signUp' }) {
           <Logo onSign={false} />
           <View style={{ gap: space.xs }}>
             <Text variant="headline" accessibilityRole="header">
-              {linking ? 'Link your Google account' : isSignUp ? 'Create your account' : 'Sign in'}
+              {linking ? a.linkGoogleTitle : isSignUp ? a.createTitle : a.signIn}
             </Text>
             <Text color={colors.inkSecondary}>
               {linking
-                ? `An account with ${linking.email} already exists. Enter its password once, and Continue with Google signs you in from then on.`
+                ? a.linkGoogleBody(linking.email)
                 : isSignUp
-                  ? 'Start planning trips with your friends.'
-                  : 'Welcome back. Your trips are waiting.'}
+                  ? a.createBody
+                  : a.welcomeBackPhone}
             </Text>
           </View>
           {isSignUp && (
             <TextField
-              label="Name"
+              label={a.name}
               value={name}
               onChangeText={setName}
               onBlur={() => name && validate('name')}
@@ -245,7 +247,7 @@ export function AuthScreen({ mode }: { mode: 'signIn' | 'signUp' }) {
           )}
           <TextField
             ref={emailRef}
-            label="Email"
+            label={a.email}
             value={email}
             onChangeText={setEmail}
             onBlur={() => email && validate('email')}
@@ -264,9 +266,9 @@ export function AuthScreen({ mode }: { mode: 'signIn' | 'signUp' }) {
               ref={passwordRef}
               key={linking ? 'link' : mode}
               autoFocus={!!linking}
-              label="Password"
+              label={a.password}
               password
-              placeholder={isSignUp ? `At least ${MIN_PASSWORD} characters` : undefined}
+              placeholder={isSignUp ? a.atLeast(MIN_PASSWORD) : undefined}
               value={password}
               onChangeText={setPassword}
               error={errors.password}
@@ -278,7 +280,7 @@ export function AuthScreen({ mode }: { mode: 'signIn' | 'signUp' }) {
             {!isSignUp && (
               <Pressable accessibilityRole="link" onPress={forgotPassword} style={styles.forgot}>
                 <Text variant="ui" color={colors.accentStrong} style={styles.linkText}>
-                  Forgot password?
+                  {a.forgotPassword}
                 </Text>
               </Pressable>
             )}
@@ -293,7 +295,7 @@ export function AuthScreen({ mode }: { mode: 'signIn' | 'signUp' }) {
                 <View style={styles.ways}>
                   <Pressable accessibilityRole="link" onPress={switchMode} style={styles.way}>
                     <Text variant="strong" color={colors.accentStrong} style={styles.linkText}>
-                      Sign in
+                      {a.signIn}
                     </Text>
                   </Pressable>
                   <Text color={colors.attentionInk} aria-hidden>
@@ -301,7 +303,7 @@ export function AuthScreen({ mode }: { mode: 'signIn' | 'signUp' }) {
                   </Text>
                   <Pressable accessibilityRole="link" onPress={forgotPassword} style={styles.way}>
                     <Text variant="strong" color={colors.accentStrong} style={styles.linkText}>
-                      Reset your password
+                      {a.resetYourPassword}
                     </Text>
                   </Pressable>
                 </View>
@@ -312,13 +314,13 @@ export function AuthScreen({ mode }: { mode: 'signIn' | 'signUp' }) {
             label={
               loading && !demoBusy
                 ? isSignUp
-                  ? 'Creating your account…'
-                  : 'Signing in…'
+                  ? a.creatingAccount
+                  : a.signingIn
                 : linking
-                  ? 'Sign in and link Google'
+                  ? a.signInAndLink
                   : isSignUp
-                    ? 'Create account'
-                    : 'Sign in'
+                    ? a.createAccount
+                    : a.signIn
             }
             busy={loading && !demoBusy}
             disabled={busy}
@@ -332,7 +334,7 @@ export function AuthScreen({ mode }: { mode: 'signIn' | 'signUp' }) {
               style={styles.create}
             >
               <Text variant="strong" color={colors.accentStrong}>
-                Cancel
+                {t.common.cancel}
               </Text>
             </Pressable>
           ) : (
@@ -340,30 +342,30 @@ export function AuthScreen({ mode }: { mode: 'signIn' | 'signUp' }) {
               <View style={styles.divider} aria-hidden>
                 <View style={styles.rule} />
                 <Text variant="meta" color={colors.inkMuted}>
-                  or
+                  {t.common.or}
                 </Text>
                 <View style={styles.rule} />
               </View>
               {google.enabled && (
                 <GoogleButton
                   busy={!!googleStep}
-                  busyLabel={googleStep === 'signing' ? 'Signing in…' : 'Opening Google…'}
+                  busyLabel={googleStep === 'signing' ? a.signingIn : a.openingGoogle}
                   disabled={busy}
                   onPress={() => void continueWithGoogle()}
                 />
               )}
               <Button
                 variant="secondary"
-                label={demoBusy ? 'Opening the demo…' : 'Explore with the demo account'}
+                label={demoBusy ? a.openingDemo : a.demo}
                 busy={demoBusy}
                 disabled={busy}
                 onPress={() => void submit(DEMO, true)}
               />
               <Pressable accessibilityRole="link" onPress={switchMode} style={styles.create}>
                 <Text color={colors.inkSecondary}>
-                  {isSignUp ? 'Already have an account? ' : 'New to Nislope? '}
+                  {isSignUp ? a.haveAccount : a.newHere}
                   <Text color={colors.accentStrong} style={styles.linkText}>
-                    {isSignUp ? 'Sign in' : 'Create an account'}
+                    {isSignUp ? a.signIn : a.createAnAccount}
                   </Text>
                 </Text>
               </Pressable>
@@ -373,21 +375,17 @@ export function AuthScreen({ mode }: { mode: 'signIn' | 'signUp' }) {
 
         <View
           style={[styles.sign, { paddingBottom: insets.bottom + space.xl }]}
-          accessibilityLabel="About Nislope"
+          accessibilityLabel={a.aboutLabel}
         >
           <Text variant="count" color={colors.surface} style={{ lineHeight: 40 }}>
-            Plan the trip together. Skip the group-chat chaos.
+            {a.pitch}
           </Text>
-          {[
-            ['One shared itinerary', 'Everyone sees changes live.'],
-            ['Vote on ideas', 'Proposals with enough votes land on the plan.'],
-            ['Split costs fairly', 'Log expenses and settle up in as few payments as possible.'],
-          ].map(([t, d]) => (
-            <View key={t} style={{ gap: 2 }}>
+          {a.pointsShort.map((p) => (
+            <View key={p.t} style={{ gap: 2 }}>
               <Text variant="strong" color={colors.surface}>
-                {t}
+                {p.t}
               </Text>
-              <Text color={colors.signInkSoft}>{d}</Text>
+              <Text color={colors.signInkSoft}>{p.d}</Text>
             </View>
           ))}
         </View>
