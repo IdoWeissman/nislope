@@ -23,18 +23,21 @@ export function CaptureOffer({
   if (tab === 'group')
     return (
       <View style={[styles.offer, styles.strip]} testID="capture-offer">
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text variant="strong">Add Google Wallet payments automatically</Text>
-          <Text variant="meta" color={colors.inkSecondary}>
-            They wait in To review on Mine. Only you see them.
-          </Text>
+        <View style={styles.stripBody}>
+          <View style={{ gap: 2 }}>
+            <Text variant="strong">Add Google Wallet payments automatically</Text>
+            <Text variant="meta" color={colors.inkSecondary}>
+              They wait in To review on Mine. Only you see them.
+            </Text>
+          </View>
+          <Button
+            variant="secondary"
+            label="Turn on"
+            testID="capture-offer-turn-on"
+            onPress={capture.disclose}
+            style={styles.turnOn}
+          />
         </View>
-        <Button
-          variant="secondary"
-          label="Turn on"
-          testID="capture-offer-turn-on"
-          onPress={capture.disclose}
-        />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Not now"
@@ -84,8 +87,10 @@ const styles = StyleSheet.create({
     borderColor: colors.accentTintBorder,
     backgroundColor: colors.accentTint,
   },
-  // Text, Turn on and × on one line; the text wraps at large sizes, the buttons stay put.
-  strip: { flexDirection: 'row', alignItems: 'center', gap: space.s, paddingRight: space.s },
+  // The text full width with Turn on under it, and the × in the top-right corner.
+  strip: { flexDirection: 'row', alignItems: 'flex-start', gap: space.xs, paddingRight: space.xs },
+  stripBody: { flex: 1, gap: space.s },
+  turnOn: { alignSelf: 'flex-start' },
   buttons: { flexDirection: 'row', gap: space.s },
   close: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
 });
