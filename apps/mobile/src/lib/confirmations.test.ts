@@ -201,7 +201,7 @@ describe('answering the confirmation', () => {
     expect(next).toMatchObject({ suggestion: { personal: true, category: 'Food' } });
   });
 
-  it('Not a trip expense deletes the payment without sending anything', async () => {
+  it('Not a trip expense removes the payment without sending anything, with Undo', async () => {
     const { store, notifier, shown, payment } = await justPaid();
     const { client, added } = api();
     const notice = shown.get(confirmationId(payment.id))!;
@@ -210,7 +210,40 @@ describe('answering the confirmation', () => {
     ).toBe('dismissed');
     expect(added).toEqual([]);
     expect(await store.list('trip-1')).toEqual([]);
-    expect(shown.size).toBe(0);
+    expect([...shown.values()]).toEqual([
+      expect.objectContaining({
+        identifier: confirmationId(payment.id),
+        title: 'Removed €23.40 at Café Roma',
+        body: 'Not a trip expense. Undo puts it back in To review.',
+        actions: ['Undo'],
+        quiet: true,
+      }),
+    ]);
+  });
+
+  it('Undo on “Removed …” puts the payment back in To review and asks again', async () => {
+    const { store, notifier, shown, payment } = await justPaid();
+    const { client, added } = api();
+    const notice = shown.get(confirmationId(payment.id))!;
+    await answerConfirmation(press(notice, CONFIRM_ACTIONS.dismiss), { store, notifier, client });
+    const removed = shown.get(confirmationId(payment.id))!;
+    expect(
+      await answerConfirmation(press(removed, CONFIRM_ACTIONS.restore), {
+        store,
+        notifier,
+        client,
+      }),
+    ).toBe('undone');
+    expect(added).toEqual([]);
+    const [back] = await store.list('trip-1');
+    expect(back).toMatchObject({ suggestion: { description: 'Café Roma', amount: '23.40' } });
+    expect([...shown.values()]).toEqual([
+      expect.objectContaining({
+        identifier: confirmationId(back!.id),
+        title: '€23.40 at Café Roma',
+        actions: ['Personal', 'Shared', 'Not a trip expense'],
+      }),
+    ]);
   });
 
   it('offline, keeps the payment in To review and says so in the notification', async () => {
@@ -496,11 +529,11 @@ describe('a likely duplicate (Looks like you already added this)', () => {
     ).toBe('dismissed');
     expect(added).toEqual([]);
     expect(await store.list('trip-1')).toEqual([]);
-    expect(shown.size).toBe(0);
+    expect([...shown.values()].map((n) => n.actions)).toEqual([['Undo']]);
   });
 });
 
-describe('auto-confirm (Confirm each payment automatically)', () => {
+describe('auto-confirm (Add payments without asking)', () => {
   /** A phone with capture and auto-confirm on that just captured €23.40 at Café Roma. */
   async function autoPaid({
     autoConfirm = true,

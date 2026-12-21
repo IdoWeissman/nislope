@@ -32,6 +32,8 @@ export const CONFIRM_ACTIONS = {
   /** On "Added … as Shared" (auto-confirm): delete it and put it back in To review, or edit it. */
   undo: 'captured-undo',
   change: 'captured-change',
+  /** On "Removed …" (Not a trip expense, Skip): put the payment back in To review. */
+  restore: 'captured-restore',
 } as const;
 
 export type ConfirmAction = keyof typeof CONFIRM_ACTIONS;
@@ -45,6 +47,7 @@ export const ACTION_LABELS: Record<ConfirmAction, string> = {
   addAnyway: 'Add anyway',
   undo: 'Undo',
   change: 'Change',
+  restore: 'Undo',
 };
 
 /**
@@ -58,6 +61,7 @@ export const ACTION_ROWS = {
   viewer: ['personal', 'dismiss'],
   duplicate: ['skip', 'addAnyway'],
   added: ['undo', 'change'],
+  removed: ['restore'],
 } as const satisfies Record<string, readonly ConfirmAction[]>;
 
 export type ActionRow = keyof typeof ACTION_ROWS;
@@ -92,6 +96,8 @@ export type NoticeData = {
   filed?: Omit<CapturedPayment, 'id'>;
   /** On "Added … as Shared": who it was paid by and split between (Undo checks it's unchanged). */
   split?: FilingGroup;
+  /** On "Removed …": the payment as it waited (what Undo puts back). */
+  removed?: Omit<CapturedPayment, 'id'>;
 };
 
 /** The phone's notification shade. */
@@ -320,6 +326,33 @@ function splitOf(data: unknown): FilingGroup | undefined {
   return { payerId: split.payerId, memberIds: ids };
 }
 
+/**
+ * "Removed €23.40 at Café Roma" (Not a trip expense, Skip), quiet, in place of the confirmation:
+ * Undo puts the payment back. The payment lives on only in this notice's data until then.
+ */
+function removedNoticeOf(answer: ConfirmationAnswer, payment: CapturedPayment): ConfirmationNotice {
+  const { id: _id, ...removed } = payment;
+  return {
+    ...notice(
+      payment,
+      `Removed ${amountOf(payment)} at ${payment.suggestion.description}`,
+      'Not a trip expense. Undo puts it back in To review.',
+      ACTION_ROWS.removed.map((a) => ACTION_LABELS[a]),
+      { removed },
+    ),
+    identifier: answer.notificationId,
+    quiet: true,
+  };
+}
+
+/** The payment a "Removed …" notice holds (what its Undo puts back), if it's readable. */
+function removedOf(data: unknown): Omit<CapturedPayment, 'id'> | null {
+  const removed = isObject(data) ? data.removed : null;
+  if (!isObject(removed) || !isObject(removed.suggestion)) return null;
+  if (typeof removed.tripId !== 'string' || typeof removed.postedAt !== 'string') return null;
+  return removed as unknown as Omit<CapturedPayment, 'id'>;
+}
+
 /** "Couldn't undo …" or "Didn't undo …", in place of the "Added …" notice. */
 function undoNotice(
   answer: ConfirmationAnswer,
@@ -404,6 +437,17 @@ export async function answerConfirmation(
   // Change opens the filed expense in the app (useConfirmationResponses).
   if (!action || !captured || action === 'change') return 'ignored';
   if (!(await store.claim(`${answer.notificationId}:${answer.actionIdentifier}`))) return 'ignored';
+  if (action === 'restore') {
+    const removed = removedOf(answer.data);
+    if (!removed) return 'ignored';
+    const back = await store.add(removed);
+    await notifier.dismiss(answer.notificationId).catch(() => undefined);
+    if (oneTap(back))
+      await notifier
+        .post(confirmationOf(back, await isViewer(store, back.tripId)))
+        .catch(() => undefined);
+    return 'undone';
+  }
   if (action === 'undo') {
     const filed = filedOf(answer.data);
     if (!captured.expenseId || !filed) return 'ignored';
@@ -413,7 +457,7 @@ export async function answerConfirmation(
   if (!payment) return 'ignored';
   if (action === 'dismiss' || action === 'skip') {
     await store.remove(payment.id);
-    await notifier.dismiss(answer.notificationId).catch(() => undefined);
+    await notifier.post(removedNoticeOf(answer, payment)).catch(() => undefined);
     return 'dismissed';
   }
   const as: Filing | undefined = action === 'addAnyway' ? captured.as : action;
