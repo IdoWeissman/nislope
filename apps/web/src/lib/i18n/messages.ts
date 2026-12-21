@@ -10,7 +10,9 @@ import common from './areas/common';
 import expenses from './areas/expenses';
 import format from './areas/format';
 import itinerary from './areas/itinerary';
+import members from './areas/members';
 import overview from './areas/overview';
+import proposals from './areas/proposals';
 import settings from './areas/settings';
 import shell from './areas/shell';
 import trips from './areas/trips';
@@ -31,6 +33,8 @@ const areas = {
   expenses,
   bookings,
   itinerary,
+  proposals,
+  members,
 };
 
 type Areas = typeof areas;
