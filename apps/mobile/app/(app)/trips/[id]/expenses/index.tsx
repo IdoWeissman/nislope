@@ -375,6 +375,7 @@ export default function ExpensesScreen() {
         />
       ) : (
         <>
+          {offer && <CaptureOffer capture={capture} tab="group" />}
           <View
             accessible
             accessibilityLabel={`Your balance, ${money(t.expenseSummary.viewerBalance, true)}`}

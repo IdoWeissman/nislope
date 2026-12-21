@@ -81,6 +81,22 @@ describe('Expenses · Mine · the offer to add Google Wallet payments', () => {
     expect(screen.getByRole('button', { name: 'Turn on' })).toBeTruthy();
   });
 
+  test('shows on Group too, which Expenses opens on, pointing to Mine', async () => {
+    const store = createCaptureStore(memoryKeyValue());
+    await renderScreen(<ExpensesScreen />, {
+      inTrip: true,
+      mocks: [expenses],
+      captureStore: store,
+    });
+    expect(await screen.findByText(OFFER)).toBeTruthy();
+    expect(screen.getByText(/waits in To review on your Mine tab/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
+    await waitFor(() => expect(screen.queryByText(OFFER)).toBeNull());
+    await fireEvent.press(screen.getByRole('tab', { name: /^Mine/ }));
+    await screen.findByText('My expenses');
+    expect(screen.queryByText(OFFER)).toBeNull();
+  });
+
   test('Turn on opens the same disclosure as Settings, whose Continue turns capture on', async () => {
     const store = createCaptureStore(memoryKeyValue());
     await openMine(store);
