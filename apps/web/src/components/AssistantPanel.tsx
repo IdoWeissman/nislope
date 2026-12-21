@@ -12,6 +12,7 @@ import {
   type Source,
   type Suggestion,
 } from '../lib/assistant';
+import { useMessages } from '../lib/language';
 import { Button } from './Button';
 import { CheckIcon, CloseIcon, SendIcon, SparkleIcon } from './Icons';
 import { EmptyState, ErrorState, Skeleton } from './States';
@@ -25,13 +26,6 @@ export interface ChatMessage {
   error?: string;
   pending?: boolean;
 }
-
-const STARTERS = [
-  "What's next?",
-  'Who owes whom?',
-  "What's planned tomorrow?",
-  'Where are we staying?',
-];
 
 interface Props {
   tripId: string;
@@ -54,6 +48,7 @@ export function AssistantPanel({
   setMessages,
   onClose,
 }: Props) {
+  const msg = useMessages().assistant.panel;
   const client = useApolloClient();
   const [status, setStatus] = useState<AssistantStatus | null>(null);
   const [statusError, setStatusError] = useState(false);
@@ -105,7 +100,7 @@ export function AssistantPanel({
         sources: [],
         suggestions: [],
         pending: true,
-        status: 'Thinking…',
+        status: msg.thinking,
       },
     ]);
     abort.current = new AbortController();
@@ -176,12 +171,12 @@ export function AssistantPanel({
         <div className="flex items-center gap-2">
           <SparkleIcon className="text-accent" />
           <h2 id="assistant-title" className="text-[17px] font-bold">
-            Trip assistant
+            {msg.title}
           </h2>
         </div>
         <button
           type="button"
-          aria-label="Close assistant"
+          aria-label={msg.close}
           onClick={onClose}
           className="flex size-11 items-center justify-center rounded-control text-ink-secondary hover:bg-surface-muted"
         >
@@ -191,23 +186,13 @@ export function AssistantPanel({
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4" aria-live="polite" aria-busy={busy}>
         {!status && !statusError && <Skeleton className="h-28" />}
-        {statusError && (
-          <ErrorState message="We couldn't reach the assistant." onRetry={loadStatus} />
-        )}
-        {status && !status.enabled && (
-          <EmptyState
-            title="The assistant is off"
-            body="This server has no Claude API key. Set ANTHROPIC_API_KEY to turn it on."
-          />
-        )}
+        {statusError && <ErrorState message={msg.unreachable} onRetry={loadStatus} />}
+        {status && !status.enabled && <EmptyState title={msg.off} body={msg.offBody} />}
         {status?.enabled && messages.length === 0 && (
           <div className="flex flex-col gap-4">
-            <p className="text-sm text-ink-secondary">
-              Ask about bookings, plans, documents or money on this trip. Answers link to where they
-              came from.
-            </p>
+            <p className="text-sm text-ink-secondary">{msg.intro}</p>
             <div className="flex flex-wrap gap-2">
-              {STARTERS.map((s) => (
+              {msg.starters.map((s) => (
                 <button
                   key={s}
                   type="button"
@@ -229,12 +214,12 @@ export function AssistantPanel({
                 key={i}
                 className="max-w-[85%] self-end rounded-card bg-accent-tint px-4 py-2.5 text-[15px] whitespace-pre-wrap text-accent-deep"
               >
-                <span className="sr-only">You: </span>
+                <span className="sr-only">{msg.you}</span>
                 {m.text}
               </li>
             ) : (
               <li key={i} className="flex flex-col gap-3">
-                <span className="sr-only">Assistant: </span>
+                <span className="sr-only">{msg.assistant}</span>
                 {m.text && <Answer text={m.text} sources={m.sources ?? []} tripId={tripId} />}
                 {m.status && (
                   <p role="status" className="flex items-center gap-2 text-sm text-ink-muted">
@@ -293,7 +278,7 @@ export function AssistantPanel({
         >
           <div className="flex items-end gap-2">
             <label htmlFor="assistant-input" className="sr-only">
-              Ask about this trip
+              {msg.ask}
             </label>
             <textarea
               id="assistant-input"
@@ -303,13 +288,13 @@ export function AssistantPanel({
               maxLength={2000}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={onKeyDown}
-              placeholder="Ask about this trip…"
+              placeholder={msg.askPlaceholder}
               disabled={status.remaining === 0}
               className="max-h-32 min-h-11 flex-1 resize-none rounded-control border border-border-input bg-surface px-3 py-2.5 text-[15px] [field-sizing:content] placeholder:text-ink-muted"
             />
             <Button
               type="submit"
-              aria-label="Send"
+              aria-label={msg.send}
               className="px-3"
               disabled={busy || !input.trim() || status.remaining === 0}
             >
@@ -317,9 +302,7 @@ export function AssistantPanel({
             </Button>
           </div>
           <p className="text-xs text-ink-muted">
-            {status.remaining === 0
-              ? "You've used today's questions. They reset at midnight UTC."
-              : `${status.remaining} of ${status.limit} questions left today · Answers can be wrong; check the source.`}
+            {status.remaining === 0 ? msg.usedUp : msg.left(status.remaining, status.limit)}
           </p>
         </form>
       )}
@@ -328,6 +311,7 @@ export function AssistantPanel({
 }
 
 function Answer({ text, sources, tripId }: { text: string; sources: Source[]; tripId: string }) {
+  const msg = useMessages().assistant.panel;
   const byId = new Map(sources.map((s) => [s.id, s]));
   const inline = (t: string) =>
     parseInline(t).map((part, i) => {
@@ -340,7 +324,7 @@ function Answer({ text, sources, tripId }: { text: string; sources: Source[]; tr
           key={i}
           to={`/trips/${tripId}/${src.path}`}
           title={src.title}
-          aria-label={`Source: ${src.title}`}
+          aria-label={msg.sourceA11y(src.title)}
           className="mx-0.5 inline-flex min-h-6 min-w-6 items-center justify-center rounded-chip bg-surface-muted px-1.5 align-baseline text-xs font-semibold text-accent-strong no-underline hover:bg-accent-tint"
         >
           {part.id.slice(1)}
@@ -367,9 +351,10 @@ function Answer({ text, sources, tripId }: { text: string; sources: Source[]; tr
 }
 
 function SourceList({ sources, tripId }: { sources: Source[]; tripId: string }) {
+  const msg = useMessages().assistant.panel;
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="text-xs font-semibold text-ink-muted">Sources</p>
+      <p className="text-xs font-semibold text-ink-muted">{msg.sources}</p>
       <ul className="flex flex-wrap gap-2">
         {sources.map((s) => (
           <li key={s.id}>
@@ -400,6 +385,7 @@ function SuggestionCard({
   onConfirm: () => void;
   onDismiss: () => void;
 }) {
+  const msg = useMessages().assistant.panel;
   if (card.state === 'dismissed') return null;
   const { title, lines } = describeSuggestion(card, currency);
   return (
@@ -414,21 +400,19 @@ function SuggestionCard({
           role="status"
           className="flex items-center gap-1.5 text-sm font-semibold text-accent-strong"
         >
-          <CheckIcon size={16} /> Added to the trip
+          <CheckIcon size={16} /> {msg.added}
         </p>
       ) : canEdit ? (
         <div className="flex flex-wrap gap-2">
           <Button onClick={onConfirm} disabled={card.state === 'saving'}>
-            {card.state === 'saving' ? 'Adding…' : 'Confirm'}
+            {card.state === 'saving' ? msg.adding : msg.confirm}
           </Button>
           <Button variant="secondary" onClick={onDismiss}>
-            Dismiss
+            {msg.dismiss}
           </Button>
         </div>
       ) : (
-        <p className="text-[13px] text-accent-ink-soft">
-          Viewers can't add to this trip. Ask an editor to add it.
-        </p>
+        <p className="text-[13px] text-accent-ink-soft">{msg.viewerCant}</p>
       )}
       {card.error && (
         <p role="alert" className="text-sm text-negative-ink">

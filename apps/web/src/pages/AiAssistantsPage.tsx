@@ -12,6 +12,7 @@ import { useToast } from '../components/Toast';
 import { graphql } from '../gql';
 import { messageFromError } from '../lib/errors';
 import { formatRelative } from '../lib/format';
+import { useMessages } from '../lib/language';
 import { setupSnippet, TOKEN_PLACEHOLDER, type McpClient as Client } from '../lib/mcp';
 
 const ApiTokensQuery = graphql(`
@@ -47,19 +48,13 @@ const RevokeApiTokenDocument = graphql(`
 const sentenceCase = (s: string) =>
   /^(Just|Yesterday)/.test(s) ? s[0]!.toLowerCase() + s.slice(1) : s;
 
-const WHERE: Record<Client, string> = {
-  'claude-code': 'Run this in a terminal.',
-  'claude-desktop':
-    'Settings → Developer → Edit config, add this to claude_desktop_config.json, then restart Claude.',
-  cursor: 'Add this to ~/.cursor/mcp.json (or .cursor/mcp.json in a project).',
-};
-
 function CopyButton({ text, label }: { text: string; label: string }) {
+  const msg = useMessages().assistant.page;
   const [copied, setCopied] = useState(false);
   return (
     <Button
       variant="secondary"
-      aria-label={copied ? `${label} copied` : `Copy ${label}`}
+      aria-label={copied ? msg.copiedA11y(label) : msg.copyA11y(label)}
       onClick={async () => {
         await navigator.clipboard?.writeText(text);
         setCopied(true);
@@ -67,7 +62,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
       }}
     >
       {copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
-      {copied ? 'Copied' : 'Copy'}
+      {copied ? msg.copied : msg.copy}
     </Button>
   );
 }
@@ -101,6 +96,8 @@ function CreateTokenDialog({
   onClose: () => void;
   onCreated: (token: string) => void;
 }) {
+  const { assistant, common } = useMessages();
+  const msg = assistant.page;
   const [name, setName] = useState('');
   const [token, setToken] = useState<string | null>(null);
   const [create, { loading, error }] = useMutation(CreateApiTokenDocument, {
@@ -118,29 +115,26 @@ function CreateTokenDialog({
   };
 
   return (
-    <Dialog open onClose={onClose} title={token ? 'Copy your token' : 'Create a token'}>
+    <Dialog open onClose={onClose} title={token ? msg.copyToken : msg.createToken}>
       <div className="flex flex-col gap-5">
         {token ? (
           <>
             <p className="flex items-start gap-2 rounded-control border border-attention bg-attention/40 px-4 py-3 text-sm text-attention-ink">
               <AlertIcon size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
-              Copy it now — you won't be able to see it again. Anyone with it can read and add to
-              your trips.
+              {msg.copyNow}
             </p>
-            <CopyField label="Token" value={token} />
-            <p className="text-sm text-ink-muted">
-              The setup steps on this page now include it, ready to copy.
-            </p>
+            <CopyField label={msg.token} value={token} />
+            <p className="text-sm text-ink-muted">{msg.filledIn}</p>
             <div className="flex justify-end">
-              <Button onClick={onClose}>Done</Button>
+              <Button onClick={onClose}>{msg.done}</Button>
             </div>
           </>
         ) : (
           <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
             <TextField
-              label="Name"
-              hint="Where you'll use it, so you can tell tokens apart."
-              placeholder="e.g. Claude Desktop on my laptop"
+              label={msg.name}
+              hint={msg.nameHint}
+              placeholder={msg.namePlaceholder}
               value={name}
               maxLength={60}
               autoFocus
@@ -149,10 +143,10 @@ function CreateTokenDialog({
             />
             <div className="flex justify-end gap-3">
               <Button variant="secondary" onClick={onClose}>
-                Cancel
+                {common.cancel}
               </Button>
               <Button type="submit" disabled={loading || !name.trim()}>
-                Create token
+                {msg.createButton}
               </Button>
             </div>
           </form>
@@ -167,6 +161,7 @@ export function AiAssistantsPage() {
   const [revoke, { loading: revoking }] = useMutation(RevokeApiTokenDocument, {
     refetchQueries: ['ApiTokens'],
   });
+  const msg = useMessages().assistant.page;
   const toast = useToast();
   const [creating, setCreating] = useState(false);
   const [newToken, setNewToken] = useState<string | null>(null);
@@ -183,17 +178,14 @@ export function AiAssistantsPage() {
         className="inline-flex min-h-11 items-center gap-1 self-start text-sm font-semibold text-ink-secondary no-underline hover:text-ink"
       >
         <ChevronLeftIcon size={16} aria-hidden="true" />
-        Your trips
+        {msg.yourTrips}
       </Link>
 
       <div className="flex flex-col gap-2">
         <h1 className="text-[26px] font-extrabold tracking-[-0.02em] md:text-[34px]">
-          Connect an AI assistant
+          {msg.title}
         </h1>
-        <p className="text-[15px] text-ink-secondary">
-          Ask Claude, Cursor or any MCP client about your trips — what's next, who owes whom — and
-          let it add bookings, ideas and expenses for you.
-        </p>
+        <p className="text-[15px] text-ink-secondary">{msg.intro}</p>
       </div>
 
       {/* 1. Tokens */}
@@ -204,16 +196,14 @@ export function AiAssistantsPage() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1">
             <h2 id="tokens-heading" className="text-[17px] font-bold">
-              1. Create a token
+              {msg.step1}
             </h2>
-            <p className="text-[13px] text-ink-muted">
-              Each assistant gets its own token. It acts as you, with your role on each trip.
-            </p>
+            <p className="text-[13px] text-ink-muted">{msg.step1Body}</p>
           </div>
           {tokens.length > 0 && (
             <Button onClick={() => setCreating(true)}>
               <PlusIcon />
-              Create token
+              {msg.createButton}
             </Button>
           )}
         </div>
@@ -221,18 +211,18 @@ export function AiAssistantsPage() {
         {loading && !data && <Skeleton className="h-[72px]" />}
         {error && (
           <ErrorState
-            message="We couldn't load your tokens."
+            message={msg.loadFailed}
             onRetry={() => void refetch().catch(() => undefined)}
           />
         )}
         {data && tokens.length === 0 && (
           <EmptyState
-            title="No tokens yet"
-            body="Create one to connect your first assistant."
+            title={msg.noTokens}
+            body={msg.noTokensBody}
             action={
               <Button className="mt-2" onClick={() => setCreating(true)}>
                 <PlusIcon />
-                Create token
+                {msg.createButton}
               </Button>
             }
           />
@@ -252,18 +242,18 @@ export function AiAssistantsPage() {
                     </span>
                   </span>
                   <span className="text-[13px] text-ink-muted">
-                    Created {sentenceCase(formatRelative(t.createdAt))} ·{' '}
+                    {msg.created(sentenceCase(formatRelative(t.createdAt)))} ·{' '}
                     {t.lastUsedAt
-                      ? `Last used ${sentenceCase(formatRelative(t.lastUsedAt))}`
-                      : 'Never used'}
+                      ? msg.lastUsed(sentenceCase(formatRelative(t.lastUsedAt)))
+                      : msg.neverUsed}
                   </span>
                 </div>
                 <Button
                   variant="destructive"
                   onClick={() => setToRevoke({ id: t.id, name: t.name })}
-                  aria-label={`Revoke ${t.name}`}
+                  aria-label={msg.revokeA11y(t.name)}
                 >
-                  Revoke
+                  {msg.revoke}
                 </Button>
               </li>
             ))}
@@ -278,19 +268,17 @@ export function AiAssistantsPage() {
       >
         <div className="flex flex-col gap-1">
           <h2 id="setup-heading" className="text-[17px] font-bold">
-            2. Add Nislope to your assistant
+            {msg.step2}
           </h2>
           <p className="text-[13px] text-ink-muted">
-            {newToken
-              ? 'Your new token is filled in below.'
-              : `Replace ${TOKEN_PLACEHOLDER} with the token you created.`}
+            {newToken ? msg.newTokenBelow : msg.replace(TOKEN_PLACEHOLDER)}
           </p>
         </div>
 
-        <CopyField label="Server URL" value={url} />
+        <CopyField label={msg.serverUrl} value={url} />
 
         <Segmented<Client>
-          label="Assistant"
+          label={msg.assistant}
           value={client}
           onChange={setClient}
           className="self-start max-sm:self-stretch max-sm:[&>button]:px-2"
@@ -301,13 +289,13 @@ export function AiAssistantsPage() {
           ]}
         />
 
-        <div role="tabpanel" aria-label={`${client} setup`} className="flex flex-col gap-2">
-          <p className="text-sm text-ink-secondary">{WHERE[client]}</p>
+        <div role="tabpanel" aria-label={msg.setupA11y(client)} className="flex flex-col gap-2">
+          <p className="text-sm text-ink-secondary">{msg.where[client]}</p>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
             <pre className="min-w-0 flex-1 overflow-x-auto rounded-control border border-border bg-bg p-4 font-mono text-[13px] leading-relaxed text-ink">
               <code>{snippet}</code>
             </pre>
-            <CopyButton text={snippet} label="setup" />
+            <CopyButton text={snippet} label={msg.setup} />
           </div>
         </div>
       </section>
@@ -318,46 +306,41 @@ export function AiAssistantsPage() {
         className="flex flex-col gap-4 rounded-card border border-border bg-surface p-5 sm:p-6"
       >
         <h2 id="can-heading" className="text-[17px] font-bold">
-          What your assistant can do
+          {msg.canDo}
         </h2>
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold">Read</h3>
+            <h3 className="text-sm font-semibold">{msg.read}</h3>
             <ul className="flex list-disc flex-col gap-1 ps-5 text-sm text-ink-secondary">
-              <li>Your trips, members and what's up next</li>
-              <li>The day-by-day itinerary</li>
-              <li>Bookings and their details</li>
-              <li>Proposals and votes</li>
-              <li>Expenses, balances and who owes whom</li>
+              {msg.readList.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
             </ul>
           </div>
           <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold">Add</h3>
+            <h3 className="text-sm font-semibold">{msg.add}</h3>
             <ul className="flex list-disc flex-col gap-1 ps-5 text-sm text-ink-secondary">
-              <li>Bookings, typed or read from a pasted confirmation</li>
-              <li>Activity ideas for the group to vote on</li>
-              <li>Your votes</li>
-              <li>Expenses split equally</li>
+              {msg.addList.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
             </ul>
           </div>
         </div>
-        <p className="text-[13px] text-ink-muted">
-          It can't delete anything, and on trips where you're a viewer it can only read.
-        </p>
+        <p className="text-[13px] text-ink-muted">{msg.cantDelete}</p>
       </section>
 
       {creating && <CreateTokenDialog onClose={() => setCreating(false)} onCreated={setNewToken} />}
       {toRevoke && (
         <ConfirmDialog
-          title={`Revoke "${toRevoke.name}"?`}
-          body="Assistants using this token lose access right away. This can't be undone."
-          confirmLabel="Revoke token"
+          title={msg.revokeTitle(toRevoke.name)}
+          body={msg.revokeBody}
+          confirmLabel={msg.revokeToken}
           busy={revoking}
           onClose={() => setToRevoke(null)}
           onConfirm={async () => {
             try {
               await revoke({ variables: { id: toRevoke.id } });
-              toast(`Revoked "${toRevoke.name}".`);
+              toast(msg.revoked(toRevoke.name));
               setNewToken(null);
             } catch (err) {
               toast(messageFromError(err), 'error');
