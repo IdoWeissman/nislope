@@ -59,6 +59,12 @@ enum BookingSource {
   TEXT
 }
 
+/// Languages the web and phone app are translated into.
+enum Language {
+  EN
+  HE
+}
+
 model User {
   id                String    @id @default(uuid()) @db.Uuid
   email             String    @unique
@@ -69,6 +75,8 @@ model User {
   passwordChangedAt DateTime?
   /// ISO 4217 code this person wants amounts also shown in (their own money); null for none.
   homeCurrency      String?   @db.Char(3)
+  /// The app language this person chose in Settings; null follows the device or browser.
+  language          Language?
   createdAt         DateTime  @default(now())
 
   memberships         TripMember[]

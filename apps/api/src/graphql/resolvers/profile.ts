@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { isDemoAccount } from '../../auth/demo.js';
 import { MoneyError } from '../../lib/money.js';
 import { normaliseCurrency } from '../../lib/fx.js';
-import type { Resolvers } from '../__generated__/resolvers-types.js';
+import type { Language, Resolvers } from '../__generated__/resolvers-types.js';
 import { badInput, requireViewer } from '../errors.js';
 import { publishTripEvent } from '../pubsub.js';
 
@@ -14,14 +14,14 @@ const Name = z
 
 /**
  * Settings (rules §2 · 19): the signed-in person's own profile and preferences. Each field is
- * optional, so a new setting (an app language) is one more field here and on the input.
+ * optional, so a new setting is one more field here and on the input.
  */
 export const profileResolvers: Resolvers = {
   Mutation: {
     updateProfile: async (_p, { input }, ctx) => {
       const userId = requireViewer(ctx);
       const user = await ctx.db.user.findUniqueOrThrow({ where: { id: userId } });
-      const data: { name?: string; homeCurrency?: string | null } = {};
+      const data: { name?: string; homeCurrency?: string | null; language?: Language | null } = {};
 
       if (input.name !== undefined) {
         const parsed = Name.safeParse(input.name ?? '');
@@ -41,6 +41,8 @@ export const profileResolvers: Resolvers = {
           throw err;
         }
       }
+
+      if (input.language !== undefined) data.language = input.language;
 
       const saved = await ctx.db.user.update({ where: { id: userId }, data });
       ctx.loaders.userById.clear(userId);

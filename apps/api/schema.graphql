@@ -59,6 +59,18 @@ type User {
   account itself (null for anyone else).
   """
   homeCurrency: String
+  """
+  The app language this person chose in Settings, or null to follow the device or browser. Only
+  for the signed-in account itself (null for anyone else).
+  """
+  language: Language
+}
+
+"Languages the web and phone app are translated into."
+enum Language {
+  EN
+  "Hebrew, shown right to left."
+  HE
 }
 
 enum SignInMethod {
@@ -851,6 +863,8 @@ input UpdateProfileInput {
   name: String
   "ISO 4217 code, like ILS; null stops showing amounts in another currency."
   homeCurrency: String
+  "The app language; null follows the device or browser."
+  language: Language
 }
 
 input SignUpInput {

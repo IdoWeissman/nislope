@@ -267,6 +267,7 @@ export const expenseResolvers: Resolvers = {
 
   User: {
     homeCurrency: (u, _a, ctx) => (u.id === ctx.viewerId ? u.homeCurrency : null),
+    language: (u, _a, ctx) => (u.id === ctx.viewerId ? (u.language ?? null) : null),
   },
 
   Trip: {
