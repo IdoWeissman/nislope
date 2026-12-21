@@ -65,13 +65,15 @@ export function TripMap({
             </Text>
             {sec.stops.map((s) => {
               const on = selected === s.key;
-              const meta = [s.time, s.code && `Booked · ${s.code}`].filter(Boolean).join(' · ');
+              const meta = [s.time, s.code && `${it.booked} · ${s.code}`]
+                .filter(Boolean)
+                .join(' · ');
               return (
                 <View key={s.key} style={on && { backgroundColor: colors.accentTint }}>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityState={{ selected: on }}
-                    accessibilityLabel={`${s.kind === 'stop' ? `Stop ${s.mark}: ` : ''}${s.title}${meta ? `, ${meta}` : ''}`}
+                    accessibilityLabel={`${s.kind === 'stop' ? it.mapView.stopA11y(String(s.mark)) : ''}${s.title}${meta ? `, ${meta}` : ''}`}
                     onPress={() => setSelected(s.key)}
                     style={styles.row}
                   >

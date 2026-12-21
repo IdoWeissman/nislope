@@ -145,7 +145,7 @@ export default function DeleteAccountScreen() {
               />
             ) : google.failed ? (
               <>
-                <Text color={colors.negativeInk}>{t.app.unreachable}</Text>
+                <Text color={colors.negativeInk}>{common.unreachable}</Text>
                 <Button
                   variant="secondary"
                   label={common.tryAgain}

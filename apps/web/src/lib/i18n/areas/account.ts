@@ -41,7 +41,6 @@ const en = {
     deleted: 'Your account was deleted.',
     back: 'Back to your trips',
     yourTrips: 'Your trips',
-    unreachable: "Couldn't reach Nislope. Check your connection and try again.",
     googleNow: 'Google sign-in isn’t available right now, so your account can’t be confirmed here.',
     googleVersion:
       'Google sign-in isn’t available in this version of the app, so your account can’t be confirmed here.',
@@ -98,7 +97,6 @@ const he: Translation<typeof en> = {
     deleted: 'החשבון נמחק.',
     back: 'חזרה לטיולים שלי',
     yourTrips: 'הטיולים שלי',
-    unreachable: 'אין חיבור ל-Nislope. כדאי לבדוק את החיבור ולנסות שוב.',
     googleNow: 'הכניסה עם Google לא זמינה כרגע, אז אי אפשר לאשר כאן את החשבון.',
     googleVersion:
       'הכניסה עם Google לא זמינה בגרסה הזו של האפליקציה, אז אי אפשר לאשר כאן את החשבון.',

@@ -159,6 +159,7 @@ const en = {
   },
   mapView: {
     staying: 'Where you’re staying',
+    stopA11y: (mark: string) => `Stop ${mark}: `,
     ideasNoDay: 'Ideas without a day',
     show: 'Show on the map',
     allDays: 'All days',
@@ -395,6 +396,7 @@ const he: Translation<typeof en> = {
   },
   mapView: {
     staying: 'איפה לנים',
+    stopA11y: (mark: string) => `תחנה ${mark}: `,
     ideasNoDay: 'רעיונות בלי יום',
     show: 'מה להציג במפה',
     allDays: 'כל הימים',

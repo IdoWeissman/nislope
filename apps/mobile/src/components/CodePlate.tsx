@@ -1,4 +1,5 @@
 import { StyleSheet, View } from 'react-native';
+import { messagesFor } from '../../../web/src/lib/i18n/messages';
 import { colors, radius, scale, space, text, TOUCH } from '../theme/tokens';
 import { Text } from './Text';
 
@@ -19,7 +20,7 @@ export function CodePlate({
     <View
       style={styles.plate}
       accessible
-      accessibilityLabel={`Confirmation code ${code.split('').join(' ')}`}
+      accessibilityLabel={messagesFor().common.confirmationCode(code.split('').join(' '))}
     >
       <Text
         selectable

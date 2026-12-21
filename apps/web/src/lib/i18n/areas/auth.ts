@@ -36,6 +36,12 @@ const en = {
   openingGoogle: 'Opening Google…',
   signingIn: 'Signing in…',
   googleDidNotFinish: 'Google sign-in did not finish.',
+  googlePlayServices:
+    'Google sign-in needs up-to-date Google Play services. Update them, or sign in with your email instead.',
+  googleNetwork: 'Couldn’t reach Google. Check your connection and try again.',
+  googleNotSetUp:
+    'Google sign-in isn’t set up for this version of the app. Sign in with your email instead.',
+  googleNotConfirmed: 'Google couldn’t confirm the sign-in. Please try again.',
   // Forgot password
   checkEmail: 'Check your email',
   sentLinkBefore: "We've sent a reset link to ",
@@ -158,6 +164,11 @@ const he: Translation<typeof en> = {
   openingGoogle: 'פותחים את Google…',
   signingIn: 'נכנסים…',
   googleDidNotFinish: 'הכניסה עם Google לא הסתיימה.',
+  googlePlayServices:
+    'הכניסה עם Google צריכה שירותי Google Play מעודכנים. אפשר לעדכן אותם, או להיכנס עם אימייל.',
+  googleNetwork: 'אין חיבור ל-Google. כדאי לבדוק את החיבור ולנסות שוב.',
+  googleNotSetUp: 'הכניסה עם Google לא מוגדרת בגרסה הזו של האפליקציה. אפשר להיכנס עם אימייל.',
+  googleNotConfirmed: 'Google לא אישר את הכניסה. אפשר לנסות שוב.',
   checkEmail: 'בדקו את האימייל',
   sentLinkBefore: 'שלחנו קישור לאיפוס אל ',
   sentLinkAfter: '. הוא תקף ל-30 דקות.',
