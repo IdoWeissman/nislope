@@ -14,6 +14,7 @@ import Svg, { Path } from 'react-native-svg';
 import { colors, radius, space, TOUCH } from '../theme/tokens';
 import { Button } from './Button';
 import { Text } from './Text';
+import { useMessages } from '../lib/language';
 
 /**
  * The phone dialog (rules §1.5 Dialog): a sheet from the bottom edge, as tall as its content
@@ -36,6 +37,7 @@ export function Sheet({
 }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
+  const t = useMessages();
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView
@@ -61,7 +63,7 @@ export function Sheet({
             </Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Close"
+              accessibilityLabel={t.common.close}
               onPress={onClose}
               style={styles.close}
             >
@@ -203,7 +205,7 @@ export function ConfirmSheet({
   body,
   confirmLabel,
   busy = false,
-  busyLabel = 'Deleting…',
+  busyLabel,
   onConfirm,
   onClose,
 }: {
@@ -215,6 +217,7 @@ export function ConfirmSheet({
   onConfirm: () => void;
   onClose: () => void;
 }) {
+  const t = useMessages();
   return (
     <Sheet
       title={title}
@@ -223,14 +226,14 @@ export function ConfirmSheet({
         <View style={{ flexDirection: 'row', gap: space.s }}>
           <Button
             variant="secondary"
-            label="Cancel"
+            label={t.common.cancel}
             testID="confirm-cancel"
             onPress={onClose}
             style={{ flex: 1 }}
           />
           <Button
             variant="confirmDelete"
-            label={busy ? busyLabel : confirmLabel}
+            label={busy ? (busyLabel ?? t.shell.deleting) : confirmLabel}
             busy={busy}
             onPress={onConfirm}
             style={{ flex: 1 }}

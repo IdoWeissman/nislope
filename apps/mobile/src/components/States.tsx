@@ -3,6 +3,7 @@ import { Animated, StyleSheet, View, type ViewStyle } from 'react-native';
 import { colors, radius, space } from '../theme/tokens';
 import { Button } from './Button';
 import { Text } from './Text';
+import { useMessages } from '../lib/language';
 
 /** A skeleton block in the shape of what's coming (rules §1.8): no full-screen spinners. */
 export function Skeleton({
@@ -52,12 +53,18 @@ export function EmptyBlock({
 
 /** Error: said where it happened, with a way to try again. */
 export function ErrorBlock({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const t = useMessages();
   return (
     <View style={styles.error} accessibilityRole="alert">
       <Text color={colors.attentionInk} variant="strong">
         {message}
       </Text>
-      <Button variant="secondary" label="Try again" onPress={onRetry} style={styles.start} />
+      <Button
+        variant="secondary"
+        label={t.common.tryAgain}
+        onPress={onRetry}
+        style={styles.start}
+      />
     </View>
   );
 }

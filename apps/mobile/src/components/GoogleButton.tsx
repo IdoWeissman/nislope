@@ -1,5 +1,6 @@
 import Svg, { Path } from 'react-native-svg';
 import { Button } from './Button';
+import { useMessages } from '../lib/language';
 
 /**
  * Google's "G" mark, 18px (the web's assets/google-g.svg). Its colours are Google's brand asset,
@@ -30,7 +31,7 @@ function GoogleMark() {
 
 /** Continue with Google (rules §2 · 01): the secondary button with Google's mark before the label. */
 export function GoogleButton({
-  label = 'Continue with Google',
+  label,
   busyLabel,
   busy = false,
   disabled,
@@ -42,10 +43,11 @@ export function GoogleButton({
   disabled?: boolean;
   onPress: () => void;
 }) {
+  const t = useMessages();
   return (
     <Button
       variant="secondary"
-      label={busy && busyLabel ? busyLabel : label}
+      label={busy && busyLabel ? busyLabel : (label ?? t.common.continueWithGoogle)}
       busy={busy}
       disabled={disabled}
       icon={<GoogleMark />}

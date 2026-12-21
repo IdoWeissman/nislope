@@ -12,6 +12,7 @@ import { useAuth } from '../../src/lib/auth';
 import { logRequestError, messageFromError } from '../../src/lib/errors';
 import { holdInvite } from '../../src/lib/invite';
 import { colors, radius, space } from '../../src/theme/tokens';
+import { useMessages } from '../../src/lib/language';
 
 const AppInvitePreviewDocument = graphql(`
   query AppInvitePreview($token: String!) {
@@ -65,6 +66,7 @@ export default function JoinScreen() {
     router.push(`/trips/${id}/overview`);
   };
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const a = useMessages().auth;
   const onJoin = async () => {
     try {
       const res = await join({ variables: { token } });
@@ -95,54 +97,52 @@ export default function JoinScreen() {
       {loading && !data ? (
         <Skeleton style={{ height: 260, borderRadius: radius.card }} />
       ) : error && !data ? (
-        <ErrorBlock message="We couldn't open this invite." onRetry={() => void refetch()} />
+        <ErrorBlock message={a.openInviteFailed} onRetry={() => void refetch()} />
       ) : !invite ? (
         <EmptyBlock
-          message="This invite link doesn't work. It may have expired. Ask the trip owner for a new link."
+          message={a.inviteBrokenPhone}
           action={{
-            label: signedIn ? 'Go to your trips' : 'Go to sign in',
+            label: signedIn ? a.goToTrips : a.goToSignIn,
             onPress: () => router.replace('/'),
           }}
         />
       ) : (
-        <View style={styles.card} accessibilityLabel="Trip invite">
+        <View style={styles.card} accessibilityLabel={a.tripInvite}>
           <View style={styles.what}>
             <Text variant="meta" color={colors.inkMuted} style={styles.center}>
-              {invite.invitedBy} invited you to
+              {a.invitedYouTo(invite.invitedBy)}
             </Text>
             <Text variant="headline" accessibilityRole="header" style={styles.center}>
               {invite.tripName}
             </Text>
             <Text color={colors.inkSecondary} style={styles.center}>
-              {[invite.destination, `as ${invite.role === 'EDITOR' ? 'an Editor' : 'a Viewer'}`]
-                .filter(Boolean)
-                .join(' · ')}
+              {[invite.destination, a.asRole(invite.role === 'EDITOR')].filter(Boolean).join(' · ')}
             </Text>
           </View>
           {invite.alreadyMember ? (
-            <Button label="Open trip" onPress={() => openTrip(invite.tripId)} />
+            <Button label={a.openTrip} onPress={() => openTrip(invite.tripId)} />
           ) : signedIn ? (
             <Button
-              label={joining.loading ? 'Joining…' : 'Join trip'}
+              label={joining.loading ? a.joining : a.joinTrip}
               busy={joining.loading}
               onPress={() => void onJoin()}
             />
           ) : (
             <View style={styles.actions}>
-              <Button label="Sign in to join" onPress={() => signedOutTo('/sign-in')} />
+              <Button label={a.signInToJoin} onPress={() => signedOutTo('/sign-in')} />
               <Button
                 variant="secondary"
-                label="Create an account"
+                label={a.createAnAccount}
                 onPress={() => signedOutTo('/sign-up')}
               />
             </View>
           )}
           {joining.error && (
             <Text accessibilityRole="alert" color={colors.negativeInk} style={styles.center}>
-              {messageFromError(joining.error, "Couldn't join the trip. Please try again.")}
+              {messageFromError(joining.error, a.joinFailed)}
             </Text>
           )}
-          <Button variant="secondary" label="Not now" onPress={leave} />
+          <Button variant="secondary" label={a.notNow} onPress={leave} />
         </View>
       )}
     </ScrollView>

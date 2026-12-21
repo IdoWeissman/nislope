@@ -12,6 +12,7 @@ import { graphql } from '../../src/gql';
 import { useAuth } from '../../src/lib/auth';
 import { codeFromError, logRequestError, messageFromError } from '../../src/lib/errors';
 import { colors, radius, space, TOUCH } from '../../src/theme/tokens';
+import { useMessages } from '../../src/lib/language';
 
 const AppPasswordResetPreviewDocument = graphql(`
   query AppPasswordResetPreview($token: String!) {
@@ -44,6 +45,8 @@ export default function ResetPasswordScreen() {
     email?: string;
   }>();
   const { status, signIn } = useAuth();
+  const t = useMessages();
+  const a = t.auth;
   const toast = useToast();
   const preview = useQuery(AppPasswordResetPreviewDocument, {
     variables: { token },
@@ -86,26 +89,22 @@ export default function ResetPasswordScreen() {
   }
   if (preview.error && !preview.data) {
     return (
-      <AuthPage title="Reset password">
-        <ErrorBlock message="We couldn't check this link." onRetry={() => void preview.refetch()} />
+      <AuthPage title={a.resetLabel}>
+        <ErrorBlock message={a.checkLinkFailed} onRetry={() => void preview.refetch()} />
       </AuthPage>
     );
   }
   if (spent) {
     return (
       <AuthPage
-        title="This link has expired or was already used"
-        intro={
-          <Text color={colors.inkSecondary}>
-            Reset links work once, for 30 minutes. Send yourself a new one.
-          </Text>
-        }
+        title={a.linkSpentTitle}
+        intro={<Text color={colors.inkSecondary}>{a.linkSpentBody}</Text>}
       >
         {/* Forgot password is a signed-out screen: signed in, the way on is your trips. */}
-        {!signedIn && <Button label="Send a new link" onPress={newLink} />}
+        {!signedIn && <Button label={a.sendNewLink} onPress={newLink} />}
         <Pressable accessibilityRole="link" onPress={leave} style={styles.back}>
           <Text variant="strong" color={colors.accentStrong}>
-            {signedIn ? 'Go to your trips' : 'Back to sign in'}
+            {signedIn ? a.goToTrips : a.backToSignIn}
           </Text>
         </Pressable>
       </AuthPage>
@@ -114,13 +113,12 @@ export default function ResetPasswordScreen() {
 
   const tooShort = password.length < MIN_PASSWORD;
   const mismatch = confirm !== password;
-  const passwordError =
-    tried && tooShort ? `Password must be at least ${MIN_PASSWORD} characters` : null;
+  const passwordError = tried && tooShort ? a.passwordTooShort(MIN_PASSWORD) : null;
   // Live once the confirmation is typed and differs, like the web (rules §2 · 16).
-  const confirmError = (tried || confirm.length > 0) && mismatch ? "Passwords don't match" : null;
+  const confirmError = (tried || confirm.length > 0) && mismatch ? a.passwordsDontMatch : null;
   const serverError =
     saving.error && codeFromError(saving.error) !== 'INVALID_RESET_LINK'
-      ? messageFromError(saving.error, "Couldn't save the new password. Please try again.")
+      ? messageFromError(saving.error, a.saveFailed)
       : null;
 
   const onSubmit = async () => {
@@ -132,7 +130,7 @@ export default function ResetPasswordScreen() {
       const session = res.data?.resetMobilePassword.token;
       if (!session) return;
       await signIn(session);
-      toast("Password changed. You're signed in.");
+      toast(a.passwordChanged);
       leave();
     } catch (err) {
       logRequestError('ResetMobilePassword', err);
@@ -141,19 +139,20 @@ export default function ResetPasswordScreen() {
 
   return (
     <AuthPage
-      title="Choose a new password"
+      title={a.chooseNewPassword}
       intro={
         <Text color={colors.inkSecondary}>
-          For <Text variant="strong">{email}</Text>. You&apos;ll be signed out on every other
-          device.
+          {a.forEmailBefore}
+          <Text variant="strong">{email}</Text>
+          {a.forEmailAfter}
         </Text>
       }
     >
       <TextField
-        label="New password"
+        label={a.newPassword}
         password
         autoFocus
-        placeholder={`At least ${MIN_PASSWORD} characters`}
+        placeholder={a.atLeast(MIN_PASSWORD)}
         value={password}
         onChangeText={setPassword}
         error={passwordError}
@@ -164,9 +163,9 @@ export default function ResetPasswordScreen() {
       />
       <TextField
         ref={confirmRef}
-        label="Confirm password"
+        label={a.confirmPassword}
         password
-        placeholder="Type it again"
+        placeholder={a.typeItAgain}
         value={confirm}
         onChangeText={setConfirm}
         error={confirmError}
@@ -181,7 +180,7 @@ export default function ResetPasswordScreen() {
         </Text>
       )}
       <Button
-        label={saving.loading ? 'Saving…' : 'Save new password'}
+        label={saving.loading ? t.common.saving : a.saveNewPassword}
         busy={saving.loading}
         disabled={saving.loading}
         onPress={() => void onSubmit()}

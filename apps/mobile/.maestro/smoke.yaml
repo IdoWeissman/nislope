@@ -83,7 +83,7 @@ appId: ${APP_ID}
 - tapOn:
     id: open-settings
 - extendedWaitUntil:
-    visible: Your name, your currency and your account\.
+    visible: Your name, your currency, your language and your account\.
     timeout: 30000
 # The currency picker sits below the fold, and reads "Your currency: ILS · …. Change".
 - scrollUntilVisible:
@@ -493,4 +493,44 @@ appId: ${APP_ID}
       - tapOn: Cancel
       - extendedWaitUntil:
           visible: My budget
+          timeout: 30000
+
+# Hebrew (1x only): pick עברית in Settings, which turns the app right to left after a restart;
+# shoot Your trips, Settings and the Overview in Hebrew, then switch back to English (the
+# language is saved on the account, and the next run signs in with it).
+- runFlow:
+    when:
+      true: ${FONT == '1x'}
+    commands:
+      - openLink: nislope://settings
+      - scrollUntilVisible:
+          element: 'Language: .*'
+          direction: DOWN
+          timeout: 30000
+      - tapOn: 'Language: .*'
+      - tapOn: עברית
+      - tapOn: Save changes
+      - stopApp
+      - launchApp
+      - extendedWaitUntil:
+          visible: הטיולים שלך
+          timeout: 30000
+      - takeScreenshot: trips-he-${FONT}
+      - tapOn:
+          id: open-settings
+      - extendedWaitUntil:
+          visible: הגדרות
+          timeout: 30000
+      - takeScreenshot: settings-he-${FONT}
+      - scrollUntilVisible:
+          element: 'שפה: .*'
+          direction: DOWN
+          timeout: 30000
+      - tapOn: 'שפה: .*'
+      - tapOn: English
+      - tapOn: שמירת השינויים
+      - stopApp
+      - launchApp
+      - extendedWaitUntil:
+          visible: Your trips
           timeout: 30000
