@@ -509,6 +509,11 @@ appId: ${APP_ID}
           timeout: 30000
       - tapOn: 'Language: .*'
       - tapOn: עברית
+      # Save sits at the end of the form, below the fold.
+      - scrollUntilVisible:
+          element: Save changes
+          direction: DOWN
+          timeout: 30000
       - tapOn: Save changes
       - stopApp
       - launchApp
@@ -528,6 +533,10 @@ appId: ${APP_ID}
           timeout: 30000
       - tapOn: 'שפה: .*'
       - tapOn: English
+      - scrollUntilVisible:
+          element: שמירת השינויים
+          direction: DOWN
+          timeout: 30000
       - tapOn: שמירת השינויים
       - stopApp
       - launchApp
