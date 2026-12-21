@@ -41,3 +41,26 @@ describe('app language', () => {
     expect(formatMoney(-1280, 'EUR', true)).toBe('\u2066−1,280.00\u00a0€\u2069');
   });
 });
+
+describe('Overview and Expenses in Hebrew', () => {
+  it('names categories, budgets and booking waits in Hebrew, and keeps English as it was', async () => {
+    const { categoryLabel } = await import('../expenseFilters');
+    const { budgetLine, myBudgetLine } = await import('../budget');
+    const { inDays, countdown } = await import('../bookings');
+    const budget = { remaining: '100.00', perDay: '20.00', leftToday: '5.00' };
+    expect(categoryLabel('Settlement')).toBe('Payments');
+    expect(budgetLine(budget, 'EUR')?.label).toBe('Left today');
+    expect(inDays('2026-12-01', '2026-12-03')).toBe('in 2 days');
+    expect(countdown('2026-12-01T10:45:00Z', Date.parse('2026-12-01T10:00:00Z'))).toBe('in 45 min');
+
+    setLocale('he');
+    expect(categoryLabel('Food')).toBe('אוכל');
+    expect(categoryLabel('Snacks')).toBe('Snacks');
+    expect(budgetLine(budget, 'EUR')?.label).toBe('נשאר להיום');
+    expect(myBudgetLine(budget, 'EUR')?.value).toMatch(/^נשארו .*5\.00.* להיום$/);
+    expect(inDays('2026-12-01', '2026-12-03')).toBe('בעוד יומיים');
+    expect(countdown('2026-12-01T10:45:00Z', Date.parse('2026-12-01T10:00:00Z'))).toBe(
+      'בעוד 45 דק׳',
+    );
+  });
+});

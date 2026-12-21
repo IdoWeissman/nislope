@@ -207,7 +207,9 @@ export function TripLayout() {
       <aside className="sticky top-0 hidden h-screen flex-col gap-6 overflow-y-auto bg-sign px-4 py-6 text-white lg:flex">
         <Logo onSign />
         <div className="flex flex-col gap-1 border-t border-white/20 pt-5">
-          <span className="text-[17px] leading-snug font-bold">{trip.name}</span>
+          <span dir="auto" className="text-[17px] leading-snug font-bold rtl:text-right">
+            {trip.name}
+          </span>
           <span className="text-[13px] text-sign-ink-soft">
             {trip.destination} · {formatDateRange(trip.startDate, trip.endDate)}
           </span>
@@ -274,7 +276,11 @@ export function TripLayout() {
         <header className="flex items-center gap-3 bg-sign px-4 py-2.5 text-white sm:px-8 lg:hidden">
           <Logo onSign compact />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[17px] leading-tight font-bold">{trip.name}</p>
+            {/* Its own direction, so a Latin name in a Hebrew page is cut at its end, not its start;
+                right-aligned like the rest of a Hebrew page. */}
+            <p dir="auto" className="truncate text-[17px] leading-tight font-bold rtl:text-right">
+              {trip.name}
+            </p>
             <p className="truncate text-[13px] text-sign-ink-soft">
               {formatDateRange(trip.startDate, trip.endDate)} · {sh.members(trip.members.length)}
             </p>

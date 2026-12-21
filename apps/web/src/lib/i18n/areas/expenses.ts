@@ -238,6 +238,60 @@ const en = {
     leftOutOf: (amount: string, whole: string) =>
       `${amount} of the ${whole} is left out of the budget`,
   },
+  app: {
+    showInYours: 'Show amounts in your currency',
+    alsoInChange: (currency: string) => `Also in ${currency} · Change`,
+    plusExpense: '+ Expense',
+    recordFailed: "Couldn't record the payment. Please try again.",
+    deleted: 'Expense deleted.',
+    deleteFailed: "Couldn't delete the expense. Please try again.",
+    oweGroup: 'You owe the group',
+    groupOwes: 'The group owes you',
+    allSquare: "You're all square",
+    balanceLabel: (amount: string) => `Your balance, ${amount}`,
+    recent: 'Recent',
+    empty: 'No expenses yet. Log the first one and Nislope keeps track of who owes whom.',
+    addFirst: 'Add the first expense',
+    noMatch: 'No expenses match. Try another word, or clear the filters.',
+    deleteBody: (what: string, amount: string, personal: boolean) =>
+      `“${what}” (${amount}) will be removed${personal ? '' : ' and balances recalculated'}.`,
+    balanceRow: (name: string, isYou: boolean, amount: string) =>
+      `${name}${isYou ? ' (you)' : ''}, ${amount}`,
+    settleLine: (from: string, to: string, fromIsYou: boolean, toIsYou: boolean) =>
+      `${fromIsYou ? 'You pay' : `${from} pays`} ${toIsYou ? 'you' : to}`,
+    budgetSaveFailed: "Couldn't save the budget. Please try again.",
+    currencySaveFailed: "Couldn't save your currency. Please try again.",
+    loadExpenseFailed: "We couldn't load this expense.",
+    wasDeleted: 'This expense was deleted.',
+    paymentNoEdit: "A recorded payment can't be edited. Delete it and record it again.",
+    onlyPayerEdit: 'Only the person who paid or the trip owner can edit this expense.',
+    percentOff: (sum: string) => `Percentages add up to ${sum}%. They need to reach 100%.`,
+    pillLabel: (label: string, n: number) => `${label}, ${n} ${n === 1 ? 'expense' : 'expenses'}`,
+    shownOf: (shown: number, total: number) => `${shown} of ${total} expenses shown`,
+    leftTodayLabel: (amount: string, perDay: string, days: number) =>
+      `Left today, ${amount}. ${perDay} a day for the ${days} ${days === 1 ? 'day' : 'days'} left`,
+    yourShare: (amount: string) => ` · your share ${amount}`,
+    editLabel: (what: string, amount: string) => `Edit ${what}, ${amount}`,
+    myTripLabel: (total: string, personal: string, share: string) =>
+      `My trip, ${total}: personal ${personal}, my share of group ${share}`,
+    emptyMine: 'Nothing of yours yet. Add your first personal expense: only you see it.',
+    statsLabel: (summary: string) => `Spending stats. ${summary}`,
+    categoryRow: (label: string, amount: string, percent: number) =>
+      `${label}, ${amount}, ${percent}% of spending`,
+    showsAll: 'Shows every expense again',
+    showsOnly: (label: string) => `Shows only ${label} expenses`,
+    tapCategory: 'Tap a category to show only its expenses.',
+    averageLabel: (amount: string) => `Average per day: ${amount}`,
+    saveFailed: "Couldn't save the expense. Please try again.",
+    amountIn: (currency: string) => `Amount in ${currency}`,
+    amountInvalid: 'Use a number like 24.50.',
+    amountEmpty: 'Enter how much it cost.',
+    rateLabel: (trip: string, currency: string) => `Exchange rate, ${trip} for 1 ${currency}`,
+    descriptionPlaceholder: 'Dinner at Taberna da Rua',
+    descriptionEmpty: 'Say what it was for.',
+    changeSplit: 'Change the split',
+    rateInvalid: 'Enter a rate like 0.92.',
+  },
 };
 
 /** "ל" / "מ" before a name: joined to a Hebrew one, with a hyphen before a Latin one. */
@@ -478,6 +532,64 @@ const he: Translation<typeof en> = {
     aDaySoFar: (amount: string) => `${amount} ליום עד כה`,
     mostOn: (category: string, percent: number) => `הכי הרבה על ${category}, ${percent}%`,
     leftOutOf: (amount: string, whole: string) => `${amount} מתוך ${whole} לא נכללים בתקציב`,
+  },
+  app: {
+    showInYours: 'להציג סכומים במטבע שלך',
+    alsoInChange: (currency: string) => `גם ב-${currency} · שינוי`,
+    plusExpense: '+ הוצאה',
+    recordFailed: 'לא הצלחנו לרשום את התשלום. אפשר לנסות שוב.',
+    deleted: 'ההוצאה נמחקה.',
+    deleteFailed: 'לא הצלחנו למחוק את ההוצאה. אפשר לנסות שוב.',
+    oweGroup: 'עליך לשלם לקבוצה',
+    groupOwes: 'הקבוצה חייבת לך',
+    allSquare: 'החשבון שלך מאוזן',
+    balanceLabel: (amount: string) => `היתרה שלך, ${amount}`,
+    recent: 'אחרונות',
+    empty: 'עדיין אין הוצאות. אפשר לרשום את הראשונה, ו-Nislope יעקוב אחרי מי חייב למי.',
+    addFirst: 'הוספת ההוצאה הראשונה',
+    noMatch: 'אין הוצאות מתאימות. אפשר לנסות מילה אחרת, או לנקות את הסינון.',
+    deleteBody: (what: string, amount: string, personal: boolean) =>
+      `„${what}” (${amount}) תוסר${personal ? '' : ' והיתרות יחושבו מחדש'}.`,
+    balanceRow: (name: string, isYou: boolean, amount: string) =>
+      `${name}${isYou ? ' (אני)' : ''}, ${amount}`,
+    settleLine: (from: string, to: string, fromIsYou: boolean, toIsYou: boolean) =>
+      fromIsYou
+        ? `עליך לשלם ${le(to)}`
+        : toIsYou
+          ? `תשלום ${mi(from)} אליך`
+          : `תשלום ${mi(from)} ${le(to)}`,
+    budgetSaveFailed: 'לא הצלחנו לשמור את התקציב. אפשר לנסות שוב.',
+    currencySaveFailed: 'לא הצלחנו לשמור את המטבע שלך. אפשר לנסות שוב.',
+    loadExpenseFailed: 'לא הצלחנו לטעון את ההוצאה.',
+    wasDeleted: 'ההוצאה הזו נמחקה.',
+    paymentNoEdit: 'אי אפשר לערוך תשלום שנרשם. אפשר למחוק אותו ולרשום מחדש.',
+    onlyPayerEdit: 'רק מי ששילם או בעלי הטיול יכולים לערוך את ההוצאה הזו.',
+    percentOff: (sum: string) => `האחוזים מסתכמים ב-${sum}%. הם צריכים להגיע ל-100%.`,
+    pillLabel: (label: string, n: number) => `${label}, ${n === 1 ? 'הוצאה אחת' : `${n} הוצאות`}`,
+    shownOf: (shown: number, total: number) => `מוצגות ${shown} מתוך ${total} הוצאות`,
+    leftTodayLabel: (amount: string, perDay: string, n: number) =>
+      `נשאר להיום, ${amount}. ${perDay} ליום, ל-${days(n)} שנשארו`,
+    yourShare: (amount: string) => ` · החלק שלך ${amount}`,
+    editLabel: (what: string, amount: string) => `עריכת ${what}, ${amount}`,
+    myTripLabel: (total: string, personal: string, share: string) =>
+      `הטיול שלי, ${total}: אישי ${personal}, החלק שלי בקבוצה ${share}`,
+    emptyMine: 'עדיין אין לך הוצאות. אפשר להוסיף הוצאה אישית ראשונה: רק לך היא גלויה.',
+    statsLabel: (summary: string) => `נתוני הוצאות. ${summary}`,
+    categoryRow: (label: string, amount: string, percent: number) =>
+      `${label}, ${amount}, ${percent}% מההוצאות`,
+    showsAll: 'מציג שוב את כל ההוצאות',
+    showsOnly: (label: string) => `מציג רק הוצאות בקטגוריה ${label}`,
+    tapCategory: 'אפשר להקיש על קטגוריה כדי להציג רק את ההוצאות שלה.',
+    averageLabel: (amount: string) => `ממוצע ליום: ${amount}`,
+    saveFailed: 'לא הצלחנו לשמור את ההוצאה. אפשר לנסות שוב.',
+    amountIn: (currency: string) => `סכום ב-${currency}`,
+    amountInvalid: 'יש להזין מספר כמו 24.50.',
+    amountEmpty: 'כמה זה עלה?',
+    rateLabel: (trip: string, currency: string) => `שער חליפין, ${trip} עבור 1 ${currency}`,
+    descriptionPlaceholder: 'ארוחת ערב בטברנה',
+    descriptionEmpty: 'על מה ההוצאה?',
+    changeSplit: 'שינוי החלוקה',
+    rateInvalid: 'יש להזין שער כמו 0.92.',
   },
 };
 

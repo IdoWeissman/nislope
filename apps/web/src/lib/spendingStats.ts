@@ -5,7 +5,7 @@
  */
 import { categoryLabel } from './expenseFilters';
 import { formatDay, formatMoney, toNumber } from './format';
-import { intlLocale } from './i18n/locale';
+import { getLocale, intlLocale } from './i18n/locale';
 import { messagesFor } from './i18n/messages';
 
 const st = () => messagesFor().expenses.stats;
@@ -198,6 +198,12 @@ function dayRange(first: string, last: string): string {
       .replace(' ', '\u00a0');
   const start = fmt(first, { month: 'short', day: 'numeric' });
   if (first === last) return start;
+  // Hebrew puts the month after the day: "19–21 בדצמ׳".
+  if (getLocale() === 'he') {
+    const oneMonth = first.slice(0, 7) === last.slice(0, 7);
+    const tail = fmt(last, { month: 'short', day: 'numeric' });
+    return oneMonth ? `${Number(first.slice(8, 10))}–\u2060${tail}` : `${start}–\u2060${tail}`;
+  }
   const sameMonth = first.slice(0, 7) === last.slice(0, 7);
   return `${start}–\u2060${fmt(last, sameMonth ? { day: 'numeric' } : { month: 'short', day: 'numeric' })}`;
 }

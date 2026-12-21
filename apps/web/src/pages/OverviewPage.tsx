@@ -451,7 +451,7 @@ export function OverviewPage() {
                 <Waiting
                   to="../bookings"
                   mark="bg-negative"
-                  label="Bookings"
+                  label={o.bookings}
                   note={o.missingDetails}
                   count={trip.bookingStats.needsDetails}
                   countClass="text-negative-ink"
@@ -462,7 +462,7 @@ export function OverviewPage() {
                   <Waiting
                     to="../bookings"
                     mark="bg-accent"
-                    label="Bookings"
+                    label={o.bookings}
                     note={o.allConfirmed}
                     count={trip.bookingStats.total}
                     countClass="text-accent-strong"

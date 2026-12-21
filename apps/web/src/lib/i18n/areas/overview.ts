@@ -151,6 +151,31 @@ const en = {
     shorter: 'Plans on days you remove move to Unplanned. Nothing is deleted.',
     save: 'Save dates',
   },
+  app: {
+    endedOwed: (amount: string) => `You're owed ${amount}.`,
+    endedOwe: (amount: string) => `You owe ${amount}.`,
+    endedSettled: "Everyone's settled up.",
+    todayDoneBody: 'Nothing else is booked or planned for today.',
+    noDeparturesBody: 'Flights, stays and tickets you add show up here, next one first.',
+    upNextPlan: 'Up next · Plan',
+    code: (spaced: string) => `Confirmation code ${spaced}`,
+    opensMaps: 'Opens Google Maps',
+    opensSite: 'Opens the booking site',
+    spent: (n: number, amount: string) =>
+      `${n} ${n === 1 ? 'expense' : 'expenses'} · ${amount} spent`,
+    balanceLabel: (figure: string) => `Your balance, ${figure}`,
+    oweGroup: 'You owe the group',
+    groupOwes: 'The group owes you',
+    settled: "You're settled up",
+    voteToPlan: 'Vote to put them on the plan',
+    placeDetails: 'Place details',
+    tripDays: 'Trip days',
+    ribbonDay: (n: number, date: string, today: boolean, bookings: number, plans: number) =>
+      `Day ${n}, ${date}${today ? ', today' : ''}. ${bookings} ${bookings === 1 ? 'booking' : 'bookings'}, ${plans} ${plans === 1 ? 'plan' : 'plans'}`,
+    dayShort: (n: number) => `Day ${n}`,
+    bookingWhen: (type: string, title: string, when: string) =>
+      `${type} booking: ${title}${when ? `, ${when}` : ''}`,
+  },
 };
 
 const he: Translation<typeof en> = {
@@ -303,6 +328,31 @@ const he: Translation<typeof en> = {
     useThose: 'להשתמש בתאריכים האלה',
     shorter: 'תוכניות בימים שמוסרים עוברות ללא מתוכנן. שום דבר לא נמחק.',
     save: 'שמירת התאריכים',
+  },
+  app: {
+    endedOwed: (amount: string) => `מגיעים לך ${amount}.`,
+    endedOwe: (amount: string) => `עליך לשלם ${amount}.`,
+    endedSettled: 'כולם סגרו חשבון.',
+    todayDoneBody: 'אין עוד משהו מוזמן או מתוכנן להיום.',
+    noDeparturesBody: 'טיסות, לינות וכרטיסים שמוסיפים מופיעים כאן, הקרוב ביותר ראשון.',
+    upNextPlan: 'הבא בתור · תוכנית',
+    code: (spaced: string) => `קוד אישור ${spaced}`,
+    opensMaps: 'נפתח ב-Google Maps',
+    opensSite: 'נפתח באתר ההזמנה',
+    spent: (n: number, amount: string) =>
+      `${n === 1 ? 'הוצאה אחת' : `${n} הוצאות`} · הוצאו ${amount}`,
+    balanceLabel: (figure: string) => `היתרה שלך, ${figure}`,
+    oweGroup: 'עליך לשלם לקבוצה',
+    groupOwes: 'הקבוצה חייבת לך',
+    settled: 'החשבון שלך סגור',
+    voteToPlan: 'מצביעים כדי להכניס אותם לתוכנית',
+    placeDetails: 'פרטי המקום',
+    tripDays: 'ימי הטיול',
+    ribbonDay: (n: number, date: string, today: boolean, bookings: number, plans: number) =>
+      `יום ${n}, ${date}${today ? ', היום' : ''}. ${bookings === 1 ? 'הזמנה אחת' : `${bookings} הזמנות`}, ${plans === 1 ? 'תוכנית אחת' : `${plans} תוכניות`}`,
+    dayShort: (n: number) => `יום ${n}`,
+    bookingWhen: (type: string, title: string, when: string) =>
+      `הזמנת ${type}: ${title}${when ? `, ${when}` : ''}`,
   },
 };
 
