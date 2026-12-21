@@ -44,6 +44,22 @@ const en = {
   carDay: (n: number, days: number, until: string) =>
     `Car rental · day ${n} of ${days} · return ${until}`,
   inProgress: (until: string) => `In progress · until ${until}`,
+  /** Phone app only (keep the English as the app shows it). */
+  app: {
+    empty:
+      "No bookings yet. Add a confirmation email, PDF or ticket photo and we'll fill in the details: flights, stays, shows and more.",
+    noneOfType: 'No bookings of this type.',
+    notFound: 'Booking not found. It may have been deleted by someone on the trip.',
+    openFailed: "Couldn't open that.",
+    deleteFailed: "Couldn't delete the booking. Please try again.",
+    deleteFileFailed: "Couldn't delete the file. Please try again.",
+    confirmationHold: 'Confirmation · press and hold to copy',
+    openFile: (name: string, size: string) => `Open ${name}, ${size}`,
+    open: 'open',
+    chooseFile: 'Choose a file',
+    takePhoto: 'Take a photo',
+    choosePhotos: 'Choose photos',
+  },
   detail: {
     allBookings: 'All bookings',
     loadFailed: "We couldn't load this booking.",
@@ -330,6 +346,21 @@ const he: Translation<typeof en> = {
   carDay: (n: number, days: number, until: string) =>
     `השכרת רכב · יום ${n} מתוך ${days} · החזרה ${until}`,
   inProgress: (until: string) => `מתקיים · עד ${until}`,
+  app: {
+    empty:
+      'עדיין אין הזמנות. אפשר להוסיף מייל אישור, PDF או צילום של כרטיס, ואנחנו נמלא את הפרטים: טיסות, לינה, הופעות ועוד.',
+    noneOfType: 'אין הזמנות מהסוג הזה.',
+    notFound: 'ההזמנה לא נמצאה. ייתכן שמישהו בטיול מחק אותה.',
+    openFailed: 'לא הצלחנו לפתוח את זה.',
+    deleteFailed: 'לא הצלחנו למחוק את ההזמנה. אפשר לנסות שוב.',
+    deleteFileFailed: 'לא הצלחנו למחוק את הקובץ. אפשר לנסות שוב.',
+    confirmationHold: 'אישור · לחיצה ארוכה להעתקה',
+    openFile: (name: string, size: string) => `פתיחת ${name}, ${size}`,
+    open: 'פתיחה',
+    chooseFile: 'בחירת קובץ',
+    takePhoto: 'צילום',
+    choosePhotos: 'בחירת תמונות',
+  },
   detail: {
     allBookings: 'כל ההזמנות',
     loadFailed: 'לא הצלחנו לטעון את ההזמנה.',
