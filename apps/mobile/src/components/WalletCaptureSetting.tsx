@@ -103,6 +103,10 @@ export function useWalletCapture() {
       await askNotificationPermission();
       if (!(await check())) await openAccessSettings();
     },
+    /** Capture is wanted but Android's access was removed: straight to its access page. */
+    allowAccess: async () => {
+      await openAccessSettings();
+    },
     turnOff: async () => {
       await save({ walletCapture: false });
       await check();

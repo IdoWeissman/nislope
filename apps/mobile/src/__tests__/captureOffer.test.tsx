@@ -125,11 +125,37 @@ describe('Expenses · Mine · the offer to add Google Wallet payments', () => {
     expect((await store.settings()).offerDismissed).toBe(true);
   });
 
-  test('shows when this phone wants capture but Android no longer grants access', async () => {
+  test('is the same strip as on Group: an outline Turn on and a × for Not now', async () => {
+    await openMine(createCaptureStore(memoryKeyValue()));
+    expect(await screen.findByText(OFFER)).toBeTruthy();
+    expect(screen.getByTestId('capture-offer-turn-on')).toBeTruthy();
+    expect(screen.getByTestId('capture-offer-not-now')).toBeTruthy();
+    expect(screen.queryByText('Not now')).toBeNull();
+  });
+
+  test('says access is off, not the first-time pitch, when Android no longer grants it', async () => {
     const store = createCaptureStore(memoryKeyValue());
     await store.saveSettings({ walletCapture: true });
     await openMine(store);
-    expect(await screen.findByText(OFFER)).toBeTruthy();
+    expect(await screen.findByText("Google Wallet payments aren't being added")).toBeTruthy();
+    expect(screen.getByText('Notification access is off for Nislope.')).toBeTruthy();
+    expect(screen.queryByText(OFFER)).toBeNull();
+    // Straight to Android's access page: they already read the disclosure once.
+    await fireEvent.press(screen.getByRole('button', { name: 'Allow access' }));
+    expect(Wallet.openAccessSettings).toHaveBeenCalled();
+    expect(screen.queryByText(/reads only Google Wallet's payment notifications/)).toBeNull();
+  });
+
+  test('says access is off on Group too', async () => {
+    const store = createCaptureStore(memoryKeyValue());
+    await store.saveSettings({ walletCapture: true });
+    await renderScreen(<ExpensesScreen />, {
+      inTrip: true,
+      mocks: [expenses],
+      captureStore: store,
+    });
+    expect(await screen.findByText("Google Wallet payments aren't being added")).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Allow access' })).toBeTruthy();
   });
 
   test('is not shown outside the trip’s dates', async () => {
