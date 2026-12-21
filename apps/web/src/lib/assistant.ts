@@ -1,5 +1,5 @@
 /** Client for the trip assistant: status, streaming answers (SSE over fetch) and confirm. */
-import { intlLocale } from './i18n/locale';
+import { getLocale, intlLocale } from './i18n/locale';
 import { messagesFor } from './i18n/messages';
 
 export type SourceKind = 'TRIP' | 'BOOKING' | 'ACTIVITY' | 'EXPENSE' | 'DOCUMENT';
@@ -40,7 +40,10 @@ async function errorFrom(res: Response): Promise<Error> {
 }
 
 export async function fetchStatus(tripId: string): Promise<AssistantStatus> {
-  const res = await fetch(`/api/trips/${tripId}/assistant`, { credentials: 'include' });
+  const res = await fetch(`/api/trips/${tripId}/assistant`, {
+    credentials: 'include',
+    headers: { 'accept-language': getLocale() },
+  });
   if (!res.ok) throw await errorFrom(res);
   return (await res.json()) as AssistantStatus;
 }
@@ -74,7 +77,7 @@ export async function ask(
   const res = await fetch(`/api/trips/${tripId}/assistant/ask`, {
     method: 'POST',
     credentials: 'include',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'accept-language': getLocale() },
     body: JSON.stringify({ question, history }),
     signal,
   });
@@ -93,7 +96,7 @@ export async function confirmSuggestion(tripId: string, s: Suggestion): Promise<
   const res = await fetch(`/api/trips/${tripId}/assistant/confirm`, {
     method: 'POST',
     credentials: 'include',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'accept-language': getLocale() },
     body: JSON.stringify({ tool: s.tool, args: s.args }),
   });
   if (!res.ok) throw await errorFrom(res);

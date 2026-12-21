@@ -1,3 +1,4 @@
+import { prefixed } from '../hebrew';
 import type { Translation } from '../translation';
 import { plural } from '../plural';
 
@@ -218,7 +219,7 @@ const he: Translation<typeof en> = {
   remindersNone: 'אין משהו בקרוב. תזכורות מופיעות כאן לפני טיסות, צ׳ק-אאוט והופעות.',
   calendarReminders: 'יומן ותזכורות',
   endedTitle: (days: number, place: string) =>
-    `${plural('he', days, { one: 'יום אחד', two: 'יומיים', other: `${days} ימים` })} ב${place}`,
+    `${plural('he', days, { one: 'יום אחד', two: 'יומיים', other: `${days} ימים` })} ${prefixed('ב', place)}`,
   endedOwed: (amount: string) =>
     `מגיעים לך ${amount}. אפשר לראות מי עוד חייב לך ולסמן תשלומים כשהם מגיעים.`,
   endedOwe: (amount: string) =>

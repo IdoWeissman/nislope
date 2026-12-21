@@ -1,3 +1,4 @@
+import { prefixed } from '../hebrew';
 import type { Translation } from '../translation';
 
 /** Members: who is on a trip, roles, invites and deleting the trip (web page and app screen). */
@@ -101,7 +102,8 @@ const he: Translation<typeof en> = {
     removing: 'מסירים…',
     roleA11y: (name: string, role: string) => `התפקיד של ${name}: ${role}. שינוי`,
     onTrip: (n: number) => `בטיול · ${n}`,
-    shareMessage: (trip: string, link: string) => `הצטרפות ל${trip} ב-Nislope: ${link}`,
+    shareMessage: (trip: string, link: string) =>
+      `הצטרפות ${prefixed('ל', trip)} ב-Nislope: ${link}`,
     shareLabel: 'שיתוף קישור ההזמנה',
     shareLink: 'שיתוף הקישור',
     linkReady: 'קישור הזמנה · מוכן לשיתוף',

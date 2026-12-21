@@ -5,6 +5,7 @@ import { GraphQLWsLink } from '@apollo/client/link/subscriptions';
 import { getMainDefinition } from '@apollo/client/utilities';
 import { Kind, OperationTypeNode } from 'graphql';
 import { createClient } from 'graphql-ws';
+import { getLocale } from '../../../web/src/lib/i18n/locale';
 import { GRAPHQL_URL, WS_URL } from './config';
 import { logRequestError } from './errors';
 
@@ -16,7 +17,11 @@ import { logRequestError } from './errors';
 export function createApolloClient(getToken: () => string | null) {
   const auth = new SetContextLink(({ headers }) => {
     const token = getToken();
-    return { headers: token ? { ...headers, authorization: `Bearer ${token}` } : headers };
+    // The API answers errors and reminders in the app's language.
+    const withLanguage = { ...headers, 'accept-language': getLocale() };
+    return {
+      headers: token ? { ...withLanguage, authorization: `Bearer ${token}` } : withLanguage,
+    };
   });
   // Failed requests go to the Expo terminal in development (never to the screen).
   const logErrors = new ErrorLink(({ error, operation }) => {

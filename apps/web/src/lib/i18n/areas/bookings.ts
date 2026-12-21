@@ -1,3 +1,4 @@
+import { prefixed } from '../hebrew';
 import type { Translation } from '../translation';
 
 /** Bookings: the list, a booking's page, Add booking and Calendar & reminders. */
@@ -354,7 +355,7 @@ const he: Translation<typeof en> = {
   noBookingsBody:
     'אפשר להוסיף אימייל אישור, PDF או תמונה של כרטיס, ואנחנו נמלא את הפרטים: טיסות, לינות, הופעות ועוד.',
   addFirst: 'הוספת ההזמנה הראשונה',
-  needs: (title: string, fields: string) => `ב${title} חסרים: ${fields}`,
+  needs: (title: string, fields: string) => `${prefixed('ב', title)} חסרים: ${fields}`,
   needDetails: (n: number) => `ב-${n} הזמנות חסרים פרטים`,
   filterByType: 'סינון לפי סוג',
   countBookings: (n: number) => (n === 1 ? 'הזמנה אחת' : `${n} הזמנות`),

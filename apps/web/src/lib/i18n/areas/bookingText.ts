@@ -1,3 +1,4 @@
+import { prefixed } from '../hebrew';
 import type { Translation } from '../translation';
 import { plural } from '../plural';
 
@@ -146,7 +147,9 @@ const he: Translation<typeof en> = {
     start: 'תאריך',
   },
   and: (items: string[]) =>
-    items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} ו${items.at(-1)}`,
+    items.length <= 1
+      ? (items[0] ?? '')
+      : `${items.slice(0, -1).join(', ')} ${prefixed('ו', items.at(-1))}`,
 };
 
 export default { en, he };

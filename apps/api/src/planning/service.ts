@@ -5,6 +5,7 @@ import { localDate, localTime, zoneOffsetMinutes } from '../lib/time.js';
 import type { PlanInfo, PlacesClient } from '../places/google.js';
 import { matchBookingPlace } from '../places/service.js';
 import { arrangeDay, hhmm, kindOf, planDay, toMinutes, type DayInput } from './plan.js';
+import { textFor } from '../i18n/text.js';
 import { googleRoutes, travelMatrix, type Point } from './travel.js';
 
 /** Routes uses the Places server key (with "Routes API" allowed on it). */
@@ -65,6 +66,7 @@ export const boardOrder = <A extends { startTime: string | null; position: numbe
 export async function gatherDay(ctx: Context, day: Day): Promise<GatheredDay> {
   const trip = (await ctx.loaders.tripById.load(day.tripId))!;
   const tz = trip.timeZone;
+  const t = textFor(ctx.locale).plan;
   const date = day.date.toISOString().slice(0, 10);
   const [rows, bookings, itinerary] = await Promise.all([
     ctx.db.activity.findMany({
@@ -124,7 +126,7 @@ export async function gatherDay(ctx: Context, day: Day): Promise<GatheredDay> {
       if (s.arrivesAt && localDate(s.arrivesAt, tz) === date && inTrip(s.arrivesAt, s.arriveTz)) {
         const lands = toMinutes(localTime(s.arrivesAt, tz));
         if (!from || lands + AFTER_LANDING > from.at)
-          from = { at: lands + AFTER_LANDING, reason: `the flight lands at ${hhmm(lands)}` };
+          from = { at: lands + AFTER_LANDING, reason: t.lands(hhmm(lands)) };
       }
     }
   }
@@ -136,7 +138,7 @@ export async function gatherDay(ctx: Context, day: Day): Promise<GatheredDay> {
       if (s && inTrip(s.departsAt, s.departTz) && (!until || start - BEFORE_DEPARTURE < until.at))
         until = {
           at: start - BEFORE_DEPARTURE,
-          reason: `leave for the airport by ${hhmm(start - BEFORE_DEPARTURE)} (flight at ${hhmm(start)})`,
+          reason: t.leaveBy(hhmm(start - BEFORE_DEPARTURE), hhmm(start)),
         };
       continue;
     }
@@ -149,6 +151,7 @@ export async function gatherDay(ctx: Context, day: Day): Promise<GatheredDay> {
   }
 
   const input: DayInput = {
+    locale: ctx.locale,
     weekday: day.date.getUTCDay(),
     pace: trip.pace,
     anchor,

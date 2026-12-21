@@ -29,6 +29,8 @@ import { schema } from './graphql/schema.js';
 import { mcpRouter } from './mcp/server.js';
 import { assetLinks } from './assetLinks.js';
 import { assistantRouter } from './assistant/route.js';
+import { translateJsonErrors } from './i18n/express.js';
+import { translateErrors } from './i18n/plugin.js';
 
 export interface App {
   app: Express;
@@ -90,6 +92,7 @@ export async function createApp(
     introspection: !isProd,
     plugins: [
       ApolloServerPluginDrainHttpServer({ httpServer }),
+      translateErrors(),
       {
         async serverWillStart() {
           return {
@@ -162,6 +165,7 @@ export async function createApp(
     res.json(assetLinks());
   });
 
+  app.use('/api', translateJsonErrors);
   app.use(calendarRouter(env, db));
   app.use(
     '/api',

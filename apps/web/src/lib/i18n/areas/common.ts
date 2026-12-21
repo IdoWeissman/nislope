@@ -1,3 +1,4 @@
+import { prefixed } from '../hebrew';
 import type { Translation } from '../translation';
 import { plural } from '../plural';
 
@@ -65,7 +66,7 @@ const he: Translation<typeof en> = {
   list: (items: string[]) =>
     items.length <= 1
       ? (items[0] ?? '')
-      : `${items.slice(0, -1).join(', ')} ו${items[items.length - 1]}`,
+      : `${items.slice(0, -1).join(', ')} ${prefixed('ו', items[items.length - 1])}`,
   either: (items: string[]) => items.join(' או '),
   people: (n: number) => (n === 1 ? 'אדם אחד' : `${n} אנשים`),
   days: (n: number) => plural('he', n, { one: 'יום אחד', two: 'יומיים', other: `${n} ימים` }),

@@ -1,3 +1,4 @@
+import { prefixed } from '../hebrew';
 import type { Translation } from '../translation';
 
 /** Proposals: ideas the group votes onto the itinerary (web page and app screen). */
@@ -99,7 +100,7 @@ const he: Translation<typeof en> = {
   votedBy: (names: string[]) =>
     names.length === 1 && names[0] === 'אני'
       ? 'הצבעתי'
-      : `הצביעו: ${names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} ו${names.at(-1)}`}`,
+      : `הצביעו: ${names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} ${prefixed('ו', names.at(-1))}`}`,
   seats: (votes: number, seats: number) => `${votes} מתוך ${seats} קולות`,
   submitted: 'ההצעה נשלחה להצבעה.',
   formTitle: 'הצעת פעילות',

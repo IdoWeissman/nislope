@@ -5,6 +5,9 @@
  * Times are minutes after local midnight in the trip's time zone.
  */
 
+import type { Locale } from '../i18n/locale.js';
+import { textFor } from '../i18n/text.js';
+
 export type Pace = 'RELAXED' | 'BALANCED' | 'PACKED';
 export type TravelMode = 'WALK' | 'TRANSIT' | 'DRIVE';
 export type StopKind =
@@ -74,6 +77,8 @@ export interface Block {
 }
 
 export interface DayInput {
+  /** The language of the notes (issues, the arrange reason); English when left out. */
+  locale?: Locale;
   /** 0 = Sunday … 6 = Saturday. */
   weekday: number;
   pace: Pace;
@@ -147,15 +152,6 @@ export const TYPICAL_MINUTES: Record<StopKind, number> = {
   OTHER: 90,
 };
 
-const WEEKDAYS = [
-  'Sundays',
-  'Mondays',
-  'Tuesdays',
-  'Wednesdays',
-  'Thursdays',
-  'Fridays',
-  'Saturdays',
-];
 const WEEK = 7 * 1440;
 
 export const toMinutes = (hhmm: string) => {
@@ -168,18 +164,12 @@ export const hhmm = (minutes: number) => {
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 };
 /** "1 h 20 min", "45 min". */
-export const duration = (minutes: number) => {
-  const h = Math.floor(minutes / 60);
-  const m = Math.round(minutes % 60);
-  return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
+export const duration = (minutes: number, locale: Locale = 'en') =>
+  textFor(locale).plan.duration(Math.floor(minutes / 60), Math.round(minutes % 60));
+export const legText = (leg: Leg, locale: Locale = 'en') => {
+  const t = textFor(locale).plan;
+  return t.leg(duration(leg.minutes, locale), t.modes[leg.mode], leg.estimated);
 };
-const MODE_WORD: Record<TravelMode, string> = {
-  WALK: 'walk',
-  TRANSIT: 'by transit',
-  DRIVE: 'drive',
-};
-export const legText = (leg: Leg) =>
-  `${leg.estimated ? 'about ' : ''}${duration(leg.minutes)} ${MODE_WORD[leg.mode]}`;
 
 /** Google primary types → kinds the planner reasons about. */
 export function kindOf(primaryType: string | null | undefined): StopKind | null {
@@ -237,7 +227,9 @@ export function closedReason(
   weekday: number,
   start: number,
   end: number,
+  locale: Locale = 'en',
 ): string | null {
+  const t = textFor(locale).plan;
   if (!periods.length) return null;
   const all = intervals(periods);
   const s = weekday * 1440 + start;
@@ -256,12 +248,12 @@ export function closedReason(
     )
     .filter(([o, c]) => c > 0 && o < 1440)
     .sort((x, y) => x[0] - y[0]);
-  if (!today.length) return `Closed on ${WEEKDAYS[weekday]}`;
+  if (!today.length) return t.closedOn(t.weekdays[weekday]!);
   const during = today.find(([o, c]) => o <= start && start < c);
-  if (during) return `Closes at ${hhmm(during[1])}`;
+  if (during) return t.closesAt(hhmm(during[1]));
   const next = today.find(([o]) => o > start);
-  if (next) return `Opens at ${hhmm(next[0])}`;
-  return `Closed after ${hhmm(today[today.length - 1]![1])}`;
+  if (next) return t.opensAt(hhmm(next[0]));
+  return t.closedAfter(hhmm(today[today.length - 1]![1]));
 }
 
 /** When a place next opens at or after `t` on `weekday` (to wait instead of arriving early). */
@@ -288,6 +280,8 @@ function openingAtOrAfter(periods: Period[], weekday: number, t: number): number
  */
 export function planDay(input: DayInput): DayPlan {
   const pace = PACE[input.pace];
+  const locale = input.locale ?? 'en';
+  const t = textFor(locale).plan;
   const stops: PlannedStop[] = [];
   const issues: Issue[] = [];
   let cursor: number | null = null;
@@ -315,13 +309,13 @@ export function planDay(input: DayInput): DayPlan {
           issues.push({
             kind: 'OVERLAP',
             activityId: s.id,
-            message: `Starts before ${prevTitle} ends (${hhmm(cursor)})`,
+            message: t.startsBefore(prevTitle, hhmm(cursor)),
           });
         } else if (travel && cursor + travel.minutes > start + 5) {
           issues.push({
             kind: 'TIGHT',
             activityId: s.id,
-            message: `${legText(travel)} from ${prevTitle}, but only ${duration(start - cursor)} between them`,
+            message: t.tight(legText(travel, locale), prevTitle, duration(start - cursor, locale)),
           });
         }
       }
@@ -335,28 +329,28 @@ export function planDay(input: DayInput): DayPlan {
       issues.push({
         kind: 'LONG_TRAVEL',
         activityId: s.id,
-        message: `${legText(travel)}${prevTitle ? ` from ${prevTitle}` : ' from where you stay'}`,
+        message: t.longTravel(legText(travel, locale), prevTitle),
       });
     if (s.hours) {
-      const why = closedReason(s.hours, input.weekday, start, end);
+      const why = closedReason(s.hours, input.weekday, start, end, locale);
       if (why)
         issues.push({
           kind: 'CLOSED',
           activityId: s.id,
-          message: `${why} (planned ${hhmm(start)}–${hhmm(end)})`,
+          message: t.closed(why, hhmm(start), hhmm(end)),
         });
     }
     if (input.from && start < input.from.at)
       issues.push({
         kind: 'OUTSIDE_WINDOW',
         activityId: s.id,
-        message: `Before you're free: ${input.from.reason}`,
+        message: t.beforeFree(input.from.reason),
       });
     if (input.until && end > input.until.at)
       issues.push({
         kind: 'OUTSIDE_WINDOW',
         activityId: s.id,
-        message: `Too late: ${input.until.reason}`,
+        message: t.tooLate(input.until.reason),
       });
     if (!s.fixed)
       for (const b of input.blocks ?? [])
@@ -364,7 +358,7 @@ export function planDay(input: DayInput): DayPlan {
           issues.push({
             kind: 'BOOKING_CLASH',
             activityId: s.id,
-            message: `Clashes with ${b.title} (${hhmm(b.from)}–${hhmm(b.until)})`,
+            message: t.clashes(b.title, hhmm(b.from), hhmm(b.until)),
           });
     stops.push({
       id: s.id,
@@ -396,7 +390,7 @@ export function planDay(input: DayInput): DayPlan {
       issues.push({
         kind: 'PACKED',
         activityId: null,
-        message: `${stops.length} stops and ${duration(out)} out — a lot for a ${pace.label} pace`,
+        message: t.packed(stops.length, duration(out, locale), t.paces[input.pace]),
       });
     const lunch = [11 * 60 + 30, 14 * 60 + 30];
     if (startsAt <= 12 * 60 && endsAt >= 14 * 60 + 30) {
@@ -415,7 +409,7 @@ export function planDay(input: DayInput): DayPlan {
         issues.push({
           kind: 'NO_LUNCH',
           activityId: null,
-          message: 'No time for lunch between 11:30 and 14:30',
+          message: t.noLunch,
         });
     }
   }
@@ -430,8 +424,6 @@ export function planDay(input: DayInput): DayPlan {
     travelEstimated: estimated,
   };
 }
-
-const problems = (n: number) => (n === 1 ? 'a timing problem' : `${n} timing problems`);
 
 export const hardIssues = (plan: DayPlan) => plan.issues.filter((i) => HARD.has(i.kind)).length;
 
@@ -461,6 +453,8 @@ function permutations<T>(items: T[]): T[][] {
  */
 export function arrangeDay(input: DayInput): Arrangement {
   const before = planDay(input);
+  const locale = input.locale ?? 'en';
+  const t = textFor(locale).plan;
   const keep = (s: StopInput) => s.fixed || s.point === null;
   const slots = input.stops.flatMap((s, i) => (keep(s) ? [] : [i]));
   const movable = slots.map((i) => input.stops[i]!);
@@ -472,8 +466,7 @@ export function arrangeDay(input: DayInput): Arrangement {
     savedMinutes: 0,
     reason,
   });
-  if (movable.length < 2)
-    return same('There’s nothing to re-order: it needs two stops with a place.');
+  if (movable.length < 2) return same(t.nothingToOrder);
 
   // Keep the day's start: leave the stay when the group does now.
   const leaveAt =
@@ -536,15 +529,17 @@ export function arrangeDay(input: DayInput): Arrangement {
     hardIssues(plan) <= hardIssues(before) &&
     (fewerProblems || (saved >= 3 && (plan.endsAt ?? 0) <= (before.endsAt ?? 0)));
   const sameOrder = best.stops.every((s, i) => s.id === input.stops[i]!.id);
-  if (!noWorse || (sameOrder && !fewerProblems))
-    return same('This day is already in a good order.');
+  if (!noWorse || (sameOrder && !fewerProblems)) return same(t.alreadyGood);
   return {
     order: plan.stops.map((p) => ({ id: p.id, startTime: hhmm(p.start) })),
     plan,
     better: true,
     savedMinutes: Math.max(0, saved),
     reason: fewerProblems
-      ? `Fixes ${problems(hardIssues(before) - hardIssues(plan))}${saved > 0 ? ` and saves ${duration(saved)} of travel` : ''}`
-      : `Saves ${duration(saved)} of travel`,
+      ? t.fixes(
+          t.problems(hardIssues(before) - hardIssues(plan)),
+          saved > 0 ? duration(saved, locale) : null,
+        )
+      : t.saves(duration(saved, locale)),
   };
 }

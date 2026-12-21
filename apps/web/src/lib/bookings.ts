@@ -1,5 +1,5 @@
 import type { BookingSource, BookingType } from '../gql/graphql';
-import { intlLocale } from './i18n/locale';
+import { getLocale, intlLocale } from './i18n/locale';
 import { messagesFor } from './i18n/messages';
 import { formatMoney } from './format';
 
@@ -354,6 +354,7 @@ export async function uploadBookingFile(tripId: string, file: File): Promise<Upl
     method: 'POST',
     body,
     credentials: 'include',
+    headers: { 'accept-language': getLocale() },
   });
   const json = (await res.json().catch(() => ({}))) as Partial<UploadResult> & { error?: string };
   if (!res.ok) throw new Error(json.error ?? bt().uploadFailed);
