@@ -100,23 +100,30 @@ appId: ${APP_ID}
       - extendedWaitUntil:
           visible: Add expense
           timeout: 30000
-      - extendedWaitUntil:
-          visible: Add Google Wallet payments here automatically
+      # On Group the offer is a short strip under Your balance.
+      - scrollUntilVisible:
+          element: Add Google Wallet payments automatically
+          direction: DOWN
           timeout: 15000
           optional: true
       - runFlow:
           when:
-            visible: Add Google Wallet payments here automatically
+            visible: Add Google Wallet payments automatically
           commands:
             - takeScreenshot: expenses-wallet-offer-group-${FONT}
+      - scrollUntilVisible:
+          element: Group
+          direction: UP
+          timeout: 15000
+          optional: true
       - tapOn: Mine
       - extendedWaitUntil:
-          visible: Add Google Wallet payments here automatically
+          visible: Add Google Wallet payments (here )?automatically
           timeout: 15000
           optional: true
       - runFlow:
           when:
-            visible: Add Google Wallet payments here automatically
+            visible: Add Google Wallet payments (here )?automatically
           commands:
             - takeScreenshot: expenses-wallet-offer-${FONT}
       # Back out of the trip until Your trips (and its Settings button) shows again.
@@ -380,12 +387,12 @@ appId: ${APP_ID}
 # run may go without it; it appears once the phone has checked): Not now puts it away so the
 # screen below stays where expected.
 - extendedWaitUntil:
-    visible: Add Google Wallet payments here automatically
+    visible: Add Google Wallet payments (here )?automatically
     timeout: 5000
     optional: true
 - runFlow:
     when:
-      visible: Add Google Wallet payments here automatically
+      visible: Add Google Wallet payments (here )?automatically
     commands:
       # At 1.6x its buttons sit below the fold.
       - scrollUntilVisible:
@@ -397,7 +404,7 @@ appId: ${APP_ID}
           text: Not now
           optional: true
       - extendedWaitUntil:
-          notVisible: Add Google Wallet payments here automatically
+          notVisible: Add Google Wallet payments (here )?automatically
           timeout: 10000
           optional: true
 - scrollUntilVisible:
@@ -610,7 +617,7 @@ appId: ${APP_ID}
 # run may go without it): Not now puts it away so the payment's buttons stay where expected.
 - runFlow:
     when:
-      visible: Add Google Wallet payments here automatically
+      visible: Add Google Wallet payments (here )?automatically
     commands:
       # At 1.6x its buttons sit below the fold.
       - scrollUntilVisible:
@@ -622,7 +629,7 @@ appId: ${APP_ID}
           text: Not now
           optional: true
       - extendedWaitUntil:
-          notVisible: Add Google Wallet payments here automatically
+          notVisible: Add Google Wallet payments (here )?automatically
           timeout: 10000
           optional: true
 - scrollUntilVisible:
