@@ -98,6 +98,8 @@ export type NoticeData = {
   split?: FilingGroup;
   /** On "Removed …": the payment as it waited (what Undo puts back). */
   removed?: Omit<CapturedPayment, 'id'>;
+  /** On "Removed …": its body opens this trip's Mine tab (reviewTripOf), as reminders do. */
+  reviewTripId?: string;
 };
 
 /** The phone's notification shade. */
@@ -338,7 +340,7 @@ function removedNoticeOf(answer: ConfirmationAnswer, payment: CapturedPayment): 
       `Removed ${amountOf(payment)} at ${payment.suggestion.description}`,
       'Not a trip expense. Undo puts it back in To review.',
       ACTION_ROWS.removed.map((a) => ACTION_LABELS[a]),
-      { removed },
+      { removed, reviewTripId: payment.tripId },
     ),
     identifier: answer.notificationId,
     quiet: true,
@@ -442,9 +444,10 @@ export async function answerConfirmation(
     if (!removed) return 'ignored';
     const back = await store.add(removed);
     await notifier.dismiss(answer.notificationId).catch(() => undefined);
+    // Asked again quietly: the person just acted, so the phone doesn't buzz again.
     if (oneTap(back))
       await notifier
-        .post(confirmationOf(back, await isViewer(store, back.tripId)))
+        .post({ ...confirmationOf(back, await isViewer(store, back.tripId)), quiet: true })
         .catch(() => undefined);
     return 'undone';
   }

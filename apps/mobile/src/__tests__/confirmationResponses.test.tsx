@@ -17,7 +17,7 @@ function Listening() {
 }
 
 /** A phone with €23.40 at Café Roma waiting, and its confirmation pressed (body or a button). */
-async function pressed(actionIdentifier: string) {
+async function pressed(actionIdentifier: string, extra: Record<string, unknown> = {}) {
   const store = createCaptureStore(memoryKeyValue());
   await store.saveContext({
     homeCurrency: null,
@@ -56,7 +56,7 @@ async function pressed(actionIdentifier: string) {
           title: '€23.40 at Café Roma',
           subtitle: null,
           body: 'Personal, Shared, or Not a trip expense?',
-          data: { capturedId: payment.id, tripId: 'trip-1' },
+          data: { capturedId: payment.id, tripId: 'trip-1', ...extra },
           sound: null,
           categoryIdentifier: 'captured-personalFirst',
         },
@@ -96,6 +96,18 @@ describe('the confirmation notification, answered in the app', () => {
     await listen(store);
     await new Promise((r) => setTimeout(r, 20));
     expect(router.push).toHaveBeenCalledTimes(1);
+  });
+
+  test('tapping a “Removed …” notice never opens Add expense for the removed payment', async () => {
+    const { store } = await pressed(Notifications.DEFAULT_ACTION_IDENTIFIER, {
+      removed: { tripId: 'trip-1' },
+      reviewTripId: 'trip-1',
+    });
+    await listen(store);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(router.push).not.toHaveBeenCalledWith(
+      expect.objectContaining({ pathname: '/trips/[id]/expenses/add' }),
+    );
   });
 
   test('a button pressed with the app open files the payment', async () => {

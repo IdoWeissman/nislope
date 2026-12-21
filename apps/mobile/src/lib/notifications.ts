@@ -194,6 +194,9 @@ export function useConfirmationResponses() {
       return;
     }
     if (answer.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER) {
+      // A "Removed …" notice's body opens Mine (useTidyToReview, by its reviewTripId), never the
+      // form for a payment that no longer waits.
+      if (isObject(answer.data) && 'removed' in answer.data) return;
       void store.claim(`${answer.notificationId}:open`).then((first) => {
         if (!first) return;
         Notifications.clearLastNotificationResponse();
@@ -212,3 +215,5 @@ export function useConfirmationResponses() {
     });
   }, [response, store, client]);
 }
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;

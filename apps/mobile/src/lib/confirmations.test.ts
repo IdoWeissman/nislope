@@ -217,6 +217,8 @@ describe('answering the confirmation', () => {
         body: 'Not a trip expense. Undo puts it back in To review.',
         actions: ['Undo'],
         quiet: true,
+        // Its body opens the trip's Mine tab, as To review's reminders do.
+        data: expect.objectContaining({ reviewTripId: 'trip-1' }),
       }),
     ]);
   });
@@ -242,6 +244,8 @@ describe('answering the confirmation', () => {
         identifier: confirmationId(back!.id),
         title: '€23.40 at Café Roma',
         actions: ['Personal', 'Shared', 'Not a trip expense'],
+        // Asked again quietly: the person just acted, so the phone doesn't buzz again.
+        quiet: true,
       }),
     ]);
   });
