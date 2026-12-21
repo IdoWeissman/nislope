@@ -4,6 +4,7 @@ import { Select } from '../../components/Select';
 import { EmptyState, ErrorState, Skeleton } from '../../components/States';
 import { loadGoogleMaps } from '../../lib/maps';
 import { useTrip } from '../../lib/trip';
+import { useMessages } from '../../lib/language';
 import type { Column } from './Board';
 import { BOOKING_TYPES } from '../../lib/bookings';
 import { UNPLANNED, type ItineraryActivity } from './queries';
@@ -56,6 +57,9 @@ export function TripMap({
   const [sheet, setSheet] = useState<Stop | null>(null);
   const days = columns.filter((c) => c.id !== UNPLANNED);
 
+  const msgs = useMessages();
+  const t = msgs.itinerary.mapView;
+  const placeDetails = msgs.itinerary.placeDetails;
   const { stops, sections, offMap } = useMemo(() => {
     const stops: Stop[] = [];
     const sections: { id: string; label: string; stops: Stop[] }[] = [];
@@ -75,7 +79,7 @@ export function TripMap({
         time: null,
       };
       stops.push(s);
-      sections.push({ id: 'stay', label: 'Where you’re staying', stops: [s] });
+      sections.push({ id: 'stay', label: t.staying, stops: [s] });
     }
     for (const c of columns) {
       if (dayFilter !== ALL && c.id !== dayFilter && c.id !== UNPLANNED) continue;
@@ -137,48 +141,43 @@ export function TripMap({
         stops.push(...list);
         sections.push({
           id: c.id,
-          label: c.id === UNPLANNED ? 'Ideas without a day' : `${c.label} · ${c.sublabel}`,
+          label: c.id === UNPLANNED ? t.ideasNoDay : `${c.label} · ${c.sublabel}`,
           stops: list,
         });
       }
     }
     return { stops, sections, offMap };
-  }, [columns, days, items, byId, dayFilter]);
+  }, [columns, days, items, byId, dayFilter, t]);
 
   return (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[320px_1fr] lg:grid-rows-[auto_1fr] lg:items-start">
       {/* phones: the day picker comes before the map, so changing day doesn't mean scrolling past it */}
       <div className="flex flex-col gap-1.5 lg:col-start-1 lg:row-start-1">
         <Select
-          aria-label="Show on the map"
+          aria-label={t.show}
           value={dayFilter}
           onValueChange={(v) => {
             setDayFilter(v);
             setSelected(null);
           }}
           options={[
-            { value: ALL, label: 'All days' },
+            { value: ALL, label: t.allDays },
             ...days.map((c) => ({
               value: c.id,
-              label: `${c.label} · ${c.sublabel}${c.isToday ? ' · today' : ''}`,
+              label: `${c.label} · ${c.sublabel}${c.isToday ? t.todaySuffix : ''}`,
             })),
           ]}
         />
         {stops.some((x) => x.kind === 'stop') && (
           <p className="text-meta text-ink-muted">
-            {dayFilter === ALL
-              ? 'Plates read day · stop: 3·2 is the second stop on day 3.'
-              : 'Plates number the day’s stops in time order.'}
+            {dayFilter === ALL ? t.platesAll : t.platesDay}
           </p>
         )}
       </div>
 
       <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
         {stops.length === 0 ? (
-          <EmptyState
-            title="Nothing on the map yet"
-            body="Add an activity or propose an idea and pick a real place for it — it shows up here."
-          />
+          <EmptyState title={t.empty} body={t.emptyBody} />
         ) : (
           <GoogleMap
             stops={stops}
@@ -191,10 +190,7 @@ export function TripMap({
         )}
       </div>
 
-      <section
-        aria-label="Places on the map"
-        className="flex flex-col gap-3 lg:col-start-1 lg:row-start-2"
-      >
+      <section aria-label={t.places} className="flex flex-col gap-3 lg:col-start-1 lg:row-start-2">
         {sections.length > 0 && (
           <div className="flex flex-col rounded-card bg-surface">
             {sections.map((sec) => (
@@ -218,7 +214,7 @@ export function TripMap({
                           </bdi>
                           {(s.time || s.code) && (
                             <span className="text-meta text-ink-muted figures">
-                              {[s.time, s.code && `Booked · ${s.code}`].filter(Boolean).join(' · ')}
+                              {[s.time, s.code && t.booked(s.code)].filter(Boolean).join(' · ')}
                             </span>
                           )}
                         </span>
@@ -229,7 +225,7 @@ export function TripMap({
                           onClick={() => setSheet(s)}
                           className="mb-2 ms-15 flex min-h-11 items-center text-sm font-semibold text-accent-strong"
                         >
-                          Place details
+                          {placeDetails}
                         </button>
                       )}
                     </li>
@@ -239,13 +235,7 @@ export function TripMap({
             ))}
           </div>
         )}
-        {offMap > 0 && (
-          <p className="text-meta text-ink-muted">
-            {offMap} {offMap === 1 ? 'activity has' : 'activities have'} no place yet, so{' '}
-            {offMap === 1 ? 'it isn’t' : 'they aren’t'} on the map. Pick a place when you add or
-            propose one.
-          </p>
-        )}
+        {offMap > 0 && <p className="text-meta text-ink-muted">{t.offMap(offMap)}</p>}
       </section>
 
       {sheet && (
@@ -325,6 +315,7 @@ function GoogleMap({
   const markers = useRef(new Map<string, google.maps.marker.AdvancedMarkerElement>());
   const route = useRef<google.maps.Polyline | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const failed = useMessages().itinerary.mapView.failed;
   const [attempt, setAttempt] = useState(0);
 
   // Load the API and create the map once.
@@ -420,7 +411,7 @@ function GoogleMap({
       {state === 'error' && (
         <div className="absolute inset-0 flex items-center p-6">
           <ErrorState
-            message="The map couldn't load. The list still shows every place."
+            message={failed}
             onRetry={() => {
               setState('loading');
               setAttempt((n) => n + 1);

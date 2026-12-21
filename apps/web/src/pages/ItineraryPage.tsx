@@ -11,6 +11,8 @@ import { EmptyState, ErrorState, Skeleton } from '../components/States';
 import { useToast } from '../components/Toast';
 import { messageFromError } from '../lib/errors';
 import { formatDay, nowHHMM, todayIn } from '../lib/format';
+import { messagesFor } from '../lib/i18n/messages';
+import { useMessages } from '../lib/language';
 import { useNow } from '../lib/useNow';
 import { useMemberIndexOf, useTrip } from '../lib/trip';
 import { useIsDesktop } from '../lib/useMediaQuery';
@@ -46,6 +48,7 @@ type Items = Record<string, string[]>;
 
 export function ItineraryPage() {
   const { trip, canEdit } = useTrip();
+  const t = useMessages().itinerary;
   const avatarIndex = useMemberIndexOf();
   const isDesktop = useIsDesktop();
   const toast = useToast();
@@ -70,24 +73,24 @@ export function ItineraryPage() {
   const nowTime = nowHHMM(trip.timeZone, new Date(nowMs));
 
   const { columns, serverItems, byId } = useMemo(() => {
-    const t = data?.trip;
+    const tr = data?.trip;
     const byId = new Map<string, ItineraryActivity>();
     const serverItems: Items = {};
     const columns: Column[] = [];
-    if (!t) return { columns, serverItems, byId };
+    if (!tr) return { columns, serverItems, byId };
     const timeOf = (id: string) => byId.get(id)?.startTime;
-    if (t.unplannedActivities.length) {
-      columns.push({ id: UNPLANNED, label: 'Unplanned', sublabel: 'No day yet' });
-      t.unplannedActivities.forEach((a) => byId.set(a.id, a));
+    if (tr.unplannedActivities.length) {
+      columns.push({ id: UNPLANNED, label: t.unplanned, sublabel: t.noDayYet });
+      tr.unplannedActivities.forEach((a) => byId.set(a.id, a));
       serverItems[UNPLANNED] = orderedActivities(
-        t.unplannedActivities.map((a) => a.id),
+        tr.unplannedActivities.map((a) => a.id),
         timeOf,
       );
     }
-    for (const d of t.days) {
+    for (const d of tr.days) {
       columns.push({
         id: d.id,
-        label: `Day ${d.position + 1}`,
+        label: t.dayN(d.position + 1),
         sublabel: formatDay(d.date),
         day: d,
         isToday: d.date.slice(0, 10) === today,
@@ -100,7 +103,7 @@ export function ItineraryPage() {
       );
     }
     return { columns, serverItems, byId };
-  }, [data, today]);
+  }, [data, today, t]);
 
   const items = pending ?? serverItems;
 
@@ -149,10 +152,7 @@ export function ItineraryPage() {
       void plans.refetch();
     } catch (err) {
       setPending(null); // snap back to the server's order
-      toast(
-        messageFromError(err, "Couldn't move that activity — it's back where it was."),
-        'error',
-      );
+      toast(messageFromError(err, t.moveFailed), 'error');
     }
   };
 
@@ -163,12 +163,8 @@ export function ItineraryPage() {
     columns.find((c) => c.isToday) ?? columns.find((c) => c.id !== UNPLANNED) ?? columns[0];
   const header = (
     <PageHeader
-      title="Itinerary"
-      subtitle={
-        view === 'map'
-          ? 'Where everything is. Pick a day to see its stops in order.'
-          : 'Each day runs in time order. Drag an activity to another day; ones without a time can be reordered.'
-      }
+      title={t.title}
+      subtitle={view === 'map' ? t.subtitleMap : t.subtitleBoard}
       subtitleClassName="max-lg:hidden"
       actions={
         canEdit &&
@@ -176,11 +172,11 @@ export function ItineraryPage() {
         addTo && (
           <>
             <Link to="../proposals" className={SECONDARY_LINK}>
-              Propose an idea
+              {t.proposeIdea}
             </Link>
             <Button onClick={() => setAdding(addTo)}>
               <PlusIcon />
-              Add activity
+              {t.addActivity}
             </Button>
           </>
         )
@@ -214,7 +210,7 @@ export function ItineraryPage() {
     return (
       <div className="flex flex-col gap-6">
         {header}
-        <ErrorState message="We couldn't load the itinerary." onRetry={() => void refetch()} />
+        <ErrorState message={t.loadFailed} onRetry={() => void refetch()} />
       </div>
     );
   if (columns.length === 0)
@@ -222,11 +218,11 @@ export function ItineraryPage() {
       <div className="flex flex-col gap-6">
         {header}
         <EmptyState
-          title="No days yet"
-          body="This trip has no dates, so there's nothing to lay out by day. Ideas can still be proposed and voted on."
+          title={t.noDays}
+          body={t.noDaysBody}
           action={
             <Link to="../proposals" className="flex min-h-11 items-center text-sm font-semibold">
-              Go to proposals
+              {t.goToProposals}
             </Link>
           }
         />
@@ -251,7 +247,7 @@ export function ItineraryPage() {
       <div className="flex items-center justify-between gap-2 lg:flex-wrap lg:gap-3">
         {maps.mapEnabled && (
           <Segmented
-            label="Itinerary view"
+            label={t.view}
             value={view}
             onChange={(v) =>
               setParams(
@@ -265,8 +261,8 @@ export function ItineraryPage() {
             }
             className="shrink-0 self-start"
             options={[
-              { value: 'board', label: 'Board' },
-              { value: 'map', label: 'Map' },
+              { value: 'board', label: t.board },
+              { value: 'map', label: t.map },
             ]}
           />
         )}
@@ -391,11 +387,8 @@ const SECONDARY_LINK =
 
 /** "2 bookings · 3 activities" — every card on the day is counted. */
 function dayCount(activities: number, bookings: number) {
-  const part = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  return [
-    bookings ? part(bookings, 'booking', 'bookings') : null,
-    activities ? part(activities, 'activity', 'activities') : null,
-  ]
+  const t = messagesFor().itinerary;
+  return [bookings ? t.bookings(bookings) : null, activities ? t.activities(activities) : null]
     .filter(Boolean)
     .join(' · ');
 }
@@ -418,6 +411,7 @@ function MobileDayList({
   onOpenPlan,
   nowTime,
 }: MobileProps) {
+  const t = useMessages().itinerary;
   const column = columns.find((c) => c.id === selected)!;
   const date = column.day?.date.slice(0, 10) ?? '';
   const bookings = column.day ? shownBookings(column.day) : [];
@@ -449,15 +443,15 @@ function MobileDayList({
           movable && (
             <span className="w-36 shrink-0">
               <Select
-                aria-label={`Move ${a.title} to another day`}
-                placeholder="Move to…"
+                aria-label={t.moveTo(a.title)}
+                placeholder={t.moveToPlaceholder}
                 value={undefined}
                 onValueChange={(col) => onMove(e.id, col)}
                 options={columns
                   .filter((c) => c.id !== selected)
                   .map((c) => ({
                     value: c.id,
-                    label: c.id === UNPLANNED ? 'Unplanned' : `${c.label} · ${c.sublabel}`,
+                    label: c.id === UNPLANNED ? t.unplanned : `${c.label} · ${c.sublabel}`,
                   }))}
               />
             </span>
@@ -480,7 +474,7 @@ function MobileDayList({
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h2 className="text-lg font-extrabold">
           {column.label} · {column.sublabel}
-          {column.isToday && <span className="sr-only">, today</span>}
+          {column.isToday && <span className="sr-only">{t.todaySuffix}</span>}
         </h2>
         {(ids.length > 0 || bookings.length > 0) && (
           <span className="text-meta text-ink-muted">{dayCount(ids.length, bookings.length)}</span>
@@ -497,16 +491,13 @@ function MobileDayList({
         />
       )}
       {ids.length === 0 && bookings.length === 0 && (
-        <EmptyState
-          title="Nothing planned yet"
-          body="Add an activity, or propose an idea for the group to vote on."
-        />
+        <EmptyState title={t.nothingPlanned} body={t.nothingPlannedBody} />
       )}
       <DayDateContext.Provider value={date}>
         {done.length > 0 && (
           <details className="group rounded-card bg-surface-column">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-semibold text-ink-secondary">
-              {done.length} done earlier
+              {t.doneEarlier(done.length)}
               <ChevronDownIcon size={16} className="transition-transform group-open:rotate-180" />
             </summary>
             <div className="flex flex-col gap-2.5 px-2 pb-2">{done.map(card)}</div>
@@ -522,13 +513,13 @@ function MobileDayList({
             className="flex min-h-12 items-center justify-center gap-2 rounded-control bg-sign text-body font-bold text-white hover:bg-sign-raised"
           >
             <PlusIcon />
-            Add activity
+            {t.addActivity}
           </button>
           <Link
             to="../proposals"
             className="flex min-h-11 items-center justify-center text-sm font-bold"
           >
-            Or propose an idea for the group
+            {t.orPropose}
           </Link>
         </div>
       )}

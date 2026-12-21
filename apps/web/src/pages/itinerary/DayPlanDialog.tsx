@@ -7,6 +7,7 @@ import { AlertIcon } from '../../components/Icons';
 import { useToast } from '../../components/Toast';
 import { BOOKING_TYPES, localTime } from '../../lib/bookings';
 import { messageFromError } from '../../lib/errors';
+import { useMessages } from '../../lib/language';
 import type { GetAround, Pace } from '../../gql/graphql';
 import {
   canArrange,
@@ -59,6 +60,8 @@ export function DayPlanDialog({
   onClose,
   onChanged,
 }: Props) {
+  const msgs = useMessages();
+  const t = msgs.itinerary.dayPlan;
   const toast = useToast();
   const [editing, setEditing] = useState<string | null>(null);
   const [loadArrangement, arrangement] = useLazyQuery(DayArrangementDocument, {
@@ -107,20 +110,20 @@ export function DayPlanDialog({
     try {
       await arrange({ variables: { dayId } });
       await onChanged();
-      toast(`${dayName} arranged.`);
+      toast(t.arranged(dayName));
       onClose();
     } catch (err) {
-      toast(messageFromError(err, "Couldn't arrange the day. Nothing was changed."), 'error');
+      toast(messageFromError(err, t.arrangeFailed), 'error');
     }
   };
 
   return (
-    <Dialog open onClose={onClose} title={`Day plan · ${dayName}`} wide>
+    <Dialog open onClose={onClose} title={t.title(dayName)} wide>
       <div className="flex flex-col gap-5">
         <p className="text-meta text-ink-muted">
-          {paceLabel(pace)} pace · {getAroundLabel(getAround)}
-          {plan.freeFrom && <> · free from {plan.freeFrom}</>}
-          {plan.freeUntil && <> · until {plan.freeUntil}</>}
+          {msgs.itinerary.plan.pace(paceLabel(pace))} · {getAroundLabel(getAround)}
+          {plan.freeFrom && t.freeFrom(plan.freeFrom)}
+          {plan.freeUntil && t.until(plan.freeUntil)}
         </p>
 
         {dayIssues.length > 0 && <IssueList issues={dayIssues} />}
@@ -138,7 +141,7 @@ export function DayPlanDialog({
         )}
         {/* "nothing to re-order" is a note above the day, never instead of it */}
         {!preview?.better && (
-          <ol aria-label={`${dayName} in time order`} className="flex flex-col gap-0">
+          <ol aria-label={t.inTimeOrder(dayName)} className="flex flex-col gap-0">
             {plan.stops.map((s, i) => (
               <Fragment key={s.activity.id}>
                 {bookingRows(bookingsBefore(s.start))}
@@ -159,7 +162,7 @@ export function DayPlanDialog({
             {bookingRows(fixed)}
             {plan.backToStay && (
               <li className="flex min-h-9 items-center gap-2 border-s-2 border-dashed border-border-input ps-4 text-meta text-ink-muted">
-                {legText(plan.backToStay)} back to where you stay
+                {t.backToStay(legText(plan.backToStay))}
               </li>
             )}
           </ol>
@@ -167,7 +170,7 @@ export function DayPlanDialog({
 
         {previewing && arrangement.error && (
           <p role="alert" className="text-sm text-attention-ink">
-            {messageFromError(arrangement.error, "Couldn't work out a better order. Try again.")}
+            {messageFromError(arrangement.error, t.betterFailed)}
           </p>
         )}
 
@@ -183,23 +186,18 @@ export function DayPlanDialog({
               }}
               className="self-start"
             >
-              {arrangement.loading ? 'Working it out…' : 'Arrange this day'}
+              {arrangement.loading ? t.working : t.arrange}
             </Button>
             <p id="arrange-why" className="text-meta text-ink-muted">
-              {arrangeable
-                ? 'Orders stops by route from where you stay and gives each a time. Booked plans keep theirs. You see the result before anything changes.'
-                : 'Needs two plans with a place that aren’t booked: pick a place for a plan (on its card) to let the day be arranged.'}
+              {arrangeable ? t.arrangeWhy : t.arrangeWhyNot}
             </p>
           </div>
         )}
 
         {(hasTravel || hasTypical) && (
           <p className="text-xs text-ink-muted">
-            {hasTravel &&
-              (plan.travelEstimated
-                ? 'Travel times are estimates from distance. '
-                : 'Travel times and opening hours from Google, as of now. ')}
-            {hasTypical && 'Lengths marked “typical” are usual for that kind of place.'}
+            {hasTravel && (plan.travelEstimated ? t.travelEstimated : t.travelGoogle)}
+            {hasTypical && t.typicalNote}
           </p>
         )}
       </div>
@@ -237,13 +235,14 @@ function StopRow({
   onEdit: () => void;
   onDone: (changed: boolean) => Promise<void>;
 }) {
+  const t = useMessages().itinerary.dayPlan;
   const booked = Boolean(s.activity.booking);
   return (
     <>
       {s.travel && (
         <li className="flex min-h-9 items-center border-s-2 border-dashed border-border-input ps-4 text-meta text-ink-muted">
           {legText(s.travel)}
-          {first ? ' from where you stay' : ''}
+          {first ? t.fromWhereYouStay : ''}
         </li>
       )}
       <li
@@ -261,13 +260,14 @@ function StopRow({
             </p>
             <p className="text-meta text-ink-muted">
               {durationText(s.durationMinutes)}
-              {s.durationEstimated ? ' (typical)' : ''}
-              {booked ? ' · booked, time fixed' : !s.activity.startTime ? ' · any time' : ''}
+              {s.durationEstimated ? t.typical : ''}
+              {booked ? t.bookedFixed : !s.activity.startTime ? t.anyTime : ''}
             </p>
           </div>
           {canEdit && !booked && !editing && (
             <Button variant="ghost" className="-me-2 shrink-0 px-3 text-sm" onClick={onEdit}>
-              Edit time<span className="sr-only"> for {s.activity.title}</span>
+              {t.editTime}
+              <span className="sr-only">{t.editTimeFor(s.activity.title)}</span>
             </Button>
           )}
         </div>
@@ -290,12 +290,14 @@ function TimingEditor({
   stop: Stop;
   onDone: (changed: boolean) => Promise<void>;
 }) {
+  const msgs = useMessages();
+  const t = msgs.itinerary.dayPlan;
   const toast = useToast();
   const [startTime, setStartTime] = useState(stop.activity.startTime ?? '');
   const [length, setLength] = useState(String(stop.activity.durationMinutes ?? 'typical'));
   const [save, { loading }] = useMutation(SetActivityTimingDocument);
   const options = [
-    { value: 'typical', label: `Typical (${durationText(stop.durationMinutes)})` },
+    { value: 'typical', label: t.typicalOption(durationText(stop.durationMinutes)) },
     ...DURATIONS.map((m) => ({ value: String(m), label: durationText(m) })),
   ];
   if (stop.activity.durationMinutes && !DURATIONS.includes(stop.activity.durationMinutes))
@@ -315,7 +317,7 @@ function TimingEditor({
       });
       await onDone(true);
     } catch (err) {
-      toast(messageFromError(err, "Couldn't save the time."), 'error');
+      toast(messageFromError(err, t.saveTimeFailed), 'error');
     }
   };
 
@@ -328,15 +330,15 @@ function TimingEditor({
       }}
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <TimeInputField label="Starts" value={startTime} onChange={setStartTime} />
-        <SelectField label="Takes" value={length} onValueChange={setLength} options={options} />
+        <TimeInputField label={t.starts} value={startTime} onChange={setStartTime} />
+        <SelectField label={t.takes} value={length} onValueChange={setLength} options={options} />
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={loading}>
-          {loading ? 'Saving…' : 'Save time'}
+          {loading ? msgs.common.saving : t.saveTime}
         </Button>
         <Button variant="secondary" onClick={() => void onDone(false)}>
-          Cancel
+          {msgs.common.cancel}
         </Button>
       </div>
     </form>
@@ -360,17 +362,18 @@ function ArrangementPreview({
   onApply: () => void;
   onDismiss: () => void;
 }) {
+  const t = useMessages().itinerary.dayPlan;
   if (!better)
     return (
       <section
         ref={ref}
         tabIndex={-1}
-        aria-label="Arrange this day"
+        aria-label={t.arrange}
         className="flex flex-col items-start gap-3 rounded-card border border-border bg-surface-column px-4 py-3"
       >
         <p className="text-sm">{reason}</p>
         <Button variant="secondary" onClick={onDismiss}>
-          Done
+          {t.done}
         </Button>
       </section>
     );
@@ -378,7 +381,7 @@ function ArrangementPreview({
     <section
       ref={ref}
       tabIndex={-1}
-      aria-label="Suggested order"
+      aria-label={t.suggested}
       className="flex flex-col gap-3 rounded-card border border-accent-tint-border bg-accent-tint px-4 py-3"
     >
       <h3 className="text-body font-bold text-accent-deep">{reason}</h3>
@@ -394,7 +397,7 @@ function ArrangementPreview({
                 <span className="text-ink-muted">
                   {' '}
                   · {legText(s.travel).toLowerCase()}
-                  {i === 0 ? ' from the stay' : ''}
+                  {i === 0 ? t.fromStay : ''}
                 </span>
               )}
             </span>
@@ -403,15 +406,15 @@ function ArrangementPreview({
       </ol>
       {plan.issues.length > 0 && (
         <p className="text-meta text-accent-ink-soft">
-          Still to check after this: {plan.issues.map((i) => i.message).join('; ')}.
+          {t.stillToCheck(plan.issues.map((i) => i.message).join('; '))}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
         <Button disabled={applying} onClick={onApply}>
-          {applying ? 'Applying…' : 'Use this order'}
+          {applying ? t.applying : t.useOrder}
         </Button>
         <Button variant="secondary" onClick={onDismiss}>
-          Keep my order
+          {t.keepOrder}
         </Button>
       </div>
     </section>
@@ -431,23 +434,24 @@ function BookingRow({
   title: string;
 }) {
   const t = BOOKING_TYPES[booking.type];
+  const m = useMessages().itinerary;
   return (
     <li className="my-1 flex flex-col gap-1 rounded-card border border-border bg-surface px-4 py-3">
       <p className="text-body font-extrabold text-accent-strong figures">
-        {start ? (end ? `${start}–${end}` : start) : 'Time missing'}
+        {start ? (end ? `${start}–${end}` : start) : m.timeMissing}
       </p>
       <p className="flex items-center gap-2 text-sm font-semibold">
         <span
           className={`rounded-chip px-1.5 py-0.5 text-xs font-bold tracking-[0.04em] ${t.chip}`}
         >
-          <span className="sr-only">{t.label} booking: </span>
+          <span className="sr-only">{m.bookingSr(t.label)}</span>
           {t.code}
         </span>
         <bdi dir="auto" className="min-w-0 text-balance">
           {title}
         </bdi>
       </p>
-      <p className="text-meta text-ink-muted">Booked, time fixed</p>
+      <p className="text-meta text-ink-muted">{m.dayPlan.bookedTimeFixed}</p>
     </li>
   );
 }

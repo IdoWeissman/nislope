@@ -1,7 +1,8 @@
 import { useQuery } from '@apollo/client/react';
 import { useState } from 'react';
 import { graphql } from '../gql';
-import { PRICE_WORDS } from '../lib/maps';
+import { intlLocale } from '../lib/i18n/locale';
+import { useMessages } from '../lib/language';
 import { Dialog } from './Dialog';
 import { ExternalIcon, PinIcon, StarIcon } from './Icons';
 import { ErrorState, Skeleton } from './States';
@@ -54,6 +55,7 @@ export function PlaceSheet({
     variables: { tripId, id: placeId },
   });
   const [week, setWeek] = useState(false);
+  const t = useMessages().itinerary.place;
   const d = data?.place?.details;
   const today = d?.openingHours[todayIndex()];
 
@@ -68,10 +70,7 @@ export function PlaceSheet({
           </div>
         )}
         {(error || (data && !d)) && (
-          <ErrorState
-            message="We couldn't load this place's details right now."
-            onRetry={() => void refetch()}
-          />
+          <ErrorState message={t.loadFailed} onRetry={() => void refetch()} />
         )}
         {d && (
           <>
@@ -79,7 +78,7 @@ export function PlaceSheet({
               <figure className="flex flex-col gap-1">
                 <img
                   src={d.photoUrl}
-                  alt={`Photo of ${d.name}`}
+                  alt={t.photoOf(d.name)}
                   className="h-48 w-full rounded-card bg-surface-muted object-cover"
                   loading="lazy"
                 />
@@ -111,14 +110,14 @@ export function PlaceSheet({
                   <span className="figures">{d.rating.toFixed(1)}</span>
                   {d.ratingCount != null && (
                     <span className="font-normal text-ink-muted figures">
-                      ({d.ratingCount.toLocaleString()})
+                      ({d.ratingCount.toLocaleString(intlLocale())})
                     </span>
                   )}
-                  <span className="sr-only">out of 5</span>
+                  <span className="sr-only">{t.outOf5}</span>
                 </span>
               )}
               {d.priceLevel != null && (
-                <span className="text-ink-secondary">{PRICE_WORDS[d.priceLevel]}</span>
+                <span className="text-ink-secondary">{t.prices[d.priceLevel]}</span>
               )}
             </div>
 
@@ -129,7 +128,7 @@ export function PlaceSheet({
                     <span
                       className={`font-semibold ${d.openNow ? 'text-ink' : 'text-negative-ink'}`}
                     >
-                      {d.openNow ? 'Open now' : 'Closed now'}
+                      {d.openNow ? t.openNow : t.closedNow}
                     </span>
                   )}
                   {today && (
@@ -147,7 +146,7 @@ export function PlaceSheet({
                       onClick={() => setWeek((w) => !w)}
                       className="flex min-h-11 items-center self-start text-sm font-semibold text-accent-strong"
                     >
-                      {week ? 'Hide opening hours' : 'All opening hours'}
+                      {week ? t.hideHours : t.allHours}
                     </button>
                     {week && (
                       <ul className="flex flex-col gap-1 text-[13px] text-ink-secondary">
@@ -181,7 +180,7 @@ export function PlaceSheet({
                   rel="noreferrer"
                   className="flex min-h-11 items-center gap-2 rounded-control bg-sign px-4.5 text-sm font-semibold text-white no-underline hover:bg-sign-raised"
                 >
-                  Open in Google Maps
+                  {t.openInMaps}
                   <ExternalIcon size={16} />
                 </a>
               )}
@@ -192,7 +191,7 @@ export function PlaceSheet({
                   rel="noreferrer"
                   className="flex min-h-11 items-center gap-2 rounded-control border-[1.5px] border-border bg-surface px-4.5 text-sm font-semibold text-ink no-underline hover:border-border-input hover:bg-bg"
                 >
-                  Website
+                  {t.website}
                   <ExternalIcon size={16} />
                 </a>
               )}
