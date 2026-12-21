@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
+import type { Text as RNText } from 'react-native';
 import { StyleSheet, View } from 'react-native';
 import type { TripExpenseRowFragment } from '../../gql/graphql';
 import { formatMoney, toNumber } from '../../lib/format';
@@ -18,8 +19,8 @@ import { BudgetCard, type BudgetFigures } from './BudgetCard';
 
 /**
  * The Mine tab (rules §2 · 05 · Mine tab): what the trip costs the viewer (personal plus their share
- * of group), their own budget or an offer to set one, then their personal expenses and the shared
- * ones they have a share in, newest first. Each row is drawn by `row` (an `ExpenseRow` on Mine).
+ * of group), their own budget or an offer to set one, its Spending stats, then their personal
+ * expenses and the shared ones they have a share in, newest first. Each row is drawn by `row` (an `ExpenseRow` on Mine).
  */
 export function MineList({
   expenses,
@@ -32,6 +33,9 @@ export function MineList({
   row,
   onAdd,
   onSetBudget,
+  onListLayout,
+  listHeadRef,
+  stats,
 }: {
   expenses: readonly TripExpenseRowFragment[];
   /** The API's `mySpending`. */
@@ -45,6 +49,12 @@ export function MineList({
   row: (e: TripExpenseRowFragment) => ReactNode;
   onAdd: () => void;
   onSetBudget: () => void;
+  /** Where the list card sits in the scroll view, for the stats' "Show them". */
+  onListLayout?: (y: number) => void;
+  /** The list's heading, where "Show them" moves screen-reader focus. */
+  listHeadRef?: Ref<ComponentRef<typeof RNText>>;
+  /** The Mine tab's Spending stats section, right above the list (rules §2 · 05 · Spending stats). */
+  stats?: ReactNode;
 }) {
   const money = (decimal: string) => formatMoney(toNumber(decimal), currency);
   const my = spending;
@@ -102,9 +112,13 @@ export function MineList({
           />
         </View>
       )}
-      <View style={[styles.card, { paddingHorizontal: 0, gap: 0 }]}>
+      {stats}
+      <View
+        style={[styles.card, { paddingHorizontal: 0, gap: 0 }]}
+        onLayout={(e) => onListLayout?.(e.nativeEvent.layout.y)}
+      >
         <View style={styles.listHead}>
-          <Text variant="title" accessibilityRole="header">
+          <Text ref={listHeadRef} variant="title" accessibilityRole="header">
             My expenses
           </Text>
           <Text variant="meta" color={colors.inkMuted}>

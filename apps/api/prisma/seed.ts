@@ -219,7 +219,10 @@ async function main() {
   });
 
   const everyone = [ido, maya, noa, daniel].map((u) => ({ userId: u.id }));
+  // Day index from the trip's first day; a negative one is dated before the trip, so Spending stats
+  // show a "Before the trip" bar (the apartment deposit was paid three weeks ahead).
   const expenses: [string, string, { id: string }, string, number][] = [
+    ['Apartment deposit', 'Stay', maya, '200.00', -21],
     ['Apartment balance', 'Stay', maya, '318.40', 0],
     ['Groceries', 'Food', ido, '48.50', 0],
     ['Dinner at Taberna da Rua', 'Food', daniel, '184.00', 0],

@@ -5,7 +5,7 @@ import { Avatar } from '../components/Avatar';
 import { PageHeader, StatTile } from '../components/Bits';
 import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { filterExpenses, NO_FILTER } from '../lib/expenseFilters';
+import { filterExpenses, isFiltered, NO_FILTER } from '../lib/expenseFilters';
 import { ExpenseFilters } from './expenses/ExpenseFilters';
 import { ArrowRightIcon, CheckIcon, PencilIcon, PlusIcon, TrashIcon } from '../components/Icons';
 import { Segmented } from '../components/Segmented';
@@ -21,6 +21,7 @@ import { canChangeExpense, canDeleteExpense } from '../lib/expensePermissions';
 import { inHome } from '../lib/home';
 import { HomeCurrencyDialog } from './expenses/HomeCurrency';
 import { MineList } from './expenses/MineList';
+import { SpendingStats } from './expenses/SpendingStats';
 import {
   AddExpenseDocument,
   DeleteExpenseDocument,
@@ -41,9 +42,13 @@ export function ExpensesPage() {
   const toast = useToast();
   // ?add opens the dialog, so Today (and others) can link straight to it; ?edit=<id> edits an
   // expense and ?budget sets the budget (?my-budget the viewer's own), so Back closes them too.
-  // ?tab=mine is the Mine tab, kept while a dialog is open over it.
+  // ?tab=mine is the Mine tab, kept while a dialog is open over it. ?stats=open opens Spending
+  // stats without changing the choice remembered on this device; ?stats=day also scrolls to its
+  // day chart.
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get('tab') === 'mine' ? 'mine' : 'group';
+  const statsOpen = params.get('stats') === 'open';
+  const statsDays = params.get('stats') === 'day';
   const inTab = (rest: Record<string, string> = {}) =>
     tab === 'mine' ? { tab: 'mine', ...rest } : rest;
   const adding = params.has('add');
@@ -137,6 +142,9 @@ export function ExpensesPage() {
             <Skeleton key={i} className="h-[100px]" />
           ))}
         </div>
+        <div data-testid="spending-stats-loading">
+          <Skeleton className="h-14" />
+        </div>
         <Skeleton className="h-96" />
       </div>
     );
@@ -152,6 +160,12 @@ export function ExpensesPage() {
 
   const t = data.trip;
   const shown = filterExpenses(t.expenses, filter, viewerId);
+  // "Show them" under the stats: bring the list into view and keyboard focus with it.
+  const showList = () => {
+    const list = document.getElementById('expense-list');
+    list?.scrollIntoView?.({ block: 'start' });
+    list?.focus({ preventScroll: true });
+  };
   const balance = toNumber(t.expenseSummary.viewerBalance);
   const maxAbs = Math.max(1, ...t.balances.map((b) => Math.abs(toNumber(b.amount))));
   const who = { viewerId, canEdit, isOwner };
@@ -320,8 +334,30 @@ export function ExpensesPage() {
             />
           </div>
         </div>
+        {/* In the row so that on a phone the budget comes first and the stats sit above the list. */}
         <div className="flex flex-wrap items-start gap-6">
-          <div className="min-w-0 flex-[999_1_460px]">
+          <div className="min-w-0 basis-full empty:hidden">
+            <SpendingStats
+              stats={t.mySpending.stats}
+              currency={trip.currency}
+              mine
+              leftToday={t.mySpending.budget?.leftToday ?? null}
+              todayShare={t.mySpending.budget?.perDay ?? null}
+              listFiltered={isFiltered(filters.mine)}
+              category={filters.mine.category}
+              onCategory={(category) =>
+                setFilters({ ...filters, mine: { ...filters.mine, category } })
+              }
+              matching={filterExpenses(t.myExpenses, filters.mine, viewerId).length}
+              onShowList={showList}
+              onClearFilters={() =>
+                setFilters({ ...filters, mine: { ...NO_FILTER, category: filters.mine.category } })
+              }
+              startOpen={statsOpen}
+              showDays={statsDays}
+            />
+          </div>
+          <div id="expense-list" tabIndex={-1} className="min-w-0 flex-[999_1_460px] scroll-mt-4">
             <MineList
               expenses={t.myExpenses}
               filter={filters.mine}
@@ -391,14 +427,33 @@ export function ExpensesPage() {
           shown in {homeCurrency}.
         </p>
       )}
-
+      {/* In the row so that on a phone Budget, Settle up and Balances come first, then the stats
+          right above the list they filter. */}
       <div className="flex flex-wrap items-start gap-6">
+        <div className="min-w-0 basis-full empty:hidden">
+          <SpendingStats
+            stats={t.expenseSummary.stats}
+            currency={trip.currency}
+            leftToday={t.expenseSummary.budget?.leftToday ?? null}
+            todayShare={t.expenseSummary.budget?.perDay ?? null}
+            listFiltered={isFiltered(filter)}
+            category={filter.category}
+            onCategory={(category) => setFilter({ ...filter, category })}
+            matching={shown.length}
+            onShowList={showList}
+            onClearFilters={() => setFilter({ ...NO_FILTER, category: filter.category })}
+            startOpen={statsOpen}
+            showDays={statsDays}
+          />
+        </div>
         <section
+          id="expense-list"
+          tabIndex={-1}
           aria-label="Expense list"
-          className="min-w-0 flex-[999_1_460px] rounded-card border border-border bg-surface py-2"
+          className="scroll-mt-4 min-w-0 flex-[999_1_460px] rounded-card border border-border bg-surface py-2"
         >
           <div className="flex items-center justify-between px-5 py-3">
-            <h2 className="text-[17px] font-bold">Expenses</h2>
+            <h2 className="text-card-title font-bold">Expenses</h2>
             <span className="text-[13px] text-ink-muted">
               {t.expenseSummary.expenseCount} total
             </span>
@@ -566,7 +621,7 @@ export function ExpensesPage() {
             className="flex flex-col gap-3.5 rounded-card border border-border bg-surface p-5"
           >
             <div className="flex flex-col gap-1">
-              <h2 className="text-[17px] font-bold">Settle up</h2>
+              <h2 className="text-card-title font-bold">Settle up</h2>
               <p className="text-[13px] text-ink-muted">
                 {t.settlements.length === 0
                   ? 'Everyone is square.'
@@ -619,7 +674,7 @@ export function ExpensesPage() {
             aria-label="Balances"
             className="flex flex-col gap-3.5 rounded-card border border-border bg-surface p-5"
           >
-            <h2 className="text-[17px] font-bold">Balances</h2>
+            <h2 className="text-card-title font-bold">Balances</h2>
             {t.balances.map((b) => {
               const v = toNumber(b.amount);
               const w = `${Math.round((Math.abs(v) / maxAbs) * 100)}%`;

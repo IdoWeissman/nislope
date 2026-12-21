@@ -1,11 +1,14 @@
 import { useMutation, useQuery } from '@apollo/client/react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import type { Text as RNText } from 'react-native';
 import {
+  AccessibilityInfo,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
+  type ScrollViewInstance,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -15,6 +18,7 @@ import { ChevronRightIcon } from '../../../../../src/components/Icons';
 import { BudgetCard } from '../../../../../src/components/expenses/BudgetCard';
 import { ExpenseRow } from '../../../../../src/components/expenses/ExpenseRow';
 import { MineList } from '../../../../../src/components/expenses/MineList';
+import { SpendingStats } from '../../../../../src/components/expenses/SpendingStats';
 import { ExpenseFilters } from '../../../../../src/components/ExpenseFilters';
 import { Segmented } from '../../../../../src/components/Segmented';
 import { ConfirmSheet } from '../../../../../src/components/Sheet';
@@ -29,12 +33,14 @@ import {
   canChangeExpense,
   canDeleteExpense,
   filterExpenses,
+  isFiltered,
   NO_FILTER,
 } from '../../../../../src/lib/shared';
 import { formatMoney, toNumber } from '../../../../../src/lib/format';
 import { inHome } from '../../../../../src/lib/shared';
 import { isLargeText } from '../../../../../src/lib/textScale';
 import { useTrip } from '../../../../../src/lib/trip';
+import { useReduceMotion } from '../../../../../src/lib/useReduceMotion';
 import { colors, font, radius, space, TOUCH } from '../../../../../src/theme/tokens';
 
 export const TripExpensesDocument = graphql(`
@@ -65,6 +71,9 @@ export const TripExpensesDocument = graphql(`
           perDay
           leftToday
         }
+        stats {
+          ...TripSpendingStats
+        }
       }
       expenses {
         ...TripExpenseRow
@@ -83,6 +92,9 @@ export const TripExpensesDocument = graphql(`
           daysLeft
           perDay
           leftToday
+        }
+        stats {
+          ...TripSpendingStats
         }
       }
       balances {
@@ -104,6 +116,37 @@ export const TripExpensesDocument = graphql(`
         }
       }
     }
+  }
+
+  fragment TripSpendingStats on SpendingStats {
+    total
+    leftOut
+    byCategory {
+      category
+      amount
+      percent
+    }
+    byDay {
+      day
+      counted
+      leftOut
+    }
+    before {
+      counted
+      leftOut
+    }
+    after {
+      counted
+      leftOut
+    }
+    budgetPerDay
+    averagePerDay
+    notInAverage {
+      beforeTrip
+      laterDays
+      afterTrip
+    }
+    today
   }
 
   fragment TripExpenseRow on Expense {
@@ -175,8 +218,22 @@ export default function ExpensesScreen() {
   const [remove, { loading: removing }] = useMutation(RemoveExpenseDocument);
   const [deleting, setDeleting] = useState<Expense | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  // ?tab=mine opens the Mine tab (rules §2 · 05 · Group | Mine tabs).
-  const params = useLocalSearchParams<{ tab?: string }>();
+  // ?tab=mine opens the Mine tab (rules §2 · 05 · Group | Mine tabs); ?stats=open opens Spending
+  // stats without changing the choice remembered on the phone.
+  const params = useLocalSearchParams<{ tab?: string; stats?: string }>();
+  // "Show them" under the stats scrolls to the expense list.
+  const scroller = useRef<ScrollViewInstance>(null);
+  const listY = useRef(0);
+  const reduceMotion = useReduceMotion();
+  const listHead = useRef<ComponentRef<typeof RNText>>(null);
+  const showList = () => {
+    scroller.current?.scrollTo({
+      y: Math.max(0, listY.current - space.m),
+      animated: !reduceMotion.current,
+    });
+    // Screen readers follow: focus moves to the list's heading.
+    if (listHead.current) AccessibilityInfo.sendAccessibilityEvent(listHead.current, 'focus');
+  };
   const [tab, setTab] = useState<Tab>(params.tab === 'mine' ? 'mine' : 'group');
   // A link to the screen that is already open changes its params without remounting it.
   const [linkedTab, setLinkedTab] = useState(params.tab);
@@ -287,6 +344,10 @@ export default function ExpensesScreen() {
     body = (
       <>
         <Skeleton style={{ height: 132, borderRadius: radius.card }} />
+        {/* Spending stats' header, so the page doesn't jump when it arrives. */}
+        <View testID="spending-stats-loading">
+          <Skeleton style={{ height: 56, borderRadius: radius.card }} />
+        </View>
         <Skeleton style={{ height: 160, borderRadius: radius.card }} />
         <Skeleton style={{ height: 240, borderRadius: radius.card }} />
       </>
@@ -334,6 +395,24 @@ export default function ExpensesScreen() {
           row={row}
           onAdd={add}
           onSetBudget={setMyBudget}
+          onListLayout={(y) => (listY.current = y)}
+          listHeadRef={listHead}
+          stats={
+            <SpendingStats
+              stats={t.mySpending.stats}
+              currency={trip.currency}
+              mine
+              leftToday={t.mySpending.budget?.leftToday ?? null}
+              todayShare={t.mySpending.budget?.perDay ?? null}
+              listFiltered={isFiltered(filter)}
+              category={filter.category}
+              onCategory={(category) => setFilter({ ...filter, category })}
+              matching={shown.length}
+              onShowList={showList}
+              onClearFilters={() => setFilter({ ...NO_FILTER, category: filter.category })}
+              startOpen={params.stats === 'open'}
+            />
+          }
         />
       ) : (
         <>
@@ -375,7 +454,6 @@ export default function ExpensesScreen() {
               aren’t shown in {homeCurrency}.
             </Text>
           )}
-
           {budget ? (
             <BudgetCard
               budget={budget}
@@ -495,9 +573,27 @@ export default function ExpensesScreen() {
             </View>
           )}
 
-          <View style={[styles.card, { paddingHorizontal: 0, gap: 0 }]}>
+          {/* After Budget, Settle up and Balances: right above the list its category bars filter. */}
+          <SpendingStats
+            stats={t.expenseSummary.stats}
+            currency={trip.currency}
+            leftToday={t.expenseSummary.budget?.leftToday ?? null}
+            todayShare={t.expenseSummary.budget?.perDay ?? null}
+            listFiltered={isFiltered(filter)}
+            category={filter.category}
+            onCategory={(category) => setFilter({ ...filter, category })}
+            matching={shown.length}
+            onShowList={showList}
+            onClearFilters={() => setFilter({ ...NO_FILTER, category: filter.category })}
+            startOpen={params.stats === 'open'}
+          />
+
+          <View
+            style={[styles.card, { paddingHorizontal: 0, gap: 0 }]}
+            onLayout={(e) => (listY.current = e.nativeEvent.layout.y)}
+          >
             <View style={styles.listHead}>
-              <Text variant="title" accessibilityRole="header">
+              <Text ref={listHead} variant="title" accessibilityRole="header">
                 Recent
               </Text>
               <Text variant="meta" color={colors.inkMuted}>
@@ -540,6 +636,7 @@ export default function ExpensesScreen() {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
+        ref={scroller}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >

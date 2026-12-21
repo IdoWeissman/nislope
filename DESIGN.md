@@ -79,6 +79,10 @@ typography:
     fontFamily: "Archivo Variable, system-ui, sans-serif"
     fontSize: "18px"
     fontWeight: 800
+  card-title:
+    fontFamily: "Archivo Variable, system-ui, sans-serif"
+    fontSize: "17px"
+    fontWeight: 700
   timetable-time:
     fontFamily: "Archivo Variable, system-ui, sans-serif"
     fontSize: "22px"

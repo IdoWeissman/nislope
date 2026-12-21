@@ -78,6 +78,8 @@
   /* the itinerary day column landmark (rules §2 · 03) */
   --text-numeral: 28px;
   /* text sizes (rules §1.2): meta lines and body copy */
+  /* card and panel titles ("Spending stats", "Settle up"), bold (rules §1.2) */
+  --text-card-title: 17px;
   --text-meta: 13px;
   --text-meta--line-height: 1.45;
   --text-body: 15px;
@@ -100,7 +102,7 @@
       transform: scale(0.6);
     }
   }
-  /* a segmented control's selected highlight sliding to the chosen segment: ease-out, no overshoot */
+  /* a segmented control's selected highlight sliding to the chosen segment, and a switch's knob: ease-out, no overshoot */
   --duration-slide: 200ms;
   --ease-slide: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* the departure board's row turning over, like a split-flap: short, mechanical, no bounce */

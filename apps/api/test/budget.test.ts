@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { budgetStatus, tallyMyCosts } from '../src/lib/budget.js';
+import { budgetSpending, budgetStatus, tallyMyCosts } from '../src/lib/budget.js';
 
 const trip = { startDate: '2027-03-01', endDate: '2027-03-10' };
 
@@ -77,6 +77,7 @@ describe('tallyMyCosts', () => {
           day: '2027-03-01',
           tripCents: 1_200,
           personal: true,
+          category: 'Food',
           excludeFromBudget: false,
           shares: [{ userId: me, cents: 1_200 }],
         },
@@ -84,6 +85,7 @@ describe('tallyMyCosts', () => {
           day: '2027-03-02',
           tripCents: 9_000,
           personal: false,
+          category: 'Food',
           excludeFromBudget: false,
           shares: [
             { userId: me, cents: 3_000 },
@@ -95,9 +97,9 @@ describe('tallyMyCosts', () => {
     );
     expect(s.personalCents).toBe(1_200);
     expect(s.groupShareCents).toBe(3_000);
-    expect(s.spending).toEqual([
-      { day: '2027-03-01', cents: 1_200 },
-      { day: '2027-03-02', cents: 3_000 },
+    expect(s.expenses).toEqual([
+      { day: '2027-03-01', cents: 1_200, category: 'Food', countsForBudget: true },
+      { day: '2027-03-02', cents: 3_000, category: 'Food', countsForBudget: true },
     ]);
   });
 
@@ -109,6 +111,7 @@ describe('tallyMyCosts', () => {
           day: '2027-03-02',
           tripCents: 9_200,
           personal: false,
+          category: 'Food',
           excludeFromBudget: false,
           shares: [
             { userId: me, cents: 5_000 },
@@ -119,7 +122,9 @@ describe('tallyMyCosts', () => {
       me,
     );
     expect(s.groupShareCents).toBe(4_600);
-    expect(s.spending).toEqual([{ day: '2027-03-02', cents: 4_600 }]);
+    expect(s.expenses).toEqual([
+      { day: '2027-03-02', cents: 4_600, category: 'Food', countsForBudget: true },
+    ]);
   });
 
   it('keeps expenses left out of the budget in the totals but not in the budget spending', () => {
@@ -129,6 +134,7 @@ describe('tallyMyCosts', () => {
           day: '2027-02-01',
           tripCents: 64_000,
           personal: false,
+          category: 'Food',
           excludeFromBudget: true,
           shares: [
             { userId: me, cents: 32_000 },
@@ -139,7 +145,8 @@ describe('tallyMyCosts', () => {
       me,
     );
     expect(s.groupShareCents).toBe(32_000);
-    expect(s.spending).toEqual([]);
+    expect(s.expenses).toHaveLength(1);
+    expect(budgetSpending(s.expenses)).toEqual([]);
   });
 
   it("skips expenses I'm not in", () => {
@@ -149,12 +156,54 @@ describe('tallyMyCosts', () => {
           day: '2027-03-02',
           tripCents: 5_000,
           personal: false,
+          category: 'Food',
           excludeFromBudget: false,
           shares: [{ userId: other, cents: 5_000 }],
         },
       ],
       me,
     );
-    expect(s).toEqual({ personalCents: 0, groupShareCents: 0, spending: [] });
+    expect(s).toEqual({ personalCents: 0, groupShareCents: 0, expenses: [] });
+  });
+  it('lists what each expense costs me, by category, for the Mine tab stats', () => {
+    const s = tallyMyCosts(
+      [
+        {
+          day: '2027-03-01',
+          tripCents: 1_200,
+          personal: true,
+          category: 'Souvenirs',
+          excludeFromBudget: false,
+          shares: [{ userId: me, cents: 1_200 }],
+        },
+        {
+          day: '2027-02-01',
+          tripCents: 64_000,
+          personal: false,
+          category: 'Transport',
+          excludeFromBudget: true,
+          shares: [
+            { userId: me, cents: 32_000 },
+            { userId: other, cents: 32_000 },
+          ],
+        },
+        {
+          day: '2027-03-02',
+          tripCents: 3_000,
+          personal: false,
+          category: 'Food',
+          excludeFromBudget: false,
+          shares: [
+            { userId: me, cents: 0 },
+            { userId: other, cents: 3_000 },
+          ],
+        },
+      ],
+      me,
+    );
+    expect(s.expenses).toEqual([
+      { day: '2027-03-01', cents: 1_200, category: 'Souvenirs', countsForBudget: true },
+      { day: '2027-02-01', cents: 32_000, category: 'Transport', countsForBudget: false },
+    ]);
   });
 });
