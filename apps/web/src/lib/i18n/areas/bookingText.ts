@@ -69,6 +69,8 @@ const en = {
     'start time': 'start time',
     'check-out': 'check-out',
     'drop-off time': 'drop-off time',
+    title: 'a title',
+    start: 'a date',
   } as Record<string, string>,
   and: (items: string[]) => items.join(' and '),
 };
@@ -140,6 +142,8 @@ const he: Translation<typeof en> = {
     'start time': 'שעת התחלה',
     'check-out': 'צ׳ק-אאוט',
     'drop-off time': 'שעת החזרה',
+    title: 'כותרת',
+    start: 'תאריך',
   },
   and: (items: string[]) =>
     items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} ו${items.at(-1)}`,

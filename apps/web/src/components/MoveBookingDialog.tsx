@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { graphql } from '../gql';
 import { formatDateRange } from '../lib/format';
 import { messageFromError } from '../lib/errors';
+import { useMessages } from '../lib/language';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 import { ErrorState, EmptyState, Skeleton } from './States';
@@ -55,6 +56,8 @@ export function MoveBookingDialog({
   /** Called after the move, with the trip it went to. */
   onMoved?: (toTripId: string) => void | Promise<void>;
 }) {
+  const msgs = useMessages();
+  const t = msgs.bookings.move;
   const toast = useToast();
   const { data, loading, error, refetch } = useQuery(MoveTargetsDocument, {
     variables: { tripId, bookingId },
@@ -69,63 +72,62 @@ export function MoveBookingDialog({
     if (!target) return;
     try {
       await move({ variables: { id: bookingId, toTripId: target.id } });
-      toast(`Moved ${title} to ${target.name}.`);
+      toast(t.moved(title, target.name));
       onClose();
       await onMoved?.(target.id);
     } catch (err) {
-      toast(messageFromError(err, "Couldn't move the booking."), 'error');
+      toast(messageFromError(err, t.failed), 'error');
     }
   }
 
   return (
-    <Dialog open onClose={onClose} title="Move to another trip">
+    <Dialog open onClose={onClose} title={t.title}>
       <div className="flex flex-col gap-4">
         <p className="text-sm text-ink-secondary">
           <bdi dir="auto" className="font-bold">
             {title}
           </bdi>{' '}
-          moves with its legs and documents. A plan that stands for it stays on this trip.
+          {t.body}
         </p>
         {loading ? (
-          <div role="status" aria-label="Loading trips" className="flex flex-col gap-2">
+          <div role="status" aria-label={t.loading} className="flex flex-col gap-2">
             <Skeleton className="h-14" />
             <Skeleton className="h-14" />
           </div>
         ) : error ? (
-          <ErrorState message="We couldn’t load your trips." onRetry={() => void refetch()} />
+          <ErrorState message={t.loadFailed} onRetry={() => void refetch()} />
         ) : targets.length === 0 ? (
-          <EmptyState
-            title="No other trip to move it to"
-            body="You need to be an editor or owner of another trip. Create one, then come back."
-          />
+          <EmptyState title={t.noTarget} body={t.noTargetBody} />
         ) : (
           <fieldset className="flex flex-col gap-2">
-            <legend className="sr-only">Trip to move the booking to</legend>
-            {targets.map(({ trip: t, containsBooking }) => (
+            <legend className="sr-only">{t.legend}</legend>
+            {targets.map(({ trip: option, containsBooking }) => (
               <label
-                key={t.id}
+                key={option.id}
                 className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-card border px-4 py-2.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-strong ${
-                  chosen === t.id ? 'border-accent-strong bg-accent-tint' : 'border-border-input'
+                  chosen === option.id
+                    ? 'border-accent-strong bg-accent-tint'
+                    : 'border-border-input'
                 }`}
               >
                 <input
                   type="radio"
                   name="move-target"
                   className="size-5 shrink-0 accent-[var(--color-accent-strong)]"
-                  checked={chosen === t.id}
-                  onChange={() => setChosen(t.id)}
+                  checked={chosen === option.id}
+                  onChange={() => setChosen(option.id)}
                 />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <bdi dir="auto" className="truncate text-sm font-bold">
-                    {t.name}
+                    {option.name}
                   </bdi>
                   <span className="text-meta text-ink-muted figures">
-                    {t.destination} · {formatDateRange(t.startDate, t.endDate)}
+                    {option.destination} · {formatDateRange(option.startDate, option.endDate)}
                   </span>
                 </span>
                 {containsBooking && (
                   <span className="shrink-0 rounded-chip bg-accent-tint px-2 py-0.5 text-xs font-bold text-accent-strong">
-                    Dates fit
+                    {t.datesFit}
                   </span>
                 )}
               </label>
@@ -134,10 +136,10 @@ export function MoveBookingDialog({
         )}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {msgs.common.cancel}
           </Button>
           <Button disabled={!target || moving} onClick={() => void submit()}>
-            {moving ? 'Moving…' : target ? `Move to ${target.name}` : 'Move booking'}
+            {moving ? t.moving : target ? t.moveTo(target.name) : t.moveBooking}
           </Button>
         </div>
       </div>

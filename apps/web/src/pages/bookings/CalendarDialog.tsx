@@ -10,6 +10,7 @@ import { useToast } from '../../components/Toast';
 import { graphql } from '../../gql';
 import type { ReminderPreferencesInput } from '../../gql/graphql';
 import { messageFromError } from '../../lib/errors';
+import { useMessages } from '../../lib/language';
 import { useTrip } from '../../lib/trip';
 
 const CalendarSettingsDocument = graphql(`
@@ -48,33 +49,19 @@ const ResetCalendarDocument = graphql(`
 
 type PrefKey = keyof Required<ReminderPreferencesInput>;
 
-const REMINDERS: { key: PrefKey; title: string; when: string }[] = [
-  {
-    key: 'checkIn',
-    title: 'Online check-in opens',
-    when: 'Flights · usually 24 h before departure',
-  },
-  {
-    key: 'leaveForAirport',
-    title: 'Time to leave for the airport',
-    when: 'Flights · 2 h 30 min before departure',
-  },
-  {
-    key: 'checkOut',
-    title: 'Check-out and car return',
-    when: 'Stays · 08:00 on check-out day · Rental cars · 2 h before drop-off',
-  },
-  {
-    key: 'startingSoon',
-    title: 'Starting soon',
-    when: 'Shows, tours, reservations and car pick-ups · 1 h before',
-  },
-  { key: 'email', title: 'Also email me', when: 'To the address on your account' },
+const REMINDER_KEYS: PrefKey[] = [
+  'checkIn',
+  'leaveForAirport',
+  'checkOut',
+  'startingSoon',
+  'email',
 ];
 
 /** Calendar & reminders — design canvas "Calendar and reminders" / rules §2 · 11. */
 export function CalendarDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { trip, isOwner } = useTrip();
+  const msgs = useMessages();
+  const t = msgs.bookings.calendar;
   const toast = useToast();
   const [copied, setCopied] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -106,7 +93,7 @@ export function CalendarDialog({ open, onClose }: { open: boolean; onClose: () =
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast('Copy failed — select the link and copy it manually.', 'error');
+      toast(t.copyFailed, 'error');
     }
   }
 
@@ -130,27 +117,22 @@ export function CalendarDialog({ open, onClose }: { open: boolean; onClose: () =
   }
 
   return (
-    <Dialog open={open} onClose={onClose} title="Calendar & reminders" wide>
+    <Dialog open={open} onClose={onClose} title={t.title} wide>
       {loading && !data ? (
         <div className="flex flex-col gap-4" aria-busy="true">
           <Skeleton className="h-24" />
           <Skeleton className="h-64" />
         </div>
       ) : error || !data?.trip || !prefs ? (
-        <ErrorState
-          message="We couldn't load your calendar settings."
-          onRetry={() => void refetch()}
-        />
+        <ErrorState message={t.loadFailed} onRetry={() => void refetch()} />
       ) : (
         <div className="flex flex-col gap-6">
           <section aria-labelledby="cal-sub" className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">
               <h3 id="cal-sub" className="text-[15px] font-bold">
-                Subscribe in your calendar
+                {t.subscribe}
               </h3>
-              <p className="text-[13px] text-ink-muted">
-                Bookings and plans stay in sync when anything changes.
-              </p>
+              <p className="text-[13px] text-ink-muted">{t.subscribeBody}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               {apps.map((a) => (
@@ -166,7 +148,7 @@ export function CalendarDialog({ open, onClose }: { open: boolean; onClose: () =
               ))}
             </div>
             <label className="flex flex-col gap-1.5 text-sm font-semibold">
-              Private calendar link
+              {t.privateLink}
               <span className="flex flex-wrap gap-2">
                 <input
                   readOnly
@@ -176,19 +158,19 @@ export function CalendarDialog({ open, onClose }: { open: boolean; onClose: () =
                 />
                 <Button variant="secondary" onClick={() => void copy()}>
                   <CopyIcon size={16} />
-                  <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
+                  <span aria-live="polite">{copied ? t.copied : t.copy}</span>
                 </Button>
               </span>
             </label>
             <p className="text-[13px] text-ink-muted">
-              Anyone with this link can see the trip schedule.{' '}
+              {t.anyoneWithLink}{' '}
               {isOwner && (
                 <button
                   type="button"
                   onClick={() => setConfirmReset(true)}
                   className="min-h-6 font-semibold text-negative-ink"
                 >
-                  Reset link
+                  {t.resetLink}
                 </button>
               )}
             </p>
@@ -197,16 +179,15 @@ export function CalendarDialog({ open, onClose }: { open: boolean; onClose: () =
           <section aria-labelledby="cal-rem" className="flex flex-col">
             <div className="mb-1.5 flex flex-col gap-1">
               <h3 id="cal-rem" className="text-[15px] font-bold">
-                Reminders for you
+                {t.remindersForYou}
               </h3>
-              <p className="text-[13px] text-ink-muted">
-                Shown on the trip overview and sent by email. Only you see your settings.
-              </p>
+              <p className="text-[13px] text-ink-muted">{t.remindersBody}</p>
             </div>
-            {REMINDERS.map((r) => {
+            {REMINDER_KEYS.map((key) => {
+              const r = { key, ...t.reminders[key] };
               const on = prefs[r.key];
               const disabled =
-                r.key === 'email' && !REMINDERS.slice(0, 4).some((x) => prefs[x.key]);
+                r.key === 'email' && !REMINDER_KEYS.slice(0, 4).some((x) => prefs[x]);
               return (
                 <div
                   key={r.key}
@@ -235,16 +216,16 @@ export function CalendarDialog({ open, onClose }: { open: boolean; onClose: () =
               className="flex min-h-11 items-center gap-2 rounded-control px-3.5 text-sm font-semibold no-underline"
             >
               <DownloadIcon size={16} />
-              Download .ics
+              {t.download}
             </a>
-            <Button onClick={onClose}>Done</Button>
+            <Button onClick={onClose}>{t.done}</Button>
           </div>
 
           {confirmReset && (
             <ConfirmDialog
-              title="Reset the calendar link?"
-              body="Calendars subscribed with the old link stop updating. Everyone will need the new link."
-              confirmLabel="Reset link"
+              title={t.resetTitle}
+              body={t.resetBody}
+              confirmLabel={t.resetLink}
               busy={resetting}
               onClose={() => setConfirmReset(false)}
               onConfirm={() =>
@@ -252,7 +233,7 @@ export function CalendarDialog({ open, onClose }: { open: boolean; onClose: () =
                   .then(async () => {
                     await refetch();
                     setConfirmReset(false);
-                    toast('New calendar link created');
+                    toast(t.resetDone);
                   })
                   .catch((err: unknown) => toast(messageFromError(err), 'error'))
               }
