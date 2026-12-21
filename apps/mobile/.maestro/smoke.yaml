@@ -387,6 +387,12 @@ appId: ${APP_ID}
     when:
       visible: Add Google Wallet payments here automatically
     commands:
+      # At 1.6x its buttons sit below the fold.
+      - scrollUntilVisible:
+          element: Not now
+          direction: DOWN
+          timeout: 15000
+          optional: true
       - tapOn:
           text: Not now
           optional: true
@@ -606,6 +612,12 @@ appId: ${APP_ID}
     when:
       visible: Add Google Wallet payments here automatically
     commands:
+      # At 1.6x its buttons sit below the fold.
+      - scrollUntilVisible:
+          element: Not now
+          direction: DOWN
+          timeout: 15000
+          optional: true
       - tapOn:
           text: Not now
           optional: true
