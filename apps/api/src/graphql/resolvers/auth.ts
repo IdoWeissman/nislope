@@ -15,6 +15,7 @@ import { safeNext } from '../../auth/redirect.js';
 import { releaseNotes } from '../../appUpdates/releaseNotes.js';
 import type { Resolvers } from '../__generated__/resolvers-types.js';
 import { passwordChangedEmail, resetLinkEmail } from '../../mail/passwordEmails.js';
+import { accountLocale } from '../../i18n/locale.js';
 
 const NewPassword = z.string().min(8, 'Password must be at least 8 characters');
 
@@ -93,7 +94,13 @@ async function resetFromLink(ctx: Context, token: string, password: string) {
   const user = await ctx.db.user.findUniqueOrThrow({ where: { id: account.id } });
   // Best effort: the reset already happened, a mail hiccup mustn't undo the sign-in.
   await ctx.mailer
-    ?.send(passwordChangedEmail(user.email, `${ctx.env.WEB_ORIGIN}/forgot-password`))
+    ?.send(
+      passwordChangedEmail(
+        user.email,
+        `${ctx.env.WEB_ORIGIN}/forgot-password`,
+        accountLocale(user.language, ctx.locale),
+      ),
+    )
     .catch((err: unknown) => console.error('[password reset] notice failed', err));
   return user;
 }
@@ -205,7 +212,9 @@ export const authResolvers: Resolvers = {
         return true;
       }
       try {
-        await ctx.mailer.send(resetLinkEmail(account.email, link));
+        await ctx.mailer.send(
+          resetLinkEmail(account.email, link, accountLocale(account.language, ctx.locale)),
+        );
       } catch (err) {
         console.error('[password reset] email failed', err);
         throw unavailable();

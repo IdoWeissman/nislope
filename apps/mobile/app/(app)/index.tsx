@@ -17,24 +17,29 @@ import { WEB_URL } from '../../src/lib/config';
 import { daysUntil, formatDateRange } from '../../src/lib/format';
 import { useMe } from '../../src/lib/useMe';
 import { colors, font, radius, space, TOUCH } from '../../src/theme/tokens';
+import { useMessages } from '../../src/lib/language';
+import { type Messages } from '../../../web/src/lib/i18n/messages';
 
 export { TripsDocument };
 
 /** Trip plates cycle sign blue, its raised tone and money green — white type on all three. */
 const PLATES = [colors.sign, colors.signRaised, colors.money];
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-function status(start: string, end: string) {
+function status(start: string, end: string, tr: Messages['trips']) {
   const toStart = daysUntil(start);
-  if (daysUntil(end) < 0) return { label: 'Past', countdown: '' };
-  if (toStart <= 0) return { label: 'Happening now', countdown: '' };
-  return { label: 'Upcoming', countdown: toStart === 1 ? 'tomorrow' : `in ${toStart} days` };
+  if (daysUntil(end) < 0) return { now: false, label: tr.past, countdown: '' };
+  if (toStart <= 0) return { now: true, label: tr.happeningNow, countdown: '' };
+  return {
+    now: false,
+    label: tr.upcoming,
+    countdown: toStart === 1 ? tr.tomorrow : tr.inDays(toStart),
+  };
 }
 
 /** One tick per trip day; days already lived are yellow (rules §2 · 02). */
 function DayStrip({ start, end }: { start: string; end: string }) {
   const total = Math.max(1, daysUntil(end) - daysUntil(start) + 1);
   const lived = Math.min(total, Math.max(0, -daysUntil(start) + 1));
+  const t = useMessages();
   return (
     <View style={styles.strip}>
       <View style={styles.ticks} aria-hidden>
@@ -51,7 +56,7 @@ function DayStrip({ start, end }: { start: string; end: string }) {
         ))}
       </View>
       <Text variant="label" color={colors.surface} style={{ letterSpacing: 0 }}>
-        {plural(total, 'day', 'days')}
+        {t.common.days(total)}
       </Text>
     </View>
   );
@@ -61,6 +66,8 @@ function DayStrip({ start, end }: { start: string; end: string }) {
 export default function TripsScreen() {
   const insets = useSafeAreaInsets();
   const { signOut } = useAuth();
+  const t = useMessages();
+  const tr = t.trips;
   const me = useMe();
   const { data, loading, error, refetch } = useQuery(TripsDocument);
   const [filter, setFilter] = useState<'upcoming' | 'past'>('upcoming');
@@ -84,7 +91,7 @@ export default function TripsScreen() {
         <View style={styles.headerActions}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Settings"
+            accessibilityLabel={t.shell.settings}
             testID="open-settings"
             onPress={() => router.push('/settings')}
             style={styles.settings}
@@ -93,12 +100,12 @@ export default function TripsScreen() {
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={name ? `Sign out ${name}` : 'Sign out'}
+            accessibilityLabel={tr.signOutName(name)}
             onPress={() => void signOut()}
             style={styles.signOut}
           >
             <Text variant="ui" color={colors.surface} style={{ fontFamily: font.bold }}>
-              Sign out
+              {t.shell.signOut}
             </Text>
             {name ? <Avatar name={name} index={0} size={28} /> : null}
           </Pressable>
@@ -111,46 +118,48 @@ export default function TripsScreen() {
         <View style={styles.titleRow}>
           <View style={{ gap: space.xs, flex: 1 }}>
             <Text variant="headline" accessibilityRole="header">
-              Your trips
+              {tr.title}
             </Text>
             {!initialLoading && !error && (
-              <Text color={colors.inkMuted}>
-                {upcoming} upcoming · {all.length - upcoming} past
-              </Text>
+              <Text color={colors.inkMuted}>{tr.counts(upcoming, all.length - upcoming)}</Text>
             )}
           </View>
           <Button
-            label="New trip"
+            label={tr.newTrip}
             icon={<PlusIcon size={18} color={colors.surface} />}
             onPress={() => router.push('/new-trip')}
             style={styles.newTrip}
           />
         </View>
         <Segmented
-          label="Trip filter"
+          label={tr.filter}
           value={filter}
           onChange={setFilter}
           options={[
-            { value: 'upcoming', label: 'Upcoming' },
-            { value: 'past', label: 'Past' },
+            { value: 'upcoming', label: tr.upcoming },
+            { value: 'past', label: tr.past },
           ]}
         />
-        {error && !data && (
-          <ErrorBlock message="We couldn't load your trips." onRetry={() => void refetch()} />
-        )}
+        {error && !data && <ErrorBlock message={tr.loadFailed} onRetry={() => void refetch()} />}
         {initialLoading &&
           [0, 1].map((i) => (
             <Skeleton key={i} style={{ height: 248, borderRadius: radius.card }} />
           ))}
 
         {trips.map((trip, i) => {
-          const s = status(trip.startDate, trip.endDate);
+          const s = status(trip.startDate, trip.endDate, tr);
           const place = trip.destination.split(',')[0];
           return (
             <Pressable
               key={trip.id}
               accessibilityRole="link"
-              accessibilityLabel={`${trip.name}, ${trip.destination}, ${formatDateRange(trip.startDate, trip.endDate)}. ${s.label}${s.countdown ? `, ${s.countdown}` : ''}`}
+              accessibilityLabel={tr.cardLabel(
+                trip.name,
+                trip.destination,
+                formatDateRange(trip.startDate, trip.endDate),
+                s.label,
+                s.countdown,
+              )}
               onPress={() => router.push(`/trips/${trip.id}/overview`)}
               style={({ pressed }) => [styles.card, pressed && { borderColor: colors.borderInput }]}
             >
@@ -159,14 +168,14 @@ export default function TripsScreen() {
                   <View
                     style={[
                       styles.pill,
-                      s.label === 'Happening now'
+                      s.now
                         ? { backgroundColor: colors.signal }
                         : { backgroundColor: 'rgba(255, 255, 255, 0.15)' },
                     ]}
                   >
                     <Text
                       variant="meta"
-                      color={s.label === 'Happening now' ? colors.sign : colors.surface}
+                      color={s.now ? colors.sign : colors.surface}
                       style={{ fontFamily: font.bold }}
                     >
                       {s.label}
@@ -214,8 +223,8 @@ export default function TripsScreen() {
                     ))}
                   </View>
                   <Text variant="meta" color={colors.inkMuted} style={{ flexShrink: 1 }}>
-                    {plural(trip.proposalCounts.scheduled, 'activity', 'activities')} ·{' '}
-                    {plural(trip.proposalCounts.proposed, 'open vote', 'open votes')}
+                    {tr.activities(trip.proposalCounts.scheduled)} ·{' '}
+                    {tr.openVotes(trip.proposalCounts.proposed)}
                   </Text>
                 </View>
               </View>
@@ -224,16 +233,12 @@ export default function TripsScreen() {
         })}
 
         {!initialLoading && !error && filter === 'past' && trips.length === 0 && (
-          <EmptyBlock message="No past trips yet. Trips move here after their last day." />
+          <EmptyBlock message={tr.noPastPhone} />
         )}
         {!initialLoading && filter === 'upcoming' && (
           <EmptyBlock
-            message={
-              trips.length === 0
-                ? 'No trips yet. Plan one and invite the group — bookings, plans and costs in one place.'
-                : 'Where to next? Plan another trip.'
-            }
-            action={{ label: 'Plan a new trip', onPress: () => router.push('/new-trip') }}
+            message={trips.length === 0 ? tr.noTrips : tr.whereNext}
+            action={{ label: tr.planNew, onPress: () => router.push('/new-trip') }}
           />
         )}
         <View style={styles.legal}>
@@ -243,7 +248,7 @@ export default function TripsScreen() {
             style={styles.legalLink}
           >
             <Text variant="ui" color={colors.inkMuted} style={{ fontFamily: font.semibold }}>
-              Privacy policy
+              {t.settings.privacy}
             </Text>
           </Pressable>
           <Pressable
@@ -252,7 +257,7 @@ export default function TripsScreen() {
             style={styles.legalLink}
           >
             <Text variant="ui" color={colors.inkMuted} style={{ fontFamily: font.semibold }}>
-              Delete account
+              {t.settings.deleteAccount}
             </Text>
           </Pressable>
         </View>

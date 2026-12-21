@@ -25,44 +25,35 @@ import {
 import { Logo } from './Logo';
 import { EmptyState, ErrorState, Skeleton } from './States';
 import { useToast } from './Toast';
+import { useMessages } from '../lib/language';
 
 const SECTIONS = [
   {
     to: 'overview',
-    label: 'Overview',
-    short: 'Overview',
     icon: HomeIcon,
     mark: 'bg-signal',
     mobile: true,
   },
   {
     to: 'itinerary',
-    label: 'Itinerary',
-    short: 'Itinerary',
     icon: CalendarIcon,
     mark: 'bg-rail-plan',
     mobile: true,
   },
   {
     to: 'bookings',
-    label: 'Bookings',
-    short: 'Bookings',
     icon: SuitcaseIcon,
     mark: 'bg-rail-book',
     mobile: true,
   },
   {
     to: 'proposals',
-    label: 'Proposals',
-    short: 'Proposals',
     icon: BulbIcon,
     mark: 'bg-rail-vote',
     mobile: true,
   },
   {
     to: 'expenses',
-    label: 'Expenses',
-    short: 'Expenses',
     icon: WalletIcon,
     mark: 'bg-rail-money',
     mobile: true,
@@ -70,8 +61,6 @@ const SECTIONS = [
   // On phones Members moves to a header button (five tabs max).
   {
     to: 'members',
-    label: 'Members',
-    short: 'Members',
     icon: UsersIcon,
     mark: 'bg-white',
     mobile: false,
@@ -80,6 +69,8 @@ const SECTIONS = [
 
 /** Shared shell for every trip screen — design rules §1.4. */
 export function TripLayout() {
+  const t = useMessages();
+  const sh = t.shell;
   const tripId = useTripId();
   const client = useApolloClient();
   const navigate = useNavigate();
@@ -102,7 +93,7 @@ export function TripLayout() {
       if (event.data?.tripEvents.actorId === data?.me?.id) return; // our own change is already applied
       if (event.data?.tripEvents.kind === 'TRIP_DELETED') {
         // Someone else (the owner) deleted the trip we're looking at.
-        toast(`${data?.trip?.name ?? 'This trip'} was deleted by its owner.`);
+        toast(sh.tripDeleted(data?.trip?.name));
         void navigate('/', { replace: true });
         void client.refetchQueries({ include: 'active' });
         return;
@@ -119,11 +110,11 @@ export function TripLayout() {
   useEffect(() => {
     if (!tripName) return;
     const section = SECTIONS.find((x) => pathname.split('/').includes(x.to));
-    document.title = `${section ? `${section.label} · ` : ''}${tripName} — Nislope`;
+    document.title = `${section ? `${sh.sections[section.to]} · ` : ''}${tripName} — Nislope`;
     return () => {
       document.title = 'Nislope';
     };
-  }, [pathname, tripName]);
+  }, [pathname, tripName, sh]);
 
   const ctx = useMemo<TripContext | null>(() => {
     if (!data?.trip || !data.me) return null;
@@ -149,7 +140,7 @@ export function TripLayout() {
   if (error && !noAccess) {
     return (
       <Centered>
-        <ErrorState message="We couldn't load this trip." onRetry={() => void refetch()} />
+        <ErrorState message={sh.loadTripFailed} onRetry={() => void refetch()} />
       </Centered>
     );
   }
@@ -157,11 +148,11 @@ export function TripLayout() {
     return (
       <Centered>
         <EmptyState
-          title="Trip not found"
-          body="It may have been deleted, or you're not a member."
+          title={sh.tripNotFound}
+          body={sh.tripNotFoundBody}
           action={
             <Link to="/" className="inline-flex min-h-11 items-center font-semibold text-accent">
-              Back to your trips
+              {sh.backToTrips}
             </Link>
           }
         />
@@ -189,7 +180,7 @@ export function TripLayout() {
     >
       <SparkleIcon size={16} className="text-signal" />
       {/* the narrowest phones keep the icon; the name stays for screen readers */}
-      <span className="max-[359px]:sr-only">Ask</span>
+      <span className="max-[359px]:sr-only">{sh.ask}</span>
     </button>
   );
   const needs = (to: string) =>
@@ -203,25 +194,27 @@ export function TripLayout() {
     // Phones and tablets (< lg): blue sign header, bottom tab bar, assistant as a sheet.
     // Desktop (lg+): the blue sign rail on the left, docked assistant on the right.
     <div
-      className={`min-h-screen bg-bg pb-24 lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:pb-0 ${assistantOpen ? 'lg:pr-[420px]' : ''}`}
+      className={`min-h-screen bg-bg pb-24 lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:pb-0 ${assistantOpen ? 'lg:pe-[420px]' : ''}`}
     >
       <a
         href="#main"
-        className="sr-only z-50 rounded-control bg-surface px-4 py-3 text-sm font-semibold shadow-popover focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        className="sr-only z-50 rounded-control bg-surface px-4 py-3 text-sm font-semibold shadow-popover focus:not-sr-only focus:fixed focus:top-3 focus:start-3"
       >
-        Skip to content
+        {sh.skipToContent}
       </a>
 
       {/* Desktop: the sign rail */}
       <aside className="sticky top-0 hidden h-screen flex-col gap-6 overflow-y-auto bg-sign px-4 py-6 text-white lg:flex">
         <Logo onSign />
         <div className="flex flex-col gap-1 border-t border-white/20 pt-5">
-          <span className="text-[17px] leading-snug font-bold">{trip.name}</span>
+          <span dir="auto" className="text-[17px] leading-snug font-bold rtl:text-right">
+            {trip.name}
+          </span>
           <span className="text-[13px] text-sign-ink-soft">
             {trip.destination} · {formatDateRange(trip.startDate, trip.endDate)}
           </span>
         </div>
-        <nav aria-label="Trip sections" className="flex flex-col gap-1">
+        <nav aria-label={sh.tripSections} className="flex flex-col gap-1">
           {SECTIONS.map((s) => (
             <NavLink
               key={s.to}
@@ -240,11 +233,11 @@ export function TripLayout() {
                   {isActive && (
                     <span
                       aria-hidden="true"
-                      className="absolute top-2 bottom-2 -left-4 w-[5px] rounded-r-[3px] bg-signal"
+                      className="absolute top-2 bottom-2 -start-4 w-[5px] rounded-e-[3px] bg-signal"
                     />
                   )}
                   <span aria-hidden="true" className={`size-3.5 rounded-[3px] ${s.mark}`} />
-                  <span className="flex-1">{s.label}</span>
+                  <span className="flex-1">{sh.sections[s.to]}</span>
                   <CountBadge count={needs(s.to)} />
                 </>
               )}
@@ -264,14 +257,14 @@ export function TripLayout() {
               className="flex min-h-11 flex-1 items-center gap-1 font-semibold text-sign-ink-soft no-underline hover:text-white"
             >
               <ChevronLeftIcon size={16} />
-              My trips
+              {sh.myTrips}
             </Link>
             {ctx.isOwner && (
               <Link
                 to="members"
                 className="flex min-h-11 items-center rounded-control border border-white/30 px-4 font-bold text-white no-underline hover:bg-white/10 hover:text-white"
               >
-                Invite
+                {sh.invite}
               </Link>
             )}
           </div>
@@ -283,17 +276,20 @@ export function TripLayout() {
         <header className="flex items-center gap-3 bg-sign px-4 py-2.5 text-white sm:px-8 lg:hidden">
           <Logo onSign compact />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[17px] leading-tight font-bold">{trip.name}</p>
+            {/* Its own direction, so a Latin name in a Hebrew page is cut at its end, not its start;
+                right-aligned like the rest of a Hebrew page. */}
+            <p dir="auto" className="truncate text-[17px] leading-tight font-bold rtl:text-right">
+              {trip.name}
+            </p>
             <p className="truncate text-[13px] text-sign-ink-soft">
-              {formatDateRange(trip.startDate, trip.endDate)} · {trip.members.length}{' '}
-              {trip.members.length === 1 ? 'member' : 'members'}
+              {formatDateRange(trip.startDate, trip.endDate)} · {sh.members(trip.members.length)}
             </p>
           </div>
           <LiveIndicator online={!liveError} labelClassName="max-sm:sr-only" />
           {askButton(1, 'px-3 min-[360px]:px-4')}
           <NavLink
             to="members"
-            aria-label="Members of this trip"
+            aria-label={sh.membersOfTrip}
             className={({ isActive }) =>
               `flex size-11 shrink-0 items-center justify-center rounded-control ${isActive ? 'bg-white text-sign' : 'bg-sign-raised text-white hover:text-white'}`
             }
@@ -326,7 +322,7 @@ export function TripLayout() {
 
       {/* Bottom tab bar on phones and tablets — the yellow bar marks where you are */}
       <nav
-        aria-label="Trip sections"
+        aria-label={sh.tripSections}
         className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-surface px-1 pb-[max(22px,env(safe-area-inset-bottom))] lg:hidden"
       >
         {SECTIONS.filter((s) => s.mobile).map((s) => (
@@ -348,14 +344,14 @@ export function TripLayout() {
                   />
                 )}
                 <s.icon size={22} />
-                {s.short}
+                {sh.sections[s.to]}
                 {needs(s.to) > 0 && (
                   <span
-                    className="absolute top-1.5 right-[26%] size-2.5 rounded-full border-2 border-surface bg-negative"
+                    className="absolute top-1.5 end-[26%] size-2.5 rounded-full border-2 border-surface bg-negative"
                     aria-label={
                       s.to === 'proposals'
-                        ? `${needs(s.to)} open proposals`
-                        : `${needs(s.to)} bookings need details`
+                        ? sh.openProposals(needs(s.to))
+                        : sh.bookingsNeedDetails(needs(s.to))
                     }
                   />
                 )}

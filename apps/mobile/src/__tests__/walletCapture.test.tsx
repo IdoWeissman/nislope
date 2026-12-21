@@ -31,6 +31,7 @@ const settings = {
         email: 'maya@example.com',
         signInMethods: ['PASSWORD'],
         homeCurrency: 'ILS',
+        language: null,
       },
     } satisfies SettingsScreenQuery,
   },
@@ -173,13 +174,17 @@ describe('Settings · Payments (Android)', () => {
     expect(await screen.findByText('maya@example.com')).toBeTruthy();
     expect(screen.queryByRole('switch', { name: 'Add payments from Google Wallet' })).toBeNull();
     expect(screen.queryByText('Payments')).toBeNull();
-    expect(screen.getByText('Your name, your currency and your account.')).toBeTruthy();
+    expect(
+      screen.getByText('Your name, your currency, your language and your account.'),
+    ).toBeTruthy();
   });
 
   test('the Settings header names payments where they can be added', async () => {
     await open(await phone(false));
     expect(
-      await screen.findByText('Your payments, your name, your currency and your account.'),
+      await screen.findByText(
+        'Your payments, your name, your currency, your language and your account.',
+      ),
     ).toBeTruthy();
   });
 });

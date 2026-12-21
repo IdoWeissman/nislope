@@ -1,3 +1,4 @@
+import { messagesFor } from '../../../web/src/lib/i18n/messages';
 /**
  * What to show when Google's native sign-in fails on the phone (rules §2 · 01). `null` means say
  * nothing: the person closed the account chooser, or a second tap landed while one was open.
@@ -11,12 +12,12 @@ export function googleErrorMessage(err: unknown): string | null {
     case 'ASYNC_OP_IN_PROGRESS':
       return null;
     case 'PLAY_SERVICES_NOT_AVAILABLE':
-      return 'Google sign-in needs up-to-date Google Play services. Update them, or sign in with your email instead.';
+      return messagesFor().auth.googlePlayServices;
     case '7': // NETWORK_ERROR
-      return 'Couldn’t reach Google. Check your connection and try again.';
+      return messagesFor().auth.googleNetwork;
     case '10': // DEVELOPER_ERROR: this build's package or signing key isn't registered with Google
-      return 'Google sign-in isn’t set up for this version of the app. Sign in with your email instead.';
+      return messagesFor().auth.googleNotSetUp;
     default:
-      return 'Google couldn’t confirm the sign-in. Please try again.';
+      return messagesFor().auth.googleNotConfirmed;
   }
 }

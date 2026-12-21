@@ -1,10 +1,19 @@
 import { ApolloClient, ApolloLink, HttpLink, InMemoryCache } from '@apollo/client';
+import { SetContextLink } from '@apollo/client/link/context';
 import { GraphQLWsLink } from '@apollo/client/link/subscriptions';
 import { getMainDefinition } from '@apollo/client/utilities';
 import { Kind, OperationTypeNode } from 'graphql';
 import { createClient } from 'graphql-ws';
+import { getLocale } from './i18n/locale';
 
-const httpLink = new HttpLink({ uri: '/graphql', credentials: 'include' });
+// The API answers errors in the language the page shows (not the browser's own language).
+const language = new SetContextLink(({ headers }) => ({
+  headers: { ...headers, 'accept-language': getLocale() },
+}));
+const httpLink = ApolloLink.from([
+  language,
+  new HttpLink({ uri: '/graphql', credentials: 'include' }),
+]);
 
 const wsLink = new GraphQLWsLink(
   createClient({

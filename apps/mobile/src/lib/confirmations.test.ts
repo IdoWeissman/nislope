@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setLocale } from '../../../web/src/lib/i18n/locale';
 import { rememberChoice, type CaptureContext } from './capture';
 import {
   captureNotification,
@@ -172,6 +173,22 @@ describe('the confirmation right after paying', () => {
     expect([...shown.values()][0]).toMatchObject({
       body: 'Personal, or Not a trip expense?',
       actions: ['Personal', 'Not a trip expense'],
+    });
+  });
+  describe('in Hebrew', () => {
+    afterEach(() => setLocale('en'));
+
+    it('asks in the app’s language, with Hebrew buttons', async () => {
+      setLocale('he');
+      const store = createCaptureStore(memoryKeyValue());
+      await store.remember('trip-1', 'Café Roma', { personal: false, category: 'Food' });
+      const { shown } = await justPaid({}, store);
+      expect([...shown.values()][0]).toMatchObject({
+        // The amount the Hebrew way (symbol after it), kept left to right inside the sentence.
+        title: expect.stringMatching(/^\u206623\.40\s€\u2069 ב-Café Roma$/),
+        body: 'בפעם הקודמת כאן: משותפת. אישית, משותפת או לא הוצאה של הטיול?',
+        actions: ['אישית', 'משותפת', 'לא הוצאה של הטיול'],
+      });
     });
   });
 });

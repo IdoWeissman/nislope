@@ -15,6 +15,8 @@ import type { ActivityStatus, ProposalsQuery } from '../gql/graphql';
 import { messageFromError } from '../lib/errors';
 import { currencySymbol, formatDay, formatMoney, formatRelative, toNumber } from '../lib/format';
 import { useMemberIndexOf, useTrip } from '../lib/trip';
+import type { Messages } from '../lib/i18n/messages';
+import { useMessages } from '../lib/language';
 
 const ProposalsDocument = graphql(`
   query Proposals($id: ID!, $status: ActivityStatus!) {
@@ -90,17 +92,17 @@ const ANY_DAY = 'any';
 
 type Proposal = NonNullable<ProposalsQuery['trip']>['proposals'][number];
 
-const TABS: { value: ActivityStatus; label: string; key: 'proposed' | 'scheduled' | 'declined' }[] =
-  [
-    { value: 'PROPOSED', label: 'Open', key: 'proposed' },
-    { value: 'SCHEDULED', label: 'Accepted', key: 'scheduled' },
-    { value: 'DECLINED', label: 'Declined', key: 'declined' },
-  ];
+const TABS: { value: ActivityStatus; key: 'proposed' | 'scheduled' | 'declined' }[] = [
+  { value: 'PROPOSED', key: 'proposed' },
+  { value: 'SCHEDULED', key: 'scheduled' },
+  { value: 'DECLINED', key: 'declined' },
+];
 
 export function ProposalsPage() {
   const { trip, canEdit, isOwner, viewerId } = useTrip();
   const me = trip.members.find((m) => m.user.id === viewerId)?.user;
   const avatarIndex = useMemberIndexOf();
+  const t = useMessages().proposals;
   const toast = useToast();
   const [status, setStatus] = useState<ActivityStatus>('PROPOSED');
   const [showForm, setShowForm] = useState(false);
@@ -112,7 +114,7 @@ export function ProposalsPage() {
     refetchQueries: ['TripShell'],
     onCompleted: (res) => {
       if (res.toggleVote.status === 'SCHEDULED') {
-        toast('Accepted — it’s on the itinerary now.');
+        toast(t.accepted);
         void refetch();
       }
     },
@@ -165,10 +167,10 @@ export function ProposalsPage() {
 
   return (
     <div className="flex flex-wrap items-start gap-8">
-      <section aria-label="Proposals" className="flex min-w-0 flex-[999_1_480px] flex-col gap-5">
+      <section aria-label={t.title} className="flex min-w-0 flex-[999_1_480px] flex-col gap-5">
         <PageHeader
-          title="Proposals"
-          subtitle={`Ideas need ${threshold} votes to land on the itinerary.`}
+          title={t.title}
+          subtitle={t.subtitle(threshold)}
           actions={
             canEdit && (
               <Button
@@ -177,7 +179,7 @@ export function ProposalsPage() {
                 aria-expanded={showForm}
               >
                 <PlusIcon />
-                Propose
+                {t.propose}
               </Button>
             )
           }
@@ -186,20 +188,18 @@ export function ProposalsPage() {
 
         <div className="relative -mx-4 overflow-x-auto px-4">
           <Segmented
-            label="Status"
+            label={t.status}
             value={status}
             onChange={setStatus}
             className="w-max"
-            options={TABS.map((t) => ({
-              value: t.value,
-              label: counts ? `${t.label} · ${counts[t.key]}` : t.label,
+            options={TABS.map((tab) => ({
+              value: tab.value,
+              label: counts ? `${t.tabs[tab.key]} · ${counts[tab.key]}` : t.tabs[tab.key],
             }))}
           />
         </div>
 
-        {error && (
-          <ErrorState message="We couldn't load proposals." onRetry={() => void refetch()} />
-        )}
+        {error && <ErrorState message={t.loadFailed} onRetry={() => void refetch()} />}
         {loading &&
           !data &&
           Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-40" />)}
@@ -207,16 +207,12 @@ export function ProposalsPage() {
           <EmptyState
             title={
               status === 'PROPOSED'
-                ? 'No open proposals'
+                ? t.emptyOpen
                 : status === 'SCHEDULED'
-                  ? 'Nothing accepted yet'
-                  : 'Nothing declined'
+                  ? t.emptyAccepted
+                  : t.emptyDeclined
             }
-            body={
-              status === 'PROPOSED'
-                ? 'Propose an idea and let the group vote.'
-                : 'Check back after the group votes.'
-            }
+            body={status === 'PROPOSED' ? t.emptyOpenBody : t.emptyLaterBody}
           />
         )}
 
@@ -234,7 +230,7 @@ export function ProposalsPage() {
                   {[
                     p.location,
                     p.costPerPerson &&
-                      `${formatMoney(toNumber(p.costPerPerson), trip.currency)} pp`,
+                      t.perPerson(formatMoney(toNumber(p.costPerPerson), trip.currency)),
                   ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -254,15 +250,13 @@ export function ProposalsPage() {
                   avatarIndex={avatarIndex}
                 />
                 <span className="flex min-w-0 flex-[1_1_180px] flex-col">
-                  <span className="text-sm font-semibold">{voterLine(p.voters, viewerId)}</span>
+                  <span className="text-sm font-semibold">{voterLine(p.voters, viewerId, t)}</span>
                   <span className="text-[13px] text-ink-muted">
                     {open
-                      ? remaining === 1
-                        ? '1 more vote puts it on the plan'
-                        : `${remaining} more votes put it on the plan`
+                      ? t.moreVotes(remaining)
                       : p.status === 'SCHEDULED'
-                        ? 'On the itinerary'
-                        : 'Declined'}
+                        ? t.onItinerary
+                        : t.declined}
                   </span>
                 </span>
                 {open && (
@@ -278,8 +272,8 @@ export function ProposalsPage() {
                     }`}
                   >
                     {p.viewerHasVoted ? <CheckIcon size={18} /> : <ChevronUpIcon size={18} />}
-                    {p.viewerHasVoted ? 'Voted' : 'Vote'}
-                    <span className="sr-only"> for {p.title}</span>
+                    {p.viewerHasVoted ? t.voted : t.vote}
+                    <span className="sr-only">{t.forTitle(p.title)}</span>
                   </button>
                 )}
               </div>
@@ -287,7 +281,7 @@ export function ProposalsPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="flex items-center gap-2 text-[13px] text-ink-muted">
                   <Avatar name={p.createdBy.name} index={avatarIndex(p.createdBy.id)} size="sm" />
-                  Proposed by {p.createdBy.id === viewerId ? 'you' : p.createdBy.name} ·{' '}
+                  {t.proposedBy(p.createdBy.id === viewerId ? null : p.createdBy.name)}
                   {formatRelative(p.createdAt)}
                 </span>
                 {isOwner && open && (
@@ -308,7 +302,7 @@ export function ProposalsPage() {
                       })
                     }
                   >
-                    Decline
+                    {t.decline}
                   </Button>
                 )}
               </div>
@@ -318,7 +312,7 @@ export function ProposalsPage() {
       </section>
 
       {form && (
-        <aside aria-label="New proposal" className="hidden flex-[1_1_300px] lg:block">
+        <aside aria-label={t.newProposal} className="hidden flex-[1_1_300px] lg:block">
           {form}
         </aside>
       )}
@@ -329,16 +323,14 @@ export function ProposalsPage() {
 type Voter = Proposal['voters'][number];
 
 /** "No votes yet", "You voted", "Maya and you voted", "Ido, Maya and Noa voted". */
-function voterLine(voters: Voter[], viewerId: string) {
-  if (voters.length === 0) return 'No votes yet';
+function voterLine(voters: Voter[], viewerId: string, t: Messages['proposals']) {
+  if (voters.length === 0) return t.noVotes;
   // The viewer reads as "you", listed last so the group's names lead.
   const names = [
     ...voters.filter((v) => v.id !== viewerId).map((v) => v.name.split(' ')[0]!),
-    ...(voters.some((v) => v.id === viewerId) ? ['you'] : []),
+    ...(voters.some((v) => v.id === viewerId) ? [t.you] : []),
   ];
-  const list =
-    names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
-  return `${list.charAt(0).toUpperCase()}${list.slice(1)} voted`;
+  return t.votedBy(names);
 }
 
 /** One seat per vote needed: voters' faces fill seats in voting order, open seats are dashed. */
@@ -351,10 +343,11 @@ function VoteSeats({
   seats: number;
   avatarIndex: (userId: string) => number;
 }) {
+  const t = useMessages().proposals;
   return (
     <span
       role="img"
-      aria-label={`${voters.length} of ${seats} votes`}
+      aria-label={t.seats(voters.length, seats)}
       className="flex shrink-0 items-center gap-1.5"
     >
       {Array.from({ length: seats }, (_, i) => {
@@ -390,6 +383,8 @@ function ProposeForm({
   const [place, setPlace] = useState<PlaceMatch | null>(null);
   const { placesEnabled } = useMaps();
   const { currency } = useTrip().trip;
+  const msgs = useMessages();
+  const t = msgs.proposals;
   const toast = useToast();
   const [propose, { loading, error }] = useMutation(ProposeDocument, {
     refetchQueries: ['TripShell'],
@@ -416,7 +411,7 @@ function ProposeForm({
       setCost('');
       setDescription('');
       setPlace(null);
-      toast('Proposal submitted for a vote.');
+      toast(t.submitted);
       onDone();
     } catch {
       /* error rendered below */
@@ -428,32 +423,32 @@ function ProposeForm({
       onSubmit={submit}
       className="flex flex-col gap-4 rounded-card border border-border bg-surface p-6"
     >
-      <h2 className="text-lg font-bold">Propose an activity</h2>
+      <h2 className="text-lg font-bold">{t.formTitle}</h2>
       <PlaceSearchField
         tripId={tripId}
-        label="What"
+        label={t.what}
         value={title}
         onChange={setTitle}
         place={place}
         onPick={setPlace}
         enabled={placesEnabled}
-        placeholder="e.g. Surf lesson in Ericeira"
+        placeholder={t.whatPlaceholder}
       />
       <div className="grid grid-cols-2 gap-3">
         <SelectField
-          label="Day"
+          label={t.day}
           value={dayId || ANY_DAY}
           onValueChange={(v) => setDayId(v === ANY_DAY ? '' : v)}
           options={[
-            { value: ANY_DAY, label: 'Any day' },
+            { value: ANY_DAY, label: t.anyDay },
             ...days.map((d) => ({
               value: d.id,
-              label: `Day ${d.position + 1} · ${formatDay(d.date)}`,
+              label: t.dayLabel(d.position + 1, formatDay(d.date)),
             })),
           ]}
         />
         <TextField
-          label={`Cost pp (${currencySymbol(currency)})`}
+          label={t.costPp(currencySymbol(currency))}
           inputMode="decimal"
           placeholder="0.00"
           value={cost}
@@ -461,11 +456,11 @@ function ProposeForm({
         />
       </div>
       <TextAreaField
-        label="Why it's worth it"
+        label={t.why}
         rows={4}
         value={description}
         onChange={(e) => setDescription(e.target.value)}
-        placeholder="A link, a note, a reason to say yes"
+        placeholder={t.whyPlaceholder}
       />
       {error && (
         <p role="alert" className="text-sm text-negative-ink">
@@ -473,7 +468,7 @@ function ProposeForm({
         </p>
       )}
       <Button type="submit" variant="vote" disabled={loading || !title.trim()}>
-        {loading ? 'Submitting…' : 'Submit for a vote'}
+        {loading ? t.submitting : t.submit}
       </Button>
     </form>
   );

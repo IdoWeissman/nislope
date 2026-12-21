@@ -1,11 +1,13 @@
 import { Link } from 'react-router';
+import { useMessages } from '../lib/language';
 
 /** Wordmark with the yellow sign plate. `onSign` sets the word in white for the blue rail and header. */
 export function Logo({ onSign = false, compact = false }: { onSign?: boolean; compact?: boolean }) {
+  const t = useMessages();
   return (
     <Link
       to="/"
-      aria-label={compact ? 'Nislope — my trips' : undefined}
+      aria-label={compact ? t.common.logoHome : undefined}
       className={`flex min-h-11 shrink-0 items-center gap-2.5 text-xl font-extrabold tracking-[-0.01em] no-underline ${
         onSign ? 'text-white hover:text-white' : 'text-sign hover:text-sign'
       }`}

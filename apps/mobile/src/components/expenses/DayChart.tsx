@@ -11,6 +11,7 @@ import { formatMoney } from '../../lib/format';
 import { barReads, dayChart, dayReadout, type ChartDays } from '../../lib/shared';
 import { colors, font, radius, scale, space, TOUCH } from '../../theme/tokens';
 import { Text } from '../Text';
+import { useMessages } from '../../lib/language';
 
 /** The parts of a tab's stats the day chart draws, as the API sends them (decimal strings). */
 export type DaysFigures = ChartDays;
@@ -43,6 +44,7 @@ export function DayChart({
   /** The Budget card's daily share of what's left, marked on today's bar. */
   todayShare?: string | null;
 }) {
+  const s = useMessages().expenses.stats;
   const [picked, setPicked] = useState<string | null>(null);
   const scroller = useRef<ScrollViewInstance>(null);
   // Opens on the focus day once both the chart's width and that bar's place are known.
@@ -71,19 +73,19 @@ export function DayChart({
       {/* Back to today has a fixed place beside the label, so choosing a day never moves the bars. */}
       <View style={styles.labelRow}>
         <Text variant="label" color={colors.inkMuted}>
-          BY DAY
+          {s.byDay.toLocaleUpperCase()}
         </Text>
         {hasToday && picked !== null && picked !== focus && (
           <Pressable
             testID="stats-back-to-today"
             accessibilityRole="button"
-            accessibilityLabel="Back to today"
+            accessibilityLabel={s.backToToday}
             onPress={backToToday}
             hitSlop={8}
             style={styles.back}
           >
             <Text variant="meta" color={colors.accent} style={styles.capped}>
-              Back to today
+              {s.backToToday}
             </Text>
           </Pressable>
         )}
@@ -182,9 +184,9 @@ export function DayChart({
         })}
       </ScrollView>
       <View style={styles.legend}>
-        <Key swatch={styles.countedKey} text="In the budget" />
-        {anyLeftOut && <Key swatch={styles.leftOutKey} text="Left out of the budget" />}
-        {anyBooked && <Key swatch={styles.bookedKey} text="Booked for later days" />}
+        <Key swatch={styles.countedKey} text={s.inBudget} />
+        {anyLeftOut && <Key swatch={styles.leftOutKey} text={s.leftOutKey} />}
+        {anyBooked && <Key swatch={styles.bookedKey} text={s.bookedLater} />}
       </View>
     </View>
   );

@@ -1,5 +1,6 @@
 import type { ComponentRef, Ref } from 'react';
-import { Text as RNText, type TextProps } from 'react-native';
+import { Text as RNText, StyleSheet, type TextProps, type TextStyle } from 'react-native';
+import { useLocale } from '../lib/language';
 import { MAX_FONT_SCALE } from '../lib/textScale';
 import { colors, font, lineHeight, scale, text } from '../theme/tokens';
 
@@ -22,6 +23,25 @@ const VARIANTS = {
 
 export type TextVariant = keyof typeof VARIANTS;
 
+/** Archivo's static faces and the weight each stands for. */
+const WEIGHTS: Record<string, TextStyle['fontWeight']> = {
+  [font.regular]: '400',
+  [font.medium]: '500',
+  [font.semibold]: '600',
+  [font.bold]: '700',
+  [font.extrabold]: '800',
+};
+
+/**
+ * Archivo has no Hebrew letters (rules §1.8): Hebrew text uses the phone's own font at the same
+ * weight, without Archivo's tight tracking.
+ */
+export function hebrewFace(style: TextStyle): TextStyle {
+  const weight = style.fontFamily ? WEIGHTS[style.fontFamily] : undefined;
+  if (!weight) return style;
+  return { ...style, fontFamily: undefined, fontWeight: weight, letterSpacing: 0 };
+}
+
 export function Text({
   variant = 'body',
   color = colors.ink,
@@ -32,11 +52,13 @@ export function Text({
   color?: string;
   ref?: Ref<ComponentRef<typeof RNText>>;
 }) {
+  const hebrew = useLocale() === 'he';
+  const styles = [VARIANTS[variant], { color, fontVariant: ['tabular-nums'] as const }, style];
   return (
     <RNText
       maxFontSizeMultiplier={MAX_FONT_SCALE}
       {...props}
-      style={[VARIANTS[variant], { color, fontVariant: ['tabular-nums'] }, style]}
+      style={hebrew ? hebrewFace(StyleSheet.flatten(styles) ?? {}) : styles}
     />
   );
 }

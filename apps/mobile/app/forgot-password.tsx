@@ -9,6 +9,7 @@ import { TextField } from '../src/components/TextField';
 import { graphql } from '../src/gql';
 import { codeFromError, logRequestError, messageFromError } from '../src/lib/errors';
 import { colors, space, TOUCH } from '../src/theme/tokens';
+import { useMessages } from '../src/lib/language';
 
 const AppRequestPasswordResetDocument = graphql(`
   mutation AppRequestPasswordReset($email: String!) {
@@ -25,6 +26,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  */
 export default function ForgotPasswordScreen() {
   const params = useLocalSearchParams<{ email?: string }>();
+  const a = useMessages().auth;
   const [email, setEmail] = useState(params.email ?? '');
   const [invalid, setInvalid] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -57,7 +59,7 @@ export default function ForgotPasswordScreen() {
   const backLink = (
     <Pressable accessibilityRole="link" onPress={backToSignIn} style={styles.back}>
       <Text variant="strong" color={colors.accentStrong}>
-        Back to sign in
+        {a.backToSignIn}
       </Text>
     </Pressable>
   );
@@ -65,17 +67,16 @@ export default function ForgotPasswordScreen() {
   if (sentTo) {
     return (
       <AuthPage
-        title="Check your email"
+        title={a.checkEmail}
         intro={
           <Text color={colors.inkSecondary} accessibilityLiveRegion="polite" role="status">
-            We&apos;ve sent a reset link to <Text variant="strong">{sentTo}</Text>. It works for 30
-            minutes.
+            {a.sentLinkBefore}
+            <Text variant="strong">{sentTo}</Text>
+            {a.sentLinkAfter}
           </Text>
         }
       >
-        <Text color={colors.inkSecondary}>
-          Didn&apos;t get it? Check your spam folder, or send it again.
-        </Text>
+        <Text color={colors.inkSecondary}>{a.didntGetIt}</Text>
         {serverError && (
           <Text accessibilityRole="alert" color={colors.negativeInk}>
             {serverError}
@@ -83,7 +84,7 @@ export default function ForgotPasswordScreen() {
         )}
         <Button
           variant="secondary"
-          label={loading ? 'Sending…' : 'Send it again'}
+          label={loading ? a.sending : a.sendAgain}
           busy={loading}
           onPress={() => void send(sentTo)}
         />
@@ -93,26 +94,19 @@ export default function ForgotPasswordScreen() {
   }
 
   return (
-    <AuthPage
-      title="Forgot your password?"
-      intro={
-        <Text color={colors.inkSecondary}>
-          Enter your account&apos;s email and we&apos;ll send you a link to choose a new one.
-        </Text>
-      }
-    >
+    <AuthPage title={a.forgotTitle} intro={<Text color={colors.inkSecondary}>{a.forgotBody}</Text>}>
       <View style={styles.field}>
         <TextField
           testID="forgot-email"
-          label="Email"
+          label={a.email}
           value={email}
           onChangeText={(value) => {
             setEmail(value);
             setInvalid(false);
             if (error) reset();
           }}
-          error={invalid ? 'Enter your email address.' : serverError}
-          placeholder="you@example.com"
+          error={invalid ? a.enterEmail : serverError}
+          placeholder={a.emailPlaceholder}
           autoFocus={!params.email}
           autoCapitalize="none"
           autoComplete="email"
@@ -131,13 +125,13 @@ export default function ForgotPasswordScreen() {
             style={styles.create}
           >
             <Text variant="strong" color={colors.accentStrong} style={styles.linkText}>
-              Create an account
+              {a.createAnAccount}
             </Text>
           </Pressable>
         )}
       </View>
       <Button
-        label={loading ? 'Sending…' : 'Send reset link'}
+        label={loading ? a.sending : a.sendResetLink}
         busy={loading}
         disabled={loading}
         onPress={onSubmit}

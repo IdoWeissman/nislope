@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'rea
 import { colors, font, radius, text, TOUCH } from '../theme/tokens';
 import { EyeIcon, EyeOffIcon } from './Icons';
 import { Text } from './Text';
+import { useMessages } from '../lib/language';
 
 /**
  * A labelled field (rules §1.6: every input has a visible label). `password` adds the eye button
@@ -18,6 +19,7 @@ export const TextField = forwardRef<
     aside?: ReactNode;
   }
 >(function TextField({ label, error, password, aside, style, ...props }, ref) {
+  const t = useMessages();
   const [shown, setShown] = useState(false);
   return (
     <View style={styles.wrap}>
@@ -47,7 +49,7 @@ export const TextField = forwardRef<
         {password && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={shown ? 'Hide password' : 'Show password'}
+            accessibilityLabel={shown ? t.common.hidePassword : t.common.showPassword}
             accessibilityState={{ selected: shown }}
             onPress={() => setShown((s) => !s)}
             style={styles.toggle}

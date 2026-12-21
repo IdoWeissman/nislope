@@ -1,4 +1,5 @@
 import { formatDay } from './format';
+import { messagesFor } from '../../../web/src/lib/i18n/messages';
 import {
   amountOf,
   type CapturedPayment,
@@ -38,17 +39,13 @@ export const CONFIRM_ACTIONS = {
 
 export type ConfirmAction = keyof typeof CONFIRM_ACTIONS;
 
-/** A button's label. */
-export const ACTION_LABELS: Record<ConfirmAction, string> = {
-  shared: 'Shared',
-  personal: 'Personal',
-  dismiss: 'Not a trip expense',
-  skip: 'Skip',
-  addAnyway: 'Add anyway',
-  undo: 'Undo',
-  change: 'Change',
-  restore: 'Undo',
-};
+/** A button's label, in the app's language. */
+export const actionLabel = (action: ConfirmAction): string => messagesFor().wallet.actions[action];
+
+const w = () => messagesFor().wallet;
+/** "€23.40 at Café Roma" */
+const paidOf = (payment: Pick<CapturedPayment, 'suggestion'>) =>
+  w().paidAt(amountOf(payment), payment.suggestion.description);
 
 /**
  * The button rows a notice can carry (notifications are grouped into a category per row,
@@ -134,12 +131,7 @@ function notice(
 
 /** Filing from a notification failed (offline, refused): it waits in To review. */
 const couldNotAdd = (payment: CapturedPayment) =>
-  notice(
-    payment,
-    `Couldn’t add ${amountOf(payment)} at ${payment.suggestion.description}`,
-    'It’s waiting in To review on the trip’s Mine tab.',
-    [],
-  );
+  notice(payment, w().couldNotAddTitle(paidOf(payment)), w().couldNotAddBody, []);
 
 /** "Added €23.40 at Café Roma as Shared" (auto-confirm): Undo or Change. */
 export function addedNoticeOf(
@@ -151,9 +143,9 @@ export function addedNoticeOf(
   const { id: _id, ...filed } = payment;
   return notice(
     payment,
-    `Added ${amountOf(payment)} at ${payment.suggestion.description} as ${as === 'shared' ? 'Shared' : 'Personal'}`,
-    'Not right? Undo it, or Change it.',
-    ACTION_ROWS.added.map((a) => ACTION_LABELS[a]),
+    w().addedTitle(paidOf(payment), w().filing[as]),
+    w().addedBody,
+    ACTION_ROWS.added.map(actionLabel),
     { as, expenseId, filed, ...(split ? { split } : {}) },
   );
 }
@@ -163,9 +155,9 @@ export function duplicateQuestionOf(payment: CapturedPayment, as: Filing): Confi
   const s = payment.suggestion;
   return notice(
     payment,
-    'Looks like you already added this',
-    `${amountOf(payment)} at ${s.description} on ${formatDay(s.date)}. Skip it, or add it anyway?`,
-    ACTION_ROWS.duplicate.map((a) => ACTION_LABELS[a]),
+    w().duplicateTitle,
+    w().duplicateBody(paidOf(payment), formatDay(s.date)),
+    ACTION_ROWS.duplicate.map(actionLabel),
     { as },
   );
 }
@@ -173,7 +165,7 @@ export function duplicateQuestionOf(payment: CapturedPayment, as: Filing): Confi
 /** "Last time here: Shared", when the suggestion is my last choice at the merchant on this trip. */
 export function rememberedLine(payment: Pick<CapturedPayment, 'suggestion'>): string | null {
   const s = payment.suggestion;
-  return s.remembered ? `Last time here: ${s.personal ? 'Personal' : 'Shared'}` : null;
+  return s.remembered ? w().lastTimeHere(w().filing[s.personal ? 'personal' : 'shared']) : null;
 }
 
 /**
@@ -181,12 +173,12 @@ export function rememberedLine(payment: Pick<CapturedPayment, 'suggestion'>): st
  * Shared." when the suggestion comes from my last choice at that merchant.
  */
 export function confirmationOf(payment: CapturedPayment, viewer: boolean): ConfirmationNotice {
-  const labels = ACTION_ROWS[actionRowOf(viewer)].map((a) => ACTION_LABELS[a]);
-  const question = `${labels.slice(0, -1).join(', ')}, or ${labels.at(-1)}?`;
+  const labels = ACTION_ROWS[actionRowOf(viewer)].map(actionLabel);
+  const question = w().question(labels);
   const remembered = viewer ? null : rememberedLine(payment);
   return notice(
     payment,
-    `${amountOf(payment)} at ${payment.suggestion.description}`,
+    paidOf(payment),
     remembered ? `${remembered}. ${question}` : question,
     labels,
   );
@@ -207,8 +199,8 @@ export function waitingNoticeOf(payment: CapturedPayment): ConfirmationNotice | 
   if (!choice) return null;
   return {
     identifier: confirmationId(payment.id),
-    title: `${amountOf(payment)} at ${payment.suggestion.description}`,
-    body: `Choose the ${choice} in To review.`,
+    title: paidOf(payment),
+    body: w().chooseInReview(choice),
     actions: [],
     quiet: true,
     data: { reviewTripId: payment.tripId },
@@ -337,9 +329,9 @@ function removedNoticeOf(answer: ConfirmationAnswer, payment: CapturedPayment): 
   return {
     ...notice(
       payment,
-      `Removed ${amountOf(payment)} at ${payment.suggestion.description}`,
-      'Not a trip expense. Undo puts it back in To review.',
-      ACTION_ROWS.removed.map((a) => ACTION_LABELS[a]),
+      w().removedTitle(paidOf(payment)),
+      w().removedBody,
+      ACTION_ROWS.removed.map(actionLabel),
       { removed, reviewTripId: payment.tripId },
     ),
     identifier: answer.notificationId,
@@ -359,17 +351,12 @@ function removedOf(data: unknown): Omit<CapturedPayment, 'id'> | null {
 function undoNotice(
   answer: ConfirmationAnswer,
   filed: Omit<CapturedPayment, 'id'>,
-  title: string,
+  title: (paid: string) => string,
   body: string,
 ): ConfirmationNotice {
   const payment = { id: '', ...filed };
   return {
-    ...notice(
-      payment,
-      `${title} ${amountOf(payment)} at ${filed.suggestion.description}`,
-      body,
-      [],
-    ),
+    ...notice(payment, title(paidOf(payment)), body, []),
     identifier: answer.notificationId,
     data: { capturedId: '', tripId: filed.tripId },
   };
@@ -405,18 +392,8 @@ async function undoFromNotice(
   await notifier
     .post(
       outcome === 'changed'
-        ? undoNotice(
-            answer,
-            filed,
-            'Didn’t undo',
-            'It was changed, so it wasn’t undone. Check the trip’s Mine tab.',
-          )
-        : undoNotice(
-            answer,
-            filed,
-            'Couldn’t undo',
-            'It may have been deleted already, or there’s no connection. Check the trip’s Mine tab.',
-          ),
+        ? undoNotice(answer, filed, w().didNotUndoTitle, w().didNotUndoBody)
+        : undoNotice(answer, filed, w().couldNotUndoTitle, w().couldNotUndoBody),
     )
     .catch(() => undefined);
   return 'kept';

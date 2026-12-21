@@ -12,6 +12,7 @@ import {
   isPublicScreen,
   isWebUi,
   screenName,
+  hebrewRoute,
   screensFromBody,
   webScreens,
 } from './pr-screenshots-lib.mjs';
@@ -256,4 +257,18 @@ test('asks how the screenshots show the feature in use', () => {
   assert.deepEqual(checkDemoState({ files: ['apps/api/src/index.ts'], body: '' }), []);
   assert.deepEqual(checkDemoState({ files, body: line('Web: no change') }), []);
   assert.deepEqual(checkDemoState({ files, body: line('No UI change') }), []);
+});
+
+test('hebrewRoute: a ?lang=he screen without the parameter, for the app', () => {
+  assert.equal(hebrewRoute('/trips/:trip/members?lang=he'), '/trips/:trip/members');
+  assert.equal(
+    hebrewRoute('/trips/:trip/expenses?lang=he&stats=open'),
+    '/trips/:trip/expenses?stats=open',
+  );
+  assert.equal(
+    hebrewRoute('/trips/:trip/expenses?stats=open&lang=he'),
+    '/trips/:trip/expenses?stats=open',
+  );
+  assert.equal(hebrewRoute('/?lang=he'), '/');
+  assert.equal(hebrewRoute('/trips/:trip/members'), null);
 });

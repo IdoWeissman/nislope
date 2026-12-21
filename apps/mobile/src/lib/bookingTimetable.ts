@@ -1,4 +1,5 @@
 import type { BookingType } from '../gql/graphql';
+import { messagesFor } from '../../../web/src/lib/i18n/messages';
 import { bookingRows, groupRowsByDay, localDay, localTime, type BookingRow } from './shared';
 
 /** What the timetable needs of a booking (the list query's fields). */
@@ -89,12 +90,12 @@ export function stayingLine(
   if (r.booking.type === 'STAY') {
     const nights = Math.max(1, Math.round((day(end.slice(0, 10)) - day(startDay)) / 86_400_000));
     const night = Math.min(nights, Math.round((day(today) - day(startDay)) / 86_400_000) + 1);
-    return `Staying · night ${night} of ${nights} · check-out ${until}`;
+    return messagesFor().bookings.staying(night, nights, until);
   }
   if (r.booking.type === 'CAR_RENTAL') {
     const days = Math.round((day(end.slice(0, 10)) - day(startDay)) / 86_400_000) + 1;
     const n = Math.min(days, Math.round((day(today) - day(startDay)) / 86_400_000) + 1);
-    return `Car rental · day ${n} of ${days} · return ${until}`;
+    return messagesFor().bookings.carDay(n, days, until);
   }
-  return `In progress · until ${until}`;
+  return messagesFor().bookings.inProgress(until);
 }

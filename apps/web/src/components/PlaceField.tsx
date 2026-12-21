@@ -1,6 +1,7 @@
 import { useApolloClient } from '@apollo/client/react';
 import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 import { graphql } from '../gql';
+import { useMessages } from '../lib/language';
 import type { PlaceSearchQuery } from '../gql/graphql';
 import { PinIcon } from './Icons';
 
@@ -45,6 +46,7 @@ export function PlaceField({
   placeholder?: string;
   required?: boolean;
 }) {
+  const t = useMessages().common.place;
   const client = useApolloClient();
   const id = useId();
   const listId = `${id}-list`;
@@ -63,7 +65,7 @@ export function PlaceField({
   useEffect(() => {
     if (!searchable) return;
     let cancelled = false;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       setStatus('loading');
       client
         .query({ query: PlaceSearchDocument, variables: { query } })
@@ -79,7 +81,7 @@ export function PlaceField({
     }, 250);
     return () => {
       cancelled = true;
-      clearTimeout(t);
+      clearTimeout(timer);
     };
   }, [client, query, searchable]);
 
@@ -87,11 +89,11 @@ export function PlaceField({
   const settled = searchable && status === 'idle' && results.for === query;
   const message =
     status === 'error'
-      ? "Suggestions aren't available right now — type the place."
+      ? t.suggestFailed
       : status === 'loading' && options.length === 0
-        ? 'Searching…'
+        ? t.searching
         : settled && options.length === 0
-          ? 'No matches — any place works, just type it.'
+          ? t.noMatches
           : null;
   const showList = open && searchable && (options.length > 0 || !!message);
 
@@ -152,7 +154,7 @@ export function PlaceField({
         <ul
           id={listId}
           role="listbox"
-          aria-label={`${label} suggestions`}
+          aria-label={t.suggestions(label)}
           hidden={!showList}
           className="mt-1.5 max-h-72 overflow-y-auto rounded-card border border-border bg-surface py-1 shadow-popover"
         >

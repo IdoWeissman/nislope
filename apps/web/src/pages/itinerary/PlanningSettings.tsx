@@ -7,7 +7,8 @@ import { Segmented } from '../../components/Segmented';
 import { useToast } from '../../components/Toast';
 import type { GetAround, Pace } from '../../gql/graphql';
 import { messageFromError } from '../../lib/errors';
-import { GET_AROUND, PACES, getAroundLabel, paceLabel } from './planText';
+import { useMessages } from '../../lib/language';
+import { getAroundLabel, getAroundOptions, paceLabel, paces } from './planText';
 import { UpdateTripPlanningDocument } from './queries';
 
 /**
@@ -31,17 +32,19 @@ export function PlanningSettings({
   compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const full = `${paceLabel(pace)} pace · ${getAroundLabel(getAround)}`;
+  const t = useMessages().itinerary;
+  const paceText = t.plan.pace(paceLabel(pace));
+  const full = `${paceText} · ${getAroundLabel(getAround)}`;
   return (
     <>
       <Button
         variant="secondary"
         className={`min-w-0 text-sm ${compact ? 'px-3!' : 'px-4'}`}
         onClick={() => setOpen(true)}
-        aria-label={`Day planning: ${full}. ${canEdit ? 'Change' : 'See'} how days are planned`}
+        aria-label={t.settings.button(full, canEdit)}
       >
         <SlidersIcon size={16} className="shrink-0" />
-        <span className="truncate">{compact ? `${paceLabel(pace)} pace` : full}</span>
+        <span className="truncate">{compact ? paceText : full}</span>
       </Button>
       {open && (
         <SettingsDialog
@@ -71,11 +74,14 @@ function SettingsDialog({
   onClose: () => void;
   onChanged: () => Promise<unknown>;
 }) {
+  const msgs = useMessages();
+  const t = msgs.itinerary.settings;
   const toast = useToast();
   const [pace, setPace] = useState(initial.pace);
   const [getAround, setGetAround] = useState(initial.getAround);
   const [save, { loading }] = useMutation(UpdateTripPlanningDocument);
-  const detail = PACES.find((p) => p.value === pace)!.detail;
+  const paceOptions = paces();
+  const detail = paceOptions.find((p) => p.value === pace)!.detail;
 
   const submit = async () => {
     try {
@@ -83,12 +89,12 @@ function SettingsDialog({
       await onChanged();
       onClose();
     } catch (err) {
-      toast(messageFromError(err, "Couldn't save the planning settings."), 'error');
+      toast(messageFromError(err, t.saveFailed), 'error');
     }
   };
 
   return (
-    <Dialog open onClose={onClose} title="Day planning">
+    <Dialog open onClose={onClose} title={t.title}>
       <form
         className="flex flex-col gap-5"
         onSubmit={(e) => {
@@ -96,36 +102,34 @@ function SettingsDialog({
           void submit();
         }}
       >
-        <p className="text-sm text-ink-secondary">
-          The day checks and “Arrange this day” follow these for the whole trip.
-        </p>
+        <p className="text-sm text-ink-secondary">{t.intro}</p>
         <fieldset className="flex flex-col gap-2" disabled={!canEdit}>
-          <legend className="mb-2 text-sm font-bold">Pace</legend>
+          <legend className="mb-2 text-sm font-bold">{t.pace}</legend>
           <Segmented
             kind="radio"
-            label="Pace"
+            label={t.pace}
             value={pace}
             onChange={canEdit ? setPace : () => undefined}
-            options={PACES.map(({ value, label }) => ({ value, label }))}
+            options={paceOptions.map(({ value, label }) => ({ value, label }))}
           />
           <p className="text-meta text-ink-muted figures">{detail}</p>
         </fieldset>
         <fieldset className="flex flex-col gap-2" disabled={!canEdit}>
-          <legend className="mb-2 text-sm font-bold">Getting around</legend>
+          <legend className="mb-2 text-sm font-bold">{t.gettingAround}</legend>
           <Segmented
             kind="radio"
-            label="Getting around"
+            label={t.gettingAround}
             value={getAround}
             onChange={canEdit ? setGetAround : () => undefined}
-            options={GET_AROUND}
+            options={getAroundOptions()}
           />
         </fieldset>
         {canEdit ? (
           <Button type="submit" disabled={loading} className="self-start">
-            {loading ? 'Saving…' : 'Save'}
+            {loading ? msgs.common.saving : t.save}
           </Button>
         ) : (
-          <p className="text-meta text-ink-muted">Only editors and owners can change these.</p>
+          <p className="text-meta text-ink-muted">{t.readOnly}</p>
         )}
       </form>
     </Dialog>

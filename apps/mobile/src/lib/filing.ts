@@ -1,4 +1,5 @@
 import type { ApolloClient } from '@apollo/client';
+import { messagesFor } from '../../../web/src/lib/i18n/messages';
 import { graphql } from '../gql';
 import type { FilingKnownExpenseFragment } from '../gql/graphql';
 import { CATEGORIES, isLikelyDuplicate, sameMoney } from './capture';
@@ -109,8 +110,8 @@ export async function fileCaptured(
   { group, anyway = false }: { group?: FilingGroup; anyway?: boolean } = {},
 ): Promise<Filed> {
   const s = payment.suggestion;
-  if (!s.currency) throw new Error('Choose the currency before adding this payment.');
-  if (payment.reason === 'overlappingTrips') throw new Error('Choose the trip first.');
+  if (!s.currency) throw new Error(messagesFor().wallet.chooseCurrencyFirst);
+  if (payment.reason === 'overlappingTrips') throw new Error(messagesFor().wallet.chooseTripFirst);
   const personal = as === 'personal';
   let split: FilingGroup | undefined = group;
   if (!anyway || (!personal && !split)) {
@@ -119,7 +120,7 @@ export async function fileCaptured(
       variables: { tripId: payment.tripId },
       fetchPolicy: 'network-only',
     });
-    if (!data?.me || !data.trip) throw new Error('The trip is not there any more.');
+    if (!data?.me || !data.trip) throw new Error(messagesFor().wallet.tripGone);
     const known = [...data.trip.expenses, ...data.trip.myExpenses];
     const mine = { viewerId: data.me.id, tripCurrency: data.trip.currency };
     const match = anyway ? null : isLikelyDuplicate(s, known, mine);
@@ -149,7 +150,7 @@ export async function fileCaptured(
   });
   const expenseId = filed?.addExpense.id;
   // Without the expense's id Undo and Change couldn't find it: fail, and it waits in To review.
-  if (!expenseId) throw new Error('The expense was not confirmed.');
+  if (!expenseId) throw new Error(messagesFor().wallet.notConfirmed);
   await store.remove(payment.id);
   await rememberFiling(store, payment, { personal, category: s.category });
   return { outcome: 'filed', expenseId, ...(!personal && split ? { split } : {}) };

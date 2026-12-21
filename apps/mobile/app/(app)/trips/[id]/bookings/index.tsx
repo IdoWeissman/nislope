@@ -34,10 +34,12 @@ import {
   dayHeading,
   dayShift,
   localTime,
+  missingList,
   type BookingRow,
 } from '../../../../../src/lib/shared';
 import { useTrip } from '../../../../../src/lib/trip';
 import { useNow } from '../../../../../src/lib/useNow';
+import { useMessages } from '../../../../../src/lib/language';
 import { colors, font, radius, space, text, TOUCH } from '../../../../../src/theme/tokens';
 
 export const BookingListDocument = graphql(`
@@ -95,6 +97,7 @@ export default function BookingsScreen() {
   const { data, loading, error, refetch } = useQuery(BookingListDocument, {
     variables: { id: trip.id },
   });
+  const m = useMessages().bookings;
   const [filter, setFilter] = useState<Filter>('ALL');
   const [showEarlier, setShowEarlier] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -118,13 +121,13 @@ export default function BookingsScreen() {
   const header = (
     <View style={styles.headRow}>
       <Text variant="headline" accessibilityRole="header" style={styles.heading}>
-        Bookings
+        {m.title}
       </Text>
       <View style={styles.headActions}>
-        {canEdit && <Button label="Add booking" onPress={add} />}
+        {canEdit && <Button label={m.addBooking} onPress={add} />}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Calendar & reminders"
+          accessibilityLabel={m.calendarReminders}
           onPress={calendar}
           style={({ pressed }) => [styles.iconButton, pressed && styles.iconButtonPressed]}
         >
@@ -143,12 +146,12 @@ export default function BookingsScreen() {
       </>
     );
   } else if (error || !data?.trip) {
-    body = <ErrorBlock message="We couldn't load the bookings." onRetry={() => void refetch()} />;
+    body = <ErrorBlock message={m.loadFailed} onRetry={() => void refetch()} />;
   } else if (data.trip.bookings.length === 0) {
     body = (
       <EmptyBlock
-        message="No bookings yet. Add a confirmation email, PDF or ticket photo and we'll fill in the details: flights, stays, shows and more."
-        action={canEdit ? { label: 'Add your first booking', onPress: add } : undefined}
+        message={m.app.empty}
+        action={canEdit ? { label: m.addFirst, onPress: add } : undefined}
       />
     );
   } else {
@@ -175,7 +178,7 @@ export default function BookingsScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          accessibilityLabel="Filter by type"
+          accessibilityLabel={m.filterByType}
           style={styles.pillTrack}
           contentContainerStyle={styles.pills}
         >
@@ -189,7 +192,7 @@ export default function BookingsScreen() {
                 key={g.value}
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
-                accessibilityLabel={`${g.label}, ${count} ${count === 1 ? 'booking' : 'bookings'}`}
+                accessibilityLabel={`${g.label}, ${m.countBookings(count)}`}
                 onPress={() => setFilter(g.value)}
                 style={[styles.pill, on && styles.pillOn]}
               >
@@ -211,17 +214,17 @@ export default function BookingsScreen() {
               <Text variant="ui" style={styles.bold}>
                 {first.title}
               </Text>{' '}
-              is missing {first.missingFields.join(' and ')}
-              {needs.length > 1 ? `, and ${needs.length - 1} more need details` : ''}.{' '}
+              {m.isMissing(missingList(first.missingFields))}
+              {needs.length > 1 ? m.moreNeed(needs.length - 1) : ''}.{' '}
               <Text variant="ui" color={colors.attentionInk} style={styles.bold}>
-                Add details
+                {m.addDetails}
               </Text>
             </Text>
           </Pressable>
         )}
 
         {shown.length === 0 ? (
-          <EmptyBlock message="No bookings of this type." />
+          <EmptyBlock message={m.app.noneOfType} />
         ) : (
           <>
             {t.earlier.length > 0 && (
@@ -232,8 +235,7 @@ export default function BookingsScreen() {
                 style={styles.earlier}
               >
                 <Text variant="ui" color={colors.inkSecondary} style={styles.bold}>
-                  Earlier · {t.earlier.length} {t.earlier.length === 1 ? 'day' : 'days'},{' '}
-                  {t.earlierRows} {t.earlierRows === 1 ? 'booking' : 'bookings'}
+                  {m.earlier(t.earlier.length, t.earlierRows)}
                 </Text>
                 <View style={showEarlier && { transform: [{ rotate: '180deg' }] }}>
                   <ChevronDownIcon size={18} color={colors.inkSecondary} />
@@ -248,7 +250,7 @@ export default function BookingsScreen() {
                     {isToday && (
                       <View style={[styles.statePill, { backgroundColor: colors.signal }]}>
                         <Text variant="label" color={colors.sign} style={styles.pillText}>
-                          Today
+                          {m.today}
                         </Text>
                       </View>
                     )}
@@ -257,7 +259,7 @@ export default function BookingsScreen() {
                       color={isToday ? colors.ink : colors.inkSecondary}
                       style={{ fontFamily: font.extrabold, fontSize: text.body }}
                     >
-                      {d.date ? dayHeading(d.date, trip.startDate, trip.endDate) : 'No date yet'}
+                      {d.date ? dayHeading(d.date, trip.startDate, trip.endDate) : m.noDate}
                     </Text>
                   </View>
                   <View style={[styles.panel, isToday && styles.panelToday]}>
@@ -287,8 +289,8 @@ export default function BookingsScreen() {
                         style={[styles.bold, { flex: 1 }]}
                       >
                         {needs.length === 1
-                          ? `${first.title} needs ${first.missingFields.join(' and ')}`
-                          : `${needs.length} bookings need details`}
+                          ? m.needs(first.title, missingList(first.missingFields))
+                          : m.needDetails(needs.length)}
                       </Text>
                       <Text variant="ui" color={colors.attentionInk}>
                         →
@@ -340,6 +342,7 @@ function BookingLine({
   onOpen: () => void;
 }) {
   const { fontScale } = useWindowDimensions();
+  const m = useMessages().bookings;
   const b = r.booking;
   const type = BOOKING_TYPES[b.type];
   const leg = r.leg;
@@ -353,12 +356,12 @@ function BookingLine({
   const when = staying
     ? staying
     : needs
-      ? `Missing ${b.missingFields.join(' and ')}`
+      ? m.missing(missingList(b.missingFields))
       : leg
         ? [
             `${localTime(leg.departLocal)}${leg.arriveLocal ? ` – ${localTime(leg.arriveLocal)}${dayShift(leg.departLocal, leg.arriveLocal)}` : ''}`,
-            r.legCount > 1 && `Leg ${r.legNo} of ${r.legCount}`,
-            b.travellers && `${b.travellers} ${b.travellers === 1 ? 'passenger' : 'passengers'}`,
+            r.legCount > 1 && m.leg(r.legNo, r.legCount),
+            b.travellers && m.passengers(b.travellers),
           ]
             .filter(Boolean)
             .join(' · ')
@@ -366,12 +369,7 @@ function BookingLine({
   const files = b.attachments.length;
   // The price belongs to the booking, so a multi-leg trip shows it once, on its first leg.
   const price = r.legNo <= 1 ? bookingPrice(b.price, b.currency) : null;
-  const meta = [
-    b.provider,
-    leg?.number,
-    price,
-    files > 0 && `${files} ${files === 1 ? 'document' : 'documents'}`,
-  ]
+  const meta = [b.provider, leg?.number, price, files > 0 && m.documents(files)]
     .filter(Boolean)
     .join(' · ');
   const quiet = done || cancelled;
@@ -381,7 +379,7 @@ function BookingLine({
     <View style={[styles.row, !first && styles.rowRule]}>
       <Pressable
         accessibilityRole="link"
-        accessibilityLabel={`${done ? 'Done: ' : next ? 'Next: ' : ''}${type.label}${time ? ` at ${time}` : ''}: ${title}${cancelled ? ', cancelled' : ''}. ${when}`}
+        accessibilityLabel={`${done ? m.doneSr : next ? m.nextSr : ''}${type.label}${time ? m.atTime(time) : ''}: ${title}${cancelled ? `, ${m.cancelled}` : ''}. ${when}`}
         onPress={onOpen}
         style={({ pressed }) => [styles.rowMain, pressed && { backgroundColor: colors.bg }]}
       >
@@ -392,7 +390,7 @@ function BookingLine({
             color={done ? colors.inkMuted : next ? colors.accentStrong : colors.ink}
             style={{ fontFamily: font.extrabold }}
           >
-            {staying ? 'Now' : (time ?? '––:––')}
+            {staying ? m.now : (time ?? '––:––')}
           </Text>
           <View
             style={[
@@ -417,14 +415,14 @@ function BookingLine({
             {next && (
               <View style={[styles.statePill, { backgroundColor: colors.signal }]}>
                 <Text variant="label" color={colors.sign} style={styles.pillText}>
-                  Next
+                  {m.next}
                 </Text>
               </View>
             )}
             {cancelled && (
               <View style={[styles.statePill, { backgroundColor: colors.surfaceMuted }]}>
                 <Text variant="label" color={colors.inkSecondary} style={styles.pillText}>
-                  Cancelled
+                  {m.cancelled}
                 </Text>
               </View>
             )}
@@ -449,7 +447,7 @@ function BookingLine({
           {b.bookingUrl && (
             <Pressable
               accessibilityRole="link"
-              accessibilityLabel={`Open ${title} on the provider's site`}
+              accessibilityLabel={m.openOnSite(title)}
               onPress={() => void Linking.openURL(b.bookingUrl!)}
               style={styles.iconBtn}
             >

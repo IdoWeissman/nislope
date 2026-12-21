@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { graphql } from '../gql';
 import { messageFromError } from '../lib/errors';
 import { formatDateRange, formatDay } from '../lib/format';
+import { useMessages } from '../lib/language';
 import { canMoveBooking } from '../lib/moveTargets';
 import { BOOKING_TYPES } from '../lib/shared';
 import { useTrip } from '../lib/trip';
@@ -76,6 +77,8 @@ const openBooking = (tripId: string, bookingId: string) =>
 export function NearMissNotice() {
   const { trip, canEdit } = useTrip();
   const toast = useToast();
+  const all = useMessages();
+  const m = all.overview.dates;
   const { data } = useQuery(TripDatesCheckDocument, { variables: { id: trip.id } });
   const [mutate, { loading }] = useMutation(UpdateTripDatesDocument, {
     refetchQueries: 'active',
@@ -91,13 +94,9 @@ export function NearMissNotice() {
     try {
       const res = await mutate({ variables: { tripId: trip.id, startDate, endDate } });
       const moved = res.data?.updateTripDates.unplannedCount ?? 0;
-      toast(
-        `Trip dates are now ${formatDateRange(startDate, endDate)}.${
-          moved ? ` ${moved} ${moved === 1 ? 'plan' : 'plans'} moved to Unplanned.` : ''
-        }`,
-      );
+      toast(m.changed(formatDateRange(startDate, endDate)) + (moved ? m.moved(moved) : ''));
     } catch (err) {
-      toast(messageFromError(err, "Couldn't change the trip dates."), 'error');
+      toast(messageFromError(err, m.changeFailed), 'error');
     }
   };
 
@@ -110,15 +109,15 @@ export function NearMissNotice() {
             <>
               <Text variant="ui" color={colors.attentionInk} style={styles.bold}>
                 {names[0]}
-              </Text>{' '}
-              is outside the trip dates ({range}). What falls outside them isn’t on the itinerary.
+              </Text>
+              {m.oneOutside(range)}
             </>
           ) : (
             <>
               <Text variant="ui" color={colors.attentionInk} style={styles.bold}>
-                {names.length} bookings are outside the trip dates ({range})
+                {m.manyOutside(names.length, range)}
               </Text>
-              : {names.join(' · ')}. What falls outside them isn’t on the itinerary.
+              {m.manyTail(names.join(' · '))}
             </>
           )}
         </Text>
@@ -127,7 +126,7 @@ export function NearMissNotice() {
         <Button
           variant="secondary"
           busy={loading}
-          label={loading ? 'Changing…' : `Change to ${formatDateRange(fit.startDate, fit.endDate)}`}
+          label={loading ? m.changing : m.changeTo(formatDateRange(fit.startDate, fit.endDate))}
           onPress={() => void change(day(fit.startDate), day(fit.endDate))}
           style={{ alignSelf: 'flex-start' }}
         />
@@ -146,17 +145,18 @@ export function OutsideTripBookings() {
   const client = useApolloClient();
   const [moving, setMoving] = useState<{ id: string; title: string } | null>(null);
   const { data } = useQuery(TripDatesCheckDocument, { variables: { id: trip.id } });
+  const o = useMessages().overview;
+  const m = o.dates;
   const t = data?.trip;
   if (!t || t.outsideBookings.length === 0) return null;
   return (
     <View style={styles.panel}>
       <View style={styles.panelHead}>
         <Text variant="title" accessibilityRole="header">
-          Outside the trip
+          {m.outsideTitle}
         </Text>
         <Text variant="meta" color={colors.inkMuted}>
-          More than 2 days from the trip dates ({formatDateRange(t.startDate, t.endDate)}): what
-          falls outside them isn’t on the itinerary.
+          {m.outsideBody(formatDateRange(t.startDate, t.endDate))}
         </Text>
       </View>
       {t.outsideBookings.map((b) => {
@@ -166,7 +166,7 @@ export function OutsideTripBookings() {
           <View key={b.id} style={styles.row}>
             <Pressable
               accessibilityRole="link"
-              accessibilityLabel={`${type.label} booking: ${b.title}${when ? `, ${when}` : ''}`}
+              accessibilityLabel={o.app.bookingWhen(type.label, b.title, when)}
               onPress={() => openBooking(trip.id, b.id)}
               style={({ pressed }) => [styles.open, pressed && { backgroundColor: colors.bg }]}
             >
@@ -190,12 +190,12 @@ export function OutsideTripBookings() {
             {canMoveBooking(canEdit) && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Move ${b.title} to another trip`}
+                accessibilityLabel={`${m.move}${m.moveSr(b.title)}`}
                 onPress={() => setMoving({ id: b.id, title: b.title })}
                 style={({ pressed }) => [styles.move, pressed && { backgroundColor: colors.bg }]}
               >
                 <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
-                  Move
+                  {m.move}
                 </Text>
               </Pressable>
             )}

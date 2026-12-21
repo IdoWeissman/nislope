@@ -25,6 +25,8 @@ import { messageFromError } from '../../../../src/lib/errors';
 import { formatDay, formatMoney, formatRelative, toNumber } from '../../../../src/lib/format';
 import { isLargeText } from '../../../../src/lib/textScale';
 import { useTrip } from '../../../../src/lib/trip';
+import type { Messages } from '../../../../../web/src/lib/i18n/messages';
+import { useMessages } from '../../../../src/lib/language';
 import { colors, font, radius, space } from '../../../../src/theme/tokens';
 
 export const ProposalListDocument = graphql(`
@@ -100,23 +102,20 @@ const ProposeDocument = graphql(`
 type Proposal = NonNullable<ProposalListQuery['trip']>['proposals'][number];
 type Voter = Proposal['voters'][number];
 
-const TABS: { value: ActivityStatus; label: string; key: 'proposed' | 'scheduled' | 'declined' }[] =
-  [
-    { value: 'PROPOSED', label: 'Open', key: 'proposed' },
-    { value: 'SCHEDULED', label: 'Accepted', key: 'scheduled' },
-    { value: 'DECLINED', label: 'Declined', key: 'declined' },
-  ];
+const TABS: { value: ActivityStatus; key: 'proposed' | 'scheduled' | 'declined' }[] = [
+  { value: 'PROPOSED', key: 'proposed' },
+  { value: 'SCHEDULED', key: 'scheduled' },
+  { value: 'DECLINED', key: 'declined' },
+];
 
 /** "No votes yet", "You voted", "Maya and you voted", "Ido, Maya and Noa voted". */
-function voterLine(voters: Voter[], viewerId: string) {
-  if (voters.length === 0) return 'No votes yet';
+function voterLine(voters: Voter[], viewerId: string, t: Messages['proposals']) {
+  if (voters.length === 0) return t.noVotes;
   const names = [
     ...voters.filter((v) => v.id !== viewerId).map((v) => v.name.split(' ')[0]!),
-    ...(voters.some((v) => v.id === viewerId) ? ['you'] : []),
+    ...(voters.some((v) => v.id === viewerId) ? [t.you] : []),
   ];
-  const list =
-    names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
-  return `${list.charAt(0).toUpperCase()}${list.slice(1)} voted`;
+  return t.votedBy(names);
 }
 
 /**
@@ -126,6 +125,7 @@ function voterLine(voters: Voter[], viewerId: string) {
 export default function ProposalsScreen() {
   const { trip, canEdit, isOwner, viewerId } = useTrip();
   const stacked = isLargeText(useWindowDimensions().fontScale);
+  const t = useMessages().proposals;
   const toast = useToast();
   const me = trip.members.find((m) => m.user.id === viewerId)?.user;
   const memberIndex = (id: string) =>
@@ -143,15 +143,15 @@ export default function ProposalsScreen() {
     refetchQueries: ['TripShell'],
     onCompleted: (res) => {
       if (res.toggleVote.status === 'SCHEDULED') {
-        toast('Accepted — it’s on the itinerary now.');
+        toast(t.accepted);
         void refetch();
       }
     },
-    onError: (err) => toast(messageFromError(err, "Couldn't save your vote."), 'error'),
+    onError: (err) => toast(messageFromError(err, t.app.voteFailed), 'error'),
   });
   const [decline] = useMutation(DeclineDocument, {
     refetchQueries: ['TripShell', 'ProposalList'],
-    onError: (err) => toast(messageFromError(err, "Couldn't decline it."), 'error'),
+    onError: (err) => toast(messageFromError(err, t.app.declineFailed), 'error'),
   });
 
   const counts = data?.trip?.proposalCounts;
@@ -195,28 +195,28 @@ export default function ProposalsScreen() {
         <View style={stacked ? styles.headStack : styles.headRow}>
           <View style={[stacked ? styles.headTextStacked : styles.headText, { gap: space.xs }]}>
             <Text variant="headline" accessibilityRole="header">
-              Proposals
+              {t.title}
             </Text>
             <Text variant="ui" color={colors.inkMuted}>
-              Ideas need {threshold} votes to land on the itinerary.
+              {t.subtitle(threshold)}
             </Text>
           </View>
-          {canEdit && <Button label="Propose" onPress={() => setProposing(true)} />}
+          {canEdit && <Button label={t.propose} onPress={() => setProposing(true)} />}
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <Segmented
-            label="Status"
+            label={t.status}
             value={status}
             onChange={setStatus}
-            options={TABS.map((t) => ({
-              value: t.value,
-              label: counts ? `${t.label} · ${counts[t.key]}` : t.label,
+            options={TABS.map((tab) => ({
+              value: tab.value,
+              label: counts ? `${t.tabs[tab.key]} · ${counts[tab.key]}` : t.tabs[tab.key],
             }))}
           />
         </ScrollView>
 
         {error && !data ? (
-          <ErrorBlock message="We couldn't load proposals." onRetry={() => void refetch()} />
+          <ErrorBlock message={t.loadFailed} onRetry={() => void refetch()} />
         ) : loading && !data ? (
           [0, 1, 2].map((i) => (
             <Skeleton key={i} style={{ height: 168, borderRadius: radius.card }} />
@@ -225,14 +225,14 @@ export default function ProposalsScreen() {
           <EmptyBlock
             message={
               status === 'PROPOSED'
-                ? 'No open proposals. Propose an idea and let the group vote.'
+                ? t.app.emptyOpen
                 : status === 'SCHEDULED'
-                  ? 'Nothing accepted yet. Check back after the group votes.'
-                  : 'Nothing declined.'
+                  ? t.app.emptyAccepted
+                  : t.app.emptyDeclined
             }
             action={
               status === 'PROPOSED' && canEdit
-                ? { label: 'Propose an idea', onPress: () => setProposing(true) }
+                ? { label: t.app.proposeIdea, onPress: () => setProposing(true) }
                 : undefined
             }
           />
@@ -242,7 +242,7 @@ export default function ProposalsScreen() {
             const open = p.status === 'PROPOSED';
             const meta = [
               p.location,
-              p.costPerPerson && `${formatMoney(toNumber(p.costPerPerson), trip.currency)} pp`,
+              p.costPerPerson && t.perPerson(formatMoney(toNumber(p.costPerPerson), trip.currency)),
             ]
               .filter(Boolean)
               .join(' · ');
@@ -269,16 +269,14 @@ export default function ProposalsScreen() {
                   />
                   <View style={{ flex: 1, minWidth: 150 }}>
                     <Text variant="ui" style={{ fontFamily: font.semibold }}>
-                      {voterLine(p.voters, viewerId)}
+                      {voterLine(p.voters, viewerId, t)}
                     </Text>
                     <Text variant="meta" color={colors.inkMuted}>
                       {open
-                        ? remaining === 1
-                          ? '1 more vote puts it on the plan'
-                          : `${remaining} more votes put it on the plan`
+                        ? t.moreVotes(remaining)
                         : p.status === 'SCHEDULED'
-                          ? 'On the itinerary'
-                          : 'Declined'}
+                          ? t.onItinerary
+                          : t.declined}
                     </Text>
                   </View>
                 </View>
@@ -286,7 +284,7 @@ export default function ProposalsScreen() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityState={{ selected: p.viewerHasVoted, disabled: !canEdit }}
-                    accessibilityLabel={`${p.viewerHasVoted ? 'Voted' : 'Vote'} for ${p.title}`}
+                    accessibilityLabel={`${p.viewerHasVoted ? t.voted : t.vote}${t.forTitle(p.title)}`}
                     disabled={!canEdit}
                     onPress={() => vote(p)}
                     style={[
@@ -306,7 +304,7 @@ export default function ProposalsScreen() {
                       }
                       style={{ fontFamily: font.semibold }}
                     >
-                      {p.viewerHasVoted ? 'Voted' : 'Vote'}
+                      {p.viewerHasVoted ? t.voted : t.vote}
                     </Text>
                   </Pressable>
                 )}
@@ -314,14 +312,14 @@ export default function ProposalsScreen() {
                   <View style={styles.by}>
                     <Avatar name={p.createdBy.name} index={memberIndex(p.createdBy.id)} size={24} />
                     <Text variant="meta" color={colors.inkMuted} style={{ flexShrink: 1 }}>
-                      Proposed by {p.createdBy.id === viewerId ? 'you' : p.createdBy.name} ·{' '}
+                      {t.proposedBy(p.createdBy.id === viewerId ? null : p.createdBy.name)}
                       {formatRelative(p.createdAt)}
                     </Text>
                   </View>
                   {isOwner && open && (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`Decline ${p.title}`}
+                      accessibilityLabel={t.declineTitle(p.title)}
                       onPress={() =>
                         void decline({
                           variables: { activityId: p.id },
@@ -342,7 +340,7 @@ export default function ProposalsScreen() {
                         color={colors.inkSecondary}
                         style={{ fontFamily: font.semibold }}
                       >
-                        Decline
+                        {t.decline}
                       </Text>
                     </Pressable>
                   )}
@@ -379,11 +377,12 @@ function VoteSeats({
   seats: number;
   memberIndex: (id: string) => number;
 }) {
+  const t = useMessages().proposals;
   return (
     <View
       accessible
       accessibilityRole="image"
-      accessibilityLabel={`${voters.length} of ${seats} votes`}
+      accessibilityLabel={t.seats(voters.length, seats)}
       style={styles.seats}
     >
       {Array.from({ length: seats }, (_, i) => {
@@ -439,6 +438,7 @@ function ProposeSheet({
   onDone: () => void;
   onClose: () => void;
 }) {
+  const t = useMessages().proposals;
   const toast = useToast();
   const [title, setTitle] = useState('');
   const [location, setLocation] = useState('');
@@ -452,11 +452,8 @@ function ProposeSheet({
 
   const submit = async () => {
     const next = {
-      title: title.trim() ? undefined : 'Say what the idea is.',
-      cost:
-        !cost || /^\d{1,10}(\.\d{1,2})?$/.test(cost.trim())
-          ? undefined
-          : 'Use an amount like 25 or 12.50.',
+      title: title.trim() ? undefined : t.app.sayWhat,
+      cost: !cost || /^\d{1,10}(\.\d{1,2})?$/.test(cost.trim()) ? undefined : t.app.amountHint,
     };
     setErrors(next);
     if (next.title || next.cost) return;
@@ -473,21 +470,21 @@ function ProposeSheet({
           },
         },
       });
-      toast('Proposed — the group can vote now.');
+      toast(t.app.proposed);
       onDone();
     } catch (err) {
-      toast(messageFromError(err, "Couldn't propose it. Please try again."), 'error');
+      toast(messageFromError(err, t.app.proposeFailed), 'error');
     }
   };
 
   return (
     <>
       <Sheet
-        title="Propose an idea"
+        title={t.app.proposeIdea}
         onClose={onClose}
         footer={
           <Button
-            label={loading ? 'Submitting…' : 'Submit for a vote'}
+            label={loading ? t.submitting : t.submit}
             busy={loading}
             onPress={() => void submit()}
             style={{ backgroundColor: colors.vote }}
@@ -495,15 +492,15 @@ function ProposeSheet({
         }
       >
         <TextField
-          label="What"
+          label={t.what}
           value={title}
           onChangeText={setTitle}
           error={errors.title}
-          placeholder="Sunset at Miradouro da Graça"
+          placeholder={t.app.whatPlaceholder}
         />
-        <TextField label="Where (optional)" value={location} onChangeText={setLocation} />
+        <TextField label={t.app.whereOptional} value={location} onChangeText={setLocation} />
         <TextField
-          label={`Cost per person (optional, ${currency})`}
+          label={t.app.costOptional(currency)}
           value={cost}
           onChangeText={setCost}
           error={errors.cost}
@@ -514,18 +511,18 @@ function ProposeSheet({
           <Text variant="strong">Day</Text>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Day: ${day ? `Day ${day.position + 1}` : 'Any day'}. Change`}
+            accessibilityLabel={t.app.dayA11y(day ? t.app.dayN(day.position + 1) : t.anyDay)}
             onPress={() => setPickingDay(true)}
             style={styles.field}
           >
-            <Text>{day ? `Day ${day.position + 1} · ${formatDay(day.date)}` : 'Any day'}</Text>
+            <Text>{day ? t.dayLabel(day.position + 1, formatDay(day.date)) : t.anyDay}</Text>
             <Text variant="ui" color={colors.accentStrong} style={{ fontFamily: font.bold }}>
-              Change
+              {t.app.change}
             </Text>
           </Pressable>
         </View>
         <TextField
-          label="Why (optional)"
+          label={t.app.whyOptional}
           value={description}
           onChangeText={setDescription}
           multiline
@@ -534,13 +531,13 @@ function ProposeSheet({
       </Sheet>
       {pickingDay && (
         <OptionSheet
-          title="Day"
+          title={t.day}
           value={dayId}
           options={[
-            { value: ANY_DAY, label: 'Any day' },
+            { value: ANY_DAY, label: t.anyDay },
             ...days.map((d) => ({
               value: d.id,
-              label: `Day ${d.position + 1} · ${formatDay(d.date)}`,
+              label: t.dayLabel(d.position + 1, formatDay(d.date)),
             })),
           ]}
           onPick={setDayId}

@@ -1,4 +1,5 @@
 import * as Notifications from 'expo-notifications';
+import { messagesFor } from '../../../web/src/lib/i18n/messages';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
@@ -24,7 +25,7 @@ let channel: Promise<unknown> | null = null;
 const setUpChannel = () =>
   Platform.OS === 'android'
     ? (channel ??= Notifications.setNotificationChannelAsync(CHANNEL, {
-        name: 'Payments to review',
+        name: messagesFor().wallet.channelReview,
         importance: Notifications.AndroidImportance.DEFAULT,
       }).catch((error: unknown) => {
         channel = null;

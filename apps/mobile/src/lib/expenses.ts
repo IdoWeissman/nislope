@@ -1,4 +1,5 @@
 import { formatMoney } from './format';
+import { messagesFor } from '../../../web/src/lib/i18n/messages';
 import { centsToDecimal, equalShares, parseCents } from './shared';
 
 export type SplitMethod = 'EQUAL' | 'PERCENT' | 'EXACT';
@@ -31,6 +32,7 @@ export function splitPreview({
   currency: string;
 }): SplitPreview {
   const fmt = (cents: number) => formatMoney(cents / 100, currency);
+  const t = messagesFor().expenses;
   if (method === 'EQUAL') {
     const ids = memberIds.filter((id) => included.has(id));
     const shares = equalShares(totalCents, ids.length);
@@ -38,9 +40,7 @@ export function splitPreview({
     return {
       share: (id) => (byId.has(id) ? fmt(byId.get(id)!) : '—'),
       valid: ids.length > 0 && totalCents > 0,
-      hint: ids.length
-        ? `${fmt(shares[ids.length - 1] ?? 0)} each · ${ids.length} ${ids.length === 1 ? 'person' : 'people'}`
-        : 'Choose at least one person.',
+      hint: ids.length ? t.each(fmt(shares[ids.length - 1] ?? 0), ids.length) : t.chooseOne,
     };
   }
   const parsed = memberIds.map((id) => parseCents(values[id] || '0'));
@@ -54,18 +54,13 @@ export function splitPreview({
       },
       valid: !anyInvalid && sum === 10000 && totalCents > 0,
       hint:
-        sum === 10000
-          ? 'Percentages add up to 100%'
-          : `Percentages add up to ${centsToDecimal(sum).replace(/\.00$/, '')}%. They need to reach 100%.`,
+        sum === 10000 ? t.percentOk : t.app.percentOff(centsToDecimal(sum).replace(/\.00$/, '')),
     };
   }
   return {
     share: () => '',
     valid: !anyInvalid && sum === totalCents && totalCents > 0,
-    hint:
-      sum === totalCents
-        ? `Shares add up to ${fmt(totalCents)}`
-        : `Shares add up to ${fmt(sum)} of ${fmt(totalCents)}`,
+    hint: sum === totalCents ? t.sharesOk(fmt(totalCents)) : t.sharesOff(fmt(sum), fmt(totalCents)),
   };
 }
 
@@ -88,7 +83,10 @@ export function settlementLine(
   s: { from: { id: string; name: string }; to: { id: string; name: string } },
   viewerId: string,
 ): string {
-  const from = s.from.id === viewerId ? 'You pay' : `${s.from.name} pays`;
-  const to = s.to.id === viewerId ? 'you' : s.to.name;
-  return `${from} ${to}`;
+  return messagesFor().expenses.app.settleLine(
+    s.from.name,
+    s.to.name,
+    s.from.id === viewerId,
+    s.to.id === viewerId,
+  );
 }

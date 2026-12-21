@@ -37,6 +37,9 @@ import {
 } from '../lib/bookings';
 import { budgetLine, myBudgetLine } from '../lib/budget';
 import { formatMoney, nowHHMM, todayIn, toNumber } from '../lib/format';
+import { intlLocale } from '../lib/i18n/locale';
+import { messagesFor, type Messages } from '../lib/i18n/messages';
+import { useMessages } from '../lib/language';
 import { useTrip } from '../lib/trip';
 import { loadSnapshot, saveSnapshot } from '../lib/overviewSnapshot';
 import { useNow } from '../lib/useNow';
@@ -67,7 +70,7 @@ const DayAgendaDocument = graphql(`
 type Overview = NonNullable<TripOverviewQuery['trip']>;
 type Agenda = NonNullable<DayAgendaQuery['trip']>['agenda'];
 
-function greeting(timeZone: string, nowMs: number) {
+function greeting(timeZone: string, nowMs: number, o: Messages['overview']) {
   let hour = new Date(nowMs).getHours();
   try {
     hour = Number(
@@ -78,20 +81,22 @@ function greeting(timeZone: string, nowMs: number) {
   } catch {
     /* keep the viewer's local hour */
   }
-  return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  return hour < 12 ? o.morning : hour < 18 ? o.afternoon : o.evening;
 }
 
-const WEEKDAY = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' });
-const MONTH_DAY = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-});
+const weekdayName = (d: Date) =>
+  new Intl.DateTimeFormat(intlLocale(), { weekday: 'long', timeZone: 'UTC' }).format(d);
+const monthDay = (d: Date) =>
+  new Intl.DateTimeFormat(intlLocale(), { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(
+    d,
+  );
 const utcDay = (date: string) => new Date(`${date}T00:00:00Z`);
 
 /** Trip overview — the station: departure board, timetable, money panel. Rules §2 · 10. */
 export function OverviewPage() {
   const { trip, viewerId, canEdit, isOwner } = useTrip();
+  const o = useMessages().overview;
+  const tryAgain = useMessages().common.tryAgain;
   const me = trip.members.find((m) => m.user.id === viewerId)?.user.name.split(' ')[0] ?? '';
   const nowMs = useNow();
   const today = todayIn(trip.timeZone, new Date(nowMs));
@@ -130,18 +135,18 @@ export function OverviewPage() {
   const endDate = trip.endDate.slice(0, 10);
   const tripDays = daysFrom(startDate, endDate) + 1;
   const phase = today < startDate ? 'before' : today > endDate ? 'ended' : 'during';
-  const hello = `${greeting(trip.timeZone, nowMs)}${me ? `, ${me}` : ''}`;
+  const hello = o.hello(greeting(trip.timeZone, nowMs, o), me);
   // On trip days the headline is the day itself; the greeting steps down to the status line.
   const title =
     phase === 'during'
-      ? `${WEEKDAY.format(utcDay(today))} · Day ${daysFrom(startDate, today) + 1} of ${tripDays}`
+      ? o.dayOf(weekdayName(utcDay(today)), daysFrom(startDate, today) + 1, tripDays)
       : hello;
   const status =
     phase === 'during'
-      ? `${hello} · ${MONTH_DAY.format(utcDay(today))} · ${trip.destination}`
+      ? `${hello} · ${monthDay(utcDay(today))} · ${trip.destination}`
       : phase === 'before'
-        ? `Starts ${inDays(today, startDate)} · ${tripDays} days · ${trip.destination}`
-        : `Trip ended · ${tripDays} days · ${trip.destination}`;
+        ? o.starts(inDays(today, startDate), tripDays, trip.destination)
+        : o.ended(tripDays, trip.destination);
 
   // On phones the first screen belongs to the day: the day as the headline, one row of the two
   // actions people take mid-trip. Add to calendar lives with the reminders. Add booking steps
@@ -164,7 +169,7 @@ export function OverviewPage() {
             className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control bg-sign px-5 text-body font-bold text-white no-underline hover:bg-sign-raised hover:text-white sm:flex-none"
           >
             <PlusIcon />
-            Add expense
+            {o.addExpense}
           </Link>
           {showAddBooking && (
             <Link
@@ -173,7 +178,7 @@ export function OverviewPage() {
               className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control border-[1.5px] border-border bg-surface px-5 text-body font-bold text-ink no-underline hover:border-border-input hover:text-ink sm:flex-none"
             >
               <PlusIcon />
-              Add booking
+              {o.addBooking}
             </Link>
           )}
         </div>
@@ -186,7 +191,7 @@ export function OverviewPage() {
       <div className="flex flex-col gap-6" aria-busy="true">
         {header(phase !== 'ended')}
         <p className="sr-only" role="status">
-          Loading today…
+          {o.loadingToday}
         </p>
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="flex flex-col gap-6">
@@ -212,7 +217,7 @@ export function OverviewPage() {
     return (
       <div className="flex flex-col gap-6">
         {header(phase !== 'ended')}
-        <ErrorState message="We couldn't load the trip overview." onRetry={() => void refetch()} />
+        <ErrorState message={o.loadFailed} onRetry={() => void refetch()} />
       </div>
     );
   }
@@ -248,13 +253,13 @@ export function OverviewPage() {
     : '';
   const board: BoardContent = nextToday
     ? nextToday.booking && upNext && nextToday.booking.id === upNext.booking.id
-      ? { kind: 'booking', upNext, label: 'Up next', later: false }
+      ? { kind: 'booking', upNext, label: o.upNext, later: false }
       : { kind: 'plan', item: nextToday, until: untilTime(now, nextToday.time!) }
     : upNext
       ? {
           kind: 'booking',
           upNext,
-          label: `Next booking · ${localDay(upNextDay) ?? ''}`,
+          label: o.nextBooking(localDay(upNextDay) ?? ''),
           // a booking on another day doesn't get today's board: compact, no yellow, after the day
           later: upNextDay !== today,
         }
@@ -309,7 +314,7 @@ export function OverviewPage() {
   const timetable = ended ? (
     <Recap
       days={tripDays}
-      dates={`${MONTH_DAY.format(utcDay(startDate))} – ${MONTH_DAY.format(utcDay(endDate))}`}
+      dates={`${monthDay(utcDay(startDate))} – ${monthDay(utcDay(endDate))}`}
       bookings={trip.bookingStats.total}
       planned={trip.proposalCounts.scheduled}
       expenses={t.expenseSummary.expenseCount}
@@ -329,7 +334,7 @@ export function OverviewPage() {
       states={states}
       heading={
         // the status line above already carries today's date
-        isToday ? 'Today' : day ? `Day ${day.position + 1} · ${localDay(dayDate)}` : 'Today'
+        isToday ? o.today : day ? o.dayHeading(day.position + 1, localDay(dayDate) ?? '') : o.today
       }
       dayDone={dayDone}
       openIdeas={trip.proposalCounts.proposed}
@@ -346,11 +351,11 @@ export function OverviewPage() {
           className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-card bg-surface-muted px-4 py-2 md:px-5"
         >
           <p className="py-2 text-sm text-ink-secondary">
-            <strong className="text-ink">Offline.</strong> Showing the overview as saved on this
-            device, {savedAt(snapshot!.at, trip.timeZone, today)}.
+            <strong className="text-ink">{o.offline}</strong>{' '}
+            {o.offlineBody(savedAt(snapshot!.at, trip.timeZone, today))}
           </p>
           <Button variant="secondary" onClick={() => void refetch()}>
-            Try again
+            {tryAgain}
           </Button>
         </div>
       )}
@@ -398,7 +403,7 @@ export function OverviewPage() {
             >
               {/* one short name for the link; the figures read as its description */}
               <span id="ov-bal" className="text-body font-bold">
-                Your balance
+                {o.yourBalance}
               </span>
               {/* a step under the board time at every width, so the board stays the headline */}
               <span
@@ -408,8 +413,8 @@ export function OverviewPage() {
                 {formatMoney(balance, trip.currency, true)}
               </span>
               <span id="ov-bal-note" className="text-sm text-white/90">
-                {balance < 0 ? 'You owe' : balance > 0 ? 'You are owed' : 'All settled'} · Group
-                spent {formatMoney(toNumber(t.expenseSummary.total), trip.currency)}
+                {balance < 0 ? o.youOwe : balance > 0 ? o.youAreOwed : o.allSettled} ·{' '}
+                {o.groupSpent(formatMoney(toNumber(t.expenseSummary.total), trip.currency))}
               </span>
               {budgetLines.length > 0 && (
                 // The budgets' one number for today, so nobody has to open Expenses for it.
@@ -432,13 +437,13 @@ export function OverviewPage() {
               className="flex flex-col rounded-card bg-surface px-5 pt-3 pb-1"
             >
               <h2 id="ov-wait" className="text-base font-extrabold">
-                Waiting on the group
+                {o.waitingOnGroup}
               </h2>
               <Waiting
                 to="../proposals"
                 mark="bg-vote"
-                label="Open ideas"
-                note={trip.proposalCounts.proposed ? 'Waiting for votes' : 'Nothing to vote on'}
+                label={o.openIdeas}
+                note={trip.proposalCounts.proposed ? o.waitingForVotes : o.nothingToVote}
                 count={trip.proposalCounts.proposed}
                 countClass="text-vote"
               />
@@ -446,8 +451,8 @@ export function OverviewPage() {
                 <Waiting
                   to="../bookings"
                   mark="bg-negative"
-                  label="Bookings"
-                  note="Missing details"
+                  label={o.bookings}
+                  note={o.missingDetails}
                   count={trip.bookingStats.needsDetails}
                   countClass="text-negative-ink"
                 />
@@ -457,8 +462,8 @@ export function OverviewPage() {
                   <Waiting
                     to="../bookings"
                     mark="bg-accent"
-                    label="Bookings"
-                    note="All confirmed"
+                    label={o.bookings}
+                    note={o.allConfirmed}
                     count={trip.bookingStats.total}
                     countClass="text-accent-strong"
                   />
@@ -474,7 +479,7 @@ export function OverviewPage() {
             >
               <div className="flex items-center justify-between gap-3">
                 <h2 id="ov-rem" className="text-base font-extrabold">
-                  Reminders
+                  {o.reminders}
                 </h2>
                 <Link
                   to="../bookings?calendar"
@@ -482,14 +487,12 @@ export function OverviewPage() {
                   className="flex min-h-11 items-center gap-1.5 text-sm font-bold"
                 >
                   <CalendarIcon size={16} />
-                  Add to calendar
+                  {o.addToCalendar}
                 </Link>
               </div>
               {panelReminders.length === 0 ? (
                 <p className="pb-3 text-sm text-ink-muted">
-                  {split.board
-                    ? 'Nothing else coming up. The next departure’s reminder is on the board.'
-                    : 'Nothing coming up. Reminders appear here before flights, check-outs and shows.'}
+                  {split.board ? o.remindersOnBoard : o.remindersNone}
                 </p>
               ) : (
                 panelReminders.map((r) => (
@@ -516,7 +519,7 @@ export function OverviewPage() {
               className="flex min-h-11 items-center justify-center gap-2 rounded-card border-[1.5px] border-border bg-surface text-sm font-bold text-ink no-underline hover:text-ink md:hidden"
             >
               <CalendarIcon size={16} />
-              Calendar &amp; reminders
+              {o.calendarReminders}
             </Link>
           </div>
         )}
@@ -529,7 +532,10 @@ export function OverviewPage() {
 function savedAt(at: number, timeZone: string, today: string) {
   const local = wallClock(new Date(at).toISOString(), timeZone);
   const day = local.slice(0, 10);
-  return day === today ? `at ${local.slice(11, 16)}` : `${localDay(day)} at ${local.slice(11, 16)}`;
+  const o = messagesFor().overview;
+  return day === today
+    ? o.savedAtTime(local.slice(11, 16))
+    : o.savedAtDay(localDay(day) ?? '', local.slice(11, 16));
 }
 
 type AgendaItem = Agenda[number];
@@ -601,6 +607,7 @@ function DepartureBoard({
   /** The board's own booking's next reminder, folded in as one line. */
   reminder?: BoardReminder;
 }) {
+  const o = useMessages().overview;
   if (board.kind === 'ended') {
     const { balance } = board;
     const amount = formatMoney(Math.abs(balance), currency);
@@ -610,17 +617,13 @@ function DepartureBoard({
         className="flex flex-col items-start gap-2 rounded-card bg-sign px-6 py-5 text-white"
       >
         <h2 id="ov-next" className="text-timetable font-extrabold" dir="auto">
-          That was {tripDays} {tripDays === 1 ? 'day' : 'days'} in {destination.split(',')[0]}
+          {o.endedTitle(tripDays, destination.split(',')[0] ?? destination)}
         </h2>
         <p className="text-sm text-sign-ink-soft">
-          {balance > 0
-            ? `You're owed ${amount}. See who still owes you and mark payments as they come in.`
-            : balance < 0
-              ? `You owe ${amount}. Settle up so everyone ends the trip square.`
-              : 'Your balance is settled. The plan and every booking stay here to look back on.'}
+          {balance > 0 ? o.endedOwed(amount) : balance < 0 ? o.endedOwe(amount) : o.endedSettled}
         </p>
         <Link to={balance ? '../expenses' : '../itinerary'} relative="path" className={SIGN_ACTION}>
-          {balance > 0 ? 'See who owes you' : balance < 0 ? 'Settle up' : 'Open itinerary'}
+          {balance > 0 ? o.seeWhoOwes : balance < 0 ? o.settleUp : o.openItinerary}
         </Link>
       </section>
     );
@@ -632,17 +635,15 @@ function DepartureBoard({
         className="flex flex-col items-start gap-2 rounded-card bg-sign px-6 py-5 text-white"
       >
         <h2 id="ov-next" className="text-timetable font-extrabold">
-          {board.todayDone ? "That's everything for today" : 'No departures yet'}
+          {board.todayDone ? o.todayDone : o.noDepartures}
         </h2>
         <p className="text-sm text-sign-ink-soft">
-          {board.todayDone
-            ? 'Nothing else is planned or booked ahead. Add the next stop when you have it.'
-            : "Add flights, stays and tickets to see what's next here and get reminders before each one."}
+          {board.todayDone ? o.todayDoneBody : o.noDeparturesBody}
         </p>
         {canEdit && (
           <Link to="../bookings?add" relative="path" className={SIGN_ACTION}>
             <PlusIcon size={16} />
-            Add a booking
+            {o.addABooking}
           </Link>
         )}
       </section>
@@ -684,6 +685,7 @@ function PlanBoard({
   reminder?: BoardReminder;
 }) {
   const type = a.booking ? BOOKING_TYPES[a.booking.type] : null;
+  const o = useMessages().overview;
   return (
     <section
       aria-labelledby="ov-next"
@@ -691,9 +693,9 @@ function PlanBoard({
     >
       <div className="flex flex-wrap justify-between gap-2 border-b border-white/15 px-5 py-3 text-meta font-bold md:px-6">
         <h2 id="ov-next" className="text-sign-ink-soft">
-          Up next · {type?.label ?? 'Plan'}
+          {o.upNext} · {type?.label ?? o.plan}
         </h2>
-        <span className="text-signal">Starts {until}</span>
+        <span className="text-signal">{o.startsIn(until)}</span>
       </div>
       <div
         key={`${a.kind}-${a.booking?.id ?? a.activity?.id ?? a.title}`}
@@ -724,7 +726,7 @@ function PlanBoard({
           relative="path"
           className="flex min-h-11 items-center text-sm font-bold text-white hover:text-signal"
         >
-          {a.booking ? 'Details' : 'Open itinerary'}
+          {a.booking ? o.details : o.openItinerary}
         </Link>
       </div>
     </section>
@@ -745,11 +747,12 @@ function BookingBoard({
   reminder?: BoardReminder;
 }) {
   const toast = useToast();
+  const o = useMessages().overview;
   const [copied, setCopied] = useState(false);
   const { booking: b, segment: s } = upNext;
   const t = BOOKING_TYPES[b.type];
   const route = directions(b, s);
-  const verb = b.type === 'FLIGHT' ? 'Departs' : b.type === 'STAY' ? 'Check-in' : 'Starts';
+  const verb = b.type === 'FLIGHT' ? o.departs : b.type === 'STAY' ? o.checkIn : o.startsVerb;
   const time = s ? localTime(s.departLocal) : localTime(b.startLocal);
   const flightTime = s?.arrivesAt ? duration(s.departsAt, s.arrivesAt) : null;
   // Leave by goes once it has passed: a missed time is not an instruction.
@@ -764,7 +767,7 @@ function BookingBoard({
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast('Copy failed — select the code and copy it manually.', 'error');
+      toast(o.copyFailed, 'error');
     }
   };
   return (
@@ -778,7 +781,7 @@ function BookingBoard({
         </h2>
         {/* yellow is for today's next; a later day's countdown stays quiet */}
         <span className={later ? 'text-sign-ink-soft' : 'text-signal'}>
-          {verb} {countdown(upNext.startsAt, nowMs)}
+          {o.verbWhen(verb, countdown(upNext.startsAt, nowMs))}
         </span>
       </div>
       <div
@@ -809,7 +812,9 @@ function BookingBoard({
               ? [
                   [s.number, b.provider].filter(Boolean).join(' · '),
                   s.arriveLocal &&
-                    `arrives ${localTime(s.arriveLocal)}${dayShift(s.departLocal, s.arriveLocal)}`,
+                    o.arrives(
+                      `${localTime(s.arriveLocal)}${dayShift(s.departLocal, s.arriveLocal)}`,
+                    ),
                   flightTime,
                 ]
               : [localDay(b.startLocal), b.location ?? b.provider]
@@ -823,7 +828,7 @@ function BookingBoard({
           {b.confirmationCode && (
             <button
               type="button"
-              aria-label={`Copy confirmation code ${b.confirmationCode}`}
+              aria-label={o.copyCode(b.confirmationCode)}
               onClick={() => void copy()}
               className="flex min-h-11 items-center gap-2 rounded-chip bg-white px-3 font-mono text-lg font-extrabold tracking-[0.1em] text-sign hover:bg-signal-tint"
             >
@@ -831,7 +836,7 @@ function BookingBoard({
               {copied ? (
                 <span className="flex items-center gap-1 font-sans text-xs font-extrabold tracking-normal text-money">
                   <CheckIcon size={16} />
-                  Copied
+                  {o.copied}
                 </span>
               ) : (
                 <CopyIcon size={16} className="text-ink-muted" />
@@ -839,11 +844,11 @@ function BookingBoard({
             </button>
           )}
           <span className="sr-only" aria-live="polite">
-            {copied ? 'Copied' : ''}
+            {copied ? o.copied : ''}
           </span>
           {leave && (
-            <span className="flex flex-col items-end md:items-center md:pl-2">
-              <span className="text-xs font-bold text-sign-ink-soft">Leave by</span>
+            <span className="flex flex-col items-end md:items-center md:ps-2">
+              <span className="text-xs font-bold text-sign-ink-soft">{o.leaveBy}</span>
               {/* on another day the time carries its day, or it reads as today */}
               <span
                 className={`figures leading-tight font-extrabold ${later ? 'text-timetable' : 'text-headline-sm'}`}
@@ -857,8 +862,8 @@ function BookingBoard({
       </div>
       <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 border-t border-white/15 px-5 py-1.5 md:px-6">
         {b.attachments.length > 0 && (
-          <span className="mr-auto text-meta text-sign-ink-soft">
-            {b.attachments.length} document{b.attachments.length === 1 ? '' : 's'}
+          <span className="me-auto text-meta text-sign-ink-soft">
+            {o.documents(b.attachments.length)}
           </span>
         )}
         <Link
@@ -866,7 +871,7 @@ function BookingBoard({
           relative="path"
           className="flex min-h-11 items-center text-sm font-bold text-white hover:text-signal"
         >
-          Details
+          {o.details}
         </Link>
         {route && (
           <a
@@ -877,8 +882,8 @@ function BookingBoard({
           >
             <PinIcon size={16} />
             <span className="max-sm:hidden">{route.label}</span>
-            <span className="sm:hidden">Directions</span>
-            <span className="sr-only"> (opens in a new tab)</span>
+            <span className="sm:hidden">{o.directions}</span>
+            <span className="sr-only">{o.newTab}</span>
           </a>
         )}
         {b.bookingUrl && (
@@ -888,8 +893,9 @@ function BookingBoard({
             rel="noreferrer"
             className="flex min-h-11 items-center text-sm font-bold text-white hover:text-signal"
           >
-            Manage<span className="max-sm:sr-only">&nbsp;booking</span>
-            <span className="sr-only"> (opens in a new tab)</span>
+            {o.manage}
+            <span className="max-sm:sr-only">{o.manageBooking.replace(' ', '\u00a0')}</span>
+            <span className="sr-only">{o.newTab}</span>
           </a>
         )}
       </div>
@@ -900,13 +906,14 @@ function BookingBoard({
 /** The server's "leave for the airport" rule: 2 h 30 min before departure. */
 const LEAVE_BEFORE_MS = 150 * 60_000;
 
-const STATE_SR: Record<AgendaState, string> = {
-  done: 'Done',
-  now: 'Happening now',
-  next: 'Next',
-  ahead: '',
-  untimed: '',
-};
+const stateSr = (state: AgendaState, o: Messages['overview']) =>
+  state === 'done'
+    ? o.stateDone
+    : state === 'now'
+      ? o.stateNow
+      : state === 'next'
+        ? o.stateNext
+        : '';
 
 function Timetable({
   agenda,
@@ -930,6 +937,8 @@ function Timetable({
   openIdeas: number;
   canEdit: boolean;
 }) {
+  const o = useMessages().overview;
+  const tryAgain = useMessages().common.tryAgain;
   // A free day (or the rest of one) points at the group's open ideas, or at the itinerary.
   const freeAction =
     openIdeas > 0 ? (
@@ -938,7 +947,7 @@ function Timetable({
         relative="path"
         className="flex min-h-11 items-center text-sm font-bold"
       >
-        {openIdeas} {openIdeas === 1 ? 'idea is' : 'ideas are'} waiting for votes
+        {o.ideasWaiting(openIdeas)}
       </Link>
     ) : canEdit ? (
       <Link
@@ -946,7 +955,7 @@ function Timetable({
         relative="path"
         className="flex min-h-11 items-center text-sm font-bold"
       >
-        Add to the itinerary
+        {o.addToItinerary}
       </Link>
     ) : null;
   return (
@@ -960,7 +969,7 @@ function Timetable({
           relative="path"
           className="flex min-h-11 items-center text-sm font-bold"
         >
-          Full itinerary
+          {o.fullItinerary}
         </Link>
       </div>
       {loading ? (
@@ -968,14 +977,14 @@ function Timetable({
       ) : error ? (
         // Never let a failed load pass for an empty day.
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 md:px-6">
-          <p className="text-sm text-negative-ink">We couldn't load this day's plan.</p>
+          <p className="text-sm text-negative-ink">{o.dayLoadFailed}</p>
           <Button variant="secondary" onClick={onRetry}>
-            Try again
+            {tryAgain}
           </Button>
         </div>
       ) : agenda.length === 0 ? (
         <div className="mx-5 mt-1 mb-4 flex flex-wrap items-center justify-between gap-x-4 rounded-card border-[1.5px] border-dashed border-border-input px-4 py-2 md:mx-6">
-          <p className="py-2 text-sm text-ink-secondary">Nothing planned for this day yet.</p>
+          <p className="py-2 text-sm text-ink-secondary">{o.nothingPlanned}</p>
           {freeAction}
         </div>
       ) : (
@@ -985,7 +994,7 @@ function Timetable({
             const type = a.booking ? BOOKING_TYPES[a.booking.type] : null;
             const end = a.kind in BOOKING_END ? BOOKING_END[a.kind as BookingEnd] : null;
             const code = end?.code ?? type?.code ?? 'PLAN';
-            const label = end?.label ?? type?.label ?? 'Plan, not booked';
+            const label = end?.label ?? type?.label ?? o.planNotBooked;
             const done = state === 'done';
             // Booked = solid chip; a plan nobody has booked yet = dashed.
             const chip = done
@@ -993,7 +1002,7 @@ function Timetable({
               : type
                 ? type.chip
                 : 'border-[1.5px] border-dashed border-ink-muted text-ink-secondary';
-            const sr = [STATE_SR[state], a.time ?? 'Any time', label].filter(Boolean).join(', ');
+            const sr = [stateSr(state, o), a.time ?? o.anyTime, label].filter(Boolean).join(', ');
             const inner = (
               <>
                 <span
@@ -1002,7 +1011,7 @@ function Timetable({
                     done ? 'text-ink-muted' : state === 'next' ? 'text-accent-strong' : 'text-ink'
                   }`}
                 >
-                  {a.time ?? <span className="text-xs font-bold text-ink-muted">Any time</span>}
+                  {a.time ?? <span className="text-xs font-bold text-ink-muted">{o.anyTime}</span>}
                 </span>
                 <span
                   aria-hidden="true"
@@ -1025,7 +1034,7 @@ function Timetable({
                         aria-hidden="true"
                         className="shrink-0 rounded-full bg-signal px-2 py-0.5 text-xs font-extrabold text-sign"
                       >
-                        Now
+                        {o.now}
                       </span>
                     )}
                     {state === 'next' && (
@@ -1033,7 +1042,7 @@ function Timetable({
                         aria-hidden="true"
                         className="shrink-0 rounded-full border-[1.5px] border-sign px-2 py-px text-xs font-extrabold text-sign"
                       >
-                        Next
+                        {o.next}
                       </span>
                     )}
                   </span>
@@ -1063,7 +1072,7 @@ function Timetable({
           })}
           {dayDone && (
             <li className="flex flex-wrap items-center justify-between gap-x-4 border-t border-border px-5 py-2 md:px-6">
-              <span className="py-2 text-sm text-ink-secondary">The rest of the day is free.</span>
+              <span className="py-2 text-sm text-ink-secondary">{o.restFree}</span>
               {freeAction}
             </li>
           )}
@@ -1115,28 +1124,27 @@ function Recap({
   total: string;
   share: string;
 }) {
+  const o = useMessages().overview;
+  const r = o.recap;
   const rows: [string, string][] = [
-    ['Days', `${days} · ${dates}`],
-    ['Bookings', String(bookings)],
-    ['Plans on the itinerary', String(planned)],
-    [
-      'Group spent',
-      `${total}${expenses ? ` · ${expenses} expense${expenses === 1 ? '' : 's'}` : ''}`,
-    ],
-    ['Your share', share],
+    [r.days, `${days} · ${dates}`],
+    [r.bookings, String(bookings)],
+    [r.planned, String(planned)],
+    [r.groupSpent, `${total}${expenses ? ` · ${r.expenses(expenses)}` : ''}`],
+    [r.yourShare, share],
   ];
   return (
     <section aria-labelledby="ov-recap" className="rounded-card bg-surface py-1">
       <div className="flex items-center justify-between px-5 md:px-6">
         <h2 id="ov-recap" className="text-lg font-extrabold">
-          The trip
+          {r.title}
         </h2>
         <Link
           to="../itinerary"
           relative="path"
           className="flex min-h-11 items-center text-sm font-bold"
         >
-          Full itinerary
+          {o.fullItinerary}
         </Link>
       </div>
       <dl>
@@ -1146,7 +1154,7 @@ function Recap({
             className="flex min-h-14 items-center justify-between gap-4 border-t border-border px-5 py-3 md:px-6"
           >
             <dt className="text-sm text-ink-secondary">{label}</dt>
-            <dd className="figures text-right text-base font-extrabold">{value}</dd>
+            <dd className="figures text-end text-base font-extrabold">{value}</dd>
           </div>
         ))}
       </dl>

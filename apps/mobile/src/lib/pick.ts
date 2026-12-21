@@ -1,5 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
+import { messagesFor } from '../../../web/src/lib/i18n/messages';
 import type { PickedFile } from './importer';
 
 /** What the importer reads; the server checks the real type again. */
@@ -54,7 +55,7 @@ export async function pickPhotos(): Promise<PickedFile[]> {
 export async function takePhoto(): Promise<PickedFile[]> {
   const permission = await ImagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) {
-    throw new Error('Nislope needs the camera to take a photo. You can allow it in Settings.');
+    throw new Error(messagesFor().common.cameraNeeded);
   }
   const res = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.85 });
   return res.canceled ? [] : res.assets.map(fromImage);

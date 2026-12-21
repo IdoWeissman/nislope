@@ -5,6 +5,10 @@
  */
 import { categoryLabel } from './expenseFilters';
 import { formatDay, formatMoney, toNumber } from './format';
+import { getLocale, intlLocale } from './i18n/locale';
+import { messagesFor } from './i18n/messages';
+
+const st = () => messagesFor().expenses.stats;
 
 /** A day's or Before / After's spending as the API sends it (decimal strings). */
 export interface ChartBucket {
@@ -61,13 +65,13 @@ export interface DayChartModel {
  * can't read "on pace" beside a Left today below zero.
  */
 export function dayChart(stats: ChartDays, todayShare?: string | null): DayChartModel {
-  const outside = (key: string, name: string, b: ChartBucket | null) =>
+  const outside = (key: string, name: string, label: string, b: ChartBucket | null) =>
     b
       ? [
           {
             key,
             name,
-            label: name.split(' ')[0]!,
+            label,
             counted: toNumber(b.counted),
             leftOut: toNumber(b.leftOut),
             tripDay: false,
@@ -77,14 +81,14 @@ export function dayChart(stats: ChartDays, todayShare?: string | null): DayChart
         ]
       : [];
   const raw = [
-    ...outside('before', 'Before the trip', stats.before),
+    ...outside('before', st().beforeTrip, st().before, stats.before),
     ...stats.byDay.map((d) => ({
       key: d.day,
       name:
         d.day === stats.today
-          ? `Today, ${formatDay(d.day)}`
+          ? st().todayDay(formatDay(d.day))
           : d.day > stats.today
-            ? `${formatDay(d.day)}, still to come`
+            ? st().toCome(formatDay(d.day))
             : formatDay(d.day),
       label: String(Number(d.day.slice(8, 10))),
       counted: toNumber(d.counted),
@@ -93,7 +97,7 @@ export function dayChart(stats: ChartDays, todayShare?: string | null): DayChart
       today: d.day === stats.today,
       future: d.day > stats.today,
     })),
-    ...outside('after', 'After the trip', stats.after),
+    ...outside('after', st().afterTrip, st().after, stats.after),
   ];
   const shareAmount = todayShare == null || !raw.some((b) => b.today) ? null : toNumber(todayShare);
   const top = Math.max(
@@ -121,7 +125,7 @@ export function dayChart(stats: ChartDays, todayShare?: string | null): DayChart
  */
 export function leftTodayText(leftToday: string | null | undefined, currency: string) {
   if (leftToday == null) return null;
-  return `Left\u00a0today\u00a0${formatMoney(toNumber(leftToday), currency).replace('−', '−\u2060')}`;
+  return st().leftToday(formatMoney(toNumber(leftToday), currency).replace('−', '−\u2060'));
 }
 
 /**
@@ -133,8 +137,8 @@ export function leftTodayText(leftToday: string | null | undefined, currency: st
 export function barReads(bar: DayBar, currency: string, leftToday?: string | null): string {
   const money = (n: number) => formatMoney(n, currency);
   const spent = bar.counted + bar.leftOut;
-  let text = spent === 0 ? `${bar.name}: nothing spent` : `${bar.name}: ${money(spent)}`;
-  if (bar.leftOut > 0) text += `, of which ${money(bar.leftOut)} left out of the budget`;
+  let text = spent === 0 ? st().nothingSpent(bar.name) : st().spent(bar.name, money(spent));
+  if (bar.leftOut > 0) text += st().ofWhichLeftOut(money(bar.leftOut));
   const verdict = bar.today ? leftTodayText(leftToday, currency) : null;
   return verdict ? `${text} · ${verdict}` : text;
 }
@@ -152,11 +156,10 @@ export function dayReadout(
 ): { main: string; detail: string | null } {
   const money = (n: number) => formatMoney(n, currency);
   const spent = bar.counted + bar.leftOut;
-  const main = spent === 0 ? `${bar.name}: nothing spent` : `${bar.name}: ${money(spent)}`;
+  const main = spent === 0 ? st().nothingSpent(bar.name) : st().spent(bar.name, money(spent));
   const parts: string[] = [];
-  if (bar.leftOut > 0) parts.push(`${money(bar.leftOut)} left out of the budget`);
-  if (bar.today && todayShare != null)
-    parts.push(`Today’s\u00a0share\u00a0${money(toNumber(todayShare))}`);
+  if (bar.leftOut > 0) parts.push(st().leftOut(money(bar.leftOut)));
+  if (bar.today && todayShare != null) parts.push(st().todayShare(money(toNumber(todayShare))));
   const verdict = bar.today ? leftTodayText(leftToday, currency) : null;
   if (verdict) parts.push(verdict);
   return { main, detail: parts.length ? parts.join(' · ') : null };
@@ -174,7 +177,7 @@ export function budgetPerDayLine(
 ): string | null {
   if (budgetPerDay === null) return null;
   const amount = formatMoney(toNumber(budgetPerDay), currency);
-  return `${mine ? 'Your budget' : 'Budget'} per day, whole trip: ${amount}`;
+  return st().budgetPerDay(mine, amount);
 }
 
 /** Budget spending Average per day doesn't include (the API's `notInAverage`). */
@@ -190,11 +193,17 @@ export interface NotInAverage {
  */
 function dayRange(first: string, last: string): string {
   const fmt = (d: string, opts: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...opts })
+    new Intl.DateTimeFormat(intlLocale(), { timeZone: 'UTC', ...opts })
       .format(new Date(`${d}T00:00:00Z`))
       .replace(' ', '\u00a0');
   const start = fmt(first, { month: 'short', day: 'numeric' });
   if (first === last) return start;
+  // Hebrew puts the month after the day: "19–21 בדצמ׳".
+  if (getLocale() === 'he') {
+    const oneMonth = first.slice(0, 7) === last.slice(0, 7);
+    const tail = fmt(last, { month: 'short', day: 'numeric' });
+    return oneMonth ? `${Number(first.slice(8, 10))}–\u2060${tail}` : `${start}–\u2060${tail}`;
+  }
   const sameMonth = first.slice(0, 7) === last.slice(0, 7);
   return `${start}–\u2060${fmt(last, sameMonth ? { day: 'numeric' } : { month: 'short', day: 'numeric' })}`;
 }
@@ -215,17 +224,17 @@ export function averageNote(
   const covered = over ? days : days.filter((d) => d <= stats.today);
   const n = covered.length;
   const range = n ? ` (${dayRange(covered[0]!, covered[n - 1]!)})` : '';
-  const basis = over
-    ? `Spending in the budget over all ${n} trip days${range}`
-    : `Spending in the budget over ${n} trip ${n === 1 ? 'day' : 'days'} so far${range}`;
-  const parts = [
-    [stats.notInAverage.beforeTrip, 'before the trip'],
-    [stats.notInAverage.laterDays, 'booked for later days'],
-    [stats.notInAverage.afterTrip, 'after the trip'],
-  ]
-    .filter(([amount]) => toNumber(amount!) > 0)
-    .map(([amount, where]) => `${formatMoney(toNumber(amount!), currency)} ${where}`);
-  return { basis, notIn: parts.length ? `Not in it: ${parts.join(' · ')}` : null };
+  const basis = over ? st().overAll(n, range) : st().soFar(n, range);
+  const parts = (
+    [
+      [stats.notInAverage.beforeTrip, st().notBefore],
+      [stats.notInAverage.laterDays, st().notLater],
+      [stats.notInAverage.afterTrip, st().notAfter],
+    ] as const
+  )
+    .filter(([amount]) => toNumber(amount) > 0)
+    .map(([amount, where]) => where(formatMoney(toNumber(amount), currency)));
+  return { basis, notIn: parts.length ? st().notIn(parts.join(' · ')) : null };
 }
 
 /**
@@ -246,14 +255,14 @@ export function statsSummary(
     return {
       verdict: leftTodayText(leftToday, currency),
       over: leftToday != null && toNumber(leftToday) < 0,
-      text: `${formatMoney(toNumber(stats.averagePerDay), currency)} a day so far`,
+      text: st().aDaySoFar(formatMoney(toNumber(stats.averagePerDay), currency)),
     };
   }
   const top = stats.byCategory[0];
   return {
     verdict: null,
     over: false,
-    text: top ? `Most on ${categoryLabel(top.category)}, ${top.percent}%` : '',
+    text: top ? st().mostOn(categoryLabel(top.category), top.percent) : '',
   };
 }
 
@@ -262,5 +271,5 @@ export function leftOutNote(leftOut: string, total: string, currency: string): s
   const amount = toNumber(leftOut);
   if (amount <= 0) return null;
   const whole = formatMoney(toNumber(total), currency);
-  return `${formatMoney(amount, currency)} of the ${whole} is left out of the budget`;
+  return st().leftOutOf(formatMoney(amount, currency), whole);
 }

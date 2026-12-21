@@ -2,6 +2,8 @@ import nodemailer from 'nodemailer';
 import type { Env } from '../config.js';
 import type { Db } from '../db.js';
 import { computeReminders, DEFAULT_PREFS } from './reminders.js';
+import { localeOfUser } from '../i18n/locale.js';
+import { textFor } from '../i18n/text.js';
 
 const MINUTE = 60_000;
 
@@ -28,10 +30,12 @@ export function startReminderMailer(env: Env, db: Db): () => void {
     });
     for (const trip of trips) {
       for (const pref of trip.reminderPrefs) {
+        const locale = localeOfUser(pref.user.language);
         const due = computeReminders(
           trip.bookings,
           { ...DEFAULT_PREFS, ...pref },
           trip.timeZone,
+          locale,
         ).filter(
           (r) =>
             r.fireAt <= now && r.fireAt.getTime() > now.getTime() - 30 * MINUTE && r.targetAt > now,
@@ -46,7 +50,7 @@ export function startReminderMailer(env: Env, db: Db): () => void {
             from: env.MAIL_FROM,
             to: pref.user.email,
             subject: `${r.title} · ${trip.name}`,
-            text: `${r.body}\n\nOpen the trip: ${env.WEB_ORIGIN}/trips/${trip.id}\n\nYou can turn these emails off in Calendar & reminders.`,
+            text: `${r.body}\n\n${textFor(locale).reminders.emailFooter(`${env.WEB_ORIGIN}/trips/${trip.id}`)}`,
           });
         }
       }

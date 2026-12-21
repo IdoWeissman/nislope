@@ -55,12 +55,14 @@ export function Segmented<T extends string>({
   }, [selectedIndex, options.length]);
   const onKeyDown = (e: KeyboardEvent, index: number) => {
     const last = options.length - 1;
+    // Right to left (Hebrew), the next option is the one on the left.
+    const rtl = track.current ? getComputedStyle(track.current).direction === 'rtl' : false;
     const next =
-      e.key === 'ArrowRight' || e.key === 'ArrowDown'
+      e.key === (rtl ? 'ArrowLeft' : 'ArrowRight') || e.key === 'ArrowDown'
         ? index === last
           ? 0
           : index + 1
-        : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+        : e.key === (rtl ? 'ArrowRight' : 'ArrowLeft') || e.key === 'ArrowUp'
           ? index === 0
             ? last
             : index - 1

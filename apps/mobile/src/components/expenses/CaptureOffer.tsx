@@ -4,6 +4,7 @@ import { Button } from '../Button';
 import { CloseIcon } from '../Icons';
 import { Text } from '../Text';
 import type { WalletCapture } from '../WalletCaptureSetting';
+import { useMessages } from '../../lib/language';
 
 /**
  * Expenses' offer (rules §2 · 05 · Expenses · Google Wallet offer, Android only): while the trip
@@ -21,24 +22,19 @@ export function CaptureOffer({
   /** The tab it sits on: on Group it points to To review on Mine. */
   tab?: 'group' | 'mine';
 }) {
+  const w = useMessages().wallet;
   const accessOff = capture.state.status === 'ready' && capture.state.wanted;
   const copy = accessOff
     ? {
-        title: "Google Wallet payments aren't being added",
-        meta: 'Notification access is off for Nislope.',
-        action: 'Allow access',
+        title: w.accessOffTitle,
+        meta: w.accessOffLine,
+        action: w.allowAccess,
         onPress: () => void capture.allowAccess(),
       }
     : {
-        title:
-          tab === 'group'
-            ? 'Add Google Wallet payments automatically'
-            : 'Add Google Wallet payments here automatically',
-        meta:
-          tab === 'group'
-            ? 'They wait in To review on Mine. Only you see them.'
-            : 'Each one waits here for one tap. Only you see them.',
-        action: 'Turn on',
+        title: tab === 'group' ? w.offerGroupTitle : w.offerMineTitle,
+        meta: tab === 'group' ? w.offerGroupLine : w.offerMineLine,
+        action: w.turnOn,
         onPress: capture.disclose,
       };
   return (
@@ -60,7 +56,7 @@ export function CaptureOffer({
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Not now"
+        accessibilityLabel={w.notNow}
         testID="capture-offer-not-now"
         onPress={() => void capture.dismissOffer()}
         hitSlop={4}

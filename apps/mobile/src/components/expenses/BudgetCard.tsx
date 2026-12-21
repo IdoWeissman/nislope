@@ -4,6 +4,7 @@ import { inHome, type HomeRate } from '../../lib/shared';
 import { colors, font, radius, space, TOUCH } from '../../theme/tokens';
 import { PencilIcon } from '../Icons';
 import { Text } from '../Text';
+import { useMessages } from '../../lib/language';
 
 /** A budget as the API sends it (`BudgetStatus`): decimal strings, never added up here. */
 export interface BudgetFigures {
@@ -41,23 +42,24 @@ export function BudgetCard({
   const over = toNumber(budget.remaining) < 0;
   const leftToday = budget.leftToday === null ? null : toNumber(budget.leftToday);
   const filled = `${Math.min(100, total ? Math.round((spent / total) * 100) : 100)}%` as const;
-  const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+  const m = useMessages().expenses;
+  const b = m.budget;
   return (
     <View style={styles.card}>
       <View style={styles.cardHead}>
         <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>
-          {personal ? 'My budget' : 'Budget'}
+          {b[personal ? 'personal' : 'group'].title}
         </Text>
         {onEdit && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={personal ? 'Change my budget' : 'Change the budget'}
+            accessibilityLabel={b[personal ? 'personal' : 'group'].change}
             onPress={onEdit}
             style={styles.editBtn}
           >
             <PencilIcon size={16} color={colors.accentStrong} />
             <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
-              Edit
+              {b.edit}
             </Text>
           </Pressable>
         )}
@@ -65,25 +67,25 @@ export function BudgetCard({
       <View style={{ gap: 2 }}>
         <Text variant="headline" color={over ? colors.negativeInk : colors.ink} numberOfLines={1}>
           {over
-            ? `${formatMoney(Math.abs(toNumber(budget.remaining)), currency)} over budget`
-            : `${money(budget.remaining)} left`}
+            ? b.over(formatMoney(Math.abs(toNumber(budget.remaining)), currency))
+            : b.left(money(budget.remaining))}
         </Text>
         <Text variant="meta" color={colors.inkSecondary}>
-          {money(budget.spent)} spent of {money(budget.total)}
+          {b.spentOf(money(budget.spent), money(budget.total))}
           {inHome(budget.remaining.replace(/^-/, ''), home)
-            ? ` · ${inHome(budget.remaining.replace(/^-/, ''), home)} ${over ? 'over' : 'left'}`
+            ? ` · ${(over ? b.homeOver : b.homeLeft)(inHome(budget.remaining.replace(/^-/, ''), home)!)}`
             : ''}
         </Text>
       </View>
       <View
         accessible
         accessibilityRole="progressbar"
-        accessibilityLabel="Budget spent"
+        accessibilityLabel={b.spentLabel}
         accessibilityValue={{
           min: 0,
           max: total,
           now: Math.min(spent, total),
-          text: `${money(budget.spent)} of ${money(budget.total)}`,
+          text: b.ofTotal(money(budget.spent), money(budget.total)),
         }}
         style={styles.track}
       >
@@ -98,7 +100,11 @@ export function BudgetCard({
         (leftToday !== null ? (
           <View
             accessible
-            accessibilityLabel={`Left today, ${formatMoney(leftToday, currency, leftToday < 0)}. ${money(budget.perDay)} a day for the ${days(budget.daysLeft)} left`}
+            accessibilityLabel={m.app.leftTodayLabel(
+              formatMoney(leftToday, currency, leftToday < 0),
+              money(budget.perDay),
+              budget.daysLeft,
+            )}
             style={[
               styles.today,
               { backgroundColor: leftToday < 0 ? colors.bg : colors.moneyTint },
@@ -106,12 +112,12 @@ export function BudgetCard({
           >
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text variant="ui" style={styles.semibold}>
-                Left today
+                {b.leftToday}
               </Text>
               <Text variant="meta" color={colors.inkSecondary}>
-                {money(budget.perDay)} a day for the {days(budget.daysLeft)} left
+                {b.perDayFor(money(budget.perDay), budget.daysLeft)}
                 {budget.leftToday !== null && inHome(budget.leftToday, home)
-                  ? ` · ${inHome(budget.leftToday, home, leftToday! < 0)} today`
+                  ? ` · ${b.homeToday(inHome(budget.leftToday, home, leftToday! < 0)!)}`
                   : ''}
               </Text>
             </View>
@@ -125,12 +131,12 @@ export function BudgetCard({
           </View>
         ) : (
           <Text variant="ui" color={colors.inkSecondary}>
-            {money(budget.perDay)} a day for the {days(budget.daysLeft)} of the trip
+            {b.perDay(money(budget.perDay))} {b.forTheTrip(budget.daysLeft)}
           </Text>
         ))}
       {budget.daysLeft === 0 && (
         <Text variant="meta" color={colors.inkMuted}>
-          The trip has ended.
+          {b.ended}
         </Text>
       )}
     </View>

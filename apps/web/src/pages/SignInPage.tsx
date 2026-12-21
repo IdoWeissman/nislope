@@ -10,6 +10,7 @@ import { afterAuthPath, safeNext } from '../lib/authRedirect';
 import { codeFromError, messageFromError } from '../lib/errors';
 import { GoogleCancelled, useGoogleSignIn } from '../lib/google';
 import { MeDocument } from '../lib/session';
+import { useMessages } from '../lib/language';
 
 const SignInMutation = graphql(`
   mutation SignIn($input: SignInInput!) {
@@ -55,6 +56,8 @@ const DEMO = { email: 'demo@nislope.app', password: 'nislope-demo' };
 
 export function SignInPage({ mode = 'signIn' }: { mode?: 'signIn' | 'signUp' }) {
   const navigate = useNavigate();
+  const t = useMessages();
+  const a = t.auth;
   const [params] = useSearchParams();
   const next = safeNext(params.get('next'));
   /** Google found an account with this email that has a password: it must be entered once. */
@@ -86,7 +89,7 @@ export function SignInPage({ mode = 'signIn' }: { mode?: 'signIn' | 'signUp' }) 
   useEffect(preload, [preload]);
   const [opening, setOpening] = useState(false);
   const [googleError, setGoogleError] = useState<string | null>(null);
-  const googleBusy = opening ? 'Opening Google…' : googleState.loading ? 'Signing in…' : null;
+  const googleBusy = opening ? a.openingGoogle : googleState.loading ? a.signingIn : null;
   const loading = signInState.loading || signUpState.loading || googleBusy !== null;
   // The last thing tried owns the error line.
   const [lastTried, setLastTried] = useState<'form' | 'google'>('form');
@@ -104,7 +107,7 @@ export function SignInPage({ mode = 'signIn' }: { mode?: 'signIn' | 'signUp' }) 
     } catch (err) {
       setOpening(false);
       if (!(err instanceof GoogleCancelled)) {
-        setGoogleError(err instanceof Error ? err.message : 'Google sign-in did not finish.');
+        setGoogleError(err instanceof Error ? err.message : a.googleDidNotFinish);
       }
     }
   };
@@ -135,40 +138,32 @@ export function SignInPage({ mode = 'signIn' }: { mode?: 'signIn' | 'signUp' }) 
     lastTried === 'form' && !isSignUp && codeFromError(error) === 'BAD_USER_INPUT';
 
   return (
-    <AuthLayout label={isSignUp ? 'Create account' : 'Sign in'}>
+    <AuthLayout label={isSignUp ? a.createAccount : a.signIn}>
       <form onSubmit={onSubmit} className="flex flex-col gap-5" noValidate>
         <div className="flex flex-col gap-2">
           <h1 className="text-headline-sm font-extrabold tracking-[-0.02em]">
-            {linking
-              ? 'Link your Google account'
-              : isSignUp
-                ? 'Create your account'
-                : 'Welcome back'}
+            {linking ? a.linkGoogleTitle : isSignUp ? a.createTitle : a.welcomeBack}
           </h1>
           <p className="text-[15px] text-ink-muted">
-            {linking
-              ? `An account with ${linking.email} already exists. Enter its password once, and Continue with Google signs you in from then on.`
-              : isSignUp
-                ? 'Start planning trips with your friends.'
-                : 'Sign in to see your trips.'}
+            {linking ? a.linkGoogleBody(linking.email) : isSignUp ? a.createBody : a.signInBody}
           </p>
         </div>
         {isSignUp && (
           <label className="flex flex-col gap-1.5 text-sm font-semibold">
-            Name
+            {a.name}
             <input
               type="text"
               autoComplete="name"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="What friends call you"
+              placeholder={a.namePlaceholder}
               className={inputCls}
             />
           </label>
         )}
         <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          Email
+          {a.email}
           <input
             type="email"
             autoComplete="email"
@@ -176,19 +171,19 @@ export function SignInPage({ mode = 'signIn' }: { mode?: 'signIn' | 'signUp' }) 
             value={email}
             readOnly={!!linking}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
+            placeholder={a.emailPlaceholder}
             className={inputCls}
           />
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          Password
+          {a.password}
           <PasswordInput
             autoComplete={isSignUp ? 'new-password' : 'current-password'}
             required
             autoFocus={!!linking}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="At least 8 characters"
+            placeholder={a.passwordPlaceholder}
             className={inputCls}
           />
         </label>
@@ -198,7 +193,7 @@ export function SignInPage({ mode = 'signIn' }: { mode?: 'signIn' | 'signUp' }) 
             to={forgotHref}
             className="-mt-3 flex min-h-11 items-center self-end text-[13px] font-bold"
           >
-            Forgot password?
+            {a.forgotPassword}
           </Link>
         )}
         {googleError && (
@@ -212,17 +207,17 @@ export function SignInPage({ mode = 'signIn' }: { mode?: 'signIn' | 'signUp' }) 
             {accountExists ? (
               <>
                 <Link to={switchHref} className="font-bold">
-                  Sign in
+                  {a.signIn}
                 </Link>{' '}
                 ·{' '}
                 <Link to={forgotHref} className="font-bold">
-                  Reset your password
+                  {a.resetYourPassword}
                 </Link>
               </>
             ) : (
               wrongCredentials && (
                 <Link to={forgotHref} className="font-bold">
-                  Forgot password?
+                  {a.forgotPassword}
                 </Link>
               )
             )}
@@ -230,12 +225,12 @@ export function SignInPage({ mode = 'signIn' }: { mode?: 'signIn' | 'signUp' }) 
         )}
         <Button type="submit" disabled={loading} className="h-12">
           {loading
-            ? 'Please wait…'
+            ? a.pleaseWait
             : linking
-              ? 'Sign in and link Google'
+              ? a.signInAndLink
               : isSignUp
-                ? 'Create account'
-                : 'Sign in'}
+                ? a.createAccount
+                : a.signIn}
         </Button>
         {linking ? (
           <Button
@@ -248,13 +243,13 @@ export function SignInPage({ mode = 'signIn' }: { mode?: 'signIn' | 'signUp' }) 
               signInState.reset();
             }}
           >
-            Cancel
+            {t.common.cancel}
           </Button>
         ) : (
           <>
             <div className="flex items-center gap-3 text-[13px] text-ink-muted">
               <span className="h-px flex-1 bg-border" />
-              or
+              {t.common.or}
               <span className="h-px flex-1 bg-border" />
             </div>
             {google.clientId && (
@@ -270,12 +265,12 @@ export function SignInPage({ mode = 'signIn' }: { mode?: 'signIn' | 'signUp' }) 
               disabled={loading}
               onClick={() => submit(DEMO)}
             >
-              Explore with the demo account
+              {a.demo}
             </Button>
             <p className="text-center text-sm text-ink-muted">
-              {isSignUp ? 'Already have an account? ' : 'New to Nislope? '}
+              {isSignUp ? a.haveAccount : a.newHere}
               <Link to={switchHref} className="font-semibold text-accent">
-                {isSignUp ? 'Sign in' : 'Create an account'}
+                {isSignUp ? a.signIn : a.createAnAccount}
               </Link>
             </p>
           </>
@@ -284,7 +279,7 @@ export function SignInPage({ mode = 'signIn' }: { mode?: 'signIn' | 'signUp' }) 
           to="/privacy"
           className="flex min-h-11 items-center justify-center text-sm font-semibold text-ink-muted"
         >
-          Privacy policy
+          {a.privacy}
         </Link>
       </form>
     </AuthLayout>

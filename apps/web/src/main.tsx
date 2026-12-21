@@ -6,6 +6,9 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { ToastProvider } from './components/Toast';
 import { apolloClient } from './lib/apollo';
+import { initLanguage } from './lib/language';
+
+initLanguage();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

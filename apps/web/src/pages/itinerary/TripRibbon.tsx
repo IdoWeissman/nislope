@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { formatDayShort } from '../../lib/format';
+import { useMessages } from '../../lib/language';
 import type { Column } from './Board';
 import type { ItineraryActivity } from './queries';
 import { dayTimeline, shownBookings } from './timeline';
@@ -29,6 +30,7 @@ interface Props {
  * before any card. The dashboard's day strip, at full strength, doubling as the day navigator.
  */
 export function TripRibbon({ columns, items, byId, active, onPick, mode }: Props) {
+  const t = useMessages().itinerary;
   const track = useRef<HTMLDivElement>(null);
   const first = [...active][0];
   // Keep the active day visible inside the ribbon. Scrolls only the ribbon's own track,
@@ -67,7 +69,7 @@ export function TripRibbon({ columns, items, byId, active, onPick, mode }: Props
     <div
       ref={track}
       role={mode === 'select' ? 'tablist' : undefined}
-      aria-label="Trip days"
+      aria-label={t.ribbon.label}
       className="relative -mx-4 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0"
     >
       <div className="flex min-w-full gap-0.5 rounded-card bg-surface-muted p-1 md:gap-1">
@@ -77,8 +79,8 @@ export function TripRibbon({ columns, items, byId, active, onPick, mode }: Props
           const entries = dayTimeline(ids, (id) => byId.get(id)?.startTime, bookings);
           const on = active.has(c.id);
           const summary = [
-            bookings.length && `${bookings.length} booking${bookings.length === 1 ? '' : 's'}`,
-            ids.length && `${ids.length} activit${ids.length === 1 ? 'y' : 'ies'}`,
+            bookings.length && t.ribbon.bookings(bookings.length),
+            ids.length && t.ribbon.activities(ids.length),
           ]
             .filter(Boolean)
             .join(', ');
@@ -92,11 +94,11 @@ export function TripRibbon({ columns, items, byId, active, onPick, mode }: Props
               tabIndex={mode === 'select' && !on ? -1 : undefined}
               onKeyDown={(e) => onKeyDown(e, index)}
               aria-current={c.isToday ? 'date' : undefined}
-              aria-label={`${c.day ? `${c.label}, ${c.sublabel}` : c.label}${c.isToday ? ', today' : ''}${
-                mode === 'scroll' && on ? ', on screen' : ''
-              }. ${summary || 'Nothing planned'}.`}
+              aria-label={`${c.day ? `${c.label}, ${c.sublabel}` : c.label}${c.isToday ? t.todaySuffix : ''}${
+                mode === 'scroll' && on ? t.ribbon.onScreen : ''
+              }. ${summary || t.ribbon.nothingPlanned}.`}
               onClick={() => onPick(c.id)}
-              className={`flex min-h-11 min-w-14 flex-1 flex-col items-start gap-1 rounded-control px-2 py-2 text-left transition-colors md:min-w-[60px] md:px-2.5 ${
+              className={`flex min-h-11 min-w-14 flex-1 flex-col items-start gap-1 rounded-control px-2 py-2 text-start transition-colors md:min-w-[60px] md:px-2.5 ${
                 on
                   ? 'bg-surface shadow-segment'
                   : // days off screen stay legible: a lighter panel, not a greyed-out "disabled" look
@@ -106,10 +108,10 @@ export function TripRibbon({ columns, items, byId, active, onPick, mode }: Props
               <span
                 className={`text-xs ${c.isToday ? 'font-bold text-accent-strong' : 'font-medium text-ink-muted'}`}
               >
-                {c.isToday ? 'Today' : c.day ? c.label : 'No day'}
+                {c.isToday ? t.today : c.day ? c.label : t.ribbon.noDay}
               </span>
               <span className="text-sm leading-none font-bold whitespace-nowrap figures md:text-body">
-                {c.day ? formatDayShort(c.day.date) : 'Unplanned'}
+                {c.day ? formatDayShort(c.day.date) : t.unplanned}
               </span>
               <span aria-hidden="true" className="flex h-1.5 w-full gap-0.5">
                 {entries.length === 0 ? (

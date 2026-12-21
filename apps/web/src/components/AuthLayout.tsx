@@ -1,11 +1,23 @@
 import type { ReactNode } from 'react';
 import { Logo } from './Logo';
+import { useMessages } from '../lib/language';
+import { useLocale, applyLanguage } from '../lib/language';
+import { LANGUAGE_NAMES } from '../lib/i18n/languages';
 
-const POINTS = [
-  { t: 'One shared itinerary', d: 'Drag activities between days. Everyone sees changes live.' },
-  { t: 'Vote on ideas', d: 'Proposals with enough votes land on the plan automatically.' },
-  { t: 'Split costs fairly', d: 'Log expenses and settle up in as few payments as possible.' },
-];
+/** Signed out there is no Settings page yet: one tap shows the other language. */
+function LanguageSwitch() {
+  const other = useLocale() === 'he' ? 'en' : 'he';
+  return (
+    <button
+      type="button"
+      lang={other}
+      onClick={() => applyLanguage(other === 'he' ? 'HE' : 'EN')}
+      className="flex min-h-11 items-center justify-center self-center rounded-control px-3 text-sm font-semibold text-ink-muted hover:text-ink"
+    >
+      {LANGUAGE_NAMES[other]}
+    </button>
+  );
+}
 
 /** Shared field look on the signed-out screens (sign in, sign up, password reset). */
 export const authInputCls =
@@ -16,6 +28,7 @@ export const authInputCls =
  * panel that says what Nislope is. Sign in, sign up and the password-reset screens share it.
  */
 export function AuthLayout({ label, children }: { label: string; children: ReactNode }) {
+  const a = useMessages().auth;
   return (
     <div className="flex min-h-screen flex-wrap bg-surface">
       {/* Form first on mobile (rules §2 · Sign in) */}
@@ -23,20 +36,23 @@ export function AuthLayout({ label, children }: { label: string; children: React
         aria-label={label}
         className="order-1 flex flex-[1_1_480px] items-center justify-center px-8 py-12 md:order-2"
       >
-        <div className="flex w-full max-w-[400px] flex-col gap-5">{children}</div>
+        <div className="flex w-full max-w-[400px] flex-col gap-5">
+          {children}
+          <LanguageSwitch />
+        </div>
       </section>
 
       <section
-        aria-label="About Nislope"
+        aria-label={a.aboutLabel}
         className="order-2 flex flex-[1_1_480px] flex-col justify-between gap-12 bg-sign px-8 py-12 text-white md:order-1 md:px-16"
       >
         <Logo onSign />
         <div className="flex max-w-[520px] flex-col gap-8">
           <h2 className="text-4xl leading-[1.08] font-extrabold tracking-[-0.025em] text-white md:text-[52px]">
-            Plan the trip together. Skip the group-chat chaos.
+            {a.pitch}
           </h2>
           <ul className="flex flex-col gap-4.5">
-            {POINTS.map((p) => (
+            {a.points.map((p) => (
               <li key={p.t} className="flex items-start gap-3.5">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-control bg-sign-raised text-white">
                   <svg
@@ -61,9 +77,7 @@ export function AuthLayout({ label, children }: { label: string; children: React
             ))}
           </ul>
         </div>
-        <p className="text-[13px] text-sign-ink-soft">
-          An open-source portfolio project · React, GraphQL, PostgreSQL
-        </p>
+        <p className="text-[13px] text-sign-ink-soft">{a.footer}</p>
       </section>
     </div>
   );

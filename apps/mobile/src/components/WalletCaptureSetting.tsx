@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState, View } from 'react-native';
 import type { CaptureSettings } from '../lib/capturedPayments';
 import { useCaptureStore } from '../lib/captureStore';
+import { useMessages } from '../lib/language';
+import { messagesFor } from '../../../web/src/lib/i18n/messages';
 import { askNotificationPermission } from '../lib/notifications';
 import { isAccessGranted, openAccessSettings, walletCaptureSupported } from '../lib/walletListener';
 import { colors, space } from '../theme/tokens';
@@ -12,10 +14,6 @@ import { ErrorBlock } from './States';
 import { SwitchRow } from './Switch';
 import { Text } from './Text';
 import { useToast } from './Toast';
-
-/** The prominent disclosure Google Play asks for before the notification-access request. */
-export const WALLET_DISCLOSURE =
-  "Nislope reads only Google Wallet's payment notifications, keeps them on this phone, and sends nothing until you file one.";
 
 type State =
   | { status: 'loading' }
@@ -82,7 +80,7 @@ export function useWalletCapture() {
       await store.saveSettings(change);
       return true;
     } catch {
-      toast("Couldn't change this on the phone. Please try again.", 'error');
+      toast(messagesFor().wallet.saveFailed, 'error');
       return false;
     }
   };
@@ -130,21 +128,22 @@ export type WalletCapture = ReturnType<typeof useWalletCapture>;
  * from Mine's offer alike: **Not now** beside **Continue**.
  */
 export function WalletDisclosure({ capture }: { capture: WalletCapture }) {
+  const w = useMessages().wallet;
   if (!capture.disclosing) return null;
   return (
     <Sheet
-      title="Add payments from Google Wallet"
+      title={w.captureTitle}
       onClose={capture.closeDisclosure}
       footer={
         <View style={{ flexDirection: 'row', gap: space.s }}>
           <Button
             variant="secondary"
-            label="Not now"
+            label={w.notNow}
             onPress={capture.closeDisclosure}
             style={{ flex: 1 }}
           />
           <Button
-            label="Continue"
+            label={w.continue}
             testID="wallet-capture-continue"
             onPress={() => void capture.turnOn()}
             style={{ flex: 1 }}
@@ -152,11 +151,9 @@ export function WalletDisclosure({ capture }: { capture: WalletCapture }) {
         </View>
       }
     >
-      <Text>{WALLET_DISCLOSURE}</Text>
-      <Text color={colors.inkSecondary}>
-        Next, Android asks you to let Nislope read notifications. You can turn this off in Settings
-        at any time.
-      </Text>
+      {/* The prominent disclosure Google Play asks for before the notification-access request. */}
+      <Text>{w.disclosure}</Text>
+      <Text color={colors.inkSecondary}>{w.disclosureNext}</Text>
     </Sheet>
   );
 }
@@ -169,35 +166,27 @@ export function WalletDisclosure({ capture }: { capture: WalletCapture }) {
 export function WalletCaptureSetting() {
   const capture = useWalletCapture();
   const { state, on } = capture;
+  const w = useMessages().wallet;
 
   if (state.status === 'error')
-    return (
-      <ErrorBlock
-        message="We couldn't read this phone's payment settings."
-        onRetry={() => void capture.check()}
-      />
-    );
+    return <ErrorBlock message={w.settingsReadFailed} onRetry={() => void capture.check()} />;
 
   const ready = state.status === 'ready';
   const description = !ready
-    ? 'Checking this phone…'
+    ? w.checking
     : state.wanted && !state.granted
-      ? 'Notification access is missing, so nothing is captured. Turn this on to allow it.'
+      ? w.accessMissing
       : on
-        ? 'Payments you make during a trip wait in To review on its Mine tab.'
-        : 'Captures the payments you make with Google Wallet during a trip.';
+        ? w.captureOn
+        : w.captureOff;
   const autoOn = on && ready && state.autoConfirm;
-  const autoDescription = !on
-    ? 'Turn on Add payments from Google Wallet first.'
-    : autoOn
-      ? 'Payments are added straight away as Personal, or as Shared where you chose Shared before, with Undo. Unclear ones wait in To review.'
-      : 'Adds each payment without asking: as Personal, or as Shared where you chose Shared before. You can undo or change it.';
+  const autoDescription = !on ? w.autoDisabled : autoOn ? w.autoOn : w.autoOff;
 
   return (
     <>
       <SwitchRow
         first
-        title="Add payments from Google Wallet"
+        title={w.captureTitle}
         description={description}
         value={on}
         disabled={!ready}
@@ -205,7 +194,7 @@ export function WalletCaptureSetting() {
         onChange={(next) => (next ? capture.disclose() : void capture.turnOff())}
       />
       <SwitchRow
-        title="Add payments without asking"
+        title={w.autoTitle}
         description={autoDescription}
         value={autoOn}
         disabled={!on}

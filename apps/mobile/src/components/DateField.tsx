@@ -5,17 +5,16 @@ import { colors, font, radius, space, TOUCH } from '../theme/tokens';
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from './Icons';
 import { Sheet } from './Sheet';
 import { Text } from './Text';
+import { useMessages } from '../lib/language';
+import { intlLocale } from '../../../web/src/lib/i18n/locale';
 
-const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-const WEEKDAY_NAMES = [
-  'Sunday',
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-];
+/** Sunday first: 2023-01-01 was a Sunday. "S M T…" or "א׳ ב׳ ג׳…", and the full names for screen readers. */
+const weekdays = (style: 'narrow' | 'long') =>
+  Array.from({ length: 7 }, (_, i) =>
+    new Intl.DateTimeFormat(intlLocale(), { weekday: style, timeZone: 'UTC' }).format(
+      new Date(Date.UTC(2023, 0, 1 + i)),
+    ),
+  );
 
 /**
  * The phone's date field (rules §1.5 Date field): a labelled 48px trigger, "Fri, Nov 20, 2026"
@@ -29,7 +28,7 @@ export function DateField({
   onChange,
   min,
   error,
-  placeholder = 'Choose a date',
+  placeholder,
 }: {
   label: string;
   value: string;
@@ -39,13 +38,14 @@ export function DateField({
   placeholder?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const shown = value ? longDate(value) : placeholder;
+  const sh = useMessages().shell;
+  const shown = value ? longDate(value) : (placeholder ?? sh.chooseDate);
   return (
     <View style={styles.wrap}>
       <Text variant="strong">{label}</Text>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${value ? shown : 'not set'}. Change`}
+        accessibilityLabel={sh.changeField(label, value ? shown : sh.notSetInline)}
         onPress={() => setOpen(true)}
         style={({ pressed }) => [
           styles.field,
@@ -93,6 +93,7 @@ function CalendarSheet({
   onClose: () => void;
 }) {
   const today = localToday();
+  const sh = useMessages().shell;
   // Opens on the chosen day's month, else the earliest allowed one, else this month.
   const [shown, setShown] = useState(() => monthOf(value || (min && min > today ? min : today)));
   const earliest = min ? monthOf(min) : null;
@@ -112,7 +113,7 @@ function CalendarSheet({
           style={styles.todayBtn}
         >
           <Text variant="strong" color={todayAllowed ? colors.accentStrong : colors.inkMuted}>
-            Today
+            {sh.today}
           </Text>
         </Pressable>
       }
@@ -120,7 +121,7 @@ function CalendarSheet({
       <View style={styles.monthRow}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Previous month"
+          accessibilityLabel={sh.previousMonth}
           disabled={atEarliest}
           onPress={() => setShown((m) => addMonths(m, -1))}
           style={styles.navBtn}
@@ -132,7 +133,7 @@ function CalendarSheet({
         </Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Next month"
+          accessibilityLabel={sh.nextMonth}
           onPress={() => setShown((m) => addMonths(m, 1))}
           style={styles.navBtn}
         >
@@ -144,7 +145,7 @@ function CalendarSheet({
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
-        {WEEKDAYS.map((d, i) => (
+        {weekdays('narrow').map((d, i) => (
           <Text key={i} variant="meta" color={colors.inkMuted} style={styles.weekday}>
             {d}
           </Text>
@@ -161,7 +162,7 @@ function CalendarSheet({
               <Pressable
                 key={day}
                 accessibilityRole="button"
-                accessibilityLabel={`${WEEKDAY_NAMES[i]}, ${longDate(day)}${isToday ? ', today' : ''}`}
+                accessibilityLabel={isToday ? sh.dayToday(longDate(day)) : longDate(day)}
                 accessibilityState={{ selected, disabled }}
                 disabled={disabled}
                 onPress={() => onPick(day)}

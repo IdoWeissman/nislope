@@ -31,12 +31,14 @@ import {
   SOURCE_LABEL,
   fileExt,
   formProblems,
+  missingList,
   formStateFrom,
   toBookingInput,
   type BookingDraft,
   type BookingFormState,
 } from '../../../../../src/lib/shared';
 import { useTrip } from '../../../../../src/lib/trip';
+import { useMessages } from '../../../../../src/lib/language';
 import { colors, font, radius, space, TOUCH } from '../../../../../src/theme/tokens';
 
 interface FileItem {
@@ -45,6 +47,8 @@ interface FileItem {
   ext: string;
   status: 'reading' | 'done' | 'error';
   message: string;
+  /** The importer found at least one booking in it. */
+  found?: boolean;
   attachmentId?: string;
 }
 
@@ -66,6 +70,8 @@ const nextKey = () => `k${++seq}`;
  */
 export default function AddBookingScreen() {
   const { trip } = useTrip();
+  const msgs = useMessages();
+  const t = msgs.bookings.add;
   const people = trip.members.map((m) => m.user);
   const client = useApolloClient();
   const toast = useToast();
@@ -118,7 +124,7 @@ export default function AddBookingScreen() {
       name: f.name,
       ext: fileExt(f.name, f.mimeType),
       status: 'reading',
-      message: 'Reading…',
+      message: t.reading,
     }));
     setFiles((prev) => [...prev, ...entries]);
     await Promise.all(
@@ -147,6 +153,7 @@ export default function AddBookingScreen() {
                     ...f,
                     status: 'done',
                     message: foundLabel(res.drafts, res.kind),
+                    found: res.drafts.length > 0,
                     attachmentId: res.attachment.id,
                   }
                 : f,
@@ -159,7 +166,7 @@ export default function AddBookingScreen() {
                 ? {
                     ...f,
                     status: 'error',
-                    message: err instanceof Error ? err.message : 'Upload failed.',
+                    message: err instanceof Error ? err.message : t.app.uploadFailed,
                   }
                 : f,
             ),
@@ -176,18 +183,19 @@ export default function AddBookingScreen() {
         (d) => ({ ...d, segments: d.segments ?? [] }) as BookingDraft,
       );
       if (drafts.length === 0) {
-        toast("We couldn't find a booking in that text. You can enter it by hand.", 'error');
+        toast(t.app.noneInText, 'error');
         return;
       }
-      setItems((prev) => [...prev, ...toItems(drafts, 'TEXT', 'Pasted email', null)]);
+      setItems((prev) => [...prev, ...toItems(drafts, 'TEXT', t.pastedEmail, null)]);
       setFiles((prev) => [
         ...prev,
         {
           key: nextKey(),
-          name: 'Pasted email text',
+          name: t.pastedEmailText,
           ext: 'TEXT',
           status: 'done',
           message: foundLabel(drafts, 'TEXT'),
+          found: true,
         },
       ]);
       setPasteText('');
@@ -243,7 +251,7 @@ export default function AddBookingScreen() {
       }
       // A file whose bookings were all removed in review isn't kept.
       await client.refetchQueries({ include: 'active' });
-      toast(ids.length === 1 ? 'Booking added' : `${ids.length} bookings added`);
+      toast(t.added(ids.length));
       if (ids.length === 1)
         router.replace({
           pathname: '/trips/[id]/bookings/[bookingId]',
@@ -254,7 +262,7 @@ export default function AddBookingScreen() {
       // Keep what wasn't saved so nothing is lost.
       setItems((prev) => prev.slice(ids.length));
       setCurrent(0);
-      toast(messageFromError(err, "Some bookings couldn't be saved. Please try again."), 'error');
+      toast(messageFromError(err, t.someFailed), 'error');
       if (ids.length) await client.refetchQueries({ include: 'active' });
     } finally {
       setSaving(false);
@@ -296,11 +304,11 @@ export default function AddBookingScreen() {
         style={styles.headBtn}
       >
         <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
-          {step === 'review' ? 'Back' : 'Cancel'}
+          {step === 'review' ? t.app.back : t.app.cancel}
         </Text>
       </Pressable>
       <Text variant="title" accessibilityRole="header" style={{ flex: 1, textAlign: 'center' }}>
-        {step === 'collect' ? 'Add booking' : 'Review bookings'}
+        {step === 'collect' ? t.title : t.reviewTitle}
       </Text>
       <View style={styles.headBtn} />
     </View>
@@ -322,20 +330,20 @@ export default function AddBookingScreen() {
             <View style={{ gap: space.s }}>
               <Option
                 icon={<UploadIcon size={20} color={colors.accent} />}
-                title="Choose a file"
-                detail="PDF, email (.eml, .msg) or screenshot · up to 15 MB"
+                title={t.app.chooseFile}
+                detail={t.app.chooseFileDetail}
                 onPress={() => void addFiles(pickDocuments)}
               />
               <Option
                 icon={<CameraIcon size={20} color={colors.accent} />}
-                title="Take a photo"
-                detail="Of a ticket or a printed confirmation"
+                title={t.app.takePhoto}
+                detail={t.app.takePhotoDetail}
                 onPress={() => void addFiles(takePhoto)}
               />
               <Option
                 icon={<ImageIcon size={20} color={colors.accent} />}
-                title="Choose photos"
-                detail="Screenshots and photos from your gallery"
+                title={t.app.choosePhotos}
+                detail={t.app.choosePhotosDetail}
                 onPress={() => void addFiles(pickPhotos)}
               />
             </View>
@@ -343,14 +351,14 @@ export default function AddBookingScreen() {
             <View style={styles.row}>
               <Button
                 variant="secondary"
-                label="Paste email text"
+                label={t.pasteText}
                 accessibilityState={{ expanded: pasteOpen }}
                 onPress={() => setPasteOpen((v) => !v)}
                 style={{ flex: 1 }}
               />
               <Button
                 variant="secondary"
-                label="Enter by hand"
+                label={t.app.enterByHand}
                 onPress={enterByHand}
                 style={{ flex: 1 }}
               />
@@ -359,16 +367,16 @@ export default function AddBookingScreen() {
             {pasteOpen && (
               <View style={{ gap: space.s }}>
                 <TextField
-                  label="Confirmation email"
+                  label={t.emailLabel}
                   value={pasteTextState}
                   onChangeText={setPasteText}
-                  placeholder="Paste the whole email, including the booking reference"
+                  placeholder={t.emailPlaceholder}
                   multiline
                   style={styles.paste}
                 />
                 <Button
                   variant="secondary"
-                  label={reading ? 'Reading…' : 'Read text'}
+                  label={reading ? t.reading : t.readText}
                   busy={reading}
                   disabled={pasteTextState.trim().length < 20}
                   onPress={() => void readPasted()}
@@ -399,7 +407,7 @@ export default function AddBookingScreen() {
                             ? colors.negativeInk
                             : f.status === 'reading'
                               ? colors.inkMuted
-                              : f.message.startsWith('Found')
+                              : f.found
                                 ? colors.accentStrong
                                 : colors.attentionInk
                         }
@@ -411,7 +419,7 @@ export default function AddBookingScreen() {
                     {f.status !== 'reading' && (
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={`Remove ${f.name}`}
+                        accessibilityLabel={t.remove(f.name)}
                         onPress={() => removeFile(f)}
                         style={styles.iconBtn}
                       >
@@ -424,19 +432,12 @@ export default function AddBookingScreen() {
             )}
 
             <Text variant="meta" color={colors.inkMuted}>
-              Files are private to this trip. Nislope reads the booking details airlines and hotels
-              include in their emails and PDFs.
+              {t.app.privacy}
             </Text>
           </ScrollView>
           <Footer>
             <Button
-              label={
-                busy
-                  ? 'Reading…'
-                  : n === 0
-                    ? 'Review bookings'
-                    : `Review ${n} booking${n === 1 ? '' : 's'}`
-              }
+              label={busy ? t.reading : t.review(n)}
               busy={busy}
               disabled={n === 0}
               onPress={() => setStep('review')}
@@ -447,13 +448,13 @@ export default function AddBookingScreen() {
         <>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <Text variant="ui" color={colors.inkSecondary}>
-              Check what we read before it's added to the trip.
+              {t.checkFirst}
             </Text>
             {n > 1 && (
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                accessibilityLabel="Found bookings"
+                accessibilityLabel={t.foundBookings}
                 style={styles.chipTrack}
                 contentContainerStyle={styles.chips}
               >
@@ -479,14 +480,14 @@ export default function AddBookingScreen() {
                       </View>
                       <View style={{ maxWidth: 150 }}>
                         <Text variant="ui" numberOfLines={1} style={styles.semibold}>
-                          {it.form.title || 'Untitled booking'}
+                          {it.form.title || t.untitled}
                         </Text>
                         <Text
                           variant="meta"
                           color={p.length ? colors.attentionInk : colors.accentStrong}
                           style={styles.semibold}
                         >
-                          {p.length ? `Needs ${p.join(' and ')}` : 'Ready'}
+                          {p.length ? t.needs(missingList(p)) : t.ready}
                         </Text>
                       </View>
                     </Pressable>
@@ -503,7 +504,7 @@ export default function AddBookingScreen() {
                   </Text>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`Remove ${cur.form.title || 'this booking'}`}
+                    accessibilityLabel={t.app.removeThis(cur.form.title)}
                     onPress={() => {
                       setItems((prev) => prev.filter((x) => x.key !== cur.key));
                       setCurrent((c) => Math.max(0, Math.min(c, n - 2)));
@@ -511,7 +512,7 @@ export default function AddBookingScreen() {
                     style={styles.headBtn}
                   >
                     <Text variant="ui" color={colors.negativeInk} style={styles.bold}>
-                      Remove
+                      {t.removeOne}
                     </Text>
                   </Pressable>
                 </View>
@@ -525,20 +526,20 @@ export default function AddBookingScreen() {
               </>
             ) : (
               <Text variant="ui" color={colors.inkMuted}>
-                Nothing left to review. Go back to add a file.
+                {t.nothingLeft}
               </Text>
             )}
           </ScrollView>
           <Footer>
             <Text variant="meta" color={colors.inkMuted} accessibilityLiveRegion="polite">
               {blocked
-                ? `${blocked} need${blocked === 1 ? 's' : ''} a title`
+                ? t.needTitle(blocked)
                 : incomplete
-                  ? `${n - incomplete} ready · ${incomplete} can be finished later`
-                  : `${n} ready`}
+                  ? t.someLater(n - incomplete, incomplete)
+                  : t.allReady(n)}
             </Text>
             <Button
-              label={saving ? 'Saving…' : `Save ${n} booking${n === 1 ? '' : 's'}`}
+              label={saving ? msgs.common.saving : t.save(n)}
               busy={saving}
               disabled={n === 0 || blocked > 0}
               onPress={() => void saveAll()}

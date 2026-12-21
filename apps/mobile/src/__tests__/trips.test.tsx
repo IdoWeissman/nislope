@@ -16,6 +16,7 @@ const me = {
         name: 'Maya Cohen',
         email: 'maya@example.com',
         signInMethods: [],
+        language: null,
       },
     },
   },

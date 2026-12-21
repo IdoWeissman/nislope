@@ -1,3 +1,4 @@
+import { intlLocale } from '../../../web/src/lib/i18n/locale';
 /**
  * Time zones for a new trip, as the web's TripForm reads them: a picked place knows its zone,
  * free text falls back to the phone's own.
@@ -6,7 +7,7 @@
 /** "Western European Time" for Europe/Lisbon (the zone's id where the phone can't name it). */
 export function zoneName(timeZone: string): string {
   try {
-    const part = new Intl.DateTimeFormat('en', { timeZone, timeZoneName: 'longGeneric' })
+    const part = new Intl.DateTimeFormat(intlLocale(), { timeZone, timeZoneName: 'longGeneric' })
       .formatToParts(new Date())
       .find((p) => p.type === 'timeZoneName');
     return part?.value ?? timeZone;

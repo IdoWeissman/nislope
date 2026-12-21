@@ -1,18 +1,16 @@
+import { messagesFor } from '../../../web/src/lib/i18n/messages';
 import { formatMoney } from './format';
 
 export type Role = 'OWNER' | 'EDITOR' | 'VIEWER';
 
-export const ROLE_LABEL: Record<Role, string> = {
-  OWNER: 'Owner',
-  EDITOR: 'Editor',
-  VIEWER: 'Viewer',
-};
-
-/** The roles an owner can give or invite with (there is one owner). */
-export const ROLE_OPTIONS = [
-  { value: 'EDITOR', label: ROLE_LABEL.EDITOR },
-  { value: 'VIEWER', label: ROLE_LABEL.VIEWER },
-];
+/** The roles an owner can give or invite with (there is one owner), in the app's language. */
+export function roleOptions() {
+  const roles = messagesFor().members.roles;
+  return [
+    { value: 'EDITOR', label: roles.EDITOR },
+    { value: 'VIEWER', label: roles.VIEWER },
+  ];
+}
 
 export type MemberAction =
   { kind: 'none' } | { kind: 'remove' | 'leave' } | { kind: 'settleFirst'; note: string };
@@ -38,10 +36,8 @@ export function memberAction({
   if (!allowed) return { kind: 'none' };
   if (balanceCents !== 0) {
     const amount = formatMoney(Math.abs(balanceCents) / 100, currency);
-    return {
-      kind: 'settleFirst',
-      note: `${balanceCents < 0 ? 'Owes' : 'Is owed'} ${amount} · settle first`,
-    };
+    const t = messagesFor().members;
+    return { kind: 'settleFirst', note: balanceCents < 0 ? t.owes(amount) : t.isOwed(amount) };
   }
   return { kind: isSelf ? 'leave' : 'remove' };
 }

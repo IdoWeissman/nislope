@@ -7,6 +7,8 @@ import type { TripExpensesQuery } from '../gql/graphql';
 import { createCaptureStore, memoryKeyValue, type CaptureStore } from '../lib/capturedPayments';
 import * as Wallet from '../lib/walletListener';
 import { renderScreen, trip, NO_STATS } from './render';
+import { act } from '@testing-library/react-native';
+import { setLocale } from '../../../web/src/lib/i18n/locale';
 
 // The native listener (modules/wallet-listener): an Android phone that can capture.
 jest.mock('../lib/walletListener', () => ({
@@ -144,6 +146,24 @@ describe('Expenses · Mine · the offer to add Google Wallet payments', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Allow access' }));
     expect(Wallet.openAccessSettings).toHaveBeenCalled();
     expect(screen.queryByText(/reads only Google Wallet's payment notifications/)).toBeNull();
+  });
+
+  test('speaks Hebrew when the app is in Hebrew', async () => {
+    await act(() => setLocale('he'));
+    try {
+      const store = createCaptureStore(memoryKeyValue());
+      await store.saveSettings({ walletCapture: true });
+      await renderScreen(<ExpensesScreen />, {
+        inTrip: true,
+        mocks: [expenses],
+        captureStore: store,
+      });
+      expect(await screen.findByText('תשלומי Google Wallet לא נוספים')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'מתן גישה' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'לא עכשיו' })).toBeTruthy();
+    } finally {
+      await act(() => setLocale('en'));
+    }
   });
 
   test('says access is off on Group too', async () => {

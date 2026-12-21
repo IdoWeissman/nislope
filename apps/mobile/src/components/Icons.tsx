@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { mirrored } from '../lib/language';
 
 /**
  * The web app's stroke icons (apps/web/src/components/Icons.tsx), same 24px grid and paths, so a
@@ -12,10 +13,12 @@ function Icon({
   size = 18,
   color,
   strokeWidth = 2,
+  mirror = false,
   children,
-}: IconProps & { children: ReactNode }) {
+}: IconProps & { children: ReactNode; mirror?: boolean }) {
   return (
     <Svg
+      style={mirror ? mirrored() : undefined}
       width={size}
       height={size}
       viewBox="0 0 24 24"
@@ -108,8 +111,9 @@ export const ChevronDownIcon = (p: IconProps) => (
   </Icon>
 );
 
+/** Back and forward chevrons point along the reading direction (right to left in Hebrew). */
 export const ChevronLeftIcon = (p: IconProps) => (
-  <Icon {...p}>
+  <Icon mirror {...p}>
     <Path d="M15 6l-6 6 6 6" />
   </Icon>
 );
@@ -184,7 +188,7 @@ export const ShareIcon = (p: IconProps) => (
   </Icon>
 );
 export const ChevronRightIcon = (p: IconProps) => (
-  <Icon strokeWidth={2.2} {...p}>
+  <Icon strokeWidth={2.2} mirror {...p}>
     <Path d="M9 6l6 6-6 6" />
   </Icon>
 );

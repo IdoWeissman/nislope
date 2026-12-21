@@ -13,10 +13,12 @@ import { colors, space } from '../theme/tokens';
 import { Button } from './Button';
 import { Sheet } from './Sheet';
 import { Text } from './Text';
+import { useMessages } from '../lib/language';
 
 const SHOWN_CHANGES = 3;
 
 export function UpdateDialog() {
+  const u = useMessages().update;
   const { state, latest, whatsNew } = useAppUpdate();
   const { hidden, dismiss } = useDismissedUpdate(latest);
   const trips = useQuery(TripsDocument, { fetchPolicy: 'cache-first' });
@@ -41,27 +43,27 @@ export function UpdateDialog() {
   const more = whatsNew.length - SHOWN_CHANGES;
   return (
     <Sheet
-      title="A new version of Nislope is available"
+      title={u.available}
       onClose={dismiss}
       footer={
         <View style={styles.actions}>
           <Button
             variant="secondary"
-            label="Not now"
+            label={u.notNow}
             testID="dismiss-update"
             onPress={dismiss}
             style={styles.action}
           />
-          <Button label="Update" onPress={() => void update()} style={styles.action} />
+          <Button label={u.update} onPress={() => void update()} style={styles.action} />
         </View>
       }
     >
       <View testID="update-dialog" style={styles.body}>
-        <Text>Version {latest} is on Google Play.</Text>
+        <Text>{u.onPlay(latest)}</Text>
         {whatsNew.length > 0 && (
           <View style={styles.news}>
             <Text variant="strong" accessibilityRole="header">
-              What&apos;s new
+              {u.whatsNew}
             </Text>
             {whatsNew.slice(0, SHOWN_CHANGES).map((change) => (
               <View key={change} style={styles.change}>
@@ -75,13 +77,13 @@ export function UpdateDialog() {
             ))}
             {more > 0 && (
               <Text variant="meta" color={colors.inkMuted}>
-                And {more} more.
+                {u.andMore(more)}
               </Text>
             )}
           </View>
         )}
         <Text variant="meta" color={colors.inkMuted}>
-          You have {APP_VERSION}.
+          {u.youHave(APP_VERSION)}
         </Text>
         {storeFailed && (
           <Text
@@ -90,7 +92,7 @@ export function UpdateDialog() {
             accessibilityRole="alert"
             accessibilityLiveRegion="assertive"
           >
-            Couldn&apos;t open Google Play. Open it yourself and search for Nislope.
+            {u.storeFailed}
           </Text>
         )}
       </View>

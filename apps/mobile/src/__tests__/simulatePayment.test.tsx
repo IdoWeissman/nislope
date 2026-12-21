@@ -23,6 +23,7 @@ const settings = {
         email: 'maya@example.com',
         signInMethods: ['PASSWORD'],
         homeCurrency: 'ILS',
+        language: null,
       },
     } satisfies SettingsScreenQuery,
   },

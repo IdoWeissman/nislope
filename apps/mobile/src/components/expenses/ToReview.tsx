@@ -20,6 +20,8 @@ import {
 } from '../../lib/filing';
 import { clearConfirmation } from '../../lib/notifications';
 import { formatDateRange, formatMoney, toNumber } from '../../lib/format';
+import { getLocale, useMessages } from '../../lib/language';
+import { messagesFor } from '../../../../web/src/lib/i18n/messages';
 import { removeLater } from '../../lib/removeLater';
 import { currencyOptions } from '../../lib/shared';
 import { useTrip } from '../../lib/trip';
@@ -33,10 +35,11 @@ import { useToast } from '../Toast';
 
 /** A date-time format at the destination, or on the phone's clock when the zone is unknown. */
 function formatAt(options: Intl.DateTimeFormatOptions, timeZone: string) {
+  const locale = getLocale() === 'he' ? 'he-IL' : 'en-GB';
   try {
-    return new Intl.DateTimeFormat('en-GB', { ...options, timeZone });
+    return new Intl.DateTimeFormat(locale, { ...options, timeZone });
   } catch {
-    return new Intl.DateTimeFormat('en-GB', options);
+    return new Intl.DateTimeFormat(locale, options);
   }
 }
 
@@ -48,9 +51,10 @@ function whenPaid(postedAt: string, timeZone: string, now = new Date()) {
   const time = formatAt({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, timeZone);
   const day = formatAt({ year: 'numeric', month: '2-digit', day: '2-digit' }, timeZone);
   const paidDay = day.format(paid);
-  if (paidDay === day.format(now)) return `Today, ${time.format(paid)}`;
+  const w = messagesFor().wallet;
+  if (paidDay === day.format(now)) return w.today(time.format(paid));
   if (paidDay === day.format(new Date(now.getTime() - DAY_MS)))
-    return `Yesterday, ${time.format(paid)}`;
+    return w.yesterday(time.format(paid));
   return formatAt(
     {
       weekday: 'short',
@@ -90,16 +94,12 @@ interface Duplicate {
 /** How many rows show before "Show N more". */
 const FIRST_ROWS = 2;
 
-const LABEL: Record<Filing, string> = { personal: 'Personal', shared: 'Shared' };
-
 /** A payment's name in a toast: its merchant, or what it is when the phone couldn't read it. */
 const nameOf = (p: CapturedPayment) =>
-  p.reason === 'unreadable' ? "the payment we couldn't read" : p.suggestion.description;
+  p.reason === 'unreadable' ? messagesFor().wallet.unreadableName : p.suggestion.description;
 
 /** Can be filed in one tap as its suggestion: read, in a known currency, on this trip alone. */
 const ready = (p: CapturedPayment) => p.reason === null && !!p.suggestion.currency;
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * To review (rules §2 · 05 · To review, GLOSSARY): payments this phone captured on the trip that
@@ -130,6 +130,7 @@ export function ToReview({
   const store = useCaptureStore();
   const client = useApolloClient();
   const toast = useToast();
+  const w = useMessages().wallet;
   const [busy, setBusy] = useState<string | null>(null);
   const [duplicates, setDuplicates] = useState<Record<string, Duplicate>>({});
   const [asking, setAsking] = useState<Question | null>(null);
@@ -149,13 +150,7 @@ export function ToReview({
     };
   }, [store, overlapping]);
 
-  if (failed)
-    return (
-      <ErrorBlock
-        message="We couldn't read the payments captured on this phone."
-        onRetry={onRetry}
-      />
-    );
+  if (failed) return <ErrorBlock message={w.readFailed} onRetry={onRetry} />;
   if (payments.length === 0) return null;
 
   const group: FilingGroup = { payerId: viewerId, memberIds: trip.members.map((m) => m.user.id) };
@@ -181,12 +176,12 @@ export function ToReview({
         return;
       }
       void clearConfirmation(p.id);
-      toast(`Added ${s.description} as ${LABEL[as]}.`, {
-        action: { label: 'View', onPress: () => openExpense(filed.expenseId) },
+      toast(w.added(s.description, w.filing[as]), {
+        action: { label: w.view, onPress: () => openExpense(filed.expenseId) },
       });
       refresh();
     } catch {
-      toast(`Couldn't add ${s.description}. It stays in To review; try again.`, 'error');
+      toast(w.addFailed(s.description), 'error');
     } finally {
       setBusy(null);
     }
@@ -199,11 +194,11 @@ export function ToReview({
       await clearConfirmation(p.id);
     });
     const name = nameOf(p);
-    toast(`Removed ${name}.`, {
+    toast(w.removed(name), {
       action: {
-        label: 'Undo',
+        label: w.actions.undo,
         onPress: () => {
-          if (!undo()) toast(`Couldn't undo: ${name} was already removed.`, 'error');
+          if (!undo()) toast(w.undoGone(name), 'error');
         },
       },
     });
@@ -237,15 +232,12 @@ export function ToReview({
     }
     setBusy(null);
     if (filed.length > 0) refresh();
-    const failed =
-      failures > 0 ? ` Couldn't add ${failures}: they stay in To review; try again.` : '';
     if (filed.length === 0) {
-      if (failures > 0)
-        toast("Couldn't add the payments. They stay in To review; try again.", 'error');
+      if (failures > 0) toast(w.addAllFailed, 'error');
       return;
     }
-    toast(`Added ${plural(filed.length, 'payment', 'payments')} as suggested.${failed}`, {
-      action: { label: 'Undo', onPress: () => void undoAll(filed) },
+    toast(w.addedAll(filed.length, failures), {
+      action: { label: w.actions.undo, onPress: () => void undoAll(filed) },
     });
   };
 
@@ -266,9 +258,9 @@ export function ToReview({
     const count = (o: string) => outcomes.filter((x) => x === o).length;
     const undone = count('undone');
     const notes = [
-      undone > 0 ? `Put ${plural(undone, 'payment', 'payments')} back in To review.` : '',
-      count('changed') > 0 ? `${count('changed')} changed since, so it stays.` : '',
-      count('failed') > 0 ? `Couldn't undo ${count('failed')}; check My expenses.` : '',
+      undone > 0 ? w.putBack(undone) : '',
+      count('changed') > 0 ? w.changedSince(count('changed')) : '',
+      count('failed') > 0 ? w.undoFailed(count('failed')) : '',
     ].filter(Boolean);
     toast(notes.join(' '), undone === filed.length ? 'info' : 'error');
   };
@@ -282,9 +274,9 @@ export function ToReview({
       }
       if (!(await chooseTrip(store, q.payment.id, value))) throw new Error('Gone');
       const chosen = trips.find((t) => t.id === value);
-      if (value !== trip.id && chosen) toast(`Moved to To review on ${tripLabel(chosen)}.`);
+      if (value !== trip.id && chosen) toast(w.movedTo(tripLabel(chosen)));
     } catch {
-      toast("Couldn't change that payment. Try again.", 'error');
+      toast(w.changeFailed, 'error');
     } finally {
       setBusy(null);
     }
@@ -304,16 +296,16 @@ export function ToReview({
     <View style={styles.card}>
       <View style={styles.head}>
         <Text variant="title" accessibilityRole="header">
-          To review
+          {w.toReview}
         </Text>
         <Text variant="meta" color={colors.inkMuted}>
-          From Google Wallet on this phone. Only you see these.
+          {w.toReviewLine}
         </Text>
         {(bulk || captureOn) && (
           <View style={styles.links}>
             {bulk ? (
               <TextAction
-                label="Add all as suggested"
+                label={w.addAll}
                 testID="to-review-add-all"
                 disabled={busy !== null}
                 busy={busy === 'all'}
@@ -324,8 +316,8 @@ export function ToReview({
             )}
             {captureOn && (
               <TextAction
-                label="Settings"
-                accessibilityLabel="Payment settings"
+                label={w.settings}
+                accessibilityLabel={w.paymentSettings}
                 onPress={() => router.push('/settings')}
               />
             )}
@@ -338,22 +330,22 @@ export function ToReview({
         const whichTrip = p.reason === 'overlappingTrips';
         const whichCurrency = !unread && !whichTrip && !s.currency;
         const duplicate = duplicates[p.id];
-        const name = unread ? "A payment we couldn't read" : s.description;
+        const name = unread ? w.unreadable : s.description;
         const amount = amountOf(p);
         const when = whenPaid(p.postedAt, trip.timeZone);
         const choices: Filing[] = ready(p)
           ? ['personal', ...(canEdit ? ['shared' as const] : [])]
           : [];
-        const why = ready(p) && canEdit ? (rememberedLine(p) ?? 'Suggested: Personal') : null;
+        const why = ready(p) && canEdit ? (rememberedLine(p) ?? w.suggestedPersonal) : null;
         const otherTrips = trips.filter((t) => t.id !== trip.id && p.tripIds?.includes(t.id));
         const disabled = busy !== null;
         return (
           <View key={p.id} style={styles.item}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={
-                [name, amount, when].filter(Boolean).join(', ') + '. Opens Add expense'
-              }
+              accessibilityLabel={w.opensAddExpense(
+                [name, amount, when].filter(Boolean).join(', '),
+              )}
               onPress={() => open(p)}
               style={({ pressed }) => [styles.row, pressed && styles.pressed]}
             >
@@ -366,19 +358,19 @@ export function ToReview({
                 </Text>
                 {unread && (
                   <Text variant="meta" color={colors.attentionInk}>
-                    Fill in the amount and where you paid.
+                    {w.fillInLine}
                   </Text>
                 )}
                 {whichTrip && (
                   <Text variant="meta" color={colors.attentionInk}>
                     {otherTrips.length > 0
-                      ? `Paid on a day this trip shares with ${otherTrips.map(tripLabel).join(', ')}. Which trip?`
-                      : 'Paid on a day your trips overlap. Which trip?'}
+                      ? w.overlapWith(otherTrips.map(tripLabel).join(', '))
+                      : w.overlap}
                   </Text>
                 )}
                 {whichCurrency && (
                   <Text variant="meta" color={colors.attentionInk}>
-                    Which currency? The symbol fits more than one.
+                    {w.whichCurrencyLine}
                   </Text>
                 )}
               </View>
@@ -392,7 +384,7 @@ export function ToReview({
             {duplicate ? (
               <View style={styles.ask} accessibilityLiveRegion="polite">
                 <Text variant="strong" color={colors.attentionInk}>
-                  Looks like you already added this
+                  {w.duplicateTitle}
                 </Text>
                 <Text variant="meta" color={colors.inkMuted}>
                   {matchLine(duplicate.match, viewerId)}
@@ -400,15 +392,15 @@ export function ToReview({
                 <View style={styles.actions}>
                   <Button
                     variant="secondary"
-                    label="Skip"
-                    accessibilityLabel={`Skip ${s.description}`}
+                    label={w.actions.skip}
+                    accessibilityLabel={w.skipLabel(s.description)}
                     disabled={disabled}
                     onPress={() => dismiss(p)}
                     style={styles.action}
                   />
                   <Button
                     variant="secondary"
-                    label="Add anyway"
+                    label={w.actions.addAnyway}
                     testID="to-review-add-anyway"
                     busy={busy === `${p.id}:anyway`}
                     disabled={disabled}
@@ -423,7 +415,7 @@ export function ToReview({
                   {whichCurrency && (
                     <Button
                       variant="secondary"
-                      label="Choose currency"
+                      label={w.chooseCurrency}
                       busy={busy === `${p.id}:currency`}
                       disabled={disabled}
                       onPress={() => setAsking({ kind: 'currency', payment: p })}
@@ -433,7 +425,7 @@ export function ToReview({
                   {whichTrip && (
                     <Button
                       variant="secondary"
-                      label="Choose trip"
+                      label={w.chooseTrip}
                       busy={busy === `${p.id}:trip`}
                       disabled={disabled}
                       onPress={() => setAsking({ kind: 'trip', payment: p })}
@@ -443,7 +435,7 @@ export function ToReview({
                   {unread && (
                     <Button
                       variant="secondary"
-                      label="Fill in"
+                      label={w.fillIn}
                       disabled={disabled}
                       onPress={() => open(p)}
                       style={styles.action}
@@ -453,9 +445,9 @@ export function ToReview({
                     <Button
                       key={as}
                       variant={suggested(p) === as ? 'primary' : 'secondary'}
-                      label={LABEL[as]}
+                      label={w.filing[as]}
                       testID={`to-review-${as}`}
-                      accessibilityHint={suggested(p) === as ? 'Suggested' : undefined}
+                      accessibilityHint={suggested(p) === as ? w.suggested : undefined}
                       busy={busy === `${p.id}:${as}`}
                       disabled={disabled}
                       onPress={() => void fileAs(p, as)}
@@ -468,7 +460,7 @@ export function ToReview({
                     {why ?? ''}
                   </Text>
                   <TextAction
-                    label="Not a trip expense"
+                    label={w.actions.dismiss}
                     tone="quiet"
                     disabled={disabled}
                     onPress={() => dismiss(p)}
@@ -481,12 +473,12 @@ export function ToReview({
       })}
       {hidden > 0 && (
         <View style={styles.more}>
-          <TextAction label={`Show ${hidden} more`} onPress={() => setExpanded(true)} />
+          <TextAction label={w.showMore(hidden)} onPress={() => setExpanded(true)} />
         </View>
       )}
       {asking?.kind === 'currency' && (
         <OptionSheet
-          title="Which currency?"
+          title={w.whichCurrency}
           value={null}
           options={currencyChoices(asking.payment, trip.currency)}
           onPick={(c) => void answer(asking, c)}
@@ -495,7 +487,7 @@ export function ToReview({
       )}
       {asking?.kind === 'trip' && (
         <OptionSheet
-          title="Which trip?"
+          title={w.whichTrip}
           value={null}
           options={trips
             .filter((t) => asking.payment.tripIds?.includes(t.id))
@@ -514,9 +506,9 @@ export function ToReview({
 
 /** "Matches “Coffee”, €23.40, paid by you." The expense a likely duplicate matched. */
 function matchLine(match: DuplicateMatch, viewerId: string) {
-  const who = match.paidBy.id === viewerId ? 'you' : match.paidBy.name;
+  const who = match.paidBy.id === viewerId ? null : match.paidBy.name;
   const money = formatMoney(toNumber(match.amount), match.currency);
-  return `Matches “${match.description}”, ${money}, paid by ${who}, on this day.`;
+  return messagesFor().wallet.matches(match.description, money, who);
 }
 
 /** A 44px text button: the quiet actions (Not a trip expense, Show more, Settings, Add all). */

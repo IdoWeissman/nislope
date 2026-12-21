@@ -24,6 +24,8 @@ import { CSS } from '@dnd-kit/utilities';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { GripIcon, PlusIcon } from '../../components/Icons';
+import { intlLocale } from '../../lib/i18n/locale';
+import { useMessages } from '../../lib/language';
 import { ActivityCard } from './ActivityCard';
 import { DayDateContext } from './dayDate';
 import { BookingCard, CarStrip, StayStrip } from './DayBookings';
@@ -65,14 +67,12 @@ const findColumn = (items: Items, id: UniqueIdentifier) =>
   String(id) in items ? String(id) : Object.keys(items).find((k) => items[k]!.includes(String(id)));
 
 /** "Sun, May" beside the day numeral (Intl alone would give "May Sun"). */
-const WEEKDAY = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' });
-const MONTH = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' });
-const WEEKDAY_MONTH = { format: (d: Date) => `${WEEKDAY.format(d)}, ${MONTH.format(d)}` };
-
-const SCREEN_READER_INSTRUCTIONS =
-  'To move an activity to another day, press Space to pick it up, use the arrow keys to move it, ' +
-  'then Space to drop it or Escape to cancel. Within a day, the time sets the order; ' +
-  'activities without a time can be reordered.';
+const weekdayMonth = (d: Date) => {
+  const locale = intlLocale();
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
+  const month = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' });
+  return `${weekday.format(d)}, ${month.format(d)}`;
+};
 
 /** Day columns with drag-and-drop (pointer + keyboard). Each day reads in time order. */
 export function Board({
@@ -91,6 +91,8 @@ export function Board({
   onOpenPlan,
   nowTime,
 }: BoardProps) {
+  const t = useMessages().itinerary;
+  const drag = t.drag;
   const [activeId, setActiveId] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<Items | null>(null);
   const sensors = useSensors(
@@ -130,28 +132,31 @@ export function Board({
   }, [todayId, scrollToColumn, measure]);
 
   // --- screen-reader announcements in the user's terms (never raw ids) ---
-  const title = (id: UniqueIdentifier) => byId.get(String(id))?.title ?? 'activity';
+  const title = (id: UniqueIdentifier) => byId.get(String(id))?.title ?? drag.activity;
   const dayName = (colId: string | undefined) => {
     const c = columns.find((x) => x.id === colId);
-    return c ? (c.day ? `${c.label}, ${c.sublabel}` : c.label) : 'no day';
+    return c ? (c.day ? `${c.label}, ${c.sublabel}` : c.label) : drag.noDay;
   };
   const position = (id: UniqueIdentifier) => {
     const col = findColumn(items, id);
     const list = col ? items[col]! : [];
-    return `${dayName(col)}, position ${list.indexOf(String(id)) + 1} of ${list.length}`;
+    return drag.position(dayName(col), list.indexOf(String(id)) + 1, list.length);
   };
   const announcements: Announcements = {
-    onDragStart: ({ active }) => `Picked up ${title(active.id)}. ${position(active.id)}.`,
+    onDragStart: ({ active }) => drag.pickedUp(title(active.id), position(active.id)),
     onDragOver: ({ active, over }) =>
       over
-        ? `${title(active.id)} is over ${dayName(findColumn(items, over.id))}.`
-        : `${title(active.id)} is no longer over a day.`,
+        ? drag.over(title(active.id), dayName(findColumn(items, over.id)))
+        : drag.notOver(title(active.id)),
     onDragEnd: ({ active, over }) =>
       over
-        ? `Dropped ${title(active.id)} on ${dayName(findColumn(items, over.id))}.`
-        : `Dropped ${title(active.id)}.`,
+        ? drag.dropped(title(active.id), dayName(findColumn(items, over.id)))
+        : drag.droppedNowhere(title(active.id)),
     onDragCancel: ({ active }) =>
-      `Cancelled. ${title(active.id)} is back on ${dayName(snapshot ? findColumn(snapshot, active.id) : undefined)}.`,
+      drag.cancelled(
+        title(active.id),
+        dayName(snapshot ? findColumn(snapshot, active.id) : undefined),
+      ),
   };
 
   const onDragStart = ({ active }: DragStartEvent) => {
@@ -204,7 +209,7 @@ export function Board({
       collisionDetection={closestCorners}
       accessibility={{
         announcements,
-        screenReaderInstructions: { draggable: SCREEN_READER_INSTRUCTIONS },
+        screenReaderInstructions: { draggable: drag.instructions },
       }}
       onDragStart={onDragStart}
       onDragOver={onDragOver}
@@ -232,7 +237,7 @@ export function Board({
       </div>
       <div ref={scroller} onScroll={measure} className="relative overflow-x-auto pb-2">
         {/* trailing padding so the last column never sits flush against the edge */}
-        <div className="flex w-max items-start gap-4 pr-8">
+        <div className="flex w-max items-start gap-4 pe-8">
           {columns.map((c) => {
             const date = c.day?.date.slice(0, 10) ?? '';
             const bookings = c.day ? shownBookings(c.day) : [];
@@ -322,12 +327,13 @@ function DayColumn({
   check: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const t = useMessages().itinerary;
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
   return (
     <section
       ref={setNodeRef}
       data-column={column.id}
-      aria-label={`${column.label}, ${column.sublabel}${column.isToday ? ', today' : ''}`}
+      aria-label={`${column.label}, ${column.sublabel}${column.isToday ? t.todaySuffix : ''}`}
       className={`flex w-[272px] flex-none flex-col gap-2.5 rounded-card p-3 transition-colors ${
         isOver ? 'bg-accent-tint' : 'bg-surface-column'
       } ${column.isToday ? 'outline-2 -outline-offset-2 outline-sign' : ''}`}
@@ -339,7 +345,7 @@ function DayColumn({
           <h2 tabIndex={-1} className="flex items-end gap-2.5 rounded-control">
             <span className="sr-only">
               {column.label}, {column.sublabel}
-              {column.isToday ? ', today' : ''}
+              {column.isToday ? t.todaySuffix : ''}
             </span>
             <span
               aria-hidden="true"
@@ -348,15 +354,13 @@ function DayColumn({
               {new Date(column.day.date).getUTCDate()}
             </span>
             <span aria-hidden="true" className="flex flex-col pb-px text-meta leading-tight">
-              <span className="font-semibold">
-                {WEEKDAY_MONTH.format(new Date(column.day.date))}
-              </span>
+              <span className="font-semibold">{weekdayMonth(new Date(column.day.date))}</span>
               <span className="text-ink-muted">{column.label}</span>
             </span>
           </h2>
           {column.isToday && (
             <span className="mb-0.5 rounded-full bg-signal px-2 py-0.5 text-xs font-bold text-sign">
-              Today
+              {t.today}
             </span>
           )}
         </div>
@@ -377,9 +381,9 @@ function DayColumn({
       {empty && (
         // an empty day points at the group's ideas, where its plans usually come from
         <div className="flex flex-col items-center gap-1 rounded-card border-[1.5px] border-dashed border-border-input px-3 py-4 text-center text-meta text-ink-muted">
-          Nothing planned yet
+          {t.nothingPlanned}
           <Link to="../proposals" className="flex min-h-11 items-center text-sm font-bold">
-            Pick from the group's ideas
+            {t.pickFromIdeas}
           </Link>
         </div>
       )}
@@ -390,7 +394,7 @@ function DayColumn({
           className="flex min-h-11 items-center justify-center gap-1.5 rounded-control text-sm font-medium text-ink-secondary hover:bg-surface-muted"
         >
           <PlusIcon size={16} />
-          Add activity
+          {t.addActivity}
         </button>
       )}
     </section>
@@ -425,6 +429,7 @@ function SortableCard({
     disabled,
   });
   const style = { transform: CSS.Transform.toString(transform), transition };
+  const t = useMessages().itinerary;
 
   if (isDragging) {
     return (
@@ -433,7 +438,7 @@ function SortableCard({
         style={style}
         className="flex h-16 items-center justify-center rounded-card border-[1.5px] border-dashed border-accent bg-accent-tint text-meta font-semibold text-accent-strong"
       >
-        Drop here
+        {t.dropHere}
       </div>
     );
   }
@@ -452,8 +457,8 @@ function SortableCard({
           <button
             ref={setActivatorNodeRef}
             type="button"
-            aria-label={`Drag to move ${activity.title}`}
-            className="-mr-2 flex size-11 cursor-grab items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted"
+            aria-label={t.dragToMove(activity.title)}
+            className="-me-2 flex size-11 cursor-grab items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted"
             {...attributes}
             {...listeners}
           >

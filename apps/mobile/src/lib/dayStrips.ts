@@ -1,3 +1,4 @@
+import { messagesFor } from '../../../web/src/lib/i18n/messages';
 import { localDay } from './shared';
 
 export interface StripDay {
@@ -32,17 +33,18 @@ export interface DayStrip {
  * rows already.
  */
 export function dayStrips(day: StripDay | null | undefined): DayStrip[] {
+  const t = messagesFor().itinerary.strips;
   const out: DayStrip[] = [];
   const stay = day?.stay;
   if (stay && !stay.isCheckIn && !stay.isCheckOut) {
-    const text = `Night ${Math.max(stay.night, 1)} of ${stay.nights} · ${stay.booking.title}`;
-    out.push({ bookingId: stay.booking.id, code: 'STAY', text, label: `Stay: ${text}` });
+    const text = t.night(Math.max(stay.night, 1), stay.nights, stay.booking.title);
+    out.push({ bookingId: stay.booking.id, code: 'STAY', text, label: `${t.stay}${text}` });
   }
   const car = day?.carRental;
   if (car && !car.isPickUp && !car.isDropOff) {
     const returns = localDay(car.booking.endLocal);
-    const text = `Day ${car.day} of ${car.days} · ${car.booking.title}${returns ? ` · return ${returns}` : ''}`;
-    out.push({ bookingId: car.booking.id, code: 'CAR', text, label: `Rental car: ${text}` });
+    const text = t.carDay(car.day, car.days, car.booking.title, returns);
+    out.push({ bookingId: car.booking.id, code: 'CAR', text, label: `${t.car}${text}` });
   }
   return out;
 }

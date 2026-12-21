@@ -15,6 +15,7 @@ import { colors, font, motion, radius, space, TOUCH } from '../../theme/tokens';
 import { ChevronDownIcon } from '../Icons';
 import { DayChart, type DaysFigures } from './DayChart';
 import { Text } from '../Text';
+import { useMessages } from '../../lib/language';
 
 const SLIDE_EASING = Easing.bezier(...motion.slide.easing);
 
@@ -93,6 +94,8 @@ export function SpendingStats({
     ]).start();
   }, [open, turn, fade, reduceMotion]);
 
+  const s = useMessages().expenses.stats;
+  const a = useMessages().expenses.app;
   const top = stats.byCategory[0];
   if (!top) return null;
   const money = (decimal: string) => formatMoney(toNumber(decimal), currency);
@@ -123,14 +126,14 @@ export function SpendingStats({
       <Pressable
         testID="spending-stats"
         accessibilityRole="button"
-        accessibilityLabel={`Spending stats. ${summaryText}`}
+        accessibilityLabel={a.statsLabel(summaryText)}
         accessibilityState={{ expanded: open }}
         onPress={toggle}
         style={styles.head}
       >
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text variant="title" accessibilityRole="header">
-            Spending stats
+            {s.title}
           </Text>
           {/* Left today leads: the one verdict on the budget, the pace after it. */}
           <Text testID="stats-summary" variant="meta" color={colors.inkMuted}>
@@ -159,7 +162,7 @@ export function SpendingStats({
             <AveragePerDay stats={stats} currency={currency} mine={mine} />
           )}
           <Text variant="label" color={colors.inkMuted}>
-            BY CATEGORY
+            {s.byCategory.toLocaleUpperCase()}
           </Text>
           <View>
             {stats.byCategory.map((c) => {
@@ -170,10 +173,8 @@ export function SpendingStats({
                   key={c.category}
                   testID={`stats-category-${c.category}`}
                   accessibilityRole="button"
-                  accessibilityLabel={`${label}, ${money(c.amount)}, ${c.percent}% of spending`}
-                  accessibilityHint={
-                    active ? 'Shows every expense again' : `Shows only ${label} expenses`
-                  }
+                  accessibilityLabel={a.categoryRow(label, money(c.amount), c.percent)}
+                  accessibilityHint={active ? a.showsAll : a.showsOnly(label)}
                   accessibilityState={{ selected: active }}
                   onPress={() => onCategory(active ? '' : c.category)}
                   style={[styles.row, active && { backgroundColor: colors.accentTint }]}
@@ -220,23 +221,21 @@ export function SpendingStats({
                 accessibilityLiveRegion="polite"
                 style={{ flexShrink: 1 }}
               >
-                {matching === 0
-                  ? `Your search or filters hide every ${chosen} expense`
-                  : `${matching} ${chosen} ${matching === 1 ? 'expense' : 'expenses'} in the list below`}
+                {matching === 0 ? s.hideAll(chosen) : s.inList(matching, chosen)}
               </Text>
-              {matching > 0 && onShowList && <LinkButton label="Show them" onPress={onShowList} />}
+              {matching > 0 && onShowList && <LinkButton label={s.showThem} onPress={onShowList} />}
               {matching === 0 && onClearFilters && (
-                <LinkButton label="Clear search and filters" onPress={onClearFilters} />
+                <LinkButton label={s.clearAll} onPress={onClearFilters} />
               )}
             </View>
           ) : (
             <Text variant="meta" color={colors.inkMuted}>
-              Tap a category to show only its expenses.
+              {a.tapCategory}
             </Text>
           )}
           {listFiltered && (
             <Text variant="meta" color={colors.inkMuted}>
-              Counts every expense, not only the ones the list shows.
+              {s.countsEvery}
             </Text>
           )}
           {!tripOn && byDay}
@@ -276,6 +275,8 @@ function AveragePerDay({
   currency: string;
   mine: boolean;
 }) {
+  const s = useMessages().expenses.stats;
+  const a = useMessages().expenses.app;
   const average = formatMoney(toNumber(stats.averagePerDay), currency);
   const plan = budgetPerDayLine(stats.budgetPerDay, currency, mine);
   const note = averageNote(stats, currency);
@@ -283,13 +284,13 @@ function AveragePerDay({
     <View
       testID="stats-average"
       accessible
-      accessibilityLabel={[`Average per day: ${average}`, note.basis, note.notIn, plan]
+      accessibilityLabel={[a.averageLabel(average), note.basis, note.notIn, plan]
         .filter(Boolean)
         .join('. ')}
       style={styles.average}
     >
       <Text variant="label" color={colors.inkMuted}>
-        AVERAGE PER DAY
+        {s.averagePerDay.toLocaleUpperCase()}
       </Text>
       <Text variant="title">{average}</Text>
       <Text variant="meta" color={colors.inkMuted}>

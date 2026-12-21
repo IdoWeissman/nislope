@@ -13,6 +13,8 @@ import type { Storage } from '../storage.js';
 import { runAssistant, SUGGEST_TOOLS, type AssistantEvent } from './agent.js';
 import { voyageEmbedder, type Embedder } from './embeddings.js';
 import { searchTrip, syncTrip } from './search.js';
+import { translateError } from '../i18n/errors.js';
+import { localeFromHeader } from '../i18n/locale.js';
 
 const Ask = z.object({
   question: z.string().trim().min(1).max(2000),
@@ -131,7 +133,12 @@ export function assistantRouter(opts: {
         Connection: 'keep-alive',
         'X-Accel-Buffering': 'no',
       });
+      const locale = localeFromHeader(req.headers['accept-language']);
       const emit = (event: AssistantEvent) => {
+        // Statuses and errors in the page's language (the answer follows the question's).
+        if (event.type === 'status') event = { ...event, text: translateError(event.text, locale) };
+        if (event.type === 'error')
+          event = { ...event, message: translateError(event.message, locale) };
         if (!res.writableEnded) res.write(`data: ${JSON.stringify(event)}\n\n`);
       };
 

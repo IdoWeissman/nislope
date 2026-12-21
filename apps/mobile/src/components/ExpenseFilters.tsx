@@ -12,6 +12,7 @@ import { colors, font, radius, space, text, TOUCH } from '../theme/tokens';
 import { CloseIcon, SearchIcon } from './Icons';
 import { PickerField } from './PickerField';
 import { Text } from './Text';
+import { useMessages } from '../lib/language';
 
 /**
  * The expense list's filters on the phone (rules §2 · 05 · Filters, App Expenses): a search field,
@@ -38,6 +39,7 @@ export function ExpenseFilters({
   /** The Mine tab: no "Whose expenses", and the summary only counts. */
   mine?: boolean;
 }) {
+  const m = useMessages().expenses;
   const set = (patch: Partial<ExpenseFilter>) => onChange({ ...filter, ...patch });
   const categories = categoryOptions(expenses, filter, viewerId);
   // One category alone is nothing to choose between; the chosen one always stays.
@@ -53,8 +55,8 @@ export function ExpenseFilters({
         <TextInput
           value={filter.query}
           onChangeText={(query) => set({ query: query.replace(/\n/g, ' ') })}
-          placeholder="Search expenses"
-          accessibilityLabel="Search expenses"
+          placeholder={m.searchExpenses}
+          accessibilityLabel={m.searchExpenses}
           placeholderTextColor={colors.inkMuted}
           selectionColor={colors.accent}
           returnKeyType="search"
@@ -69,7 +71,7 @@ export function ExpenseFilters({
         {filter.query !== '' && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Clear search"
+            accessibilityLabel={m.clearSearch}
             onPress={() => set({ query: '' })}
             style={styles.clear}
           >
@@ -82,7 +84,7 @@ export function ExpenseFilters({
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          accessibilityLabel="Filter by category"
+          accessibilityLabel={m.byCategory}
           style={styles.pillTrack}
           contentContainerStyle={styles.pills}
         >
@@ -94,7 +96,7 @@ export function ExpenseFilters({
                 key={c.value || 'all'}
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
-                accessibilityLabel={`${c.label}, ${c.count} ${c.count === 1 ? 'expense' : 'expenses'}`}
+                accessibilityLabel={m.app.pillLabel(c.label, c.count)}
                 onPress={() => set({ category: c.value })}
                 style={[styles.pill, on && styles.pillOn]}
               >
@@ -112,7 +114,7 @@ export function ExpenseFilters({
 
       {!mine && (
         <PickerField
-          label="Whose expenses"
+          label={m.whose}
           value={filter.whose}
           options={whoseOptions(expenses, viewerId)}
           onChange={(whose) => set({ whose })}
@@ -125,10 +127,10 @@ export function ExpenseFilters({
             variant="meta"
             color={colors.inkSecondary}
             style={{ flex: 1 }}
-            accessibilityLabel={`${shown.length} of ${expenses.length} expenses shown`}
+            accessibilityLabel={m.app.shownOf(shown.length, expenses.length)}
           >
             {mine
-              ? `${shown.length} of ${expenses.length}`
+              ? m.ofTotal(shown.length, expenses.length)
               : filterSummary(shown, expenses.length, currency)}
           </Text>
           <Pressable
@@ -137,7 +139,7 @@ export function ExpenseFilters({
             style={styles.clearAll}
           >
             <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
-              Clear filters
+              {m.clearFilters}
             </Text>
           </Pressable>
         </View>

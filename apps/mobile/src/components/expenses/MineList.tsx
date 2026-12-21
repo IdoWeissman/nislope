@@ -16,6 +16,7 @@ import { ExpenseFilters } from '../ExpenseFilters';
 import { EmptyBlock } from '../States';
 import { Text } from '../Text';
 import { BudgetCard, type BudgetFigures } from './BudgetCard';
+import { useMessages } from '../../lib/language';
 
 /**
  * The Mine tab (rules §2 · 05 · Mine tab): To review first (§2 · 05 · To review), then what the
@@ -60,6 +61,7 @@ export function MineList({
   /** The Mine tab's Spending stats section, right above the list (rules §2 · 05 · Spending stats). */
   stats?: ReactNode;
 }) {
+  const m = useMessages().expenses;
   const money = (decimal: string) => formatMoney(toNumber(decimal), currency);
   const my = spending;
   const shown = filterExpenses(expenses, filter, viewerId);
@@ -69,11 +71,15 @@ export function MineList({
       {/* What the trip costs me (rules §2 · 05 · Mine tab): personal plus my share of group. */}
       <View
         accessible
-        accessibilityLabel={`My trip, ${money(my.total)}: personal ${money(my.personal)}, my share of group ${money(my.groupShare)}`}
+        accessibilityLabel={m.app.myTripLabel(
+          money(my.total),
+          money(my.personal),
+          money(my.groupShare),
+        )}
         style={styles.card}
       >
         <Text variant="ui" color={colors.inkMuted} style={styles.bold}>
-          My trip
+          {m.myTrip}
         </Text>
         <Text variant="count">{money(my.total)}</Text>
         {inHome(my.total, home) && (
@@ -82,9 +88,13 @@ export function MineList({
           </Text>
         )}
         <View style={styles.statRow}>
-          <MineStat label="Personal" value={money(my.personal)} note={inHome(my.personal, home)} />
           <MineStat
-            label="My share of group"
+            label={m.personal}
+            value={money(my.personal)}
+            note={inHome(my.personal, home)}
+          />
+          <MineStat
+            label={m.myShareOfGroup}
             value={money(my.groupShare)}
             note={inHome(my.groupShare, home)}
           />
@@ -102,16 +112,15 @@ export function MineList({
         <View style={styles.card}>
           <View style={{ gap: 2 }}>
             <Text variant="title" accessibilityRole="header">
-              My budget
+              {m.budget.personal.title}
             </Text>
             <Text variant="meta" color={colors.inkMuted}>
-              Set what you plan to spend: your personal expenses and your share of shared ones. Only
-              you see it.
+              {m.budget.personal.empty}
             </Text>
           </View>
           <Button
             variant="secondary"
-            label="Set my budget"
+            label={m.budget.personal.set}
             onPress={onSetBudget}
             style={{ alignSelf: 'flex-start' }}
           />
@@ -124,17 +133,17 @@ export function MineList({
       >
         <View style={styles.listHead}>
           <Text ref={listHeadRef} variant="title" accessibilityRole="header">
-            My expenses
+            {m.myExpenses}
           </Text>
           <Text variant="meta" color={colors.inkMuted}>
-            {expenses.length} total
+            {m.countTotal(expenses.length)}
           </Text>
         </View>
         {expenses.length === 0 ? (
           <View style={{ padding: space.m }}>
             <EmptyBlock
-              message="Nothing of yours yet. Add your first personal expense: only you see it."
-              action={{ label: 'Add personal expense', onPress: onAdd }}
+              message={m.app.emptyMine}
+              action={{ label: m.addPersonal, onPress: onAdd }}
             />
           </View>
         ) : (
@@ -151,8 +160,8 @@ export function MineList({
             {shown.length === 0 && (
               <View style={{ padding: space.m, paddingTop: 0 }}>
                 <EmptyBlock
-                  message="No expenses match. Try another word, or clear the filters."
-                  action={{ label: 'Clear filters', onPress: () => onFilter(NO_FILTER) }}
+                  message={m.app.noMatch}
+                  action={{ label: m.clearFilters, onPress: () => onFilter(NO_FILTER) }}
                 />
               </View>
             )}

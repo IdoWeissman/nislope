@@ -13,6 +13,7 @@ import { graphql } from '../gql';
 import type { TripRole } from '../gql/graphql';
 import { messageFromError } from '../lib/errors';
 import { formatMoney, toNumber } from '../lib/format';
+import { useMessages } from '../lib/language';
 import { useTrip, type TripShell } from '../lib/trip';
 
 const CreateInviteDocument = graphql(`
@@ -55,11 +56,11 @@ const MemberBalancesDocument = graphql(`
   }
 `);
 
-const ROLE_LABEL: Record<TripRole, string> = { OWNER: 'Owner', EDITOR: 'Editor', VIEWER: 'Viewer' };
 type Member = TripShell['members'][number];
 
 export function MembersPage() {
   const { trip, viewerId, isOwner } = useTrip();
+  const t = useMessages().members;
   const [params] = useSearchParams();
   const fromSetup = params.get('from') === 'setup';
   const toast = useToast();
@@ -84,7 +85,7 @@ export function MembersPage() {
       const self = removing.user.id === viewerId;
       setRemoving(null);
       if (self) navigate('/');
-      else toast(`${removing.user.name} was removed from the trip.`);
+      else toast(t.removed(removing.user.name));
     } catch (e) {
       toast(messageFromError(e), 'error');
     }
@@ -92,18 +93,12 @@ export function MembersPage() {
 
   return (
     <div className="flex max-w-[880px] flex-col gap-6">
-      <PageHeader
-        title="Members"
-        subtitle="Owners manage the trip. Editors add and vote. Viewers can only look."
-      />
+      <PageHeader title={t.title} subtitle={t.subtitle} />
 
       {isOwner && <InviteCard tripId={trip.id} fromSetup={fromSetup} />}
 
-      <section
-        aria-label="People on this trip"
-        className="rounded-card border border-border bg-surface py-2"
-      >
-        <h2 className="px-6 py-3.5 text-[17px] font-bold">On this trip · {trip.members.length}</h2>
+      <section aria-label={t.people} className="rounded-card border border-border bg-surface py-2">
+        <h2 className="px-6 py-3.5 text-[17px] font-bold">{t.app.onTrip(trip.members.length)}</h2>
         <ul>
           {trip.members.map((m, index) => {
             const isSelf = m.user.id === viewerId;
@@ -118,26 +113,26 @@ export function MembersPage() {
                 <span className="flex min-w-0 flex-[1_1_200px] flex-col gap-0.5">
                   <span className="text-[15px] font-semibold">
                     {m.user.name}
-                    {isSelf && ' (you)'}
+                    {isSelf && t.youSuffix}
                   </span>
                   <span className="truncate text-[13px] text-ink-muted">{m.user.email}</span>
                 </span>
                 {locked ? (
                   <span className="flex min-h-10 w-32 items-center px-1 text-sm font-semibold text-ink-secondary">
-                    {ROLE_LABEL[m.role]}
+                    {t.roles[m.role]}
                   </span>
                 ) : (
                   <Select
                     size="sm"
                     className="w-32"
-                    aria-label={`Role for ${m.user.name}`}
+                    aria-label={t.roleFor(m.user.name)}
                     value={m.role}
                     onValueChange={(role) =>
                       void updateRole({ variables: { tripId: trip.id, userId: m.user.id, role } })
                     }
                     options={[
-                      { value: 'EDITOR' as const, label: ROLE_LABEL.EDITOR },
-                      { value: 'VIEWER' as const, label: ROLE_LABEL.VIEWER },
+                      { value: 'EDITOR' as const, label: t.roles.EDITOR },
+                      { value: 'VIEWER' as const, label: t.roles.VIEWER },
                     ]}
                   />
                 )}
@@ -148,14 +143,13 @@ export function MembersPage() {
                       className="min-h-11 px-3 text-sm"
                       onClick={() => setRemoving(m)}
                     >
-                      {isSelf ? 'Leave' : 'Remove'}
+                      {isSelf ? t.leave : t.remove}
                     </Button>
                   ) : (
                     <span className="flex min-h-11 items-center text-[13px] text-ink-muted figures">
                       {balance < 0
-                        ? `Owes ${formatMoney(-balance, trip.currency)}`
-                        : `Is owed ${formatMoney(balance, trip.currency)}`}{' '}
-                      · settle first
+                        ? t.owes(formatMoney(-balance, trip.currency))
+                        : t.isOwed(formatMoney(balance, trip.currency))}
                     </span>
                   ))}
               </li>
@@ -166,15 +160,9 @@ export function MembersPage() {
 
       {removing && (
         <ConfirmDialog
-          title={
-            removing.user.id === viewerId ? 'Leave this trip?' : `Remove ${removing.user.name}?`
-          }
-          body={
-            removing.user.id === viewerId
-              ? 'You will lose access until someone invites you again. Your personal expenses on this trip will be deleted.'
-              : `${removing.user.name} will lose access to this trip, and their personal expenses on it will be deleted. Their balance must be settled first.`
-          }
-          confirmLabel={removing.user.id === viewerId ? 'Leave trip' : 'Remove'}
+          title={removing.user.id === viewerId ? t.leaveTitle : t.removeTitle(removing.user.name)}
+          body={removing.user.id === viewerId ? t.leaveBody : t.removeBody(removing.user.name)}
+          confirmLabel={removing.user.id === viewerId ? t.leaveTrip : t.remove}
           busy={removingBusy}
           onClose={() => setRemoving(null)}
           onConfirm={() => void confirmRemove()}
@@ -191,6 +179,7 @@ function DeleteTripCard({ tripId, tripName }: { tripId: string; tripName: string
   const client = useApolloClient();
   const navigate = useNavigate();
   const toast = useToast();
+  const t = useMessages().members;
   const [confirming, setConfirming] = useState(false);
   const [deleteTrip, { loading }] = useMutation(DeleteTripDocument);
 
@@ -202,7 +191,7 @@ function DeleteTripCard({ tripId, tripName }: { tripId: string; tripName: string
       return;
     }
     setConfirming(false);
-    toast(`${tripName} was deleted.`);
+    toast(t.deleted(tripName));
     // Leave the trip first, then drop it from the cache and refresh only the trips list
     // (refetching the trip's own queries would just answer "no access").
     void navigate('/', { replace: true });
@@ -218,12 +207,9 @@ function DeleteTripCard({ tripId, tripName }: { tripId: string; tripName: string
     >
       <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-1">
         <h2 id="danger-zone" className="text-[17px] font-bold">
-          Delete this trip
+          {t.deleteHeading}
         </h2>
-        <p className="text-sm text-ink-muted">
-          Removes the itinerary, ideas, expenses, bookings and uploaded documents for everyone. This
-          can&apos;t be undone.
-        </p>
+        <p className="text-sm text-ink-muted">{t.deleteBody}</p>
       </div>
       <Button
         variant="secondary"
@@ -231,13 +217,13 @@ function DeleteTripCard({ tripId, tripName }: { tripId: string; tripName: string
         onClick={() => setConfirming(true)}
       >
         <TrashIcon size={16} />
-        Delete trip
+        {t.deleteTrip}
       </Button>
       {confirming && (
         <ConfirmDialog
-          title={`Delete ${tripName}?`}
-          body="Everything in this trip — plans, ideas and votes, expenses, bookings and their documents — is permanently deleted for every member."
-          confirmLabel="Delete trip"
+          title={t.deleteTitle(tripName)}
+          body={t.deleteConfirmBody}
+          confirmLabel={t.deleteTrip}
           busy={loading}
           onClose={() => setConfirming(false)}
           onConfirm={() => void confirm()}
@@ -248,6 +234,7 @@ function DeleteTripCard({ tripId, tripName }: { tripId: string; tripName: string
 }
 
 function InviteCard({ tripId, fromSetup }: { tripId: string; fromSetup: boolean }) {
+  const t = useMessages().members;
   const [role, setRole] = useState<TripRole>('EDITOR');
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -271,35 +258,35 @@ function InviteCard({ tripId, fromSetup }: { tripId: string; fromSetup: boolean 
 
   return (
     <section
-      aria-label="Invite people"
+      aria-label={t.invite}
       className="flex flex-col gap-5 rounded-card border border-border bg-surface p-6"
     >
       <div className="flex flex-col gap-1">
-        <h2 className="text-[17px] font-bold">Invite people</h2>
-        <p className="text-[13px] text-ink-muted">Anyone with the link can join for 7 days.</p>
+        <h2 className="text-[17px] font-bold">{t.invite}</h2>
+        <p className="text-[13px] text-ink-muted">{t.inviteBody}</p>
       </div>
       <div className="flex flex-wrap items-end gap-2">
         <div className="w-40">
           <SelectField<TripRole>
-            label="Role"
+            label={t.role}
             value={role}
             onValueChange={(r) => {
               setRole(r);
               setLink(null);
             }}
             options={[
-              { value: 'EDITOR', label: 'Editor' },
-              { value: 'VIEWER', label: 'Viewer' },
+              { value: 'EDITOR', label: t.roles.EDITOR },
+              { value: 'VIEWER', label: t.roles.VIEWER },
             ]}
           />
         </div>
         <Button onClick={() => void generate()} disabled={loading} autoFocus={fromSetup}>
-          {link ? 'New link' : 'Create invite link'}
+          {link ? t.newLink : t.createLink}
         </Button>
       </div>
       {link && (
         <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          Invite link
+          {t.inviteLink}
           <span className="flex flex-wrap gap-2">
             <input
               readOnly
@@ -309,7 +296,7 @@ function InviteCard({ tripId, fromSetup }: { tripId: string; fromSetup: boolean 
             />
             <Button variant="secondary" onClick={() => void copy()}>
               {copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
-              {copied ? 'Copied' : 'Copy link'}
+              {copied ? t.copied : t.copyLink}
             </Button>
           </span>
         </label>
@@ -319,7 +306,7 @@ function InviteCard({ tripId, fromSetup }: { tripId: string; fromSetup: boolean 
           to={`/trips/${tripId}/overview`}
           className="flex min-h-11 items-center self-start text-sm font-bold"
         >
-          Back to setup
+          {t.backToSetup}
         </Link>
       )}
       {error && (

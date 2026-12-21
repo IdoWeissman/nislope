@@ -3,13 +3,14 @@ import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
+import { messagesFor } from '../../../web/src/lib/i18n/messages';
 import { createApolloClient } from './apollo';
 import { deviceCaptureStore } from './captureDevice';
 import type { CaptureStore, Confirmer } from './capturedPayments';
 import { useCaptureStore } from './captureStore';
 import {
-  ACTION_LABELS,
   ACTION_ROWS,
+  actionLabel,
   answerConfirmation,
   answerOf,
   capturedOf,
@@ -52,9 +53,7 @@ const categoryId = (row: ActionRow) => `captured-${row}`;
 /** The category whose buttons have these labels, in this order. */
 function categoryOf(labels: readonly string[]): string | undefined {
   const rows = Object.keys(ACTION_ROWS) as ActionRow[];
-  const row = rows.find(
-    (r) => ACTION_ROWS[r].map((a) => ACTION_LABELS[a]).join('|') === labels.join('|'),
-  );
+  const row = rows.find((r) => ACTION_ROWS[r].map(actionLabel).join('|') === labels.join('|'));
   return row && categoryId(row);
 }
 
@@ -65,11 +64,11 @@ export function setUpConfirmations(): Promise<void> {
   setUp ??= (async () => {
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync(CHANNEL, {
-        name: 'Payments to confirm',
+        name: messagesFor().wallet.channelConfirm,
         importance: Notifications.AndroidImportance.HIGH,
       });
       await Notifications.setNotificationChannelAsync(QUIET_CHANNEL, {
-        name: 'Payments to review',
+        name: messagesFor().wallet.channelReview,
         importance: Notifications.AndroidImportance.DEFAULT,
       });
     }
@@ -78,7 +77,7 @@ export function setUpConfirmations(): Promise<void> {
         categoryId(row),
         ACTION_ROWS[row].map((a) => ({
           identifier: CONFIRM_ACTIONS[a],
-          buttonTitle: ACTION_LABELS[a],
+          buttonTitle: actionLabel(a),
           // Filed in the background: the app stays closed. Change opens the expense in the app.
           options: { opensAppToForeground: a === 'change' },
         })),

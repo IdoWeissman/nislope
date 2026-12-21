@@ -2,12 +2,14 @@ import { Link } from 'react-router';
 import { BOOKING_TYPES, dayShift, localDay, localTime } from '../../lib/bookings';
 import type { Day } from './queries';
 import { isPast } from '../../lib/format';
+import { useMessages } from '../../lib/language';
 import { useTrip } from '../../lib/trip';
 import { StatePill } from './StatePill';
 import type { DayBookingEntry } from './timeline';
 
 /** Plan-blue stay strip pinned at the top of a day — rules §2 · 03. Links to the stay. */
 export function StayStrip({ day }: { day: Day }) {
+  const t = useMessages().itinerary.strips;
   const { stay } = day;
   if (!stay) return null;
   // When a plan already covers the check-in, the strip just says which night it is.
@@ -26,13 +28,13 @@ export function StayStrip({ day }: { day: Day }) {
       <span aria-hidden="true" className="font-bold tracking-[0.04em]">
         STAY
       </span>
-      <span className="sr-only">Stay: </span>
+      <span className="sr-only">{t.stay}</span>
       <span className="min-w-0 truncate">
         {stay.isCheckIn && !checkInPlanned
-          ? `Check-in ${localTime(stay.booking.startLocal) ?? ''} · ${stay.booking.title}`
+          ? t.checkIn(localTime(stay.booking.startLocal) ?? '', stay.booking.title)
           : stay.isCheckOut
-            ? `Check-out ${localTime(stay.booking.endLocal) ?? ''} · ${stay.booking.title}`
-            : `Night ${Math.max(stay.night, 1)} of ${stay.nights} · ${stay.booking.title}`}
+            ? t.checkOut(localTime(stay.booking.endLocal) ?? '', stay.booking.title)
+            : t.night(Math.max(stay.night, 1), stay.nights, stay.booking.title)}
       </span>
     </Link>
   );
@@ -43,6 +45,7 @@ export function StayStrip({ day }: { day: Day }) {
  * "Day 2 of 4 · Car rental · Hertz · return Thu, Nov 19". Links to the booking.
  */
 export function CarStrip({ day }: { day: Day }) {
+  const t = useMessages().itinerary.strips;
   const car = day.carRental;
   if (!car || car.isPickUp || car.isDropOff) return null;
   const returns = localDay(car.booking.endLocal);
@@ -56,9 +59,9 @@ export function CarStrip({ day }: { day: Day }) {
       <span aria-hidden="true" className="font-bold tracking-[0.04em]">
         CAR
       </span>
-      <span className="sr-only">Rental car: </span>
+      <span className="sr-only">{t.car}</span>
       <span className="min-w-0 truncate">
-        {`Day ${car.day} of ${car.days} · ${car.booking.title}${returns ? ` · return ${returns}` : ''}`}
+        {t.carDay(car.day, car.days, car.booking.title, returns)}
       </span>
     </Link>
   );
@@ -77,8 +80,10 @@ export function BookingCard({
 }) {
   const { booking: b, segment: leg, time: start } = entry;
   const t = BOOKING_TYPES[b.type];
+  const m = useMessages().itinerary;
   // A car rental's pick-up or return is one moment, not a span.
-  const carEnd = entry.kind === 'PICK_UP' ? 'Pick up' : entry.kind === 'DROP_OFF' ? 'Return' : null;
+  const carEnd =
+    entry.kind === 'PICK_UP' ? m.strips.pickUp : entry.kind === 'DROP_OFF' ? m.strips.return : null;
   const endLocal = carEnd ? null : (leg?.arriveLocal ?? b.endLocal);
   // "00:25 +1" when it ends after midnight, as on the booking page.
   const end =
@@ -104,7 +109,7 @@ export function BookingCard({
         <span
           className={`rounded-chip px-1.5 py-0.5 text-xs font-bold tracking-[0.04em] ${t.chip}`}
         >
-          <span className="sr-only">{t.label} booking: </span>
+          <span className="sr-only">{m.bookingSr(t.label)}</span>
           {t.code}
         </span>
         {state && !done && <StatePill state={state} />}
@@ -112,15 +117,15 @@ export function BookingCard({
         <span
           className={`text-xs font-semibold figures ${needs ? 'text-attention-ink' : 'text-ink-secondary'}`}
         >
-          {start ? (end ? `${start}–${end}` : start) : 'Time missing'}
+          {start ? (end ? `${start}–${end}` : start) : m.timeMissing}
         </span>
       </span>
       <span
         className={`text-sm leading-snug font-semibold text-balance ${done ? 'text-ink-muted' : ''}`}
       >
-        {done && <span className="sr-only">Done: </span>}
-        {state === 'now' && <span className="sr-only">Happening now: </span>}
-        {state === 'next' && <span className="sr-only">Next: </span>}
+        {done && <span className="sr-only">{m.doneSr}</span>}
+        {state === 'now' && <span className="sr-only">{m.nowSr}</span>}
+        {state === 'next' && <span className="sr-only">{m.nextSr}</span>}
         <bdi dir="auto">
           {leg?.fromCode && leg.toCode
             ? `${leg.fromCode} → ${leg.toCode}`

@@ -1,10 +1,8 @@
 import { CombinedGraphQLErrors } from '@apollo/client/errors';
+import { messagesFor } from './i18n/messages';
 
 /** User-facing message from any Apollo error. */
-export function messageFromError(
-  error: unknown,
-  fallback = 'Something went wrong. Please try again.',
-) {
+export function messageFromError(error: unknown, fallback = messagesFor().common.somethingWrong) {
   if (CombinedGraphQLErrors.is(error)) return error.errors[0]?.message ?? fallback;
   if (error instanceof Error && error.message) return error.message;
   return fallback;

@@ -22,6 +22,7 @@ import { graphql } from '../../../../../src/gql';
 import type { ReminderPreferencesInput } from '../../../../../src/gql/graphql';
 import { messageFromError } from '../../../../../src/lib/errors';
 import { useTrip } from '../../../../../src/lib/trip';
+import { useMessages } from '../../../../../src/lib/language';
 import { colors, font, radius, space, TOUCH } from '../../../../../src/theme/tokens';
 
 export const CalendarSettingsDocument = graphql(`
@@ -60,29 +61,13 @@ const ResetCalendarDocument = graphql(`
 
 type PrefKey = keyof Required<ReminderPreferencesInput>;
 
-/** The web's list (CalendarDialog), word for word. */
-const REMINDERS: { key: PrefKey; title: string; when: string }[] = [
-  {
-    key: 'checkIn',
-    title: 'Online check-in opens',
-    when: 'Flights · usually 24 h before departure',
-  },
-  {
-    key: 'leaveForAirport',
-    title: 'Time to leave for the airport',
-    when: 'Flights · 2 h 30 min before departure',
-  },
-  {
-    key: 'checkOut',
-    title: 'Check-out and car return',
-    when: 'Stays · 08:00 on check-out day · Rental cars · 2 h before drop-off',
-  },
-  {
-    key: 'startingSoon',
-    title: 'Starting soon',
-    when: 'Shows, tours, reservations and car pick-ups · 1 h before',
-  },
-  { key: 'email', title: 'Also email me', when: 'To the address on your account' },
+/** The web's list (CalendarDialog), word for word: titles and timings come from the catalog. */
+const REMINDER_KEYS: PrefKey[] = [
+  'checkIn',
+  'leaveForAirport',
+  'checkOut',
+  'startingSoon',
+  'email',
 ];
 
 /** The calendar apps a subscription link opens in, for this phone. */
@@ -108,6 +93,8 @@ function calendarApps(url: string, tripName: string) {
  */
 export default function CalendarScreen() {
   const { trip, isOwner } = useTrip();
+  const msgs = useMessages();
+  const t = msgs.bookings.calendar;
   const toast = useToast();
   const { data, loading, error, refetch } = useQuery(CalendarSettingsDocument, {
     variables: { id: trip.id },
@@ -147,16 +134,14 @@ export default function CalendarScreen() {
           },
         });
       },
-    }).catch((err: unknown) =>
-      toast(messageFromError(err, "Couldn't change the reminder. Please try again."), 'error'),
-    );
+    }).catch((err: unknown) => toast(messageFromError(err, t.toggleFailed), 'error'));
   }
 
   async function share() {
     try {
       await Share.share({ message: webcal, url: webcal });
     } catch {
-      toast("Sharing isn't available here.", 'error');
+      toast(t.shareUnavailable, 'error');
     }
   }
 
@@ -164,7 +149,7 @@ export default function CalendarScreen() {
     try {
       await Linking.openURL(href);
     } catch {
-      toast("Couldn't open that calendar. Share the link instead.", 'error');
+      toast(t.openAppFailed, 'error');
     }
   }
 
@@ -173,38 +158,33 @@ export default function CalendarScreen() {
       await reset({ variables: { tripId: trip.id } });
       await refetch();
       setConfirmReset(false);
-      toast('New calendar link created');
+      toast(t.resetDone);
     } catch (err) {
-      toast(messageFromError(err, "Couldn't reset the link. Please try again."), 'error');
+      toast(messageFromError(err, t.resetFailed), 'error');
     }
   }
 
   let body: ReactNode;
   if (loading && !data) {
     body = (
-      <View accessibilityLabel="Loading" style={{ gap: space.m }}>
+      <View accessibilityLabel={t.loading} style={{ gap: space.m }}>
         <Skeleton style={{ height: 200, borderRadius: radius.card }} />
         <Skeleton style={{ height: 320, borderRadius: radius.card }} />
       </View>
     );
   } else if (error || !data?.trip || !prefs) {
-    body = (
-      <ErrorBlock
-        message="We couldn't load your calendar settings."
-        onRetry={() => void refetch()}
-      />
-    );
+    body = <ErrorBlock message={t.loadFailed} onRetry={() => void refetch()} />;
   } else {
-    const anyReminder = REMINDERS.slice(0, 4).some((r) => prefs[r.key]);
+    const anyReminder = REMINDER_KEYS.slice(0, 4).some((k) => prefs[k]);
     body = (
       <>
         <View style={styles.card}>
           <View style={{ gap: 2 }}>
             <Text variant="title" accessibilityRole="header">
-              Subscribe in your calendar
+              {t.subscribe}
             </Text>
             <Text variant="meta" color={colors.inkMuted}>
-              Bookings and plans stay in sync when anything changes.
+              {t.subscribeBody}
             </Text>
           </View>
           <View style={styles.apps}>
@@ -212,7 +192,7 @@ export default function CalendarScreen() {
               <Pressable
                 key={a.label}
                 accessibilityRole="link"
-                accessibilityLabel={`Subscribe in ${a.label}`}
+                accessibilityLabel={t.subscribeIn(a.label)}
                 onPress={() => void open(a.href)}
                 style={({ pressed }) => [
                   styles.app,
@@ -228,7 +208,7 @@ export default function CalendarScreen() {
           </View>
           <View style={styles.linkBox}>
             <Text variant="meta" color={colors.inkMuted}>
-              Private calendar link · press and hold to copy
+              {t.privateLinkHold}
             </Text>
             <Text variant="ui" color={colors.inkSecondary} selectable testID="calendar-link">
               {webcal}
@@ -236,17 +216,17 @@ export default function CalendarScreen() {
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Share calendar link"
+            accessibilityLabel={t.shareLabel}
             onPress={() => void share()}
             style={({ pressed }) => [styles.shareButton, pressed && { opacity: 0.85 }]}
           >
             <ShareIcon size={18} color={colors.surface} />
             <Text variant="strong" color={colors.surface}>
-              Share link
+              {t.shareLink}
             </Text>
           </Pressable>
           <Text variant="meta" color={colors.inkMuted}>
-            Anyone with this link can see the trip schedule.
+            {t.anyoneWithLink}
           </Text>
           {isOwner && (
             <Pressable
@@ -255,7 +235,7 @@ export default function CalendarScreen() {
               style={styles.reset}
             >
               <Text variant="ui" color={colors.negativeInk} style={styles.semibold}>
-                Reset link
+                {t.resetLink}
               </Text>
             </Pressable>
           )}
@@ -264,23 +244,23 @@ export default function CalendarScreen() {
         <View style={styles.card}>
           <View style={{ gap: 2, marginBottom: space.xs }}>
             <Text variant="title" accessibilityRole="header">
-              Reminders for you
+              {t.remindersForYou}
             </Text>
             <Text variant="meta" color={colors.inkMuted}>
-              Shown on the trip overview and sent by email. Only you see your settings.
+              {t.remindersBody}
             </Text>
           </View>
           <View>
-            {REMINDERS.map((r, i) => (
+            {REMINDER_KEYS.map((key, i) => (
               <SwitchRow
-                key={r.key}
+                key={key}
                 first={i === 0}
-                title={r.title}
-                description={r.when}
-                value={prefs[r.key]}
-                disabled={r.key === 'email' && !anyReminder}
-                onChange={(v) => toggle(r.key, v)}
-                testID={`reminder-${r.key}`}
+                title={t.reminders[key].title}
+                description={t.reminders[key].when}
+                value={prefs[key]}
+                disabled={key === 'email' && !anyReminder}
+                onChange={(v) => toggle(key, v)}
+                testID={`reminder-${key}`}
               />
             ))}
           </View>
@@ -304,16 +284,16 @@ export default function CalendarScreen() {
         >
           <ChevronLeftIcon size={16} color={colors.accentStrong} />
           <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
-            All bookings
+            {msgs.bookings.detail.allBookings}
           </Text>
         </Pressable>
         <Text variant="headline" accessibilityRole="header">
-          Calendar & reminders
+          {t.title}
         </Text>
         {body}
         <Button
           variant="secondary"
-          label="Done"
+          label={t.done}
           onPress={() =>
             router.dismissTo({ pathname: '/trips/[id]/bookings', params: { id: trip.id } })
           }
@@ -321,10 +301,10 @@ export default function CalendarScreen() {
       </ScrollView>
       {confirmReset && (
         <ConfirmSheet
-          title="Reset the calendar link?"
-          body="Calendars subscribed with the old link stop updating. Everyone will need the new link."
-          confirmLabel="Reset link"
-          busyLabel="Resetting…"
+          title={t.resetTitle}
+          body={t.resetBody}
+          confirmLabel={t.resetLink}
+          busyLabel={t.resetting}
           busy={resetting}
           onConfirm={() => void runReset()}
           onClose={() => setConfirmReset(false)}

@@ -5,6 +5,7 @@ import { ArrowRightIcon, CheckIcon } from '../../components/Icons';
 import { useToast } from '../../components/Toast';
 import { graphql } from '../../gql';
 import { messageFromError } from '../../lib/errors';
+import { useMessages } from '../../lib/language';
 
 const HideTripSetupDocument = graphql(`
   mutation HideTripSetup($tripId: ID!) {
@@ -42,6 +43,7 @@ export function SetupChecklist({
   started: boolean;
 }) {
   const toast = useToast();
+  const t = useMessages().overview.setup;
   const [hide, { loading }] = useMutation(HideTripSetupDocument, {
     variables: { tripId },
     onError: (err) => toast(messageFromError(err), 'error'),
@@ -50,20 +52,20 @@ export function SetupChecklist({
   const steps = [
     {
       done: setup.hasBookings,
-      title: 'Add your bookings',
-      help: "Drop a confirmation email, PDF or ticket photo — we'll fill in the details.",
+      title: t.bookingsTitle,
+      help: t.bookingsHelp,
       to: '../bookings?add&from=setup',
     },
     {
       done: setup.hasInvited,
-      title: 'Invite the group',
-      help: 'Create one link and paste it into the group chat.',
+      title: t.inviteTitle,
+      help: t.inviteHelp,
       to: '../members?invite&from=setup',
     },
     {
       done: setup.hasExpenses,
-      title: 'Add expenses already paid',
-      help: 'Flights, deposits, tickets — so balances start right.',
+      title: t.expensesTitle,
+      help: t.expensesHelp,
       to: '../expenses?add&from=setup',
     },
   ];
@@ -77,8 +79,7 @@ export function SetupChecklist({
       disabled={loading}
       onClick={() => void hide()}
     >
-      {doneCount === steps.length ? 'Done' : 'Hide'}{' '}
-      <span className="sr-only">setup checklist</span>
+      {doneCount === steps.length ? t.done : t.hide} <span className="sr-only">{t.checklist}</span>
     </Button>
   );
 
@@ -86,13 +87,13 @@ export function SetupChecklist({
     return (
       <section
         aria-labelledby="setup-title"
-        className="flex items-center gap-3 rounded-card bg-money-tint py-1 pr-2 pl-5"
+        className="flex items-center gap-3 rounded-card bg-money-tint py-1 pe-2 ps-5"
       >
         <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-money text-white">
           <CheckIcon size={16} />
         </span>
         <h2 id="setup-title" className="flex-1 text-body font-bold text-money">
-          You're set — the trip is ready for the group.
+          {t.allSet}
         </h2>
         {hideButton}
       </section>
@@ -101,12 +102,12 @@ export function SetupChecklist({
 
   return (
     <section aria-labelledby="setup-title" className="rounded-card border-2 border-sign bg-surface">
-      <div className="flex items-center gap-3 py-1 pr-2 pl-5">
+      <div className="flex items-center gap-3 py-1 pe-2 ps-5">
         <h2 id="setup-title" className="flex-1 text-lg font-extrabold">
-          Get the trip ready
+          {t.title}
         </h2>
         <span className="figures text-sm font-bold text-ink-muted">
-          {doneCount} of {steps.length} done
+          {t.progress(doneCount, steps.length)}
         </span>
         {hideButton}
       </div>
@@ -133,7 +134,7 @@ export function SetupChecklist({
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className={`text-base font-bold ${s.done ? 'text-ink-muted' : ''}`}>
                     {/* the space sits outside the hidden span, which trims it */}
-                    <span className="sr-only">{s.done ? 'Done:' : 'To do:'}</span> {s.title}
+                    <span className="sr-only">{s.done ? t.doneMark : t.todoMark}</span> {s.title}
                   </span>
                   {!s.done && (
                     <span className={`text-meta text-ink-muted ${started ? 'max-md:hidden' : ''}`}>
@@ -142,7 +143,7 @@ export function SetupChecklist({
                   )}
                 </span>
                 {s.done ? (
-                  <span className="text-xs font-bold text-ink-muted">Add more</span>
+                  <span className="text-xs font-bold text-ink-muted">{t.addMore}</span>
                 ) : primary ? (
                   <span className="flex size-11 items-center justify-center rounded-control bg-sign text-white">
                     <ArrowRightIcon size={18} />

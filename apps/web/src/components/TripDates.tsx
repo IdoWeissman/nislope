@@ -5,6 +5,7 @@ import { graphql } from '../gql';
 import { BOOKING_TYPES } from '../lib/bookings';
 import { formatDateRange, formatDay } from '../lib/format';
 import { messageFromError } from '../lib/errors';
+import { useMessages } from '../lib/language';
 import { useTrip } from '../lib/trip';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
@@ -59,6 +60,7 @@ const dayCount = (start: string, end: string) =>
 function useChangeDates() {
   const { trip } = useTrip();
   const toast = useToast();
+  const t = useMessages().overview.dates;
   const [mutate, { loading }] = useMutation(UpdateTripDatesDocument, {
     refetchQueries: 'active',
     awaitRefetchQueries: true,
@@ -67,14 +69,10 @@ function useChangeDates() {
     try {
       const res = await mutate({ variables: { tripId: trip.id, startDate, endDate } });
       const moved = res.data?.updateTripDates.unplannedCount ?? 0;
-      toast(
-        `Trip dates are now ${formatDateRange(startDate, endDate)}.${
-          moved ? ` ${moved} ${moved === 1 ? 'plan' : 'plans'} moved to Unplanned.` : ''
-        }`,
-      );
+      toast(t.changed(formatDateRange(startDate, endDate)) + (moved ? t.moved(moved) : ''));
       return true;
     } catch (err) {
-      toast(messageFromError(err, "Couldn't change the trip dates."), 'error');
+      toast(messageFromError(err, t.changeFailed), 'error');
       return false;
     }
   };
@@ -90,6 +88,7 @@ export function OutsideDatesNotice() {
   const { data } = useQuery(TripDatesCheckDocument, { variables: { id: trip.id } });
   const { change, loading } = useChangeDates();
   const [picking, setPicking] = useState(false);
+  const m = useMessages().overview.dates;
   const t = data?.trip;
   if (!t || t.nearMissBookings.length === 0) return null;
   const names = t.nearMissBookings.map((b) => b.title);
@@ -98,7 +97,7 @@ export function OutsideDatesNotice() {
 
   return (
     <section
-      aria-label="Bookings just outside the trip dates"
+      aria-label={m.nearMissLabel}
       className="flex flex-col gap-3 rounded-card border border-attention bg-tint-orange px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
     >
       <p className="flex items-start gap-2.5 text-sm text-attention-ink">
@@ -106,15 +105,15 @@ export function OutsideDatesNotice() {
         <span>
           {names.length === 1 ? (
             <>
-              <strong>{names[0]}</strong> is outside the trip dates ({range}). What falls outside
-              them isn’t on the itinerary.
+              <strong>
+                <bdi>{names[0]}</bdi>
+              </strong>
+              {m.oneOutside(range)}
             </>
           ) : (
             <>
-              <strong>
-                {names.length} bookings are outside the trip dates ({range})
-              </strong>
-              : {names.join(' · ')}. What falls outside them isn’t on the itinerary.
+              <strong>{m.manyOutside(names.length, range)}</strong>
+              {m.manyTail(names.join(' · '))}
             </>
           )}
         </span>
@@ -126,10 +125,10 @@ export function OutsideDatesNotice() {
             disabled={loading}
             onClick={() => void change(day(fit.startDate), day(fit.endDate))}
           >
-            {loading ? 'Changing…' : `Change to ${formatDateRange(fit.startDate, fit.endDate)}`}
+            {loading ? m.changing : m.changeTo(formatDateRange(fit.startDate, fit.endDate))}
           </Button>
           <Button variant="ghost" onClick={() => setPicking(true)}>
-            Other dates
+            {m.otherDates}
           </Button>
         </div>
       )}
@@ -149,6 +148,7 @@ export function OutsideTripBookings() {
   const client = useApolloClient();
   const [moving, setMoving] = useState<{ id: string; title: string } | null>(null);
   const { data } = useQuery(TripDatesCheckDocument, { variables: { id: trip.id } });
+  const m = useMessages().overview.dates;
   const t = data?.trip;
   if (!t || t.outsideBookings.length === 0) return null;
   return (
@@ -157,11 +157,10 @@ export function OutsideTripBookings() {
       className="flex min-w-0 flex-col rounded-card bg-surface px-5 pt-3 pb-2"
     >
       <h2 id="outside-trip" className="text-base font-extrabold">
-        Outside the trip
+        {m.outsideTitle}
       </h2>
       <p className="pb-2 text-meta text-ink-muted">
-        More than 2 days from the trip dates ({formatDateRange(t.startDate, t.endDate)}): what falls
-        outside them isn’t on the itinerary.
+        {m.outsideBody(formatDateRange(t.startDate, t.endDate))}
       </p>
       <ul>
         {t.outsideBookings.map((b) => {
@@ -176,7 +175,7 @@ export function OutsideTripBookings() {
                 <span
                   className={`shrink-0 rounded-chip px-1.5 py-0.5 text-xs font-bold tracking-[0.04em] ${type.chip}`}
                 >
-                  <span className="sr-only">{type.label} booking: </span>
+                  <span className="sr-only">{m.typeBooking(type.label)}</span>
                   {type.code}
                 </span>
                 <span className="flex min-w-0 flex-col">
@@ -196,7 +195,8 @@ export function OutsideTripBookings() {
                   className="shrink-0 px-3 text-sm"
                   onClick={() => setMoving({ id: b.id, title: b.title })}
                 >
-                  Move<span className="sr-only"> {b.title} to another trip</span>
+                  {m.move}
+                  <span className="sr-only">{m.moveSr(b.title)}</span>
                 </Button>
               )}
             </li>
@@ -221,6 +221,7 @@ export function OutsideTripBookings() {
 export function TripDatesButton({ compact = false }: { compact?: boolean } = {}) {
   const { trip, canEdit } = useTrip();
   const [open, setOpen] = useState(false);
+  const m = useMessages().overview.dates;
   if (!canEdit) return null;
   const range = formatDateRange(trip.startDate, trip.endDate);
   return (
@@ -229,13 +230,13 @@ export function TripDatesButton({ compact = false }: { compact?: boolean } = {})
         variant="secondary"
         className={compact ? 'size-11 shrink-0 px-0!' : 'px-4 text-sm'}
         onClick={() => setOpen(true)}
-        aria-label={compact ? `Trip dates, ${range}: change the trip dates` : undefined}
+        aria-label={compact ? m.buttonLabel(range) : undefined}
       >
         <CalendarIcon size={16} />
         {!compact && (
           <>
             {range}
-            <span className="sr-only">: change the trip dates</span>
+            <span className="sr-only">{m.buttonSr}</span>
           </>
         )}
       </Button>
@@ -250,19 +251,21 @@ export function TripDatesDialog({ onClose }: { onClose: () => void }) {
   const { change, loading } = useChangeDates();
   const [start, setStart] = useState(day(trip.startDate));
   const [end, setEnd] = useState(day(trip.endDate));
+  const all = useMessages();
+  const m = all.overview.dates;
   const fit = data?.trip?.datesToFit;
   const error =
     !start || !end
-      ? 'Pick both dates.'
+      ? m.pickBoth
       : end < start
-        ? 'The trip must end on or after the day it starts.'
+        ? m.endAfterStart
         : dayCount(start, end) > 60
-          ? 'Trips can be at most 60 days long.'
+          ? m.tooLong
           : null;
   const shorter = !error && (start > day(trip.startDate) || end < day(trip.endDate));
 
   return (
-    <Dialog open onClose={onClose} title="Trip dates">
+    <Dialog open onClose={onClose} title={m.dialogTitle}>
       <form
         className="flex flex-col gap-4"
         onSubmit={(e) => {
@@ -271,12 +274,12 @@ export function TripDatesDialog({ onClose }: { onClose: () => void }) {
         }}
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <DateInputField label="Starts" value={start} onChange={setStart} />
-          <DateInputField label="Ends" value={end} onChange={setEnd} min={start} error={error} />
+          <DateInputField label={m.starts} value={start} onChange={setStart} />
+          <DateInputField label={m.ends} value={end} onChange={setEnd} min={start} error={error} />
         </div>
         {fit && (
           <p className="text-[13px] text-ink-secondary">
-            Your bookings around the trip run {formatDateRange(fit.startDate, fit.endDate)}.{' '}
+            {m.bookingsRun(formatDateRange(fit.startDate, fit.endDate))}{' '}
             <button
               type="button"
               className="min-h-11 font-semibold text-accent-strong underline"
@@ -285,17 +288,13 @@ export function TripDatesDialog({ onClose }: { onClose: () => void }) {
                 setEnd(day(fit.endDate));
               }}
             >
-              Use those dates
+              {m.useThose}
             </button>
           </p>
         )}
-        {shorter && (
-          <p className="text-[13px] text-ink-muted">
-            Plans on days you remove move to Unplanned. Nothing is deleted.
-          </p>
-        )}
+        {shorter && <p className="text-[13px] text-ink-muted">{m.shorter}</p>}
         <Button type="submit" disabled={loading || !!error} className="self-start">
-          {loading ? 'Saving…' : 'Save dates'}
+          {loading ? all.common.saving : m.save}
         </Button>
       </form>
     </Dialog>

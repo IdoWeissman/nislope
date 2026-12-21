@@ -28,7 +28,7 @@ describe.runIf(run)('Settings: updateProfile', () => {
       errors?: { message: string; extensions?: { code?: string } }[];
     };
   const UPDATE = `mutation($i: UpdateProfileInput!) {
-    updateProfile(input: $i) { id name homeCurrency }
+    updateProfile(input: $i) { id name homeCurrency language }
   }`;
 
   beforeAll(async () => {
@@ -70,6 +70,19 @@ describe.runIf(run)('Settings: updateProfile', () => {
     expect(kept.data.updateProfile).toMatchObject({ name: 'Shir Levi', homeCurrency: 'ILS' });
     const cleared = await gql(person, UPDATE, { i: { homeCurrency: null } });
     expect(cleared.data.updateProfile).toMatchObject({ name: 'Shir Levi', homeCurrency: null });
+  });
+
+  it('saves the app language, keeps it when left out, and null follows the device again', async () => {
+    const he = await gql(person, UPDATE, { i: { language: 'HE' } });
+    expect(he.data.updateProfile).toMatchObject({ name: 'Shir Levi', language: 'HE' });
+    const kept = await gql(person, UPDATE, { i: { name: 'Shir Levi' } });
+    expect(kept.data.updateProfile.language).toBe('HE');
+    const me = await gql(person, '{ me { language } }');
+    expect(me.data.me.language).toBe('HE');
+    const cleared = await gql(person, UPDATE, { i: { language: null } });
+    expect(cleared.data.updateProfile.language).toBeNull();
+    const bad = await gql(person, UPDATE, { i: { language: 'FR' } });
+    expect(bad.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT');
   });
 
   it('refuses an empty or too long name and an unknown currency, saving nothing', async () => {

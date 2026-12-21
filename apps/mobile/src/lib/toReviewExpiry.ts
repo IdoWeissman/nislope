@@ -1,4 +1,5 @@
 import type { CaptureTrip } from './capture';
+import { messagesFor } from '../../../web/src/lib/i18n/messages';
 import type { CaptureStore } from './capturedPayments';
 
 /**
@@ -82,15 +83,12 @@ export interface ReminderScheduler {
 
 /** "2 payments from Lisbon are waiting in To review. They're deleted from this phone 7 days after the trip." */
 export function reviewReminderOf(trip: CaptureTrip, count: number): ReviewReminder {
-  const from = `from ${trip.name || 'your trip'}`;
-  const body =
-    count === 1
-      ? `1 payment ${from} is waiting in To review. It’s deleted from this phone ${KEEP_DAYS} days after the trip.`
-      : `${count} payments ${from} are waiting in To review. They’re deleted from this phone ${KEEP_DAYS} days after the trip.`;
+  const w = messagesFor().wallet;
+  const body = w.reminder(count, trip.name || null, KEEP_DAYS);
   return {
     tripId: trip.id,
     at: reviewExpiry(trip).remindAt,
-    title: 'Payments to review',
+    title: w.channelReview,
     body,
     data: { reviewTripId: trip.id },
   };

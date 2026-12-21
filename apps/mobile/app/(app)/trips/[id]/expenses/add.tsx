@@ -10,6 +10,7 @@ import { useCaptureStore } from '../../../../../src/lib/captureStore';
 import { rememberFiling } from '../../../../../src/lib/filing';
 import { clearConfirmation } from '../../../../../src/lib/notifications';
 import { useTrip } from '../../../../../src/lib/trip';
+import { useMessages } from '../../../../../src/lib/language';
 import { colors, font, radius, space, TOUCH } from '../../../../../src/theme/tokens';
 
 /** Reading `?captured=` from the phone: its payment, none (already filed or dismissed), or failed. */
@@ -35,6 +36,8 @@ const prefillOf = (p: CapturedPayment): Partial<Suggestion> =>
  * and a payment that no longer waits says it was already added or dismissed.
  */
 export default function AddExpenseScreen() {
+  const t = useMessages();
+  const w = t.wallet;
   const { personal, captured } = useLocalSearchParams<{ personal?: string; captured?: string }>();
   const { trip } = useTrip();
   const store = useCaptureStore();
@@ -72,7 +75,7 @@ export default function AddExpenseScreen() {
               }
             : undefined
         }
-        onSavedFailed="Expense added. It still shows in To review: choose Not a trip expense there."
+        onSavedFailed={w.formSavedFailed}
       />
     );
   }
@@ -84,11 +87,11 @@ export default function AddExpenseScreen() {
       <View style={styles.head}>
         <Pressable accessibilityRole="button" onPress={back} style={styles.headBtn}>
           <Text variant="ui" color={colors.accentStrong} style={{ fontFamily: font.bold }}>
-            Back
+            {t.common.back}
           </Text>
         </Pressable>
         <Text variant="title" accessibilityRole="header" style={{ flex: 1, textAlign: 'center' }}>
-          Add expense
+          {w.addExpense}
         </Text>
         <View style={styles.headBtn} />
       </View>
@@ -100,7 +103,7 @@ export default function AddExpenseScreen() {
           </>
         ) : read.status === 'error' ? (
           <ErrorBlock
-            message="We couldn't read this payment on the phone."
+            message={w.formReadFailed}
             onRetry={() => {
               setRead({ status: 'loading' });
               load();
@@ -108,7 +111,7 @@ export default function AddExpenseScreen() {
           />
         ) : (
           <Text variant="body" color={colors.inkSecondary}>
-            This payment was already added or dismissed, so it’s not in To review.
+            {w.formGone}
           </Text>
         )}
       </View>

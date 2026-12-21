@@ -1,3 +1,4 @@
+import { intlLocale } from '../../../web/src/lib/i18n/locale';
 /**
  * The month grid for the date field (rules §1.5 Date field): weeks start on Sunday like the web's,
  * dates are plain "YYYY-MM-DD" strings in UTC (no time zone can shift a day).
@@ -37,7 +38,7 @@ export function monthGrid(year: number, month: number): (string | null)[][] {
 
 /** "December 2026". */
 export function monthTitle(year: number, month: number) {
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat(intlLocale(), {
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC',
@@ -46,7 +47,7 @@ export function monthTitle(year: number, month: number) {
 
 /** "Fri, Nov 20, 2026": the date field's trigger (rules §1.5). */
 export function longDate(iso: string) {
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat(intlLocale(), {
     weekday: 'short',
     month: 'short',
     day: 'numeric',

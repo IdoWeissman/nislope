@@ -25,6 +25,7 @@ import { formatDay, nowHHMM, todayIn } from '../../../../../src/lib/format';
 import { mapStops } from '../../../../../src/lib/mapStops';
 import { agendaStates } from '../../../../../src/lib/shared';
 import { useTrip } from '../../../../../src/lib/trip';
+import { useMessages } from '../../../../../src/lib/language';
 import { useNow } from '../../../../../src/lib/useNow';
 import { colors, font, radius, space, TOUCH } from '../../../../../src/theme/tokens';
 
@@ -157,13 +158,10 @@ type Plan = Days[number]['activities'][number];
 const UNPLANNED = 'unplanned';
 
 /** "Any time" plus the day in 15-minute steps (the web's Time field). */
-const TIMES = [
-  { value: '', label: 'Any time' },
-  ...Array.from({ length: 96 }, (_, i) => {
-    const v = `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`;
-    return { value: v, label: v };
-  }),
-];
+const STEPS = Array.from({ length: 96 }, (_, i) => {
+  const v = `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`;
+  return { value: v, label: v };
+});
 
 /**
  * Itinerary on the phone (rules §2 · 03 and M1–M4): the trip ribbon picks the day, the day reads
@@ -171,6 +169,8 @@ const TIMES = [
  */
 export default function ItineraryScreen() {
   const { trip, canEdit } = useTrip();
+  const it = useMessages().itinerary;
+  const t = it.app;
   const toast = useToast();
   const nowMs = useNow();
   const today = todayIn(trip.timeZone, new Date(nowMs));
@@ -226,12 +226,10 @@ export default function ItineraryScreen() {
         variables: { input: { activityId: plan.id, dayId: toDay?.id ?? null, position } },
       });
       toast(
-        toDay
-          ? `Moved to Day ${toDay.position + 1} · ${formatDay(toDay.date)}.`
-          : 'Moved to Unplanned.',
+        toDay ? t.movedTo(t.dayLabel(toDay.position + 1, formatDay(toDay.date))) : t.movedUnplanned,
       );
     } catch (err) {
-      toast(messageFromError(err, "Couldn't move the plan. Please try again."), 'error');
+      toast(messageFromError(err, t.moveFailed), 'error');
     }
   };
 
@@ -255,22 +253,19 @@ export default function ItineraryScreen() {
         : '',
   );
   const planCount = days.reduce((n, d) => n + d.activities.length, 0);
-  const dayLabel = day ? `Day ${day.position + 1} · ${formatDay(day.date)}` : 'No days yet';
+  const dayLabel = day ? t.dayLabel(day.position + 1, formatDay(day.date)) : t.noDaysYet;
 
-  const onMap = useMemo(
-    () =>
-      mapStops({
-        dayLabel,
-        agenda,
-        // The day's stay, or the trip's first stay with a place: home base anchors the map.
-        stay:
-          (day?.stay?.booking.place ? day.stay.booking : null) ??
-          days.map((d) => d.stay?.booking).find((b) => b?.place) ??
-          null,
-        ideas: unplanned,
-      }),
-    [dayLabel, agenda, day, days, unplanned],
-  );
+  // The React Compiler memoizes this; a manual useMemo can't keep the day label's dependencies.
+  const onMap = mapStops({
+    dayLabel,
+    agenda,
+    // The day's stay, or the trip's first stay with a place: home base anchors the map.
+    stay:
+      (day?.stay?.booking.place ? day.stay.booking : null) ??
+      days.map((d) => d.stay?.booking).find((b) => b?.place) ??
+      null,
+    ideas: unplanned,
+  });
 
   // A row at a real place opens its details (App place details), over the day.
   const openPlace = (place: { id: string } | null | undefined, title: string) =>
@@ -286,12 +281,12 @@ export default function ItineraryScreen() {
     canEdit ? (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Move ${plan.title} to another day`}
+        accessibilityLabel={it.moveTo(plan.title)}
         onPress={() => setMoving(plan)}
         style={({ pressed }) => [styles.moveBtn, pressed && { borderColor: colors.borderInput }]}
       >
         <Text variant="ui" style={{ fontFamily: font.bold }}>
-          Move to…
+          {t.moveTo}
         </Text>
       </Pressable>
     ) : undefined;
@@ -305,14 +300,13 @@ export default function ItineraryScreen() {
         <View style={{ gap: space.xs }}>
           <View style={styles.headRow}>
             <Text variant="headline" accessibilityRole="header" style={styles.heading}>
-              Itinerary
+              {it.title}
             </Text>
-            {canEdit && day && <Button label="Add plan" onPress={() => setAdding(true)} />}
+            {canEdit && day && <Button label={t.addPlan} onPress={() => setAdding(true)} />}
           </View>
           {data?.trip && (
             <Text variant="ui" color={colors.inkMuted}>
-              {days.length} days · {planCount} {planCount === 1 ? 'plan' : 'plans'}
-              {canEdit ? '. Use Move to… to change a plan’s day.' : ''}
+              {t.summary(days.length, planCount, canEdit)}
             </Text>
           )}
         </View>
@@ -323,17 +317,17 @@ export default function ItineraryScreen() {
             <Skeleton style={{ height: 240, borderRadius: radius.card }} />
           </>
         ) : !data?.trip ? (
-          <ErrorBlock message="We couldn't load the itinerary." onRetry={() => void refetch()} />
+          <ErrorBlock message={it.loadFailed} onRetry={() => void refetch()} />
         ) : (
           <>
             <NearMissNotice />
             <Segmented
-              label="Show the day as"
+              label={t.showAs}
               value={view}
               onChange={setView}
               options={[
-                { value: 'day', label: 'Day' },
-                { value: 'map', label: 'Map' },
+                { value: 'day', label: t.day },
+                { value: 'map', label: it.map },
               ]}
             />
             <TripRibbon days={ribbon} selected={dayId} today={today} onPick={setPicked} />
@@ -341,10 +335,7 @@ export default function ItineraryScreen() {
               agendaQuery.loading && !agendaQuery.data ? (
                 <Skeleton style={{ height: 320, borderRadius: radius.card }} />
               ) : agendaQuery.error && !agendaQuery.data ? (
-                <ErrorBlock
-                  message="We couldn't load this day's places."
-                  onRetry={() => void agendaQuery.refetch()}
-                />
+                <ErrorBlock message={t.placesFailed} onRetry={() => void agendaQuery.refetch()} />
               ) : (
                 <TripMap
                   key={dayId}
@@ -364,17 +355,17 @@ export default function ItineraryScreen() {
                   ) : agendaQuery.error && !agendaQuery.data ? (
                     <View style={{ padding: space.m }}>
                       <ErrorBlock
-                        message="We couldn't load this day's plan."
+                        message={t.planFailed}
                         onRetry={() => void agendaQuery.refetch()}
                       />
                     </View>
                   ) : agenda.length === 0 ? (
                     <View style={{ padding: space.m }}>
                       <EmptyBlock
-                        message="Nothing planned for this day yet."
+                        message={t.nothingForDay}
                         action={
                           canEdit
-                            ? { label: 'Add a plan', onPress: () => setAdding(true) }
+                            ? { label: t.addAPlan, onPress: () => setAdding(true) }
                             : undefined
                         }
                       />
@@ -404,10 +395,10 @@ export default function ItineraryScreen() {
                   <View style={styles.panel}>
                     <View style={styles.panelHead}>
                       <Text variant="title" accessibilityRole="header">
-                        Unplanned · {unplanned.length}
+                        {t.unplannedCount(unplanned.length)}
                       </Text>
                       <Text variant="meta" color={colors.inkMuted}>
-                        Plans without a day. Nothing here is lost.
+                        {t.unplannedBody}
                       </Text>
                     </View>
                     {unplanned.map((p, i) => (
@@ -430,15 +421,15 @@ export default function ItineraryScreen() {
 
       {moving && (
         <OptionSheet
-          title={`Move “${moving.title}”`}
+          title={t.moveTitle(moving.title)}
           value={days.find((d) => d.activities.some((a) => a.id === moving.id))?.id ?? UNPLANNED}
           options={[
             ...days.map((d) => ({
               value: d.id,
-              label: `Day ${d.position + 1} · ${formatDay(d.date)}`,
-              detail: d.date.slice(0, 10) === today ? 'Today' : undefined,
+              label: t.dayLabel(d.position + 1, formatDay(d.date)),
+              detail: d.date.slice(0, 10) === today ? it.today : undefined,
             })),
-            { value: UNPLANNED, label: 'Unplanned', detail: 'Keep it, without a day' },
+            { value: UNPLANNED, label: it.unplanned, detail: t.keepWithoutDay },
           ]}
           onPick={(target) => void moveTo(moving, target)}
           onClose={() => setMoving(null)}
@@ -447,7 +438,7 @@ export default function ItineraryScreen() {
       {adding && day && (
         <AddPlanSheet
           tripId={trip.id}
-          day={{ id: day.id, label: `Day ${day.position + 1} · ${formatDay(day.date)}` }}
+          day={{ id: day.id, label: t.dayLabel(day.position + 1, formatDay(day.date)) }}
           onClose={() => setAdding(false)}
         />
       )}
@@ -465,6 +456,8 @@ function AddPlanSheet({
   day: { id: string; label: string };
   onClose: () => void;
 }) {
+  const it = useMessages().itinerary;
+  const t = it.app;
   const toast = useToast();
   const [title, setTitle] = useState('');
   const [location, setLocation] = useState('');
@@ -475,7 +468,7 @@ function AddPlanSheet({
 
   const submit = async () => {
     if (!title.trim()) {
-      setTitleError('Say what the plan is.');
+      setTitleError(t.sayWhat);
       return;
     }
     try {
@@ -491,63 +484,63 @@ function AddPlanSheet({
           },
         },
       });
-      toast(`Added to ${day.label}.`);
+      toast(t.addedTo(day.label));
       onClose();
     } catch (err) {
-      toast(messageFromError(err, "Couldn't add the plan. Please try again."), 'error');
+      toast(messageFromError(err, t.addFailed), 'error');
     }
   };
 
   return (
     <>
       <Sheet
-        title={`Add to ${day.label}`}
+        title={t.addTo(day.label)}
         onClose={onClose}
         footer={
           <Button
-            label={loading ? 'Adding…' : 'Add plan'}
+            label={loading ? it.add.adding : t.addPlan}
             busy={loading}
             onPress={() => void submit()}
           />
         }
       >
         <TextField
-          label="What"
+          label={it.add.what}
           value={title}
           onChangeText={(v) => {
             setTitle(v);
             if (v.trim()) setTitleError(null);
           }}
           error={titleError}
-          placeholder="Dinner at Time Out Market"
+          placeholder={t.whatPlaceholder}
           returnKeyType="next"
         />
         <TextField
-          label="Where (optional)"
+          label={t.whereOptional}
           value={location}
           onChangeText={setLocation}
-          placeholder="Cais do Sodré"
+          placeholder={t.wherePlaceholder}
         />
         <View style={{ gap: 6 }}>
-          <Text variant="strong">Time</Text>
+          <Text variant="strong">{t.time}</Text>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Time: ${time || 'Any time'}. Change`}
+            accessibilityLabel={t.timeA11y(time || it.anyTime)}
             onPress={() => setPicking(true)}
             style={styles.field}
           >
-            <Text>{time || 'Any time'}</Text>
+            <Text>{time || it.anyTime}</Text>
             <Text variant="ui" color={colors.accentStrong} style={{ fontFamily: font.bold }}>
-              Change
+              {t.change}
             </Text>
           </Pressable>
         </View>
       </Sheet>
       {picking && (
         <OptionSheet
-          title="Time"
+          title={t.time}
           value={time}
-          options={TIMES}
+          options={[{ value: '', label: it.anyTime }, ...STEPS]}
           onPick={setTime}
           onClose={() => setPicking(false)}
         />
