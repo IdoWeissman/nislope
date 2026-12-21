@@ -464,7 +464,7 @@ export function ToReview({
                   ))}
                 </View>
                 <View style={styles.foot}>
-                  <Text variant="meta" color={colors.inkMuted} style={{ flex: 1 }}>
+                  <Text variant="meta" color={colors.inkMuted} style={styles.why}>
                     {why ?? ''}
                   </Text>
                   <TextAction
@@ -586,13 +586,16 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: space.s },
   action: { flex: 1, minHeight: TOUCH, paddingHorizontal: space.s },
   ask: { gap: space.xs },
-  // The row's meta line: why the suggestion, and the quiet dismiss on the right.
+  // The row's meta line: why the suggestion, and the quiet dismiss on the right; at large text
+  // sizes the dismiss wraps under it, so neither breaks mid-word.
   foot: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    gap: space.s,
+    columnGap: space.s,
   },
+  why: { flexGrow: 1, flexBasis: 120 },
   more: {
     alignItems: 'center',
     paddingHorizontal: space.m,
