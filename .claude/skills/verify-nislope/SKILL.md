@@ -56,6 +56,7 @@ Ready-made journeys in `journeys/` (run from the repo root):
 | Add, list and delete an expense | `node .claude/skills/verify-nislope/journeys/add-expense.mjs mobile` |
 | Import a booking from pasted email text, then delete it | `node .claude/skills/verify-nislope/journeys/import-booking.mjs mobile` |
 | Change Your currency in Settings, then put it back | `node .claude/skills/verify-nislope/journeys/settings-currency.mjs mobile` |
+| Switch the language to Hebrew (right to left), then put it back | `node .claude/skills/verify-nislope/journeys/settings-language.mjs mobile` |
 
 Each takes `mobile` (390×844) or `desktop` (1440×900), prints PASS or FAIL with the evidence folder, and exits 1 on a failure or any page or console error.
 
