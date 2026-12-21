@@ -85,7 +85,7 @@ export function DeleteAccountPage() {
     <h1 className="text-headline-sm font-extrabold tracking-[-0.02em]">Delete your account</h1>
   );
   const list = (
-    <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[15px] leading-relaxed text-ink-secondary">
+    <ul className="flex list-disc flex-col gap-1.5 ps-5 text-[15px] leading-relaxed text-ink-secondary">
       {WHAT_HAPPENS.map((line) => (
         <li key={line}>{line}</li>
       ))}

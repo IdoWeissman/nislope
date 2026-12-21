@@ -232,7 +232,7 @@ export function Board({
       </div>
       <div ref={scroller} onScroll={measure} className="relative overflow-x-auto pb-2">
         {/* trailing padding so the last column never sits flush against the edge */}
-        <div className="flex w-max items-start gap-4 pr-8">
+        <div className="flex w-max items-start gap-4 pe-8">
           {columns.map((c) => {
             const date = c.day?.date.slice(0, 10) ?? '';
             const bookings = c.day ? shownBookings(c.day) : [];
@@ -453,7 +453,7 @@ function SortableCard({
             ref={setActivatorNodeRef}
             type="button"
             aria-label={`Drag to move ${activity.title}`}
-            className="-mr-2 flex size-11 cursor-grab items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted"
+            className="-me-2 flex size-11 cursor-grab items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted"
             {...attributes}
             {...listeners}
           >

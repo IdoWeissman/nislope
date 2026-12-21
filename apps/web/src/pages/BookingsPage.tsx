@@ -220,7 +220,7 @@ export function BookingsPage() {
       <OutsideDatesNotice />
 
       {/* phones: a fade at the right edge says the pill row scrolls */}
-      <div className="relative after:pointer-events-none after:absolute after:inset-y-0 after:-right-4 after:w-10 after:bg-linear-to-l after:from-bg after:to-transparent sm:after:hidden">
+      <div className="relative after:pointer-events-none after:absolute after:inset-y-0 after:-end-4 after:w-10 after:bg-linear-to-l rtl:after:bg-linear-to-r after:from-bg after:to-transparent sm:after:hidden">
         <div
           role="group"
           aria-label="Filter by type"
@@ -289,7 +289,7 @@ export function BookingsPage() {
               type="button"
               aria-expanded={showEarlier}
               onClick={() => setShowEarlier(!showEarlier)}
-              className="flex min-h-12 items-center justify-between gap-3 rounded-card border border-border bg-surface px-5 text-left text-sm font-bold text-ink-secondary hover:bg-bg"
+              className="flex min-h-12 items-center justify-between gap-3 rounded-card border border-border bg-surface px-5 text-start text-sm font-bold text-ink-secondary hover:bg-bg"
             >
               <span>
                 Earlier · {earlier.length} {earlier.length === 1 ? 'day' : 'days'}, {earlierRows}{' '}

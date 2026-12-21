@@ -158,7 +158,7 @@ export function DayPlanDialog({
             ))}
             {bookingRows(fixed)}
             {plan.backToStay && (
-              <li className="flex min-h-9 items-center gap-2 border-l-2 border-dashed border-border-input pl-4 text-meta text-ink-muted">
+              <li className="flex min-h-9 items-center gap-2 border-s-2 border-dashed border-border-input ps-4 text-meta text-ink-muted">
                 {legText(plan.backToStay)} back to where you stay
               </li>
             )}
@@ -241,7 +241,7 @@ function StopRow({
   return (
     <>
       {s.travel && (
-        <li className="flex min-h-9 items-center border-l-2 border-dashed border-border-input pl-4 text-meta text-ink-muted">
+        <li className="flex min-h-9 items-center border-s-2 border-dashed border-border-input ps-4 text-meta text-ink-muted">
           {legText(s.travel)}
           {first ? ' from where you stay' : ''}
         </li>
@@ -266,7 +266,7 @@ function StopRow({
             </p>
           </div>
           {canEdit && !booked && !editing && (
-            <Button variant="ghost" className="-mr-2 shrink-0 px-3 text-sm" onClick={onEdit}>
+            <Button variant="ghost" className="-me-2 shrink-0 px-3 text-sm" onClick={onEdit}>
               Edit time<span className="sr-only"> for {s.activity.title}</span>
             </Button>
           )}

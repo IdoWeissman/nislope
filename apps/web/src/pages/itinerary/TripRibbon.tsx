@@ -96,7 +96,7 @@ export function TripRibbon({ columns, items, byId, active, onPick, mode }: Props
                 mode === 'scroll' && on ? ', on screen' : ''
               }. ${summary || 'Nothing planned'}.`}
               onClick={() => onPick(c.id)}
-              className={`flex min-h-11 min-w-14 flex-1 flex-col items-start gap-1 rounded-control px-2 py-2 text-left transition-colors md:min-w-[60px] md:px-2.5 ${
+              className={`flex min-h-11 min-w-14 flex-1 flex-col items-start gap-1 rounded-control px-2 py-2 text-start transition-colors md:min-w-[60px] md:px-2.5 ${
                 on
                   ? 'bg-surface shadow-segment'
                   : // days off screen stay legible: a lighter panel, not a greyed-out "disabled" look

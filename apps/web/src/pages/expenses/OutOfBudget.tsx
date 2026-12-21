@@ -19,7 +19,7 @@ export function OutOfBudgetSwitch({
       onChange={onChange}
       aria-labelledby="out-of-budget-title"
       aria-describedby="out-of-budget-hint"
-      className="min-h-14 w-full gap-3 rounded-control text-left"
+      className="min-h-14 w-full gap-3 rounded-control text-start"
     >
       <span className="flex flex-1 flex-col">
         <span id="out-of-budget-title" className="text-sm font-semibold">

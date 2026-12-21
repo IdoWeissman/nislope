@@ -209,7 +209,7 @@ export function TripMap({
                         type="button"
                         aria-pressed={selected === s.key}
                         onClick={() => setSelected(s.key)}
-                        className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left hover:bg-bg aria-pressed:bg-accent-tint"
+                        className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-start hover:bg-bg aria-pressed:bg-accent-tint"
                       >
                         <Mark stop={s} />
                         <span className="flex min-w-0 flex-1 flex-col">
@@ -227,7 +227,7 @@ export function TripMap({
                         <button
                           type="button"
                           onClick={() => setSheet(s)}
-                          className="mb-2 ml-15 flex min-h-11 items-center text-sm font-semibold text-accent-strong"
+                          className="mb-2 ms-15 flex min-h-11 items-center text-sm font-semibold text-accent-strong"
                         >
                           Place details
                         </button>

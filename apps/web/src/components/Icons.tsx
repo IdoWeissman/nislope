@@ -24,6 +24,12 @@ function Icon({ size = 18, children, strokeWidth = 2, ...rest }: IconProps) {
   );
 }
 
+/** Points along the reading direction, so it turns around right to left (Hebrew). */
+const mirrored = ({ className = '', ...p }: IconProps): IconProps => ({
+  ...p,
+  className: `rtl:-scale-x-100 ${className}`.trim(),
+});
+
 export const CalendarIcon = (p: IconProps) => (
   <Icon {...p}>
     <rect x="3" y="5" width="18" height="16" rx="2" />
@@ -58,7 +64,7 @@ export const ChevronUpIcon = (p: IconProps) => (
   </Icon>
 );
 export const ChevronLeftIcon = (p: IconProps) => (
-  <Icon {...p}>
+  <Icon {...mirrored(p)}>
     <path d="M15 6l-6 6 6 6" />
   </Icon>
 );
@@ -91,7 +97,7 @@ export const CheckIcon = (p: IconProps) => (
   </Icon>
 );
 export const ArrowRightIcon = (p: IconProps) => (
-  <Icon {...p}>
+  <Icon {...mirrored(p)}>
     <path d="M5 12h14M13 6l6 6-6 6" />
   </Icon>
 );
@@ -164,7 +170,7 @@ export const ChevronDownIcon = (p: IconProps) => (
   </Icon>
 );
 export const ChevronRightIcon = (p: IconProps) => (
-  <Icon strokeWidth={2.2} {...p}>
+  <Icon strokeWidth={2.2} {...mirrored(p)}>
     <path d="M9 6l6 6-6 6" />
   </Icon>
 );

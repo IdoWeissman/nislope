@@ -43,7 +43,7 @@ export function Switch({
         >
           <span
             data-testid="switch-knob"
-            className={`size-5 rounded-full bg-surface shadow-segment motion-safe:transition-transform ${SLIDE} ${checked ? 'translate-x-4.5' : ''}`}
+            className={`size-5 rounded-full bg-surface shadow-segment motion-safe:transition-transform ${SLIDE} ${checked ? 'translate-x-4.5 rtl:-translate-x-4.5' : ''}`}
           />
         </span>
       </span>

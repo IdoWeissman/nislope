@@ -323,7 +323,7 @@ export function AiAssistantsPage() {
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="flex flex-col gap-2">
             <h3 className="text-sm font-semibold">Read</h3>
-            <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-ink-secondary">
+            <ul className="flex list-disc flex-col gap-1 ps-5 text-sm text-ink-secondary">
               <li>Your trips, members and what's up next</li>
               <li>The day-by-day itinerary</li>
               <li>Bookings and their details</li>
@@ -333,7 +333,7 @@ export function AiAssistantsPage() {
           </div>
           <div className="flex flex-col gap-2">
             <h3 className="text-sm font-semibold">Add</h3>
-            <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-ink-secondary">
+            <ul className="flex list-disc flex-col gap-1 ps-5 text-sm text-ink-secondary">
               <li>Bookings, typed or read from a pasted confirmation</li>
               <li>Activity ideas for the group to vote on</li>
               <li>Your votes</li>

@@ -116,7 +116,7 @@ export function MineList({
                     </span>
                   )}
                 </span>
-                <span className="text-right text-sm font-bold figures">
+                <span className="text-end text-sm font-bold figures">
                   {e.personal ? (
                     <>
                       {money(e.amount, e.currency)}
@@ -137,7 +137,7 @@ export function MineList({
                     </>
                   )}
                 </span>
-                <span className="-mr-2 flex">{actions(e)}</span>
+                <span className="-me-2 flex">{actions(e)}</span>
               </li>
             ))}
           </ul>

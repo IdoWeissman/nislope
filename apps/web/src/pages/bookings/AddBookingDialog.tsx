@@ -452,7 +452,7 @@ export function AddBookingDialog({
                     type="button"
                     aria-current={i === current ? 'true' : undefined}
                     onClick={() => setCurrent(i)}
-                    className={`flex min-h-14 min-w-[200px] items-center gap-3 rounded-card border px-3 py-2 text-left md:min-w-0 ${
+                    className={`flex min-h-14 min-w-[200px] items-center gap-3 rounded-card border px-3 py-2 text-start md:min-w-0 ${
                       i === current
                         ? 'border-accent bg-accent-tint'
                         : 'border-border bg-surface hover:bg-surface-muted'

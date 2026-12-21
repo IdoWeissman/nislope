@@ -130,7 +130,7 @@ export function DayChart({
                   // A dotted rule sets Before / After apart from the trip days, without widening the chart.
                   <span
                     aria-hidden="true"
-                    className={`pointer-events-none absolute top-1 h-32 border-dotted border-border-input lg:h-48 ${b.key === 'before' ? 'right-0 border-r' : 'left-0 border-l'}`}
+                    className={`pointer-events-none absolute top-1 h-32 border-dotted border-border-input lg:h-48 ${b.key === 'before' ? 'end-0 border-e' : 'start-0 border-s'}`}
                   />
                 )}
                 <button

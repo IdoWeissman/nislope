@@ -100,7 +100,7 @@ export function BudgetCard({
         {canEdit && (
           <Button
             variant="ghost"
-            className="-my-2 -mr-3 px-3 text-sm"
+            className="-my-2 -me-3 px-3 text-sm"
             aria-label={copy.change}
             onClick={onEdit}
           >
@@ -230,7 +230,7 @@ export function BudgetDialog({
           {current && (
             <Button
               variant="ghost"
-              className="text-negative-ink sm:mr-auto"
+              className="text-negative-ink sm:me-auto"
               disabled={loading}
               onClick={() => void run(null, copy.saved.removed)}
             >

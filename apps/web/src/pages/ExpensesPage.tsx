@@ -510,11 +510,11 @@ export function ExpensesPage() {
                         </span>
                       )}
                     </span>
-                    <span className="text-right text-sm font-bold figures">
+                    <span className="text-end text-sm font-bold figures">
                       {money(e.amount, false, e.currency)}
                       {converted(e)}
                     </span>
-                    <span className="-mr-2 flex">
+                    <span className="-me-2 flex">
                       {editButton(e, '')}
                       {canDelete(e) && (
                         <button
@@ -533,17 +533,17 @@ export function ExpensesPage() {
               <div className={`relative hidden overflow-x-auto ${shown.length ? 'md:block' : ''}`}>
                 <table className="w-full min-w-[540px] border-collapse text-sm">
                   <thead>
-                    <tr className="text-left text-xs font-semibold text-ink-muted">
+                    <tr className="text-start text-xs font-semibold text-ink-muted">
                       <th scope="col" className="px-5 py-2.5 font-semibold">
                         Expense
                       </th>
                       <th scope="col" className="px-3 py-2.5 font-semibold">
                         Paid by
                       </th>
-                      <th scope="col" className="px-3 py-2.5 text-right font-semibold">
+                      <th scope="col" className="px-3 py-2.5 text-end font-semibold">
                         Amount
                       </th>
-                      <th scope="col" className="px-3 py-2.5 text-right font-semibold">
+                      <th scope="col" className="px-3 py-2.5 text-end font-semibold">
                         Your share
                       </th>
                       <th scope="col" className="w-28 px-3 py-2.5">
@@ -577,11 +577,11 @@ export function ExpensesPage() {
                             {name(e.paidBy)}
                           </span>
                         </td>
-                        <td className="px-3 py-3.5 text-right font-semibold figures">
+                        <td className="px-3 py-3.5 text-end font-semibold figures">
                           {money(e.amount, false, e.currency)}
                           {converted(e)}
                         </td>
-                        <td className="px-3 py-3.5 text-right text-ink-secondary figures">
+                        <td className="px-3 py-3.5 text-end text-ink-secondary figures">
                           {toNumber(e.viewerShare) ? money(e.viewerShare, false, e.currency) : '—'}
                         </td>
                         <td className="px-3 py-1.5">
@@ -645,7 +645,7 @@ export function ExpensesPage() {
                       {name(s.from)} {s.from.id === viewerId ? 'pay' : 'pays'}{' '}
                       {s.to.id === viewerId ? 'you' : s.to.name}
                     </span>
-                    <span className="text-right text-[15px] font-bold figures">
+                    <span className="text-end text-[15px] font-bold figures">
                       {money(s.amount)}
                       {inHome(s.amount, home) && (
                         <span className="block text-xs font-normal text-ink-muted">
@@ -687,21 +687,21 @@ export function ExpensesPage() {
                     {b.user.id === viewerId ? `${b.user.name} (you)` : b.user.name}
                   </span>
                   <div aria-hidden="true" className="flex h-2.5">
-                    <div className="flex flex-1 justify-end border-r border-border-input">
+                    <div className="flex flex-1 justify-end border-e border-border-input">
                       <div
-                        className="rounded-l-full bg-negative"
+                        className="rounded-s-full bg-negative"
                         style={{ width: v < 0 ? w : '0%' }}
                       />
                     </div>
                     <div className="flex flex-1">
                       <div
-                        className="rounded-r-full bg-money"
+                        className="rounded-e-full bg-money"
                         style={{ width: v > 0 ? w : '0%' }}
                       />
                     </div>
                   </div>
                   <span
-                    className={`text-right font-bold figures ${v >= 0 ? 'text-money' : 'text-negative-ink'}`}
+                    className={`text-end font-bold figures ${v >= 0 ? 'text-money' : 'text-negative-ink'}`}
                   >
                     {money(b.amount, true)}
                   </span>

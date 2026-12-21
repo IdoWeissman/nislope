@@ -103,7 +103,7 @@ export function SpendingStats({
           aria-labelledby={titleId}
           aria-describedby={summaryId}
           onClick={toggle}
-          className="flex min-h-14 w-full items-center gap-3 rounded-card px-5 py-2 text-left hover:bg-bg"
+          className="flex min-h-14 w-full items-center gap-3 rounded-card px-5 py-2 text-start hover:bg-bg"
         >
           <span className="flex min-w-0 flex-1 flex-col">
             <span id={titleId} className="text-card-title font-bold">
@@ -153,7 +153,7 @@ export function SpendingStats({
                         aria-pressed={active}
                         aria-describedby={chosen ? undefined : hintId}
                         onClick={() => onCategory(active ? '' : c.category)}
-                        className={`grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-control px-2 py-1.5 text-left text-sm sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_7rem] sm:py-0 ${active ? 'bg-accent-tint text-accent-deep' : 'hover:bg-bg'}`}
+                        className={`grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-control px-2 py-1.5 text-start text-sm sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_7rem] sm:py-0 ${active ? 'bg-accent-tint text-accent-deep' : 'hover:bg-bg'}`}
                       >
                         <span className={`truncate ${active ? 'font-bold' : 'font-semibold'}`}>
                           {categoryLabel(c.category)}
@@ -167,7 +167,7 @@ export function SpendingStats({
                             style={{ width: `${(toNumber(c.amount) / largest) * 100}%` }}
                           />
                         </span>
-                        <span className="text-right figures">
+                        <span className="text-end figures">
                           <span className="font-bold">{money(c.amount)}</span>{' '}
                           <span className={`inline-block w-10 ${active ? '' : 'text-ink-muted'}`}>
                             {c.percent}%

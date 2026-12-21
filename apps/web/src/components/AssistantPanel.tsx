@@ -170,7 +170,7 @@ export function AssistantPanel({
       aria-modal="false"
       aria-labelledby="assistant-title"
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
-      className="fixed inset-0 z-50 flex flex-col bg-surface lg:inset-y-0 lg:right-0 lg:left-auto lg:w-[420px] lg:border-l lg:border-border lg:shadow-popover"
+      className="fixed inset-0 z-50 flex flex-col bg-surface lg:inset-y-0 lg:end-0 lg:start-auto lg:w-[420px] lg:border-s lg:border-border lg:shadow-popover"
     >
       <header className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
         <div className="flex items-center gap-2">
@@ -355,7 +355,7 @@ function Answer({ text, sources, tripId }: { text: string; sources: Source[]; tr
             {inline(b.text)}
           </p>
         ) : (
-          <ul key={i} className="flex list-disc flex-col gap-1 pl-5">
+          <ul key={i} className="flex list-disc flex-col gap-1 ps-5">
             {b.items.map((item, j) => (
               <li key={j}>{inline(item)}</li>
             ))}

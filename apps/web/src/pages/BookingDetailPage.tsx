@@ -322,7 +322,7 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
                   <span aria-hidden="true" className="h-px w-16 bg-border-input sm:w-24" />
                   {seg.arrivesAt && duration(seg.departsAt, seg.arrivesAt)}
                 </span>
-                <span className="flex min-w-0 flex-col text-right">
+                <span className="flex min-w-0 flex-col text-end">
                   <span className="text-[30px] font-bold figures">
                     {localTime(seg.arriveLocal) ?? '—'}
                     <span className="text-base">{dayShift(seg.departLocal, seg.arriveLocal)}</span>
@@ -723,7 +723,7 @@ function DlRow({ k, v }: { k: string; v: string }) {
   return (
     <>
       <dt className="text-ink-muted">{k}</dt>
-      <dd className="m-0 text-right font-semibold">{v}</dd>
+      <dd className="m-0 text-end font-semibold">{v}</dd>
     </>
   );
 }

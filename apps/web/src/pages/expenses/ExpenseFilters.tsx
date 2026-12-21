@@ -52,7 +52,7 @@ export function ExpenseFilters({
           </label>
           <SearchIcon
             size={16}
-            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-muted"
+            className="pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-ink-muted"
           />
           <input
             id={searchId}
@@ -67,14 +67,14 @@ export function ExpenseFilters({
             }}
             placeholder="Search expenses"
             autoComplete="off"
-            className="h-11 w-full rounded-control border border-border-input bg-surface pr-11 pl-9 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+            className="h-11 w-full rounded-control border border-border-input bg-surface pe-11 ps-9 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none [&::-webkit-search-cancel-button]:hidden"
           />
           {filter.query && (
             <button
               type="button"
               aria-label="Clear search"
               onClick={() => set({ query: '' })}
-              className="absolute top-0 right-0 flex size-11 items-center justify-center rounded-control text-ink-muted hover:text-ink"
+              className="absolute top-0 end-0 flex size-11 items-center justify-center rounded-control text-ink-muted hover:text-ink"
             >
               <CloseIcon size={16} />
             </button>
@@ -93,7 +93,7 @@ export function ExpenseFilters({
 
       {showPills && (
         // phones: a fade at the right edge says the pill row scrolls (as on Bookings)
-        <div className="relative after:pointer-events-none after:absolute after:inset-y-0 after:-right-5 after:w-10 after:bg-linear-to-l after:from-surface after:to-transparent sm:after:hidden">
+        <div className="relative after:pointer-events-none after:absolute after:inset-y-0 after:-end-5 after:w-10 after:bg-linear-to-l rtl:after:bg-linear-to-r after:from-surface after:to-transparent sm:after:hidden">
           <div
             role="group"
             aria-label="Filter by category"

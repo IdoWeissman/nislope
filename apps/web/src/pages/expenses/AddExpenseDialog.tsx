@@ -269,7 +269,7 @@ export function AddExpenseDialog({
           <div className="flex flex-col gap-2 rounded-card bg-surface-muted px-3.5 py-3">
             <label className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="text-sm font-semibold">Exchange rate</span>
-              <span className="ml-auto flex items-center gap-1.5 text-sm figures">
+              <span className="ms-auto flex items-center gap-1.5 text-sm figures">
                 1 {currency} =
                 <input
                   inputMode="decimal"
@@ -278,7 +278,7 @@ export function AddExpenseDialog({
                   onChange={(e) => setTypedRate(e.target.value.replace(',', '.'))}
                   aria-invalid={rate !== '' && !isValidRate(rate)}
                   aria-describedby="expense-rate-hint"
-                  className="h-11 w-28 rounded-control border border-border-input bg-surface px-2 text-right text-sm figures"
+                  className="h-11 w-28 rounded-control border border-border-input bg-surface px-2 text-end text-sm figures"
                 />
                 {trip.currency}
               </span>
@@ -400,7 +400,7 @@ export function AddExpenseDialog({
                           onChange={(e) =>
                             setValues({ ...values, [m.id]: e.target.value.replace(',', '.') })
                           }
-                          className="h-11 w-24 rounded-control border border-border-input px-2 text-right text-sm figures"
+                          className="h-11 w-24 rounded-control border border-border-input px-2 text-end text-sm figures"
                         />
                         <span className="w-4 text-sm text-ink-muted">
                           {method === 'PERCENT' ? '%' : ''}
@@ -409,7 +409,7 @@ export function AddExpenseDialog({
                     </>
                   )}
                   {method !== 'EXACT' && (
-                    <span className="w-24 text-right text-[15px] font-semibold text-ink-secondary figures">
+                    <span className="w-24 text-end text-[15px] font-semibold text-ink-secondary figures">
                       {preview.share(m.id)}
                     </span>
                   )}

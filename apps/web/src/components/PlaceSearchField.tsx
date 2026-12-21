@@ -183,7 +183,7 @@ export function PlaceSearchField({
         )}
       </div>
       {place ? (
-        <div className="flex items-center gap-2 rounded-control bg-accent-tint py-1 pr-1 pl-3 text-accent-strong">
+        <div className="flex items-center gap-2 rounded-control bg-accent-tint py-1 pe-1 ps-3 text-accent-strong">
           <PinIcon size={16} className="shrink-0" />
           <span className="min-w-0 flex-1 truncate text-[13px]">
             <span className="font-semibold">{place.name}</span>

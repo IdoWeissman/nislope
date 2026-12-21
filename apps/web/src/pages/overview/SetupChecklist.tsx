@@ -86,7 +86,7 @@ export function SetupChecklist({
     return (
       <section
         aria-labelledby="setup-title"
-        className="flex items-center gap-3 rounded-card bg-money-tint py-1 pr-2 pl-5"
+        className="flex items-center gap-3 rounded-card bg-money-tint py-1 pe-2 ps-5"
       >
         <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-money text-white">
           <CheckIcon size={16} />
@@ -101,7 +101,7 @@ export function SetupChecklist({
 
   return (
     <section aria-labelledby="setup-title" className="rounded-card border-2 border-sign bg-surface">
-      <div className="flex items-center gap-3 py-1 pr-2 pl-5">
+      <div className="flex items-center gap-3 py-1 pe-2 ps-5">
         <h2 id="setup-title" className="flex-1 text-lg font-extrabold">
           Get the trip ready
         </h2>

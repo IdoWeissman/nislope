@@ -145,3 +145,9 @@
     }
   }
 }
+
+/* Hebrew (rules §1.9): Archivo's tight heading tracking squeezes Hebrew letters, which come from
+   the system font. Unlayered, so it wins over the tracking utilities. */
+html:lang(he) [class*='tracking-[-'] {
+  letter-spacing: 0;
+}

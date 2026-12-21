@@ -842,7 +842,7 @@ function BookingBoard({
             {copied ? 'Copied' : ''}
           </span>
           {leave && (
-            <span className="flex flex-col items-end md:items-center md:pl-2">
+            <span className="flex flex-col items-end md:items-center md:ps-2">
               <span className="text-xs font-bold text-sign-ink-soft">Leave by</span>
               {/* on another day the time carries its day, or it reads as today */}
               <span
@@ -857,7 +857,7 @@ function BookingBoard({
       </div>
       <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 border-t border-white/15 px-5 py-1.5 md:px-6">
         {b.attachments.length > 0 && (
-          <span className="mr-auto text-meta text-sign-ink-soft">
+          <span className="me-auto text-meta text-sign-ink-soft">
             {b.attachments.length} document{b.attachments.length === 1 ? '' : 's'}
           </span>
         )}
@@ -1146,7 +1146,7 @@ function Recap({
             className="flex min-h-14 items-center justify-between gap-4 border-t border-border px-5 py-3 md:px-6"
           >
             <dt className="text-sm text-ink-secondary">{label}</dt>
-            <dd className="figures text-right text-base font-extrabold">{value}</dd>
+            <dd className="figures text-end text-base font-extrabold">{value}</dd>
           </div>
         ))}
       </dl>
