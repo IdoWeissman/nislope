@@ -291,8 +291,8 @@ function DeveloperSection() {
 }
 
 /**
- * Settings (rules M1–M4 · App settings, §2 · 19): your name and your currency, saved together,
- * then account links. Opened from the gear in the Your trips header.
+ * Settings (rules M1–M4 · App settings, §2 · 19): on Android this phone's Payments switches
+ * (instant) first, then your name and your currency, saved together, then account links. Opened from the gear in the Your trips header.
  */
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -348,13 +348,14 @@ export default function SettingsScreen() {
             onRetry={() => void refetch().catch(() => undefined)}
           />
         )}
-        {me && <SettingsForm key={me.id} me={me} />}
-
+        {/* Instant switches first, so they never sit under the profile's Save changes. */}
         {me && walletCaptureSupported() && (
-          <Section title="Payments" line="On this phone only.">
+          <Section title="Payments" line="On this phone only. Changes apply straight away.">
             <WalletCaptureSetting />
           </Section>
         )}
+        {me && <SettingsForm key={me.id} me={me} />}
+
         {me && (
           <Section title="Account" line="Your data and your account.">
             <View style={styles.rows}>

@@ -100,7 +100,11 @@ describe('captured payments on the phone', () => {
     expect(await store.claim('n1:captured-personal')).toBe(true);
     await store.clear();
     const later = createCaptureStore(kv);
-    expect(await later.settings()).toEqual({ walletCapture: false, autoConfirm: false });
+    expect(await later.settings()).toEqual({
+      walletCapture: false,
+      autoConfirm: false,
+      offerDismissed: false,
+    });
     expect(await later.memory()).toEqual({});
     expect(await later.claim('n1:captured-personal')).toBe(true);
   });

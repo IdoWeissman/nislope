@@ -15,7 +15,12 @@ import { ChevronRightIcon } from '../../../../../src/components/Icons';
 import { BudgetCard } from '../../../../../src/components/expenses/BudgetCard';
 import { ExpenseRow } from '../../../../../src/components/expenses/ExpenseRow';
 import { MineList } from '../../../../../src/components/expenses/MineList';
+import { CaptureOffer } from '../../../../../src/components/expenses/CaptureOffer';
 import { ToReview } from '../../../../../src/components/expenses/ToReview';
+import {
+  useWalletCapture,
+  WalletDisclosure,
+} from '../../../../../src/components/WalletCaptureSetting';
 import { ExpenseFilters } from '../../../../../src/components/ExpenseFilters';
 import { Segmented } from '../../../../../src/components/Segmented';
 import { ConfirmSheet } from '../../../../../src/components/Sheet';
@@ -35,7 +40,9 @@ import {
 import { formatMoney, toNumber } from '../../../../../src/lib/format';
 import { inHome } from '../../../../../src/lib/shared';
 import { isLargeText } from '../../../../../src/lib/textScale';
+import { isTripOn } from '../../../../../src/lib/capture';
 import { useToReview } from '../../../../../src/lib/captureStore';
+import { walletCaptureSupported } from '../../../../../src/lib/walletListener';
 import { useTrip } from '../../../../../src/lib/trip';
 import { colors, font, radius, space, TOUCH } from '../../../../../src/theme/tokens';
 
@@ -178,6 +185,15 @@ export default function ExpensesScreen() {
   const [remove, { loading: removing }] = useMutation(RemoveExpenseDocument);
   const [deleting, setDeleting] = useState<Expense | null>(null);
   const review = useToReview(trip.id);
+  const capture = useWalletCapture();
+  const [openedAt] = useState(() => new Date(Date.now()));
+  // Mine's one-time offer to capture Google Wallet payments: Android, the trip on, capture off.
+  const offer =
+    walletCaptureSupported() &&
+    capture.state.status === 'ready' &&
+    !capture.on &&
+    !capture.state.offerDismissed &&
+    isTripOn(trip, openedAt);
   const [refreshing, setRefreshing] = useState(false);
   // ?tab=mine opens the Mine tab (rules §2 · 05 · Group | Mine tabs).
   const params = useLocalSearchParams<{ tab?: string }>();
@@ -346,11 +362,15 @@ export default function ExpensesScreen() {
           onAdd={add}
           onSetBudget={setMyBudget}
           toReview={
-            <ToReview
-              payments={review.payments ?? []}
-              failed={review.failed}
-              onRetry={review.reload}
-            />
+            <>
+              {offer && <CaptureOffer capture={capture} />}
+              <ToReview
+                payments={review.payments ?? []}
+                failed={review.failed}
+                onRetry={review.reload}
+                captureOn={capture.on}
+              />
+            </>
           }
         />
       ) : (
@@ -565,6 +585,7 @@ export default function ExpensesScreen() {
         {tabs}
         {body}
       </ScrollView>
+      <WalletDisclosure capture={capture} />
       {deleting && (
         <ConfirmSheet
           title="Delete expense?"

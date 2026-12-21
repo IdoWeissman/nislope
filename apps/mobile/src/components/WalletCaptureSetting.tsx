@@ -4,7 +4,7 @@ import { AppState, View } from 'react-native';
 import type { CaptureSettings } from '../lib/capturedPayments';
 import { useCaptureStore } from '../lib/captureStore';
 import { askNotificationPermission } from '../lib/notifications';
-import { isAccessGranted, openAccessSettings } from '../lib/walletListener';
+import { isAccessGranted, openAccessSettings, walletCaptureSupported } from '../lib/walletListener';
 import { colors, space } from '../theme/tokens';
 import { Button } from './Button';
 import { Sheet } from './Sheet';
@@ -22,24 +22,32 @@ type State =
   | { status: 'error' }
   /**
    * `wanted`: this phone's switch; `granted`: Android's notification access; `autoConfirm`: this
-   * phone's "Confirm each payment automatically".
+   * phone's "Confirm each payment automatically"; `offerDismissed`: "Not now" on Mine's offer.
    */
-  | { status: 'ready'; wanted: boolean; granted: boolean; autoConfirm: boolean };
+  | {
+      status: 'ready';
+      wanted: boolean;
+      granted: boolean;
+      autoConfirm: boolean;
+      offerDismissed: boolean;
+    };
 
 /**
- * "Add payments from Google Wallet" (rules M1–M4 · App settings · Payments): on only while this
- * phone wants capture and Android grants notification access, checked afresh whenever Settings is
- * focused or Nislope comes back to the front (e.g. from Android's access page). Turning it on
- * explains first, then opens the access page. Under it, "Confirm each payment automatically"
- * (auto-confirm), usable only while capture is on.
+ * This phone's Google Wallet capture, for Settings · Payments and the Mine tab's offer to turn it
+ * on (one way to turn it on, so both explain the same): on only while this phone wants capture and
+ * Android grants notification access, checked afresh whenever the screen is focused or Nislope
+ * comes back to the front (e.g. from Android's access page). `disclose` opens the disclosure sheet
+ * (`WalletDisclosure`), whose Continue saves the choice, asks to show notifications and opens
+ * Android's access page when access is missing. Nothing is checked where capture can't work.
  */
-export function WalletCaptureSetting() {
+export function useWalletCapture() {
   const store = useCaptureStore();
   const toast = useToast();
   const [state, setState] = useState<State>({ status: 'loading' });
   const [disclosing, setDisclosing] = useState(false);
 
   const check = useCallback(async () => {
+    if (!walletCaptureSupported()) return false;
     try {
       const [settings, granted] = await Promise.all([store.settings(), isAccessGranted()]);
       setState({
@@ -47,6 +55,7 @@ export function WalletCaptureSetting() {
         wanted: settings.walletCapture,
         granted,
         autoConfirm: settings.autoConfirm,
+        offerDismissed: settings.offerDismissed,
       });
       return granted;
     } catch {
@@ -78,34 +87,94 @@ export function WalletCaptureSetting() {
     }
   };
 
-  const turnOff = async () => {
-    await save({ walletCapture: false });
-    await check();
+  const ready = state.status === 'ready';
+  return {
+    state,
+    check,
+    /** Capture runs: this phone wants it and Android grants access. */
+    on: ready && state.wanted && state.granted,
+    disclosing,
+    disclose: () => setDisclosing(true),
+    closeDisclosure: () => setDisclosing(false),
+    turnOn: async () => {
+      setDisclosing(false);
+      if (!(await save({ walletCapture: true }))) return;
+      // The confirmation right after paying is a notification: ask to show them while turning on.
+      await askNotificationPermission();
+      if (!(await check())) await openAccessSettings();
+    },
+    turnOff: async () => {
+      await save({ walletCapture: false });
+      await check();
+    },
+    setAutoConfirm: async (autoConfirm: boolean) => {
+      await save({ autoConfirm });
+      await check();
+    },
+    /** "Not now" on Mine's offer: never shown again on this phone. */
+    dismissOffer: async () => {
+      await save({ offerDismissed: true });
+      await check();
+    },
   };
+}
 
-  const setAutoConfirm = async (autoConfirm: boolean) => {
-    await save({ autoConfirm });
-    await check();
-  };
+export type WalletCapture = ReturnType<typeof useWalletCapture>;
 
-  const turnOn = async () => {
-    setDisclosing(false);
-    if (!(await save({ walletCapture: true }))) return;
-    // The confirmation right after paying is a notification: ask to show them while turning on.
-    await askNotificationPermission();
-    if (!(await check())) await openAccessSettings();
-  };
+/**
+ * The disclosure before turning capture on (Google Play's prominent disclosure), from Settings and
+ * from Mine's offer alike: **Not now** beside **Continue**.
+ */
+export function WalletDisclosure({ capture }: { capture: WalletCapture }) {
+  if (!capture.disclosing) return null;
+  return (
+    <Sheet
+      title="Add payments from Google Wallet"
+      onClose={capture.closeDisclosure}
+      footer={
+        <View style={{ flexDirection: 'row', gap: space.s }}>
+          <Button
+            variant="secondary"
+            label="Not now"
+            onPress={capture.closeDisclosure}
+            style={{ flex: 1 }}
+          />
+          <Button
+            label="Continue"
+            testID="wallet-capture-continue"
+            onPress={() => void capture.turnOn()}
+            style={{ flex: 1 }}
+          />
+        </View>
+      }
+    >
+      <Text>{WALLET_DISCLOSURE}</Text>
+      <Text color={colors.inkSecondary}>
+        Next, Android asks you to let Nislope read notifications. You can turn this off in Settings
+        at any time.
+      </Text>
+    </Sheet>
+  );
+}
+
+/**
+ * "Add payments from Google Wallet" (rules M1–M4 · App settings · Payments), with the disclosure
+ * before turning it on. Under it, "Confirm each payment automatically" (auto-confirm), usable only
+ * while capture is on.
+ */
+export function WalletCaptureSetting() {
+  const capture = useWalletCapture();
+  const { state, on } = capture;
 
   if (state.status === 'error')
     return (
       <ErrorBlock
         message="We couldn't read this phone's payment settings."
-        onRetry={() => void check()}
+        onRetry={() => void capture.check()}
       />
     );
 
   const ready = state.status === 'ready';
-  const on = ready && state.wanted && state.granted;
   const description = !ready
     ? 'Checking this phone…'
     : state.wanted && !state.granted
@@ -113,12 +182,12 @@ export function WalletCaptureSetting() {
       : on
         ? 'Payments you make during a trip wait in To review on its Mine tab.'
         : 'Captures the payments you make with Google Wallet during a trip.';
-  const autoOn = on && state.autoConfirm;
+  const autoOn = on && ready && state.autoConfirm;
   const autoDescription = !on
     ? 'Turn on Add payments from Google Wallet first.'
     : autoOn
-      ? 'Payments are added straight away as suggested, with Undo. Unclear ones wait in To review.'
-      : 'Adds each payment as suggested, without asking. You can undo or change it.';
+      ? 'Payments are added straight away as Personal, or as Shared where you chose Shared before, with Undo. Unclear ones wait in To review.'
+      : 'Adds each payment without asking: as Personal, or as Shared where you chose Shared before. You can undo or change it.';
 
   return (
     <>
@@ -129,7 +198,7 @@ export function WalletCaptureSetting() {
         value={on}
         disabled={!ready}
         testID="wallet-capture"
-        onChange={(next) => (next ? setDisclosing(true) : void turnOff())}
+        onChange={(next) => (next ? capture.disclose() : void capture.turnOff())}
       />
       <SwitchRow
         title="Confirm each payment automatically"
@@ -137,36 +206,9 @@ export function WalletCaptureSetting() {
         value={autoOn}
         disabled={!on}
         testID="auto-confirm"
-        onChange={(next) => void setAutoConfirm(next)}
+        onChange={(next) => void capture.setAutoConfirm(next)}
       />
-      {disclosing && (
-        <Sheet
-          title="Add payments from Google Wallet"
-          onClose={() => setDisclosing(false)}
-          footer={
-            <View style={{ flexDirection: 'row', gap: space.s }}>
-              <Button
-                variant="secondary"
-                label="Not now"
-                onPress={() => setDisclosing(false)}
-                style={{ flex: 1 }}
-              />
-              <Button
-                label="Continue"
-                testID="wallet-capture-continue"
-                onPress={() => void turnOn()}
-                style={{ flex: 1 }}
-              />
-            </View>
-          }
-        >
-          <Text>{WALLET_DISCLOSURE}</Text>
-          <Text color={colors.inkSecondary}>
-            Next, Android asks you to let Nislope read notifications. You can turn this off here at
-            any time.
-          </Text>
-        </Sheet>
-      )}
+      <WalletDisclosure capture={capture} />
     </>
   );
 }

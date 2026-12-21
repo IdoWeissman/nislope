@@ -54,9 +54,15 @@ export interface CaptureSettings {
    * tap is filed as the suggestion. Only while `walletCapture` is on.
    */
   autoConfirm: boolean;
+  /** "Not now" on the Mine tab's offer to turn capture on: it isn't shown again on this phone. */
+  offerDismissed: boolean;
 }
 
-const DEFAULT_SETTINGS: CaptureSettings = { walletCapture: false, autoConfirm: false };
+const DEFAULT_SETTINGS: CaptureSettings = {
+  walletCapture: false,
+  autoConfirm: false,
+  offerDismissed: false,
+};
 
 export interface CaptureStore {
   /** The trips and home currency last loaded, or null before the first load. */

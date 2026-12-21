@@ -1,10 +1,14 @@
-import { describe, expect, jest, test } from '@jest/globals';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { afterEach, describe, expect, jest, test } from '@jest/globals';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import AddExpenseScreen from '../../app/(app)/trips/[id]/expenses/add';
 import ExpensesScreen, { TripExpensesDocument } from '../../app/(app)/trips/[id]/expenses/index';
 import { NewExpenseDocument } from '../lib/expenseDocuments';
-import { FilingGroupDocument } from '../lib/filing';
+import {
+  FiledExpenseCheckDocument,
+  FilingGroupDocument,
+  UndoCapturedFilingDocument,
+} from '../lib/filing';
 import type { TripExpensesQuery } from '../gql/graphql';
 import {
   captureNotification,
@@ -115,12 +119,13 @@ const files = (sent: { input: Record<string, unknown> | null }) => ({
 const byHand = {
   __typename: 'Expense' as const,
   id: 'e7',
+  description: 'Coffee',
   amount: '23.40',
   currency: 'EUR',
   tripAmount: '23.40',
   spentAt: '2030-05-02T12:00:00.000Z',
   isSettlement: false,
-  paidBy: { __typename: 'User' as const, id: 'user-1' },
+  paidBy: { __typename: 'User' as const, id: 'user-1', name: 'Maya Cohen' },
   viewerShare: '23.40',
 };
 
@@ -146,6 +151,10 @@ const filingCheck = (known: (typeof byHand)[] = []) => ({
   maxUsageCount: Number.POSITIVE_INFINITY,
 });
 
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 async function openMine(
   store: CaptureStore,
   opts: { context?: typeof crew; mocks?: object[]; known?: (typeof byHand)[] } = {},
@@ -165,6 +174,7 @@ describe('Expenses · Mine · To review', () => {
     await openMine(await storeWith(roma));
     expect(screen.getByRole('tab', { name: 'Mine · 1' })).toBeTruthy();
     expect(screen.getByText('To review')).toBeTruthy();
+    expect(screen.getByText('From Google Wallet on this phone. Only you see these.')).toBeTruthy();
     const row = screen.getByLabelText(/^Café Roma, €23\.40/);
     expect(within(row).getByText('€23.40')).toBeTruthy();
     expect(within(row).getByText(/13:30/)).toBeTruthy();
@@ -179,13 +189,29 @@ describe('Expenses · Mine · To review', () => {
     expect(screen.queryByText('To review')).toBeNull();
   });
 
-  test('Not a trip expense deletes it from the phone', async () => {
+  test('Not a trip expense hides it at once, and deletes it from the phone after its Undo', async () => {
     const store = await storeWith(roma);
     await openMine(store);
+    jest.useFakeTimers();
     await fireEvent.press(screen.getByRole('button', { name: 'Not a trip expense' }));
     await waitFor(() => expect(screen.queryByText('To review')).toBeNull());
     expect(screen.getByRole('tab', { name: 'Mine' })).toBeTruthy();
+    expect(screen.getByText('Removed Café Roma.')).toBeTruthy();
+    expect(await store.list(trip.id)).toHaveLength(1);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(5000);
+    });
     expect(await store.list(trip.id)).toEqual([]);
+  });
+
+  test('Undo on “Removed …” brings it back, and nothing is deleted', async () => {
+    const store = await storeWith(roma);
+    await openMine(store);
+    await fireEvent.press(screen.getByRole('button', { name: 'Not a trip expense' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText('To review')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Mine · 1' })).toBeTruthy();
+    expect(await store.list(trip.id)).toHaveLength(1);
   });
 
   test('Shared files a shared expense paid by me, split equally between everyone', async () => {
@@ -205,7 +231,7 @@ describe('Expenses · Mine · To review', () => {
       splitMethod: 'EQUAL',
       splits: [{ userId: 'user-1' }, { userId: 'user-2' }],
     });
-    expect(await screen.findByText('Added Café Roma as shared.')).toBeTruthy();
+    expect(await screen.findByText('Added Café Roma as Shared.')).toBeTruthy();
     await waitFor(async () => expect(await store.list(trip.id)).toEqual([]));
   });
 
@@ -282,11 +308,17 @@ describe('Expenses · Mine · To review', () => {
     expect(screen.getByRole('tab', { name: 'Mine · 1' })).toBeTruthy();
     const row = screen.getByLabelText(/^A payment we couldn't read, .*13:30\. Opens Add expense$/);
     expect(within(row).getByText("A payment we couldn't read")).toBeTruthy();
-    expect(within(row).getByText(/Open it to fill in the amount/)).toBeTruthy();
+    expect(within(row).getByText(/Fill in the amount and where you paid/)).toBeTruthy();
     expect(screen.queryByText(/Which currency/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Personal' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Shared' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Not a trip expense' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Fill in' }));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/trips/[id]/expenses/add',
+      params: { id: trip.id, captured: saved!.id },
+    });
+    jest.mocked(router.push).mockClear();
     await fireEvent.press(row);
     expect(router.push).toHaveBeenCalledWith({
       pathname: '/trips/[id]/expenses/add',
@@ -537,14 +569,17 @@ describe('To review · the confirmation notification', () => {
     );
   });
 
-  test('Not a trip expense clears its notification too', async () => {
+  test('Not a trip expense clears its notification once it is deleted', async () => {
     const store = await storeWith(roma);
     const [p] = await store.list(trip.id);
     await openMine(store);
+    jest.useFakeTimers();
     await fireEvent.press(screen.getByRole('button', { name: 'Not a trip expense' }));
-    await waitFor(() =>
-      expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith(`captured-${p!.id}`),
-    );
+    expect(Notifications.dismissNotificationAsync).not.toHaveBeenCalledWith(`captured-${p!.id}`);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(5000);
+    });
+    expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith(`captured-${p!.id}`);
   });
 });
 
@@ -555,7 +590,8 @@ describe('To review · a likely duplicate', () => {
     await openMine(store, { mocks: [files(sent)], known: [byHand] });
     await fireEvent.press(screen.getByRole('button', { name: 'Personal' }));
     expect(await screen.findByText('Looks like you already added this')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Skip' })).toBeTruthy();
+    expect(screen.getByText('Matches “Coffee”, €23.40, paid by you, on this day.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Skip Café Roma' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add anyway' })).toBeTruthy();
     expect(sent.input).toBeNull();
     expect(await store.list(trip.id)).toHaveLength(1);
@@ -572,13 +608,19 @@ describe('To review · a likely duplicate', () => {
     await waitFor(async () => expect(await store.list(trip.id)).toEqual([]));
   });
 
-  test('Skip deletes it from the phone without adding anything', async () => {
+  test('Skip hides it, then deletes it from the phone without adding anything', async () => {
     const store = await storeWith(roma);
     const sent = { input: null as Record<string, unknown> | null };
     await openMine(store, { mocks: [files(sent)], known: [byHand] });
     await fireEvent.press(screen.getByRole('button', { name: 'Personal' }));
-    await fireEvent.press(await screen.findByRole('button', { name: 'Skip' }));
+    const skip = await screen.findByRole('button', { name: 'Skip Café Roma' });
+    jest.useFakeTimers();
+    await fireEvent.press(skip);
     await waitFor(() => expect(screen.queryByText('To review')).toBeNull());
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(5000);
+    });
     expect(sent.input).toBeNull();
     expect(await store.list(trip.id)).toEqual([]);
   });
@@ -665,5 +707,165 @@ describe('To review · overlapping trips', () => {
     await fireEvent.press(await screen.findByRole('radio', { name: /Lisbon with the crew/ }));
     expect(await screen.findByRole('button', { name: 'Personal' })).toBeTruthy();
     expect(await store.list('trip-0')).toEqual([]);
+  });
+});
+
+describe('To review · sorting it quickly', () => {
+  /** €8.00 at Bolt, where I chose Shared last time on this trip. */
+  const bolt: Omit<CapturedPayment, 'id'> = {
+    ...roma,
+    postedAt: '2030-05-02T10:00:00.000Z',
+    suggestion: {
+      ...roma.suggestion,
+      personal: false,
+      remembered: true,
+      amount: '8.00',
+      category: 'Transport',
+      description: 'Bolt',
+    },
+  };
+
+  test('keeps Personal before Shared on every row, and checks the suggestion', async () => {
+    await openMine(await storeWith(roma, bolt));
+    const ids = screen
+      .getAllByRole('button', { name: /^(Personal|Shared)$/ })
+      .map((b) => b.props.testID);
+    expect(ids).toEqual([
+      'to-review-personal',
+      'to-review-shared',
+      'to-review-personal',
+      'to-review-shared',
+    ]);
+    const [romaPersonal, romaShared, boltPersonal, boltShared] = screen.getAllByRole('button', {
+      name: /^(Personal|Shared)$/,
+    });
+    expect(romaPersonal).toBeSelected();
+    expect(romaShared).not.toBeSelected();
+    expect(boltPersonal).not.toBeSelected();
+    expect(boltShared).toBeSelected();
+  });
+
+  test('says why when the suggestion is my last choice there, and nothing for the default', async () => {
+    await openMine(await storeWith(roma, bolt));
+    expect(screen.getAllByText(/^Last time here/)).toHaveLength(1);
+    expect(screen.getByText('Last time here: Shared')).toBeTruthy();
+  });
+
+  test('shows two payments, and the rest behind “Show N more”', async () => {
+    const more = (n: number) => ({ ...roma, postedAt: `2030-05-02T0${n}:00:00.000Z` });
+    await openMine(await storeWith(roma, bolt, more(1), more(2)));
+    expect(screen.getByRole('tab', { name: 'Mine · 4' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Not a trip expense' })).toHaveLength(2);
+    await fireEvent.press(screen.getByRole('button', { name: 'Show 2 more' }));
+    expect(screen.getAllByRole('button', { name: 'Not a trip expense' })).toHaveLength(4);
+    expect(screen.queryByRole('button', { name: /^Show \d+ more$/ })).toBeNull();
+  });
+
+  test('View on “Added …” opens the filed expense', async () => {
+    const store = await storeWith(roma);
+    const sent = { input: null as Record<string, unknown> | null };
+    await openMine(store, { mocks: [files(sent)] });
+    await fireEvent.press(screen.getByRole('button', { name: 'Personal' }));
+    expect(await screen.findByText('Added Café Roma as Personal.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'View' }));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/trips/[id]/expenses/[expenseId]',
+      params: { id: trip.id, expenseId: 'e9' },
+    });
+  });
+
+  describe('Add all as suggested', () => {
+    /** The API: each payment filed gets its own id, and is kept as filed (for Undo's check). */
+    function api() {
+      const added: Record<string, unknown>[] = [];
+      const deleted: string[] = [];
+      const kept = () =>
+        added.map((input, i) => ({
+          __typename: 'Expense' as const,
+          id: `e${i + 1}`,
+          description: input.description,
+          amount: input.amount,
+          currency: input.currency,
+          personal: input.personal === true,
+          splitMethod: 'EQUAL' as const,
+          paidBy: { __typename: 'User' as const, id: 'user-1' },
+          splits: (
+            (input.splits as { userId: string }[] | undefined) ?? [{ userId: 'user-1' }]
+          ).map((x) => ({
+            __typename: 'ExpenseSplit' as const,
+            user: { __typename: 'User' as const, id: x.userId },
+          })),
+        }));
+      const mocks = [
+        {
+          request: {
+            query: NewExpenseDocument,
+            variables: (v: { input: Record<string, unknown> }) => (added.push(v.input), true),
+          },
+          result: () => ({
+            data: { addExpense: { __typename: 'Expense' as const, id: `e${added.length}` } },
+          }),
+          maxUsageCount: Number.POSITIVE_INFINITY,
+        },
+        {
+          request: { query: FiledExpenseCheckDocument, variables: { tripId: trip.id } },
+          result: () => ({
+            data: {
+              trip: {
+                __typename: 'Trip' as const,
+                id: trip.id,
+                expenses: kept().filter((e) => !e.personal && !deleted.includes(e.id)),
+                myExpenses: kept().filter((e) => e.personal && !deleted.includes(e.id)),
+              },
+            },
+          }),
+          maxUsageCount: Number.POSITIVE_INFINITY,
+        },
+        {
+          request: {
+            query: UndoCapturedFilingDocument,
+            variables: (v: { id: string }) => (deleted.push(v.id), true),
+          },
+          result: { data: { deleteExpense: true } },
+          maxUsageCount: Number.POSITIVE_INFINITY,
+        },
+      ];
+      return { added, deleted, mocks };
+    }
+
+    test('is offered only with two or more payments ready to add', async () => {
+      await openMine(await storeWith(roma));
+      expect(screen.queryByRole('button', { name: 'Add all as suggested' })).toBeNull();
+    });
+
+    test('files each as its suggestion, says how many, and Undo puts them all back', async () => {
+      const store = await storeWith(roma, bolt);
+      const { added, deleted, mocks } = api();
+      await openMine(store, { mocks });
+      await fireEvent.press(screen.getByRole('button', { name: 'Add all as suggested' }));
+      expect(await screen.findByText('Added 2 payments as suggested.')).toBeTruthy();
+      expect(added).toEqual([
+        expect.objectContaining({ description: 'Café Roma', personal: true }),
+        expect.objectContaining({ description: 'Bolt', splitMethod: 'EQUAL' }),
+      ]);
+      await waitFor(async () => expect(await store.list(trip.id)).toEqual([]));
+      await fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
+      expect(await screen.findByText('Put 2 payments back in To review.')).toBeTruthy();
+      expect(deleted.sort()).toEqual(['e1', 'e2']);
+      expect((await store.list(trip.id)).map((p) => p.suggestion.description)).toEqual([
+        'Café Roma',
+        'Bolt',
+      ]);
+    });
+
+    test('skips a likely duplicate, which asks instead', async () => {
+      const store = await storeWith(roma, bolt);
+      const { added, mocks } = api();
+      await openMine(store, { mocks, known: [byHand] });
+      await fireEvent.press(screen.getByRole('button', { name: 'Add all as suggested' }));
+      expect(await screen.findByText('Added 1 payment as suggested.')).toBeTruthy();
+      expect(added).toEqual([expect.objectContaining({ description: 'Bolt' })]);
+      expect(screen.getByText('Looks like you already added this')).toBeTruthy();
+    });
   });
 });

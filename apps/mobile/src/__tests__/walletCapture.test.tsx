@@ -72,6 +72,14 @@ afterEach(() => {
 });
 
 describe('Settings · Payments (Android)', () => {
+  test('comes before the profile and its Save changes, and says its switches apply at once', async () => {
+    await open(await phone(false));
+    expect(screen.getByText('On this phone only. Changes apply straight away.')).toBeTruthy();
+    const headers = screen.getAllByRole('header').map((h) => h.props.children);
+    expect(headers.indexOf('Payments')).toBeLessThan(headers.indexOf('Profile'));
+    expect(headers.indexOf('Payments')).toBeLessThan(headers.indexOf('Preferences'));
+  });
+
   test('is on when this phone captures and Android grants access', async () => {
     access.mockResolvedValue(true);
     const row = await open(await phone(true));
@@ -187,13 +195,17 @@ describe('Settings · Payments · Confirm each payment automatically', () => {
     const row = await autoConfirm();
     await waitFor(() => expect(row).toBeEnabled());
     expect(row).not.toBeChecked();
+    // Says what it files as, not "as suggested".
+    expect(
+      screen.getByText(/as Personal, or as Shared where you chose Shared before/),
+    ).toBeTruthy();
     await fireEvent.press(row);
     await waitFor(() => expect(row).toBeChecked());
-    expect(await store.settings()).toEqual({ walletCapture: true, autoConfirm: true });
-    expect(screen.getByText(/added straight away/)).toBeTruthy();
+    expect(await store.settings()).toMatchObject({ walletCapture: true, autoConfirm: true });
+    expect(screen.getByText(/added straight away as Personal, or as Shared/)).toBeTruthy();
     await fireEvent.press(row);
     await waitFor(() => expect(row).not.toBeChecked());
-    expect(await store.settings()).toEqual({ walletCapture: true, autoConfirm: false });
+    expect(await store.settings()).toMatchObject({ walletCapture: true, autoConfirm: false });
   });
 
   test('shows off while Google Wallet capture is off, even when it was turned on before', async () => {
