@@ -52,6 +52,7 @@ const expenses = (overrides: Partial<Expenses> = {}, homeCurrency: string | null
         id: trip.id,
         currency: 'EUR',
         budget: null,
+        categories: [],
         homeRate: null,
         expenseSummary: {
           __typename: 'ExpenseSummary',
@@ -131,6 +132,23 @@ describe('Expenses · Group | Mine', () => {
     await view.rerender(<ExpensesScreen />);
     expect(await screen.findByText('My expenses')).toBeTruthy();
     linkParams.mockImplementation(() => ({ id: trip.id }));
+  });
+
+  test('a link with a category opens the list on it, once', async () => {
+    const linkParams = jest.mocked(ExpoRouter.useLocalSearchParams);
+    linkParams.mockImplementation(() => ({ id: trip.id, tab: 'mine', category: 'Food' }));
+    try {
+      const food = { ...nata, category: 'Food' };
+      await renderScreen(<ExpensesScreen />, {
+        inTrip: true,
+        mocks: [expenses({ expenses: [shared], myExpenses: [food, shared] })],
+      });
+      expect(await screen.findByText('Pastéis de nata')).toBeTruthy();
+      expect(screen.queryByText('Dinner at Taberna')).toBeNull();
+      expect(router.setParams).toHaveBeenCalledWith({ category: undefined });
+    } finally {
+      linkParams.mockImplementation(() => ({ id: trip.id }));
+    }
   });
 
   test('Mine lists my personal expenses and my share of shared ones, full amount under it', async () => {
@@ -344,7 +362,7 @@ describe('Expenses', () => {
       inTrip: true,
       mocks: [expenses({ expenses: [dinner] })],
     });
-    fireEvent.press(await screen.findByLabelText('Edit Dinner at Taberna, €84.50'));
+    fireEvent.press(await screen.findByLabelText(/^Edit Dinner at Taberna, €84\.50\. .* · FOOD/));
     expect(router.push).toHaveBeenCalledWith({
       pathname: '/trips/[id]/expenses/[expenseId]',
       params: { id: trip.id, expenseId: 'expense-1' },

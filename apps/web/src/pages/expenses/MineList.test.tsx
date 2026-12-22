@@ -37,7 +37,6 @@ const renderList = (home: { currency: string; rate: string } | null) =>
       viewerId={me.id}
       currency="EUR"
       home={home}
-      avatarIndex={() => 0}
       converted={() => null}
       actions={() => null}
       onAdd={() => undefined}

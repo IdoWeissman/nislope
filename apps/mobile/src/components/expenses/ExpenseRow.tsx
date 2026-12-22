@@ -1,9 +1,9 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { TripExpenseRowFragment } from '../../gql/graphql';
 import { formatMoney, toNumber } from '../../lib/format';
-import { shareInHome, type HomeRate } from '../../lib/shared';
+import { shareInHome, type HomeRate, type TripCategory } from '../../lib/shared';
 import { colors, font, radius, space, TOUCH } from '../../theme/tokens';
-import { Avatar } from '../Avatar';
+import { CategoryTile, expenseLook } from '../CategoryIcon';
 import { TrashIcon } from '../Icons';
 import { Text } from '../Text';
 import { useMessages } from '../../lib/language';
@@ -18,8 +18,8 @@ const shortDate = (iso: string) =>
   }).format(new Date(iso));
 
 /**
- * One expense in the Group or Mine list (rules §2 · 05, M1–M4 · Expenses): who paid, the title, the
- * date and category, and the amount. On Mine a shared expense shows what it cost the viewer first
+ * One expense in the Group or Mine list (rules §2 · 05, M1–M4 · Expenses): its category's icon, the
+ * title, who paid, the date and category, and the amount. On Mine a shared expense shows what it cost the viewer first
  * and the full amount under it. Tapping opens the edit form when the viewer may change it.
  */
 export function ExpenseRow({
@@ -28,7 +28,7 @@ export function ExpenseRow({
   tripCurrency,
   home,
   viewerId,
-  avatarIndex,
+  categories,
   stacked,
   canChange,
   canDelete,
@@ -41,7 +41,8 @@ export function ExpenseRow({
   tripCurrency: string;
   home: HomeRate | null;
   viewerId: string;
-  avatarIndex: (userId: string) => number;
+  /** The trip's own categories, for their icons and colours. */
+  categories: readonly TripCategory[];
   /** Large text (`isLargeText`): the amounts go under the title. */
   stacked: boolean;
   canChange: boolean;
@@ -63,6 +64,18 @@ export function ExpenseRow({
     .filter(Boolean)
     .join(' · ');
   const share = shareInHome(e, home);
+  /** Who paid, when, in what, and your share: under the title, and read out with it. */
+  const about =
+    [
+      e.personal ? m.personal : m.paid(nameOf(e.paidBy), e.paidBy.id === viewerId),
+      shortDate(e.spentAt),
+      !e.isSettlement && categoryLabel(e.category),
+    ]
+      .filter(Boolean)
+      .join(' · ') +
+    (!mine && !e.isSettlement && toNumber(e.viewerShare)
+      ? m.app.yourShare(money(e.viewerShare, e.currency))
+      : '');
   /**
    * The amount, and under it what it comes to. Beside the title at normal text sizes; under it
    * above 1.3× (`isLargeText`), where beside it they'd squeeze the title until it broke mid-word.
@@ -76,7 +89,7 @@ export function ExpenseRow({
             {money(e.viewerShare, e.currency)}
           </Text>
           <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
-            of {money(e.amount, e.currency)}
+            {m.ofAmount(money(e.amount, e.currency))}
           </Text>
           {share && (
             <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
@@ -89,7 +102,7 @@ export function ExpenseRow({
           {money(e.amount, e.currency)}
         </Text>
       )}
-      {(!mine || e.personal) && secondLine && (
+      {(!mine || e.personal) && secondLine !== '' && (
         // What it counts as in the trip's totals, and in your own currency.
         <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
           ≈ {secondLine}
@@ -104,12 +117,20 @@ export function ExpenseRow({
         disabled={!canChange}
         accessibilityRole={canChange ? 'button' : undefined}
         accessibilityLabel={
-          canChange ? m.app.editLabel(e.description, money(e.amount, e.currency)) : undefined
+          canChange
+            ? [
+                m.app.editLabel(e.description, money(e.amount, e.currency)),
+                about,
+                e.excludeFromBudget && m.notInBudget,
+              ]
+                .filter(Boolean)
+                .join('. ')
+            : undefined
         }
         onPress={onEdit}
         style={({ pressed }) => [styles.rowMain, pressed && styles.rowPressed]}
       >
-        <Avatar name={e.paidBy.name} index={avatarIndex(e.paidBy.id)} size={32} />
+        <CategoryTile look={expenseLook(e.category, categories)} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text
             variant="ui"
@@ -119,12 +140,7 @@ export function ExpenseRow({
             {e.description}
           </Text>
           <Text variant="meta" color={colors.inkMuted}>
-            {e.personal ? m.personal : m.paid(nameOf(e.paidBy), e.paidBy.id === viewerId)} ·{' '}
-            {shortDate(e.spentAt)}
-            {e.isSettlement ? '' : ` · ${categoryLabel(e.category)}`}
-            {!mine && !e.isSettlement && toNumber(e.viewerShare)
-              ? m.app.yourShare(money(e.viewerShare, e.currency))
-              : ''}
+            {about}
           </Text>
           {e.excludeFromBudget && (
             <View style={styles.marker}>

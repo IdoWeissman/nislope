@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@apollo/client/react';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -7,10 +7,20 @@ import { DateField } from '../../components/DateField';
 import { Dialog } from '../../components/Dialog';
 import { SelectField, TextField } from '../../components/Fields';
 import { Segmented } from '../../components/Segmented';
+import { useToast } from '../../components/Toast';
 import type { SplitMethod } from '../../gql/graphql';
 import { currencyOptions } from '../../lib/currencies';
 import { messageFromError } from '../../lib/errors';
+import { CategoryTile } from '../../components/CategoryIcon';
+import { PlusIcon } from '../../components/Icons';
+import {
+  categoryChoices,
+  categoryLook,
+  followCategory,
+  type TripCategory,
+} from '../../lib/categories';
 import { categoryLabel } from '../../lib/expenseFilters';
+import { CategoryDialog } from './Categories';
 import { switchLockReason } from '../../lib/expensePermissions';
 import { currencySymbol, formatDay, formatMoney, todayIn } from '../../lib/format';
 import {
@@ -25,8 +35,13 @@ import { formFromExpense, type EditableExpense } from './editing';
 import { OutOfBudgetSwitch } from './OutOfBudget';
 import { AddExpenseDocument, ExchangeRateDocument, UpdateExpenseDocument } from './queries';
 import { useMessages } from '../../lib/language';
+import { useLayer } from '../../lib/layer';
 
-const CATEGORIES = ['Food', 'Stay', 'Transport', 'Activities', 'Other'];
+/** One array for every render, as a new one would read as changed categories. */
+const NO_CATEGORIES: readonly TripCategory[] = [];
+
+/** The category field's last choice, which opens New category instead of being one. */
+const NEW_CATEGORY = 'new-category…';
 const METHODS: SplitMethod[] = ['EQUAL', 'PERCENT', 'EXACT'];
 const KINDS = ['shared', 'personal'] as const;
 
@@ -41,17 +56,21 @@ const KINDS = ['shared', 'personal'] as const;
 export function AddExpenseDialog({
   expense,
   startPersonal = false,
+  categories = NO_CATEGORIES,
   onClose,
   onSaved,
 }: {
   expense?: (EditableExpense & { id: string }) | null;
   startPersonal?: boolean;
+  /** The trip's own categories, offered with the usual five. */
+  categories?: readonly TripCategory[];
   onClose: () => void;
   onSaved: () => void;
 }) {
   const { trip, viewerId, canEdit } = useTrip();
   const all = useMessages();
   const t = all.expenses;
+  const toast = useToast();
   /** Viewers add personal expenses only, so they get a note instead of the control. */
   const kindFixed = !expense && !canEdit;
   /** Why an edited expense can't switch kind, if it can't. */
@@ -90,6 +109,12 @@ export function AddExpenseDialog({
   const [description, setDescription] = useState(start?.description ?? '');
   const [paidById, setPaidById] = useState(start?.paidById ?? viewerId);
   const [category, setCategory] = useState(start?.category ?? 'Food');
+  // Renamed or deleted by someone while this is open: saving must not bring the old name back.
+  const [knownCategories, setKnownCategories] = useState(categories);
+  if (categories !== knownCategories) {
+    setKnownCategories(categories);
+    setCategory(followCategory(category, knownCategories, categories, 'Other'));
+  }
   const [method, setMethod] = useState<SplitMethod>(start?.method ?? 'EQUAL');
   const [included, setIncluded] = useState<Set<string>>(
     () => start?.included ?? new Set(members.map((m) => m.id)),
@@ -114,8 +139,24 @@ export function AddExpenseDialog({
   const [add, addState] = useMutation(AddExpenseDocument);
   const [update, updateState] = useMutation(UpdateExpenseDocument);
   const { loading, error } = expense ? updateState : addState;
-  /** A category outside the usual five (an older expense's) stays choosable. */
-  const categories = CATEGORIES.includes(category) ? CATEGORIES : [...CATEGORIES, category];
+  // In the address, so Back closes New category and keeps the expense.
+  const newCategory = useLayer('category');
+  const entered = JSON.stringify([
+    personal,
+    amount,
+    description,
+    paidById,
+    category,
+    method,
+    [...included],
+    values,
+    date,
+    currency,
+    typedRate,
+    excludeFromBudget,
+  ]);
+  const [untouched] = useState(entered);
+  const selects = useRef<HTMLDivElement>(null);
 
   const totalCents = parseCents(amount) ?? 0;
   const fmt = (cents: number) => formatMoney(cents / 100, currency);
@@ -198,7 +239,13 @@ export function AddExpenseDialog({
   };
 
   return (
-    <Dialog open onClose={onClose} title={expense ? t.editExpense : t.newExpense} wide>
+    <Dialog
+      open
+      onClose={onClose}
+      title={expense ? t.editExpense : t.newExpense}
+      dirty={entered !== untouched}
+      wide
+    >
       <form onSubmit={submit} className="flex flex-col gap-5">
         {kindFixed ? (
           personal && (
@@ -291,7 +338,7 @@ export function AddExpenseDialog({
           onChange={(e) => setDescription(e.target.value)}
           placeholder={t.descriptionPlaceholder}
         />
-        <div className={`grid gap-3 ${personal ? '' : 'grid-cols-2'}`}>
+        <div ref={selects} className={`grid grid-cols-1 gap-3 ${personal ? '' : 'sm:grid-cols-2'}`}>
           {!personal && (
             <SelectField
               label={t.colPaidBy}
@@ -306,8 +353,28 @@ export function AddExpenseDialog({
           <SelectField
             label={t.category}
             value={category}
-            onValueChange={setCategory}
-            options={categories.map((c) => ({ value: c, label: categoryLabel(c) }))}
+            onValueChange={(c) => (c === NEW_CATEGORY ? newCategory.open('new') : setCategory(c))}
+            options={[
+              ...categoryChoices(categories, category).map((c) => ({
+                value: c,
+                label: categoryLabel(c),
+                icon: <CategoryTile look={categoryLook(c, categories)} size="sm" />,
+              })),
+              ...(canEdit
+                ? [
+                    {
+                      value: NEW_CATEGORY,
+                      label: all.categories.addOption,
+                      icon: (
+                        <span className="flex size-6 shrink-0 items-center justify-center">
+                          <PlusIcon size={16} />
+                        </span>
+                      ),
+                      action: true,
+                    },
+                  ]
+                : []),
+            ]}
           />
         </div>
         <div className="flex flex-col gap-1.5">
@@ -434,6 +501,20 @@ export function AddExpenseDialog({
           </Button>
         </div>
       </form>
+      {newCategory.value !== null && canEdit && (
+        <CategoryDialog
+          tripId={trip.id}
+          categories={categories}
+          // The menu item that opened it is gone by then: back to the field.
+          returnFocus={() => selects.current?.querySelector<HTMLElement>('div:last-child > button')}
+          onClose={newCategory.close}
+          onSaved={(name) => {
+            newCategory.close();
+            setCategory(name);
+            toast(all.categories.added(name));
+          }}
+        />
+      )}
       {confirming && (
         <ConfirmDialog
           title={t.makePersonalTitle}

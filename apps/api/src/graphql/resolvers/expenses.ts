@@ -1,5 +1,6 @@
 import { GraphQLError } from 'graphql';
 import { convertCents, formatRate, normaliseCurrency, parseRate } from '../../lib/fx.js';
+import { savedCategory } from '../../lib/categories.js';
 import { budgetSpending, budgetStatus, tallyMyCosts } from '../../lib/budget.js';
 import { spendingStats, type SpendingBucket, type StatsExpense } from '../../lib/stats.js';
 import { computeShares, decimalToCents, fromCents, MoneyError, toCents } from '../../lib/money.js';
@@ -91,7 +92,8 @@ async function prepareExpense(
 ) {
   const description = fields.description.trim();
   if (!description) throw badInput('Description is required.');
-  const category = fields.category?.trim() || 'Other';
+  const own = await ctx.loaders.categoriesByTrip.load(tripId);
+  const category = savedCategory(fields.category, own);
   if (personal && category === SETTLEMENT_CATEGORY) {
     throw badInput("A recorded payment can't be personal.");
   }

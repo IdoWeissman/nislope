@@ -129,18 +129,37 @@ export function OptionSheet<T extends string>({
   openAt,
   onPick,
   onClose,
+  action,
 }: {
   title: string;
   value: T | null;
   /** Opens the list around this option instead of the chosen one (nothing is chosen for you). */
   openAt?: T;
-  options: { value: T; label: string; detail?: string }[];
+  options: { value: T; label: string; detail?: string; icon?: ReactNode }[];
   onPick: (value: T) => void;
   onClose: () => void;
+  /** Under the choices: something other than choosing one ("New category…"). */
+  action?: { label: string; onPress: () => void };
 }) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   return (
-    <Sheet title={title} onClose={onClose} scrollRef={scroll}>
+    <Sheet
+      title={title}
+      onClose={onClose}
+      scrollRef={scroll}
+      footer={
+        action && (
+          <Button
+            variant="secondary"
+            label={action.label}
+            onPress={() => {
+              onClose();
+              action.onPress();
+            }}
+          />
+        )
+      }
+    >
       <View accessibilityRole="radiogroup" style={{ gap: 2 }}>
         {options.map((o) => {
           const on = o.value === value;
@@ -167,6 +186,7 @@ export function OptionSheet<T extends string>({
                 pressed && { backgroundColor: colors.surfaceMuted },
               ]}
             >
+              {o.icon}
               <View style={{ flex: 1 }}>
                 <Text
                   variant={on ? 'strong' : 'body'}
@@ -233,6 +253,8 @@ const styles = StyleSheet.create({
 export function ConfirmSheet({
   title,
   body,
+  children,
+  error,
   confirmLabel,
   busy = false,
   busyLabel,
@@ -241,6 +263,10 @@ export function ConfirmSheet({
 }: {
   title: string;
   body: string;
+  /** Under the text, e.g. a choice that goes with it. */
+  children?: ReactNode;
+  /** Why confirming failed; it stays open. */
+  error?: string | null;
   confirmLabel: string;
   busy?: boolean;
   busyLabel?: string;
@@ -272,6 +298,16 @@ export function ConfirmSheet({
       }
     >
       <Text color={colors.inkSecondary}>{body}</Text>
+      {children}
+      {error ? (
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="assertive"
+          color={colors.negativeInk}
+        >
+          {error}
+        </Text>
+      ) : null}
     </Sheet>
   );
 }

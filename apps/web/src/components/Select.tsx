@@ -1,5 +1,5 @@
+import { useRef, type ReactNode } from 'react';
 import * as RadixSelect from '@radix-ui/react-select';
-import { useRef } from 'react';
 import { CheckIcon, ChevronDownIcon } from './Icons';
 import { usePortalContainer } from './PortalContainer';
 import { useMessages, useLocale } from '../lib/language';
@@ -9,6 +9,10 @@ export interface SelectOption<T extends string = string> {
   value: T;
   label: string;
   disabled?: boolean;
+  /** Decorative, before the label (in the list and on the field when chosen). */
+  icon?: ReactNode;
+  /** An action ("New category…") rather than a choice: always in view, under the choices. */
+  action?: boolean;
 }
 
 export interface SelectProps<T extends string> {
@@ -18,6 +22,8 @@ export interface SelectProps<T extends string> {
   onValueChange: (value: T) => void;
   placeholder?: string;
   id?: string;
+  /** The id of the label that names it; names the open list too. */
+  labelledBy?: string;
   disabled?: boolean;
   /** `md` = form field (44px), `sm` = inline control in rows/cards (40px tall, 44px touch area). */
   size?: 'md' | 'sm';
@@ -44,6 +50,7 @@ export function Select<T extends string>({
   onValueChange,
   placeholder,
   id,
+  labelledBy,
   disabled,
   size = 'md',
   className = '',
@@ -64,6 +71,27 @@ export function Select<T extends string>({
       }),
     );
   };
+  const item = (o: SelectOption<T>) => (
+    <RadixSelect.Item
+      key={o.value}
+      ref={o.value === openAt ? openAtRef : undefined}
+      value={o.value}
+      disabled={o.disabled}
+      className={`relative flex min-h-10 cursor-pointer items-center gap-2 rounded-control pe-9 ps-3 text-sm outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-muted data-[highlighted]:bg-surface-muted data-[state=checked]:font-semibold data-[state=checked]:text-accent-strong ${
+        o.action ? 'font-semibold text-accent-strong' : ''
+      }`}
+    >
+      {o.icon}
+      <span className="min-w-0 py-1 wrap-anywhere">
+        <RadixSelect.ItemText>{o.label}</RadixSelect.ItemText>
+      </span>
+      <RadixSelect.ItemIndicator className="absolute end-3 flex text-accent">
+        <CheckIcon size={16} />
+      </RadixSelect.ItemIndicator>
+    </RadixSelect.Item>
+  );
+  const actions = options.filter((o) => o.action);
+  const chosenIcon = options.find((o) => o.value === value)?.icon;
   return (
     <RadixSelect.Root
       onOpenChange={goToOpenAt}
@@ -82,8 +110,11 @@ export function Select<T extends string>({
           size === 'md' ? 'h-11 w-full' : 'h-10 w-auto'
         } ${className}`}
       >
-        <span className="min-w-0 truncate">
-          <RadixSelect.Value placeholder={placeholder ?? t.shell.select} />
+        <span className="flex min-w-0 items-center gap-2">
+          {chosenIcon}
+          <span className="min-w-0 truncate">
+            <RadixSelect.Value placeholder={placeholder ?? t.shell.select} />
+          </span>
         </span>
         <RadixSelect.Icon className="flex shrink-0 text-ink-muted transition-transform group-data-[state=open]:rotate-180 group-data-[disabled]:opacity-50">
           <ChevronDownIcon size={16} />
@@ -95,23 +126,23 @@ export function Select<T extends string>({
           position="popper"
           sideOffset={6}
           collisionPadding={12}
-          className="z-[60] max-h-[min(320px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] flex flex-col overflow-hidden rounded-card border border-border bg-surface text-ink shadow-popover"
+          aria-label={aria['aria-label']}
+          aria-labelledby={labelledBy}
+          // Radix chooses on Enter's keydown but lets the key press go on, to whatever took focus
+          // (a dialog an action opened: its Close button).
+          onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+          className="z-[60] max-h-[min(380px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] max-w-[var(--radix-select-content-available-width)] flex flex-col overflow-hidden rounded-card border border-border bg-surface text-ink shadow-popover"
         >
-          <RadixSelect.Viewport className="max-h-[inherit] overflow-y-auto p-1">
-            {options.map((o) => (
-              <RadixSelect.Item
-                key={o.value}
-                ref={o.value === openAt ? openAtRef : undefined}
-                value={o.value}
-                disabled={o.disabled}
-                className="relative flex min-h-10 cursor-pointer items-center rounded-control pe-9 ps-3 text-sm outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-muted data-[highlighted]:bg-surface-muted data-[state=checked]:font-semibold data-[state=checked]:text-accent-strong"
-              >
-                <RadixSelect.ItemText>{o.label}</RadixSelect.ItemText>
-                <RadixSelect.ItemIndicator className="absolute end-3 flex text-accent">
-                  <CheckIcon size={16} />
-                </RadixSelect.ItemIndicator>
-              </RadixSelect.Item>
-            ))}
+          {/* Actions stay inside the Viewport, or Radix's arrow keys don't reach them. */}
+          <RadixSelect.Viewport
+            className={`min-h-0 p-1 ${actions.length > 0 ? 'scroll-pb-12 pb-0' : ''}`}
+          >
+            {options.filter((o) => !o.action).map(item)}
+            {actions.length > 0 && (
+              <div className="sticky bottom-0 -mx-1 mt-1 border-t border-border bg-surface p-1">
+                {actions.map(item)}
+              </div>
+            )}
           </RadixSelect.Viewport>
         </RadixSelect.Content>
       </RadixSelect.Portal>

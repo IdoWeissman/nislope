@@ -51,6 +51,22 @@ export const colors = {
   memberPurpleInk: '#5230a8',
   memberAmber: '#fff1c2',
   memberAmberInk: '#7a5300',
+  catOrange: '#a8480c',
+  catOrangeTint: '#fde8d8',
+  catPink: '#b02668',
+  catPinkTint: '#fce3ee',
+  catPlum: '#83309a',
+  catPlumTint: '#f5e4f8',
+  catIndigo: '#4a49b8',
+  catIndigoTint: '#e7e7fb',
+  catCyan: '#0a6a86',
+  catCyanTint: '#d8f0f6',
+  catOlive: '#5a6810',
+  catOliveTint: '#edf1d3',
+  catBrown: '#7a4b2a',
+  catBrownTint: '#f1e6dc',
+  catSlate: '#4a586b',
+  catSlateTint: '#e4e9f0',
 } as const;
 
 /** Font sizes in px (rules §1.2). */

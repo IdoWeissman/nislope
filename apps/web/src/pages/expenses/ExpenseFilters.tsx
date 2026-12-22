@@ -1,4 +1,6 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { categoryColor } from '../../components/categoryColor';
+import { CategoryIcon } from '../../components/CategoryIcon';
 import { CloseIcon, SearchIcon } from '../../components/Icons';
 import { Select } from '../../components/Select';
 import {
@@ -10,7 +12,17 @@ import {
   type ExpenseFilter,
   type FilterableExpense,
 } from '../../lib/expenseFilters';
+import { categoryLook, firstFew, type TripCategory } from '../../lib/categories';
 import { useMessages } from '../../lib/language';
+
+/** How many pills show from `sm`, where they wrap (about two rows); the rest wait behind "more". */
+const PILLS = 9;
+
+/** "Payments" is a pill too, though recorded payments aren't a category. */
+const pillLook = (value: string, own: readonly TripCategory[]) =>
+  value === 'Settlement'
+    ? ({ icon: 'PAYMENT', color: 'SLATE' } as const)
+    : categoryLook(value, own);
 
 /**
  * The expense list's toolbar (rules §2 · 05 · Filters): search, "Whose expenses" (everyone's or by
@@ -26,6 +38,7 @@ export function ExpenseFilters({
   viewerId,
   currency,
   mine = false,
+  categories: own = [],
 }: {
   expenses: readonly FilterableExpense[];
   shown: readonly FilterableExpense[];
@@ -35,6 +48,8 @@ export function ExpenseFilters({
   currency: string;
   /** The Mine tab: no "Whose expenses", and the summary only counts. */
   mine?: boolean;
+  /** The trip's own categories, for their icons and colours. */
+  categories?: readonly TripCategory[];
 }) {
   const t = useMessages().expenses;
   const searchId = useId();
@@ -44,6 +59,19 @@ export function ExpenseFilters({
   const withAny = categories.filter((c) => c.value && c.count > 0);
   const showPills = withAny.length > 1 || filter.category !== '';
   const filtered = isFiltered(filter);
+  const pills = categories.filter((c) => !c.value || c.count > 0 || c.value === filter.category);
+  const [allPills, setAllPills] = useState(false);
+  const { first, more } = firstFew(pills, PILLS, (c) => c.value === filter.category);
+
+  // The pill can be out of sight on a phone, most of all when Spending stats chose it.
+  const track = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = track.current;
+    const pill = row?.querySelector<HTMLElement>('[aria-pressed=true]');
+    if (!row || !pill) return;
+    const [r, b] = [row.getBoundingClientRect(), pill.getBoundingClientRect()];
+    row.scrollBy?.({ left: b.left + b.width / 2 - (r.left + r.width / 2) });
+  }, [filter.category]);
 
   return (
     <div className="flex flex-col gap-3 px-5 pb-3">
@@ -97,25 +125,35 @@ export function ExpenseFilters({
         // phones: a fade at the right edge says the pill row scrolls (as on Bookings)
         <div className="relative after:pointer-events-none after:absolute after:inset-y-0 after:-end-5 after:w-10 after:bg-linear-to-l rtl:after:bg-linear-to-r after:from-surface after:to-transparent sm:after:hidden">
           <div
+            ref={track}
             role="group"
             aria-label={t.byCategory}
             className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
           >
-            {categories.map((c) => {
+            {pills.map((c) => {
               const on = c.value === filter.category;
-              if (c.value && c.count === 0 && !on) return null;
+              // On phones the row scrolls, so every pill is there.
+              const later = more > 0 && !allPills && !first.includes(c);
+              const look = c.value ? pillLook(c.value, own) : null;
               return (
                 <button
                   key={c.value || 'all'}
                   type="button"
                   aria-pressed={on}
                   onClick={() => set({ category: c.value })}
-                  className={`relative flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-bold ${
+                  className={`relative flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-bold ${later ? 'sm:hidden' : ''} ${
                     on
                       ? 'border-sign bg-sign text-white'
                       : 'border-border-input bg-surface text-ink hover:bg-surface-muted'
                   }`}
                 >
+                  {look && (
+                    <CategoryIcon
+                      icon={look.icon}
+                      size={16}
+                      className={`-ms-1 shrink-0 ${on ? '' : categoryColor(look.color).text}`}
+                    />
+                  )}
                   {c.label}
                   <span aria-hidden="true" className="figures text-xs opacity-80">
                     {c.count}
@@ -124,6 +162,16 @@ export function ExpenseFilters({
                 </button>
               );
             })}
+            {more > 0 && (
+              <button
+                type="button"
+                aria-expanded={allPills}
+                onClick={() => setAllPills(!allPills)}
+                className="hidden min-h-11 items-center rounded-full px-3 text-sm font-bold text-accent-strong hover:bg-surface-muted sm:flex"
+              >
+                {allPills ? t.stats.showFewer : t.stats.showMore(more)}
+              </button>
+            )}
           </div>
         </div>
       )}

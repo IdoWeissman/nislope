@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
+import { ExpenseTile } from '../../components/CategoryIcon';
+import type { TripCategory } from '../../lib/categories';
 import { PlusIcon } from '../../components/Icons';
 import { EmptyState } from '../../components/States';
 import {
@@ -33,7 +34,8 @@ export function MineList({
   viewerId,
   currency,
   home,
-  avatarIndex,
+  categories = [],
+  headAction,
   converted,
   actions,
   onAdd,
@@ -45,7 +47,10 @@ export function MineList({
   currency: string;
   /** Today's rate into the viewer's home currency, if they chose one. */
   home: HomeRate | null;
-  avatarIndex: (userId: string) => number;
+  /** The trip's own categories, for their icons and colours. */
+  categories?: readonly TripCategory[];
+  /** Beside the list's count (Categories, for editors). */
+  headAction?: ReactNode;
   /** What the full amount counts as in the trip's and the viewer's home currency. */
   converted: (e: ExpenseRow) => ReactNode;
   /** The row's edit and delete buttons, when the viewer may use them. */
@@ -64,7 +69,10 @@ export function MineList({
     >
       <div className="flex items-center justify-between px-5 py-3">
         <h2 className="text-card-title font-bold">{t.myExpenses}</h2>
-        <span className="text-[13px] text-ink-muted">{t.countTotal(expenses.length)}</span>
+        <span className="flex items-center gap-2">
+          {headAction}
+          <span className="text-[13px] text-ink-muted">{t.countTotal(expenses.length)}</span>
+        </span>
       </div>
       {expenses.length === 0 ? (
         <div className="px-5 pb-4">
@@ -89,6 +97,7 @@ export function MineList({
             viewerId={viewerId}
             currency={currency}
             mine
+            categories={categories}
           />
           {shown.length === 0 && (
             <div className="px-5 pb-4">
@@ -109,10 +118,10 @@ export function MineList({
                 key={e.id}
                 className="flex items-center gap-3 border-t border-surface-muted px-4 py-3 md:px-5"
               >
-                <Avatar name={e.paidBy.name} index={avatarIndex(e.paidBy.id)} />
+                <ExpenseTile expense={e} categories={categories} />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-sm font-semibold">{e.description}</span>
-                  <span className="text-xs text-ink-muted">
+                  <span className="text-sm font-semibold wrap-anywhere">{e.description}</span>
+                  <span className="text-xs wrap-anywhere text-ink-muted">
                     {e.personal ? (
                       <span className="font-semibold text-ink-secondary">{t.personal}</span>
                     ) : (
@@ -150,7 +159,7 @@ export function MineList({
                     </>
                   )}
                 </span>
-                <span className="-me-2 flex">{actions(e)}</span>
+                <span className="-me-2 flex max-[379px]:flex-col">{actions(e)}</span>
               </li>
             ))}
           </ul>

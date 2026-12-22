@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { dayHeading } from './shared';
 import { messagesFor } from '../../../web/src/lib/i18n/messages';
 
@@ -5,6 +6,8 @@ export interface PickerOption {
   value: string;
   label: string;
   detail?: string;
+  /** Decorative, before the label. */
+  icon?: ReactNode;
 }
 
 const STEPS = Array.from({ length: 96 }, (_, i) => {

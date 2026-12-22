@@ -56,6 +56,10 @@ test('picks the screens a change shows', () => {
     '/trips/:trip/expenses',
     '/trips/:trip/expenses?add',
   ]);
+  assert.deepEqual(webScreens(['apps/web/src/pages/expenses/Categories.tsx'], ''), [
+    '/trips/:trip/expenses',
+    '/trips/:trip/expenses?categories',
+  ]);
   assert.deepEqual(webScreens(['apps/web/src/pages/expenses/SpendingStats.tsx'], ''), [
     '/trips/:trip/expenses',
     '/trips/:trip/expenses?stats=open',

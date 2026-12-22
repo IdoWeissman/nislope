@@ -8,6 +8,7 @@ import assistant from './areas/assistant';
 import auth from './areas/auth';
 import bookingText from './areas/bookingText';
 import bookings from './areas/bookings';
+import categories from './areas/categories';
 import common from './areas/common';
 import expenses from './areas/expenses';
 import format from './areas/format';
@@ -34,6 +35,7 @@ const areas = {
   bookingText,
   overview,
   expenses,
+  categories,
   bookings,
   itinerary,
   proposals,

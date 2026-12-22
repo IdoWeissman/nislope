@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@apollo/client/react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import type { Text as RNText } from 'react-native';
 import {
   AccessibilityInfo,
@@ -39,6 +39,7 @@ import {
   canChangeExpense,
   canDeleteExpense,
   filterExpenses,
+  followCategory,
   isFiltered,
   NO_FILTER,
 } from '../../../../../src/lib/shared';
@@ -63,6 +64,12 @@ export const TripExpensesDocument = graphql(`
       id
       currency
       budget
+      categories {
+        id
+        name
+        icon
+        color
+      }
       homeRate {
         currency
         rate
@@ -218,7 +225,8 @@ export default function ExpensesScreen() {
   const { trip, viewerId, canEdit, isOwner } = useTrip();
   const stacked = isLargeText(useWindowDimensions().fontScale);
   const toast = useToast();
-  const m = useMessages().expenses;
+  const all = useMessages();
+  const m = all.expenses;
   const { data, loading, error, refetch } = useQuery(TripExpensesDocument, {
     variables: { id: trip.id },
   });
@@ -238,7 +246,7 @@ export default function ExpensesScreen() {
   const [refreshing, setRefreshing] = useState(false);
   // ?tab=mine opens the Mine tab (rules §2 · 05 · Group | Mine tabs); ?stats=open opens Spending
   // stats without changing the choice remembered on the phone.
-  const params = useLocalSearchParams<{ tab?: string; stats?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; stats?: string; category?: string }>();
   // "Show them" under the stats scrolls to the expense list.
   const scroller = useRef<ScrollViewInstance>(null);
   const listY = useRef(0);
@@ -252,6 +260,20 @@ export default function ExpensesScreen() {
     // Screen readers follow: focus moves to the list's heading.
     if (listHead.current) AccessibilityInfo.sendAccessibilityEvent(listHead.current, 'focus');
   };
+  // Waiting to be shown until it has a place on the screen.
+  const listWanted = useRef(false);
+  const showWantedList = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    showWantedList.current = () => {
+      if (!listWanted.current || !listY.current) return;
+      listWanted.current = false;
+      showList();
+    };
+  });
+  const placeList = (y: number) => {
+    listY.current = y;
+    showWantedList.current();
+  };
   const [tab, setTab] = useState<Tab>(params.tab === 'mine' ? 'mine' : 'group');
   // A link to the screen that is already open changes its params without remounting it.
   const [linkedTab, setLinkedTab] = useState(params.tab);
@@ -262,6 +284,35 @@ export default function ExpensesScreen() {
   // Each tab keeps its own search and category.
   const [filters, setFilters] = useState({ group: NO_FILTER, mine: NO_FILTER });
   const filter = filters[tab];
+  // A list filtered by a trip category follows it when someone renames or deletes it.
+  const own = data?.trip?.categories;
+  const [knownCategories, setKnownCategories] = useState(own);
+  if (own && own !== knownCategories) {
+    setKnownCategories(own);
+    const follow = (f: typeof NO_FILTER) => ({
+      ...f,
+      category: followCategory(f.category, knownCategories ?? own, own, ''),
+    });
+    setFilters({ group: follow(filters.group), mine: follow(filters.mine) });
+  }
+  // Categories opens the list on one category (`&category=`). Used once, then taken off the
+  // address, so the same one can be opened again.
+  const [linkedCategory, setLinkedCategory] = useState<string>();
+  if (params.category !== linkedCategory) {
+    setLinkedCategory(params.category);
+    if (params.category) {
+      const to: Tab = params.tab === 'mine' ? 'mine' : 'group';
+      setTab(to);
+      setFilters({ ...filters, [to]: { ...NO_FILTER, category: params.category } });
+    }
+  }
+  useEffect(() => {
+    if (!params.category) return;
+    router.setParams({ category: undefined });
+    listWanted.current = true;
+    // The other tab's list is laid out a frame after it is drawn; one still loading, once it is.
+    requestAnimationFrame(() => requestAnimationFrame(() => showWantedList.current()));
+  }, [params.category]);
   const setFilter = (next: typeof NO_FILTER) => setFilters({ ...filters, [tab]: next });
   const indexOf = useMemo(
     () => new Map(trip.members.map((m, i) => [m.user.id, i])),
@@ -290,6 +341,21 @@ export default function ExpensesScreen() {
     router.push({ pathname: '/trips/[id]/expenses/budget', params: { id: trip.id } });
   const setMyBudget = () =>
     router.push({ pathname: '/trips/[id]/expenses/my-budget', params: { id: trip.id } });
+
+  const categoriesButton = canEdit && (
+    <Pressable
+      testID="open-categories"
+      accessibilityRole="button"
+      onPress={() =>
+        router.push({ pathname: '/trips/[id]/expenses/categories', params: { id: trip.id } })
+      }
+      style={styles.headLink}
+    >
+      <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
+        {all.categories.title}
+      </Text>
+    </Pressable>
+  );
 
   const refresh = async () => {
     setRefreshing(true);
@@ -401,7 +467,7 @@ export default function ExpensesScreen() {
         tripCurrency={trip.currency}
         home={home}
         viewerId={viewerId}
-        avatarIndex={(id) => indexOf.get(id) ?? 0}
+        categories={t.categories}
         stacked={stacked}
         canChange={canChange(e)}
         canDelete={canDelete(e)}
@@ -420,6 +486,8 @@ export default function ExpensesScreen() {
           viewerId={viewerId}
           currency={trip.currency}
           home={home}
+          categories={t.categories}
+          headAction={categoriesButton}
           row={row}
           onAdd={add}
           onSetBudget={setMyBudget}
@@ -434,7 +502,7 @@ export default function ExpensesScreen() {
               />
             </>
           }
-          onListLayout={(y) => (listY.current = y)}
+          onListLayout={placeList}
           listHeadRef={listHead}
           stats={
             <SpendingStats
@@ -450,6 +518,7 @@ export default function ExpensesScreen() {
               onShowList={showList}
               onClearFilters={() => setFilter({ ...NO_FILTER, category: filter.category })}
               startOpen={params.stats === 'open'}
+              categories={t.categories}
             />
           }
         />
@@ -629,19 +698,23 @@ export default function ExpensesScreen() {
             onShowList={showList}
             onClearFilters={() => setFilter({ ...NO_FILTER, category: filter.category })}
             startOpen={params.stats === 'open'}
+            categories={t.categories}
           />
 
           <View
             style={[styles.card, { paddingHorizontal: 0, gap: 0 }]}
-            onLayout={(e) => (listY.current = e.nativeEvent.layout.y)}
+            onLayout={(e) => placeList(e.nativeEvent.layout.y)}
           >
             <View style={styles.listHead}>
               <Text ref={listHead} variant="title" accessibilityRole="header">
                 {m.app.recent}
               </Text>
-              <Text variant="meta" color={colors.inkMuted}>
-                {m.countTotal(t.expenseSummary.expenseCount)}
-              </Text>
+              <View style={styles.listHeadEnd}>
+                {categoriesButton}
+                <Text variant="meta" color={colors.inkMuted}>
+                  {m.countTotal(t.expenseSummary.expenseCount)}
+                </Text>
+              </View>
             </View>
             {t.expenses.length === 0 ? (
               <View style={{ padding: space.m }}>
@@ -659,6 +732,7 @@ export default function ExpensesScreen() {
                   onChange={setFilter}
                   viewerId={viewerId}
                   currency={trip.currency}
+                  categories={t.categories}
                 />
                 {shown.length === 0 && (
                   <View style={{ padding: space.m, paddingTop: 0 }}>
@@ -763,6 +837,8 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 999,
     backgroundColor: colors.money,
   },
+  listHeadEnd: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  headLink: { minHeight: TOUCH, justifyContent: 'center', paddingHorizontal: space.s },
   listHead: {
     flexDirection: 'row',
     alignItems: 'center',
