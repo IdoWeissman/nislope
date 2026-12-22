@@ -45,6 +45,7 @@ const PAGE_SCREENS = [
   [/^DeleteAccountPage\.tsx$/, ['/delete-account']],
   [/^NotFoundPage\.tsx$/, ['/no-such-page']],
   [/^expenses\/AddExpenseDialog\.tsx$/, ['/trips/:trip/expenses?add']],
+  [/^expenses\/Categories\.tsx$/, ['/trips/:trip/expenses?categories']],
   // Spending stats open from the link, so the screenshot shows them expanded (Group and Mine).
   [
     /^(ExpensesPage\.tsx|expenses\/SpendingStats\.tsx)$/,

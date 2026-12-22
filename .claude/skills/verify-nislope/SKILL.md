@@ -54,6 +54,7 @@ Ready-made journeys in `journeys/` (run from the repo root):
 | Sign in with email and password from a private page | `node .claude/skills/verify-nislope/journeys/sign-in.mjs mobile` |
 | Create a trip, then delete it | `node .claude/skills/verify-nislope/journeys/create-trip.mjs mobile` |
 | Add, list and delete an expense | `node .claude/skills/verify-nislope/journeys/add-expense.mjs mobile` |
+| Add a trip category from the expense form, rename it, delete it | `node .claude/skills/verify-nislope/journeys/trip-categories.mjs mobile` |
 | Import a booking from pasted email text, then delete it | `node .claude/skills/verify-nislope/journeys/import-booking.mjs mobile` |
 | Change Your currency in Settings, then put it back | `node .claude/skills/verify-nislope/journeys/settings-currency.mjs mobile` |
 | Switch the language to Hebrew (right to left), then put it back | `node .claude/skills/verify-nislope/journeys/settings-language.mjs mobile` |

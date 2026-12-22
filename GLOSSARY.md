@@ -94,6 +94,14 @@ _Avoid_: Inbox, pending, unconfirmed
 A per-phone setting that files each captured payment as soon as it arrives, as shared or personal by the same suggestion the confirmation would show. Payments it can't be sure of (an unclear currency, a likely duplicate, overlapping trips) wait in To review instead.
 _Avoid_: Auto-add, automatic mode
 
+**Category**:
+What an expense was for, one per expense: one of the usual five on every trip (Food, Stay, Transport, Activities, Other) or a trip category. Each has an icon and a colour.
+_Avoid_: Tag, label, type
+
+**Trip category**:
+A category an editor added to one trip, with a name, an icon and a colour. Everyone on that trip sees and can use it, on personal expenses too. Renaming it renames it on its expenses; deleting it moves them to Other.
+_Avoid_: Custom category, my category
+
 **Spending stats**:
 Where the money went on a trip: spending by category and by day, and the average per day beside the budget per day. Each Expenses tab shows its own: the Group tab's count shared expenses at their full amount, the Mine tab's count the viewer's share. Settlements never count. Expenses left out of the budget still count, except in the average per day.
 _Avoid_: Analytics, reports, insights
