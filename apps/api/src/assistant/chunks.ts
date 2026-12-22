@@ -52,7 +52,10 @@ export async function buildChunks(db: Db, tripId: string): Promise<Chunk[]> {
       members: { include: { user: { select: { id: true, name: true } } } },
       days: { orderBy: { position: 'asc' } },
       bookings: { include: { segments: { orderBy: { position: 'asc' } } } },
-      activities: { include: { _count: { select: { votes: true } } } },
+      activities: {
+        where: { status: { not: 'REMOVED' } },
+        include: { _count: { select: { votes: true } } },
+      },
       // The assistant is shared by the whole trip: it never sees anyone's personal expenses.
       expenses: { where: visibleExpenses(tripId), orderBy: { spentAt: 'desc' } },
       attachments: { select: { id: true, fileName: true, bookingId: true, extractedText: true } },
@@ -127,6 +130,7 @@ export async function buildChunks(db: Db, tripId: string): Promise<Chunk[]> {
         line('Time', a.startTime),
         line('Where', a.location),
         line('Details', a.description),
+        line('Link', a.link),
         a.costPerPerson ? `Cost per person: ${a.costPerPerson.toFixed(2)} ${trip.currency}` : null,
         line('Suggested by', names.get(a.createdById)),
       ),

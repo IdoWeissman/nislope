@@ -100,7 +100,7 @@ export function calendarRouter(env: Env, db: Db) {
           end: new Date(start.getTime() + 3_600_000),
           summary,
           location: a.location ?? undefined,
-          description: `${tripLink}/itinerary`,
+          description: [a.description, a.link, `${tripLink}/itinerary`].filter(Boolean).join('\n'),
         });
       } else {
         cal.createEvent({

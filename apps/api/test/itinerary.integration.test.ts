@@ -227,4 +227,91 @@ describe.runIf(run)('Itinerary', () => {
     // And the flight on the 3rd, leaving 2 h 30 min before take-off.
     expect(trip.days[2].plan.freeUntil).toBe('06:30');
   });
+
+  it('changes a plan, keeps what is left out, and clears what is null', async () => {
+    const PLAN = 'id title description link location startTime durationMinutes costPerPerson';
+    const update = async (i: Record<string, unknown>) =>
+      (
+        await gql(`mutation($i: UpdateActivityInput!) { updateActivity(input: $i) { ${PLAN} } }`, {
+          i,
+        })
+      ).updateActivity;
+    await plan('edited', 3, 'Old title', '10:00');
+    const activityId = ids.edited;
+    const full = await update({
+      activityId,
+      title: '  Museum ',
+      description: 'Bring ID',
+      link: 'museum.example.com/tickets',
+      durationMinutes: 90,
+      costPerPerson: '12.50',
+    });
+    expect(full).toMatchObject({
+      title: 'Museum',
+      description: 'Bring ID',
+      link: 'https://museum.example.com/tickets',
+      startTime: '10:00',
+      durationMinutes: 90,
+      costPerPerson: '12.50',
+    });
+    const cleared = await update({ activityId, link: null, startTime: null, dayId: days[0]!.id });
+    expect(cleared).toMatchObject({
+      title: 'Museum',
+      description: 'Bring ID',
+      link: null,
+      startTime: null,
+    });
+    const { trip } = await gql('query($t: ID!) { trip(id: $t) { days { activities { id } } } }', {
+      t: tripId,
+    });
+    const on = trip.days.map((d: { activities: { id: string }[] }) =>
+      d.activities.some((a) => a.id === activityId),
+    );
+    expect(on).toEqual([true, false, false, false]);
+
+    for (const [i, he] of [
+      [{ link: 'javascript:alert(1)' }, /קישור/],
+      [{ title: ' ' }, /כותרת/],
+      [{ durationMinutes: 2 }, /[א-ת]/],
+      [{ costPerPerson: '1.234' }, /עלות/],
+    ] as const) {
+      const res = await owner
+        .post('/graphql')
+        .set('Accept-Language', 'he')
+        .send({
+          query: 'mutation($i: UpdateActivityInput!) { updateActivity(input: $i) { id } }',
+          variables: { i: { activityId, ...i } },
+        });
+      expect(res.body.errors?.[0]?.message).toMatch(he);
+    }
+  });
+
+  it('removes a plan everywhere and brings it back where it was', async () => {
+    await plan('gone', 3, 'Changed our minds', '11:00');
+    const state = async () => {
+      const { trip } = await gql(
+        'query($t: ID!, $d: ID!) { trip(id: $t) { proposalCounts { scheduled } days { activities { id } } agenda(dayId: $d) { activity { id } } } }',
+        { t: tripId, d: days[3]!.id },
+      );
+      return {
+        counts: trip.proposalCounts,
+        board: trip.days[3].activities.some((a: { id: string }) => a.id === ids.gone),
+        agenda: trip.agenda.some((a: any) => a.activity?.id === ids.gone),
+      };
+    };
+    const before = await state();
+    expect(before).toMatchObject({ board: true, agenda: true });
+    await gql('mutation($id: ID!) { removeActivity(activityId: $id) }', { id: ids.gone });
+    const after = await state();
+    expect(after).toMatchObject({ board: false, agenda: false });
+    expect(after.counts.scheduled).toBe(before.counts.scheduled - 1);
+    // A removed plan can't be changed or moved, only brought back.
+    const res = await owner.post('/graphql').send({
+      query: 'mutation($i: UpdateActivityInput!) { updateActivity(input: $i) { id } }',
+      variables: { i: { activityId: ids.gone, title: 'Back?' } },
+    });
+    expect(res.body.errors?.[0]?.message).toBe('Only plans on the itinerary can be changed.');
+    await gql('mutation($id: ID!) { restoreActivity(activityId: $id) { id } }', { id: ids.gone });
+    expect(await state()).toEqual(before);
+  });
 });

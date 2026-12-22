@@ -7,6 +7,30 @@ import { publishTripEvent, pubsub, tripTopic } from '../pubsub.js';
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MONEY_RE = /^\d{1,10}(\.\d{1,2})?$/;
 
+const DAY_MS = 86_400_000;
+
+/** A length in minutes, the same limits as setActivityTiming. */
+function minutes(value: number | null | undefined): number | null {
+  if (value == null) return null;
+  if (value < 5) throw badInput('At least 5 minutes.');
+  if (value > 16 * 60) throw badInput('At most 16 hours.');
+  return value;
+}
+
+/** A web address people can open: "museum.pt/tickets" gets https://, anything but http(s) is refused. */
+function webLink(value: string | null | undefined): string | null {
+  const text = value?.trim();
+  if (!text) return null;
+  const bad = () => badInput('Links must be a web address, like https://example.com.');
+  if (text.length > 2000 || /\s/.test(text)) throw bad();
+  // "example.com:8080" is a host and port, not a scheme
+  const url = /^[a-z][a-z\d+.-]*:(?!\d)/i.test(text) ? text : `https://${text}`;
+  if (!URL.canParse(url)) throw bad();
+  const { protocol, hostname, href } = new URL(url);
+  if (!/^https?:$/.test(protocol) || !hostname.includes('.')) throw bad();
+  return href;
+}
+
 const notFound = () =>
   new GraphQLError('Activity not found', { extensions: { code: 'NOT_FOUND' } });
 
@@ -45,6 +69,8 @@ export const activityResolvers: Resolvers = {
           startTime: input.startTime || null,
           costPerPerson: input.costPerPerson || null,
           placeId: place?.id ?? null,
+          durationMinutes: minutes(input.durationMinutes),
+          link: webLink(input.link),
           status: schedule ? 'SCHEDULED' : 'PROPOSED',
           position,
         },
@@ -72,6 +98,106 @@ export const activityResolvers: Resolvers = {
         actorId: ctx.viewerId,
       });
       return updated;
+    },
+
+    updateActivity: async (_p, { input }, ctx) => {
+      const target = await ctx.db.activity.findUnique({ where: { id: input.activityId } });
+      if (!target) throw notFound();
+      await requireTripRole(ctx, target.tripId, 'EDITOR');
+      if (target.status !== 'SCHEDULED')
+        throw badInput('Only plans on the itinerary can be changed.');
+      const { title, startTime, costPerPerson, dayId } = input;
+      if (title !== undefined && !title?.trim()) throw badInput('Title is required.');
+      if (startTime && !TIME_RE.test(startTime)) throw badInput('Use HH:mm for time.');
+      if (costPerPerson && !MONEY_RE.test(costPerPerson))
+        throw badInput('Cost must be a number with up to 2 decimals.');
+      if (dayId) {
+        const day = await ctx.db.day.findUnique({ where: { id: dayId } });
+        if (!day || day.tripId !== target.tripId)
+          throw badInput('That day is not part of this trip.');
+      }
+      const link = input.link === undefined ? undefined : webLink(input.link);
+      const durationMinutes =
+        input.durationMinutes === undefined ? undefined : minutes(input.durationMinutes);
+      const place = input.googlePlaceId ? await placeForInput(ctx, input.googlePlaceId) : null;
+      const text = (v: string | null | undefined) =>
+        v === undefined ? undefined : v?.trim() || null;
+      const moved = dayId !== undefined && dayId !== target.dayId;
+
+      const activity = await ctx.db.activity.update({
+        where: { id: target.id },
+        data: {
+          title: title?.trim(),
+          description: text(input.description),
+          location: text(input.location),
+          link,
+          durationMinutes,
+          startTime: startTime === undefined ? undefined : startTime || null,
+          costPerPerson: costPerPerson === undefined ? undefined : costPerPerson || null,
+          placeId: input.googlePlaceId === undefined ? undefined : (place?.id ?? null),
+          ...(moved && {
+            dayId,
+            // last on its new day, like a new plan (its time still decides where it shows)
+            position: await ctx.db.activity.count({
+              where: { tripId: target.tripId, dayId, status: 'SCHEDULED' },
+            }),
+          }),
+        },
+      });
+      ctx.loaders.itineraryByTrip.clear(activity.tripId);
+      await publishTripEvent(activity.tripId, moved ? 'ACTIVITY_MOVED' : 'ACTIVITY_UPDATED', {
+        activityId: activity.id,
+        actorId: ctx.viewerId,
+      });
+      return activity;
+    },
+
+    removeActivity: async (_p, { activityId }, ctx) => {
+      const target = await ctx.db.activity.findUnique({ where: { id: activityId } });
+      if (!target) throw notFound();
+      await requireTripRole(ctx, target.tripId, 'EDITOR');
+      if (target.status === 'REMOVED') return true; // someone else got there first
+      if (target.status !== 'SCHEDULED')
+        throw badInput('Only plans on the itinerary can be changed.');
+      const now = new Date();
+      await ctx.db.$transaction([
+        ctx.db.activity.update({
+          where: { id: activityId },
+          data: { status: 'REMOVED', removedAt: now },
+        }),
+        // Removed plans past their Undo time go for good.
+        ctx.db.activity.deleteMany({
+          where: {
+            tripId: target.tripId,
+            status: 'REMOVED',
+            removedAt: { lt: new Date(now.getTime() - DAY_MS) },
+          },
+        }),
+      ]);
+      ctx.loaders.itineraryByTrip.clear(target.tripId);
+      await publishTripEvent(target.tripId, 'ACTIVITY_UPDATED', {
+        activityId,
+        actorId: ctx.viewerId,
+      });
+      return true;
+    },
+
+    restoreActivity: async (_p, { activityId }, ctx) => {
+      const target = await ctx.db.activity.findUnique({ where: { id: activityId } });
+      if (!target) throw badInput('That plan can no longer be brought back.');
+      await requireTripRole(ctx, target.tripId, 'EDITOR');
+      if (target.status === 'SCHEDULED') return target; // already back
+      if (target.status !== 'REMOVED') throw badInput('That plan can no longer be brought back.');
+      const activity = await ctx.db.activity.update({
+        where: { id: activityId },
+        data: { status: 'SCHEDULED', removedAt: null },
+      });
+      ctx.loaders.itineraryByTrip.clear(activity.tripId);
+      await publishTripEvent(activity.tripId, 'ACTIVITY_UPDATED', {
+        activityId,
+        actorId: ctx.viewerId,
+      });
+      return activity;
     },
 
     toggleVote: async (_p, { activityId }, ctx) => {

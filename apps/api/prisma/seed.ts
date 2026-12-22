@@ -108,6 +108,7 @@ async function main() {
     time?: string;
     cost?: string;
     description?: string;
+    link?: string;
     proposed?: boolean;
   };
   const activities: Seed[] = [
@@ -142,6 +143,8 @@ async function main() {
       location: 'Sintra',
       time: '13:00',
       cost: '20.00',
+      description: 'Ask for a table outside. Cash only, so stop at the ATM by the station first.',
+      link: 'https://www.visitlisboa.com/en',
     },
     { day: 2, by: ido, title: 'Fado night', location: 'Bairro Alto', time: '20:00', cost: '30.00' },
     {
@@ -201,6 +204,7 @@ async function main() {
           createdById: a.by.id,
           title: a.title,
           description: a.description ?? null,
+          link: a.link ?? null,
           location: a.location ?? null,
           startTime: a.time ?? null,
           costPerPerson: a.cost ?? null,

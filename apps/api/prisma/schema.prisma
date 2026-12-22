@@ -25,6 +25,8 @@ enum ActivityStatus {
   PROPOSED
   SCHEDULED
   DECLINED
+  /// Taken off the itinerary; kept for a day so Undo works, then deleted.
+  REMOVED
 }
 
 enum SplitMethod {
@@ -160,7 +162,10 @@ model Activity {
   dayId           String?        @db.Uuid
   createdById     String         @db.Uuid
   title           String
+  /// Why it was proposed, or the plan's notes once it's on the itinerary.
   description     String?
+  /// A web page for it (tickets, a menu): http or https only.
+  link            String?
   location        String?
   startTime       String? // "HH:mm" local to the trip
   /// How long it takes; null = estimated from the kind of place.
@@ -171,6 +176,8 @@ model Activity {
   status          ActivityStatus @default(PROPOSED)
   position        Int            @default(0)
   createdAt       DateTime       @default(now())
+  /// When it was removed (status REMOVED).
+  removedAt       DateTime?
 
   trip      Trip   @relation(fields: [tripId], references: [id], onDelete: Cascade)
   day       Day?   @relation(fields: [dayId], references: [id], onDelete: SetNull)

@@ -14,6 +14,8 @@ enum ActivityStatus {
   PROPOSED
   SCHEDULED
   DECLINED
+  "Taken off the itinerary. Never listed; restoreActivity brings it back within a day."
+  REMOVED
 }
 
 enum BookingType {
@@ -814,7 +816,10 @@ type DayArrangement {
 type Activity {
   id: ID!
   title: String!
+  "Why it was proposed, or the plan's notes."
   description: String
+  "A web page for it (tickets, a menu): always http or https."
+  link: String
   location: String
   "Local start time, HH:mm."
   startTime: String
@@ -985,6 +990,26 @@ input ProposeActivityInput {
   "Add straight to the itinerary instead of proposing (editors and owners)."
   scheduleNow: Boolean
   "Attach a real place (from placeSuggestions)."
+  googlePlaceId: String
+  "How long it takes, in minutes. Null for the usual length."
+  durationMinutes: Int
+  "A web page for it: http or https."
+  link: String
+}
+
+"Fields left out are kept; null clears one (dayId null moves the plan to Unplanned)."
+input UpdateActivityInput {
+  activityId: ID!
+  title: String
+  description: String
+  link: String
+  location: String
+  dayId: ID
+  "Local HH:mm; null = any time."
+  startTime: String
+  durationMinutes: Int
+  costPerPerson: String
+  "A real place (from placeSuggestions); null removes it."
   googlePlaceId: String
 }
 
@@ -1189,6 +1214,12 @@ type Mutation {
   "Owner only."
   declineActivity(activityId: ID!): Activity!
   moveActivity(input: MoveActivityInput!): Activity!
+  "Editors and owners. Changes a plan on the itinerary. Open proposals can't be changed: people voted on them as they are."
+  updateActivity(input: UpdateActivityInput!): Activity!
+  "Editors and owners. Takes a plan off the itinerary. restoreActivity brings it back within a day."
+  removeActivity(activityId: ID!): Boolean!
+  "Editors and owners. Undoes removeActivity: the plan returns to its day (or Unplanned, if the day is gone)."
+  restoreActivity(activityId: ID!): Activity!
   "Editors and owners add shared expenses; any member adds their own personal ones."
   addExpense(input: AddExpenseInput!): Expense!
   """
