@@ -1,13 +1,15 @@
-import { forwardRef, useState, type HTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useId, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Avatar } from '../../components/Avatar';
+import { AvatarStack } from '../../components/Bits';
 import { PlaceSheet } from '../../components/PlaceSheet';
 import { ClockIcon, PinIcon } from '../../components/Icons';
 import { activityDirections } from '../../lib/activityForm';
 import { BOOKING_TYPES } from '../../lib/bookings';
 import { useMessages } from '../../lib/language';
 import { formatMoney, toNumber } from '../../lib/format';
-import { useTrip } from '../../lib/trip';
+import { asksWho, nameList } from '../../lib/joining';
+import { useMemberIndexOf, useTrip } from '../../lib/trip';
 import { DirectionsLink } from './DirectionsLink';
 import { IssueNotes } from './IssueNotes';
 import { StatePill } from './StatePill';
@@ -52,9 +54,15 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
 ) {
   const t = useMessages().itinerary;
   const booked = a.booking ? BOOKING_TYPES[a.booking.type] : null;
-  const { trip } = useTrip();
+  const { trip, viewerId } = useTrip();
+  const indexOf = useMemberIndexOf();
   const [placeOpen, setPlaceOpen] = useState(false);
-  const directions = state && !lifted ? activityDirections(a) : null;
+  const stateId = useId();
+  const isGroup = trip.members.length > 1;
+  const asks = asksWho(a, trip.members.length);
+  const out = asks && a.viewerJoining === false;
+  const unanswered = asks && a.viewerJoining === null && !done;
+  const directions = state && !lifted && !out ? activityDirections(a) : null;
   const cost = a.costPerPerson
     ? toNumber(a.costPerPerson) === 0
       ? t.free
@@ -75,7 +83,7 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
       {...rest}
     >
       <div className="flex min-h-7 items-center justify-between gap-2">
-        <span className="flex min-w-0 items-center gap-2">
+        <span id={stateId} className="flex min-w-0 items-center gap-2">
           {/* the time leads the card, a step above its title (rules §1.2 figures) */}
           {a.startTime ? (
             <span
@@ -87,7 +95,17 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
           ) : (
             <span className="text-xs text-ink-muted">{t.anyTime}</span>
           )}
-          {state && !done && <StatePill state={state} />}
+          {state && !done && <StatePill state={state} away={out} />}
+          {out && (
+            <span className="shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-xs font-bold text-ink-secondary">
+              {t.joining.youreOut}
+            </span>
+          )}
+          {unanswered && (
+            <span className="shrink-0 rounded-full bg-accent-tint px-2 py-0.5 text-xs font-bold text-accent-strong">
+              {t.joining.askYou}
+            </span>
+          )}
         </span>
         {control && <span className="relative z-10 -my-2 flex">{control}</span>}
       </div>
@@ -103,6 +121,8 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
           <button
             type="button"
             onClick={onOpen}
+            // tabbing hears the time, Next and "You in?" too, not only the title
+            aria-describedby={stateId}
             className="text-start after:absolute after:inset-0 after:rounded-card focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent"
           >
             <bdi dir="auto">{a.title}</bdi>
@@ -123,7 +143,10 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
                 className="relative z-10 -my-3 flex min-h-11 min-w-0 items-center gap-1.5 font-semibold text-accent-strong"
               >
                 <PinIcon size={14} className="shrink-0" />
-                <span className="truncate">{a.location ?? t.placeDetails}</span>
+                {/* its own direction, so a long name is cut at its end */}
+                <span dir="auto" className="truncate">
+                  {a.location ?? t.placeDetails}
+                </span>
                 <span className="sr-only">{t.placeDetailsFor(a.title)}</span>
               </button>
               {cost && <span aria-hidden="true">·</span>}
@@ -132,19 +155,47 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
             a.location && (
               <>
                 <PinIcon size={14} className="shrink-0" />
-                <span className="truncate">{a.location}</span>
+                <span dir="auto" className="truncate">
+                  {a.location}
+                </span>
                 {cost && <span aria-hidden="true">·</span>}
               </>
             )
           )}
           {cost && <span className="shrink-0 figures">{cost}</span>}
         </span>
-        <span title={t.addedBy(a.createdBy.name)} className="shrink-0">
-          <span className="sr-only">{t.addedBy(a.createdBy.name)}</span>
-          <span aria-hidden="true">
-            <Avatar name={a.createdBy.name} index={avatarIndex} size="sm" />
+        {!isGroup ? (
+          <span title={t.addedBy(a.createdBy.name)} className="shrink-0">
+            <span className="sr-only">{t.addedBy(a.createdBy.name)}</span>
+            <span aria-hidden="true">
+              <Avatar name={a.createdBy.name} index={avatarIndex} size="sm" />
+            </span>
           </span>
-        </span>
+        ) : a.joining.length > 0 ? (
+          // the faces of who's joining; who added it is on the opened activity
+          <span className="shrink-0">
+            <span className="sr-only">
+              {t.joining.joiningSr(nameList(a.joining, viewerId, t.joining.you))}
+            </span>
+            <span aria-hidden="true">
+              <AvatarStack
+                size="sm"
+                // "+1" would take the room of the fourth face
+                max={a.joining.length === 4 ? 4 : 3}
+                people={a.joining.map((p) => ({ ...p, index: indexOf(p.id) }))}
+              />
+            </span>
+          </span>
+        ) : (
+          // "You in?" beside the time already asks
+          asks &&
+          !done &&
+          !unanswered && (
+            <span className="flex h-6 shrink-0 items-center text-xs font-semibold text-ink-muted">
+              {t.joining.ask}
+            </span>
+          )
+        )}
       </div>
       {a.description && (
         <p dir="auto" className="truncate text-xs text-ink-secondary">

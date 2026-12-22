@@ -1,5 +1,7 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import { fireEvent, screen } from '@testing-library/react-native';
+import * as ExpoRouter from 'expo-router';
+import { AgendaRow, splitCode } from '../components/AgendaRow';
 import ItineraryScreen, {
   ItineraryAgendaDocument,
   ItineraryDaysDocument,
@@ -12,7 +14,8 @@ import type {
   ItineraryDaysQuery,
   ItineraryIssuesQuery,
 } from '../gql/graphql';
-import { failing, renderScreen, trip, tripDatesFit } from './render';
+import { SetJoiningDocument } from '../components/itinerary/WhosJoining';
+import { failing, renderScreen, trip, tripContext, tripDatesFit } from './render';
 
 const day = {
   __typename: 'Day' as const,
@@ -113,7 +116,9 @@ const placedAgenda = {
               type: 'ATTRACTION' as const,
               location: 'Pena Palace',
               address: null,
+              confirmationCode: null,
               endLocal: null,
+              segments: [],
               place: {
                 __typename: 'Place' as const,
                 id: 'place-1',
@@ -153,6 +158,9 @@ const museum = {
   durationMinutes: 90,
   costPerPerson: '0.00',
   createdBy: { __typename: 'User' as const, id: 'user-1', name: 'Maya Cohen' },
+  joining: [],
+  notJoining: [],
+  viewerJoining: null,
   place: null,
   booking: null,
 };
@@ -191,6 +199,7 @@ const planned = [
               activity: {
                 __typename: 'Activity' as const,
                 id: museum.id,
+                durationMinutes: museum.durationMinutes,
                 place: null,
                 booking: null,
               },
@@ -344,6 +353,90 @@ describe('Itinerary', () => {
     expect(screen.getByText('Undo')).toBeTruthy();
   });
 
+  test("Who's joining: an answer shows at once, and My plans leaves out what the viewer is out of", async () => {
+    const user = (id: string, name: string) => ({ __typename: 'User' as const, id, name });
+    const maya = user('user-1', 'Maya Cohen');
+    const noa = user('user-2', 'Noa');
+    const context = {
+      ...tripContext,
+      trip: {
+        ...trip,
+        members: [
+          ...trip.members,
+          {
+            __typename: 'TripMember' as const,
+            role: 'EDITOR' as const,
+            user: { ...noa, email: 'noa@example.com' },
+          },
+        ],
+      },
+    };
+    const [daysMock, ...rest] = planned;
+    const withNoa = {
+      ...daysMock!,
+      result: {
+        data: {
+          __typename: 'Query',
+          trip: {
+            __typename: 'Trip',
+            id: trip.id,
+            days: [{ ...day, activities: [{ ...museum, joining: [noa] }] }],
+            unplannedActivities: [],
+          },
+        } satisfies ItineraryDaysQuery,
+      },
+    };
+    const saysOut = {
+      request: { query: SetJoiningDocument, variables: { activityId: museum.id, joining: false } },
+      result: {
+        data: {
+          __typename: 'Mutation' as const,
+          setJoining: {
+            __typename: 'Activity' as const,
+            id: museum.id,
+            joining: [noa],
+            notJoining: [maya],
+            viewerJoining: false,
+          },
+        },
+      },
+    };
+    const view = await renderScreen(<ItineraryScreen />, {
+      inTrip: true,
+      context,
+      mocks: [withNoa, ...rest, saysOut],
+    });
+    expect(await screen.findByLabelText(/Tile museum.*You in\?.*Joining: Noa/)).toBeTruthy();
+    // the filter is there before anyone says no
+    expect(screen.getByText('My plans')).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Tile museum'));
+    expect(await screen.findByText('No answer yet · 1')).toBeTruthy();
+    await fireEvent.press(screen.getByText("I'm out"));
+    expect(await screen.findByText('Not joining · 1')).toBeTruthy();
+    expect(screen.queryByText('No answer yet · 1')).toBeNull();
+    // a second press to be sure doesn't lose it
+    await fireEvent.press(screen.getByText("I'm out"));
+    expect(screen.getByText('Not joining · 1')).toBeTruthy();
+    expect(screen.getByText('Clear my answer')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Close'));
+
+    expect(await screen.findByText("You're out")).toBeTruthy();
+    expect(screen.queryByText('You in?')).toBeNull();
+    await fireEvent.press(screen.getByText('My plans'));
+    expect(await screen.findByText("1 hidden: you're not joining")).toBeTruthy();
+    expect(screen.queryByText('Tile museum')).toBeNull();
+
+    // A ?mine=1 link turns it on, also when the screen is already open.
+    await fireEvent.press(screen.getByText('My plans'));
+    expect(await screen.findByText('Tile museum')).toBeTruthy();
+    const linkParams = jest.mocked(ExpoRouter.useLocalSearchParams);
+    linkParams.mockReturnValue({ id: trip.id, mine: '1' });
+    await view.rerender(<ItineraryScreen />);
+    expect(await screen.findByText("1 hidden: you're not joining")).toBeTruthy();
+    linkParams.mockReturnValue({ id: trip.id });
+  });
+
   test('Add says what is missing or wrong next to the field', async () => {
     await renderScreen(<ItineraryScreen />, {
       inTrip: true,
@@ -354,5 +447,32 @@ describe('Itinerary', () => {
     expect(await screen.findByText('Enter the cost as a number, like 12 or 12.50.')).toBeTruthy();
     await fireEvent.press(screen.getByText('Add to itinerary'));
     expect(await screen.findByText('Say what the plan is.')).toBeTruthy();
+  });
+});
+
+describe('AgendaRow', () => {
+  const lunch = { time: '13:00', title: 'Lunch in Sintra village', subtitle: 'Sintra' };
+
+  test("what's on now without the viewer is one line that still opens", async () => {
+    const onOpen = jest.fn();
+    await renderScreen(<AgendaRow item={lunch} state="now" out end="15:00" onOpen={onOpen} />, {
+      inTrip: true,
+    });
+    await fireEvent.press(
+      await screen.findByText('Now, without you until 15:00: Lunch in Sintra village'),
+    );
+    expect(onOpen).toHaveBeenCalled();
+    expect(screen.queryByText('Sintra')).toBeNull();
+    expect(screen.getByLabelText(/Lunch in Sintra village, Sintra\. You're out$/)).toBeTruthy();
+  });
+
+  test('keeps a booking code apart from its place, so it never breaks', () => {
+    expect(splitCode('Bairro Alto · ref. FD-20491', 'FD-20491')).toEqual({
+      place: 'Bairro Alto',
+      code: 'ref. FD-20491',
+    });
+    expect(splitCode('ref. FD-1', 'FD-1')).toEqual({ place: null, code: 'ref. FD-1' });
+    expect(splitCode('TP 1395 · arrives 00:25 local', 'K7Q2ZP').code).toBeNull();
+    expect(splitCode('Sintra', null)).toEqual({ place: 'Sintra', code: null });
   });
 });

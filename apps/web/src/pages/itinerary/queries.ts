@@ -94,10 +94,17 @@ export const ItineraryDocument = graphql(`
       id
       name
     }
+    ...PlanJoining
     booking {
       id
       type
       confirmationCode
+      endLocal
+      segments {
+        id
+        departLocal
+        arriveLocal
+      }
       place {
         id
         lat
@@ -109,6 +116,28 @@ export const ItineraryDocument = graphql(`
       lat
       lng
     }
+  }
+`);
+
+/** In or out, for the viewer; null takes the answer back. */
+export const SetJoiningDocument = graphql(`
+  mutation SetJoining($activityId: ID!, $joining: Boolean) {
+    setJoining(activityId: $activityId, joining: $joining) {
+      id
+      ...PlanJoining
+    }
+  }
+
+  fragment PlanJoining on Activity {
+    joining {
+      id
+      name
+    }
+    notJoining {
+      id
+      name
+    }
+    viewerJoining
   }
 `);
 

@@ -12,6 +12,8 @@ export {
   bookingPrice,
   bookingRows,
   bookingWhen,
+  endsAt,
+  shownEnd,
   dayHeading,
   fileExt,
   fileSize,
@@ -134,3 +136,6 @@ export {
   nextFreeTime,
   type ActivityValues,
 } from '../../../web/src/lib/activityForm';
+
+/** Who's joining a plan: whether it asks, the answers after a change, who hasn't said, and names in order. */
+export { asksWho, nameList, notAnswered, withAnswer } from '../../../web/src/lib/joining';

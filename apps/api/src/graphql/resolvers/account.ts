@@ -83,6 +83,7 @@ export const accountResolvers: Resolvers = {
         await tx.expense.deleteMany({ where: { paidById: userId, personal: true } });
         await tx.tripMember.deleteMany({ where: { userId } });
         await tx.vote.deleteMany({ where: { userId } });
+        await tx.attendance.deleteMany({ where: { userId } });
         await tx.reminderPreference.deleteMany({ where: { userId } });
         await tx.reminderLog.deleteMany({ where: { userId } });
         await tx.apiToken.deleteMany({ where: { userId } });

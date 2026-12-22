@@ -227,6 +227,20 @@ export const activityResolvers: Resolvers = {
         const votes = await tx.vote.count({ where: { activityId } });
         if (votes >= target.trip.voteThreshold) {
           const position = await nextPosition(tx, target.tripId, target.dayId);
+          // Voting for it said "I want to do this": the voters start as joining.
+          const voters = await tx.vote.findMany({
+            where: { activityId },
+            orderBy: { createdAt: 'asc' },
+          });
+          await tx.attendance.createMany({
+            data: voters.map((v) => ({
+              activityId,
+              userId: v.userId,
+              joining: true,
+              answeredAt: v.createdAt,
+            })),
+            skipDuplicates: true,
+          });
           return tx.activity.update({
             where: { id: activityId },
             data: { status: 'SCHEDULED', position },
@@ -237,9 +251,30 @@ export const activityResolvers: Resolvers = {
 
       ctx.loaders.voteCountByActivity.clear(activityId);
       ctx.loaders.viewerVoted.clear(activityId);
+      ctx.loaders.attendanceByActivity.clear(activityId);
       ctx.loaders.itineraryByTrip.clear(activity.tripId);
       await publishTripEvent(activity.tripId, 'VOTE_CHANGED', { activityId, actorId: userId });
       return activity;
+    },
+
+    setJoining: async (_p, { activityId, joining }, ctx) => {
+      const target = await ctx.db.activity.findUnique({ where: { id: activityId } });
+      if (!target) throw notFound();
+      // Only about oneself, so viewers can answer too.
+      await requireTripRole(ctx, target.tripId);
+      if (target.status !== 'SCHEDULED')
+        throw badInput('Only plans on the itinerary can be joined.');
+      const userId = ctx.viewerId!;
+      if (joining == null) await ctx.db.attendance.deleteMany({ where: { activityId, userId } });
+      else
+        await ctx.db.attendance.upsert({
+          where: { activityId_userId: { activityId, userId } },
+          create: { activityId, userId, joining },
+          update: { joining, answeredAt: new Date() },
+        });
+      ctx.loaders.attendanceByActivity.clear(activityId);
+      await publishTripEvent(target.tripId, 'ACTIVITY_UPDATED', { activityId, actorId: userId });
+      return target;
     },
 
     declineActivity: async (_p, { activityId }, ctx) => {
@@ -334,6 +369,13 @@ export const activityResolvers: Resolvers = {
     voteCount: (a, _args, ctx) => ctx.loaders.voteCountByActivity.load(a.id),
     viewerHasVoted: (a, _args, ctx) => ctx.loaders.viewerVoted.load(a.id),
     voters: (a, _args, ctx) => ctx.loaders.votersByActivity.load(a.id),
+    joining: async (a, _args, ctx) =>
+      (await ctx.loaders.attendanceByActivity.load(a.id)).flatMap((r) => (r.joining ? r.user : [])),
+    notJoining: async (a, _args, ctx) =>
+      (await ctx.loaders.attendanceByActivity.load(a.id)).flatMap((r) => (r.joining ? [] : r.user)),
+    viewerJoining: async (a, _args, ctx) =>
+      (await ctx.loaders.attendanceByActivity.load(a.id)).find((r) => r.user.id === ctx.viewerId)
+        ?.joining ?? null,
     booking: async (a, _args, ctx) => {
       if (a.status !== 'SCHEDULED' || !a.dayId) return null;
       return (await ctx.loaders.itineraryByTrip.load(a.tripId))?.bookingOf(a.id) ?? null;

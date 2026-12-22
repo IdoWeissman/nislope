@@ -3,7 +3,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import type { MobilePlanFragment } from '../../gql/graphql';
 import { formatMoney, toNumber } from '../../lib/format';
 import { useMessages } from '../../lib/language';
-import { activityDirections, linkText } from '../../lib/shared';
+import { activityDirections, asksWho, linkText } from '../../lib/shared';
 import { useTrip } from '../../lib/trip';
 import { colors, font, space, TOUCH } from '../../theme/tokens';
 import { Button } from '../Button';
@@ -13,6 +13,7 @@ import { Sheet } from '../Sheet';
 import { Text } from '../Text';
 import { IssueNotes, type PlanIssue } from './IssueNotes';
 import { dayOptions, UNPLANNED, type PlanDay } from './planDays';
+import { AnswerButtons, useAnswer, WhosJoining } from './WhosJoining';
 
 /** An opened plan (rules M1–M4 · App Itinerary): everything about it, Edit, Move and Remove. */
 export function PlanSheet({
@@ -23,6 +24,7 @@ export function PlanSheet({
   dayTitle,
   canEdit,
   movable,
+  over,
   removing,
   failed,
   issues,
@@ -41,6 +43,8 @@ export function PlanSheet({
   canEdit: boolean;
   /** A booked plan moves with its booking, and a finished one stays where it happened. */
   movable: boolean;
+  /** Its day is over: who joined is a record now. */
+  over: boolean;
   removing: boolean;
   /** Why Remove didn't work. */
   failed?: string | null;
@@ -59,26 +63,37 @@ export function PlanSheet({
   const { trip } = useTrip();
   const directions = activityDirections(p);
   const minutes = p.durationMinutes;
+  const group = asksWho(p, trip.members.length);
+  const asks = group && !over;
+  const answer = useAnswer(p);
+  const manage = canEdit && (
+    <View style={{ flexDirection: 'row', gap: space.s }}>
+      <Button
+        variant="destructive"
+        label={t.remove}
+        busy={removing}
+        onPress={onRemove}
+        style={{ flex: 1 }}
+      />
+      <Button
+        variant={asks ? 'secondary' : 'primary'}
+        label={t.edit}
+        onPress={onEdit}
+        style={{ flex: 1 }}
+      />
+    </View>
+  );
   return (
     <Sheet
       title={p.title}
       onClose={onClose}
-      footer={
-        canEdit && (
-          <View style={{ flexDirection: 'row', gap: space.s }}>
-            <Button
-              variant="destructive"
-              label={t.remove}
-              busy={removing}
-              onPress={onRemove}
-              style={{ flex: 1 }}
-            />
-            <Button label={t.edit} onPress={onEdit} style={{ flex: 1 }} />
-          </View>
-        )
-      }
+      // the common answer sits within thumb's reach; managing the plan comes after it
+      footer={asks ? <AnswerButtons plan={p} answer={answer} /> : manage}
     >
       <IssueNotes issues={issues} />
+      {group && (
+        <WhosJoining plan={p} over={over} onClear={asks ? () => answer.give(null) : undefined} />
+      )}
       <Row label={t.when}>
         <Text variant="strong">
           {dayTitle} · {p.startTime ?? it.anyTime}
@@ -145,6 +160,7 @@ export function PlanSheet({
           onChange={onMove}
         />
       )}
+      {asks && manage}
       {failed ? (
         <Text variant="meta" color={colors.negativeInk} accessibilityRole="alert">
           {failed}

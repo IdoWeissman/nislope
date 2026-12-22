@@ -73,6 +73,7 @@ const EXACT: Record<string, string> = {
   'At least 5 minutes.': 'לפחות 5 דקות.',
   'At most 16 hours.': 'עד 16 שעות.',
   'Only plans on the itinerary can be changed.': 'אפשר לשנות רק תוכניות שנמצאות במסלול.',
+  'Only plans on the itinerary can be joined.': 'אפשר להצטרף רק לתוכניות שנמצאות במסלול.',
   'That plan can no longer be brought back.': 'אי אפשר להחזיר את התוכנית הזו יותר.',
   'Links must be a web address, like https://example.com.':
     'קישור צריך להיות כתובת אתר, למשל https://example.com.',

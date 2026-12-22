@@ -54,7 +54,10 @@ export async function buildChunks(db: Db, tripId: string): Promise<Chunk[]> {
       bookings: { include: { segments: { orderBy: { position: 'asc' } } } },
       activities: {
         where: { status: { not: 'REMOVED' } },
-        include: { _count: { select: { votes: true } } },
+        include: {
+          _count: { select: { votes: true } },
+          attendances: { orderBy: { answeredAt: 'asc' } },
+        },
       },
       // The assistant is shared by the whole trip: it never sees anyone's personal expenses.
       expenses: { where: visibleExpenses(tripId), orderBy: { spentAt: 'desc' } },
@@ -116,6 +119,12 @@ export async function buildChunks(db: Db, tripId: string): Promise<Chunk[]> {
 
   for (const a of trip.activities) {
     const day = a.dayId ? dayOf.get(a.dayId) : null;
+    const answered = (joining: boolean) =>
+      a.attendances
+        .filter((x) => x.joining === joining)
+        .map((x) => names.get(x.userId))
+        .filter(Boolean)
+        .join(', ');
     chunks.push({
       key: `activity:${a.id}`,
       kind: 'ACTIVITY',
@@ -133,6 +142,8 @@ export async function buildChunks(db: Db, tripId: string): Promise<Chunk[]> {
         line('Link', a.link),
         a.costPerPerson ? `Cost per person: ${a.costPerPerson.toFixed(2)} ${trip.currency}` : null,
         line('Suggested by', names.get(a.createdById)),
+        line('Joining', answered(true)),
+        line('Not joining', answered(false)),
       ),
     });
   }

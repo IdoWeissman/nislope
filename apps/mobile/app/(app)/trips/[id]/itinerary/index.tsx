@@ -1,11 +1,23 @@
 import { useMutation, useQuery } from '@apollo/client/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Linking,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { AgendaRow, AgendaSkeleton } from '../../../../../src/components/AgendaRow';
-import { Button } from '../../../../../src/components/Button';
 import { Segmented } from '../../../../../src/components/Segmented';
-import { ChevronDownIcon, ChevronUpIcon } from '../../../../../src/components/Icons';
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  PlusIcon,
+} from '../../../../../src/components/Icons';
 import { PlanForm } from '../../../../../src/components/itinerary/PlanForm';
 import { dayTitle, UNPLANNED } from '../../../../../src/components/itinerary/planDays';
 import { IssueNotes } from '../../../../../src/components/itinerary/IssueNotes';
@@ -23,14 +35,19 @@ import { TripMap } from '../../../../../src/components/TripMap';
 import { TripRibbon, type RibbonDay } from '../../../../../src/components/TripRibbon';
 import { graphql } from '../../../../../src/gql';
 import type { ItineraryDaysQuery } from '../../../../../src/gql/graphql';
+import { readPref, writePref } from '../../../../../src/lib/devicePrefs';
+import { isLargeText } from '../../../../../src/lib/textScale';
 import { messageFromError } from '../../../../../src/lib/errors';
 import { formatDay, nowHHMM, todayIn } from '../../../../../src/lib/format';
 import { mapStops } from '../../../../../src/lib/mapStops';
 import {
   activityDirections,
   agendaStates,
+  endsAt,
+  asksWho,
   directions,
   localTime,
+  nameList,
   nextFreeTime,
 } from '../../../../../src/lib/shared';
 import { useTrip } from '../../../../../src/lib/trip';
@@ -100,11 +117,13 @@ export const ItineraryDaysDocument = graphql(`
       id
       name
     }
+    ...MobilePlanJoining
     place {
       ...MobilePlace
     }
     booking {
       id
+      type
       place {
         ...MobilePlace
       }
@@ -134,13 +153,20 @@ export const ItineraryAgendaDocument = graphql(`
           type
           location
           address
+          confirmationCode
           endLocal
+          segments {
+            id
+            departLocal
+            arriveLocal
+          }
           place {
             ...MobilePlace
           }
         }
         activity {
           id
+          durationMinutes
           place {
             ...MobilePlace
           }
@@ -200,6 +226,7 @@ const RestorePlanDocument = graphql(`
 
 type Days = NonNullable<ItineraryDaysQuery['trip']>['days'];
 type Plan = Days[number]['activities'][number];
+const NONE: ReadonlySet<string> = new Set();
 /** What's on top of the day: an opened plan, its edit form, or a new plan. */
 type Open = { kind: 'plan' | 'edit'; id: string } | { kind: 'add' } | null;
 
@@ -209,7 +236,7 @@ type Open = { kind: 'plan' | 'edit'; id: string } | { kind: 'add' } | null;
  * Remove (no dragging on a phone).
  */
 export default function ItineraryScreen() {
-  const { trip, canEdit } = useTrip();
+  const { trip, canEdit, viewerId } = useTrip();
   const it = useMessages().itinerary;
   const t = it.app;
   const toast = useToast();
@@ -239,7 +266,10 @@ export default function ItineraryScreen() {
   });
   const [restore] = useMutation(RestorePlanDocument, { refetchQueries: 'active' });
   // A link can open a plan over the day (?activity=…).
-  const { activity: linkedPlan } = useLocalSearchParams<{ activity?: string }>();
+  const { activity: linkedPlan, mine } = useLocalSearchParams<{
+    activity?: string;
+    mine?: string;
+  }>();
   const [open, setOpen] = useState<Open>(linkedPlan ? { kind: 'plan', id: linkedPlan } : null);
   const [lastLink, setLastLink] = useState(linkedPlan);
   if (linkedPlan !== lastLink) {
@@ -251,6 +281,49 @@ export default function ItineraryScreen() {
   const [showDone, setShowDone] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [view, setView] = useState<'day' | 'map'>('day');
+  // My plans leaves out what the viewer said they're out of. It's there wherever
+  // there's a group to split up, so it can be found before anyone says no.
+  const large = isLargeText(useWindowDimensions().fontScale);
+  const [mineOn, setMineOn] = useState(mine === '1');
+  const [lastMine, setLastMine] = useState(mine);
+  if (mine !== lastMine) {
+    // the screen was already open when the link came
+    setLastMine(mine);
+    if (mine === '1') setMineOn(true);
+  }
+  // Left on, it's on again the next time this trip opens.
+  const mineKey = `my-plans-${trip.id}`;
+  useEffect(() => {
+    let live = true;
+    void readPref(mineKey).then((kept) => live && kept === '1' && setMineOn(true));
+    return () => {
+      live = false;
+    };
+  }, [mineKey]);
+  const closeLeftOut = useRef<() => void>(undefined);
+  const chooseMine = (on: boolean) => {
+    setMineOn(on);
+    writePref(mineKey, on ? '1' : '0').catch(() => undefined);
+    // it said a plan is hidden
+    if (!on) closeLeftOut.current?.();
+  };
+  const isGroup = trip.members.length > 1;
+  const mineShown = isGroup && mineOn;
+
+  const plansById = useMemo(
+    () => new Map([...days.flatMap((d) => d.activities), ...unplanned].map((a) => [a.id, a])),
+    [days, unplanned],
+  );
+  const outIds = useMemo(
+    () =>
+      new Set(
+        [...plansById.values()]
+          .filter((a) => asksWho(a, trip.members.length) && a.viewerJoining === false)
+          .map((a) => a.id),
+      ),
+    [plansById, trip.members.length],
+  );
+  const hidden = mineShown ? outIds : NONE;
 
   const ribbon: RibbonDay[] = useMemo(
     () =>
@@ -264,16 +337,13 @@ export default function ItineraryScreen() {
                 (e.kind === 'BOOKING' || e.kind === 'PICK_UP' || e.kind === 'DROP_OFF') && !e.plan,
             )
             .map((e) => ({ kind: 'booking' as const, time: e.time ?? '99:99' })),
-          ...d.activities.map((a) => ({ kind: 'plan' as const, time: a.startTime ?? '99:99' })),
+          ...d.activities
+            .filter((a) => !hidden.has(a.id))
+            .map((a) => ({ kind: 'plan' as const, time: a.startTime ?? '99:99' })),
         ].sort((a, b) => a.time.localeCompare(b.time));
         return { id: d.id, date: d.date, position: d.position, marks: entries.map((e) => e.kind) };
       }),
-    [days],
-  );
-
-  const plansById = useMemo(
-    () => new Map([...days.flatMap((d) => d.activities), ...unplanned].map((a) => [a.id, a])),
-    [days, unplanned],
+    [days, hidden],
   );
 
   const dayOf = (planId: string) => days.find((d) => d.activities.some((a) => a.id === planId));
@@ -338,16 +408,22 @@ export default function ItineraryScreen() {
     setRefreshing(false);
   };
 
-  const agenda = useMemo(() => agendaQuery.data?.trip?.agenda ?? [], [agendaQuery.data]);
+  const fullAgenda = useMemo(() => agendaQuery.data?.trip?.agenda ?? [], [agendaQuery.data]);
+  const agenda = fullAgenda.filter((a) => !a.activity || !hidden.has(a.activity.id));
+  const hiddenCount = fullAgenda.length - agenda.length;
+  const unplannedShown = unplanned.filter((a) => !hidden.has(a.id));
   const dayDate = day?.date.slice(0, 10);
   // A day gone by is all done, plans without a time included (the web's entryStates).
-  const states =
+  // Worked out from the whole day, so leaving a plan out of sight never changes another's state.
+  const fullStates =
     dayDate && dayDate < today
-      ? agenda.map(() => 'done' as const)
+      ? fullAgenda.map(() => 'done' as const)
       : agendaStates(
-          agenda.map((a) => a.time),
+          fullAgenda.map((a) => ({ time: a.time, end: endsAt(a, dayDate ?? '') })),
           dayDate === today ? nowHHMM(trip.timeZone, new Date(nowMs)) : '',
+          fullAgenda.map((a) => !!a.activity && outIds.has(a.activity.id)),
         );
+  const states = fullStates.filter((_, i) => agenda.includes(fullAgenda[i]!));
   const dayLabel = day ? t.dayLabel(day.position + 1, formatDay(day.date)) : t.noDaysYet;
 
   // The React Compiler memoizes this; a manual useMemo can't keep the day label's dependencies.
@@ -359,7 +435,7 @@ export default function ItineraryScreen() {
       (day?.stay?.booking.place ? day.stay.booking : null) ??
       days.map((d) => d.stay?.booking).find((b) => b?.place) ??
       null,
-    ideas: unplanned,
+    ideas: unplannedShown,
   });
 
   // A row at a real place opens its details (App place details), over the day.
@@ -383,7 +459,7 @@ export default function ItineraryScreen() {
     // The open day also knows when its bookings end.
     const booked =
       id === dayId
-        ? agenda.flatMap((a) =>
+        ? fullAgenda.flatMap((a) =>
             a.kind === 'BOOKING' && a.booking
               ? [
                   {
@@ -410,7 +486,11 @@ export default function ItineraryScreen() {
     dayDate && dayDate < today
       ? []
       : (issuesQuery.data?.trip?.day?.plan.issues ?? []).filter(
-          (i) => !i.activityId || !doneIds.has(i.activityId),
+          // My plans: what's said about the whole day doesn't fit a day with plans left out
+          (i) =>
+            i.activityId
+              ? !doneIds.has(i.activityId) && !hidden.has(i.activityId)
+              : hiddenCount === 0,
         );
   const problems = issues.filter((i) => i.blocking);
   // Problems first and named; advice only speaks when nothing is wrong.
@@ -428,24 +508,38 @@ export default function ItineraryScreen() {
       pathname: '/trips/[id]/bookings/[bookingId]',
       params: { id: trip.id, bookingId },
     });
+  /** Who's in, for a plan's row; nobody is asked on a trip of one, or about where the group sleeps. */
+  const joiningOf = (p: Plan) =>
+    asksWho(p, trip.members.length)
+      ? {
+          people: p.joining,
+          names: nameList(p.joining, viewerId, it.joining.you),
+          unanswered: p.viewerJoining === null,
+        }
+      : undefined;
   const agendaRow = (a: (typeof agenda)[number], i: number, first: boolean) => {
     // A booked plan reads as its booking's row, and still opens like any plan.
     const plan = a.activity ? plansById.get(a.activity.id) : undefined;
     const soon = states[i] === 'now' || states[i] === 'next';
-    const way = !soon
-      ? null
-      : plan
-        ? activityDirections(plan)
-        : a.booking && a.kind !== 'DROP_OFF'
-          ? (directions(a.booking)?.url ?? null)
-          : null;
+    const way =
+      !soon || (plan && outIds.has(plan.id))
+        ? null
+        : plan
+          ? activityDirections(plan)
+          : a.booking && a.kind !== 'DROP_OFF'
+            ? (directions(a.booking)?.url ?? null)
+            : null;
     return (
       <AgendaRow
         key={`${a.kind}-${a.booking?.id ?? a.activity?.id ?? i}`}
         item={a}
         state={states[i]}
         first={first}
+        leads
+        end={endsAt(a, dayDate ?? '')}
         note={plan?.description}
+        joining={plan && joiningOf(plan)}
+        out={!!plan && outIds.has(plan.id)}
         issues={plan && problems.filter((p) => p.activityId === plan.id)}
         onOpen={
           plan
@@ -459,6 +553,21 @@ export default function ItineraryScreen() {
       />
     );
   };
+  /** What My plans left out, and the way to see it. */
+  const hiddenLine = (count: number) => (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => chooseMine(false)}
+      style={({ pressed }) => [styles.hiddenLine, pressed && { opacity: 0.7 }]}
+    >
+      <Text variant="meta" color={colors.inkSecondary} style={{ flex: 1 }}>
+        {it.joining.hidden(count)}
+      </Text>
+      <Text variant="ui" color={colors.accentStrong} style={{ fontFamily: font.bold }}>
+        {it.joining.show}
+      </Text>
+    </Pressable>
+  );
   // Today leads with what's on now and next: what's already over folds into one row under it.
   const rows = agenda.map((a, i) => ({ a, i }));
   const over = isToday ? rows.filter(({ i }) => states[i] === 'done') : [];
@@ -466,22 +575,34 @@ export default function ItineraryScreen() {
 
   const opened = open && open.kind !== 'add' ? plansById.get(open.id) : undefined;
   const openedDay = opened && dayOf(opened.id);
-  const openedAt = opened ? agenda.findIndex((a) => a.activity?.id === opened.id) : -1;
-  const openedDone =
-    (!!openedDay && openedDay.date.slice(0, 10) < today) || states[openedAt] === 'done';
+  const openedAt = opened ? fullAgenda.findIndex((a) => a.activity?.id === opened.id) : -1;
+  const openedPast = !!openedDay && openedDay.date.slice(0, 10) < today;
+  const openedDone = openedPast || fullStates[openedAt] === 'done';
   const openedPlace = opened?.place ?? opened?.booking?.place;
 
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, large && styles.contentLarge]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >
         <View style={styles.headRow}>
           <Text variant="headline" accessibilityRole="header" style={styles.heading}>
             {it.title}
           </Text>
-          {canEdit && day && <Button label={t.addPlan} onPress={() => setOpen({ kind: 'add' })} />}
+          {canEdit && day && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t.addPlan}
+              onPress={() => setOpen({ kind: 'add' })}
+              style={({ pressed }) => [
+                styles.add,
+                pressed && { backgroundColor: colors.signRaised },
+              ]}
+            >
+              <PlusIcon size={20} color={colors.surface} />
+            </Pressable>
+          )}
         </View>
 
         {loading && !data ? (
@@ -494,15 +615,36 @@ export default function ItineraryScreen() {
         ) : (
           <>
             <NearMissNotice />
-            <Segmented
-              label={t.showAs}
-              value={view}
-              onChange={setView}
-              options={[
-                { value: 'day', label: t.day },
-                { value: 'map', label: it.map },
-              ]}
-            />
+            <View style={styles.viewRow}>
+              <View>
+                <Segmented
+                  label={t.showAs}
+                  value={view}
+                  onChange={setView}
+                  options={[
+                    { value: 'day', label: t.day },
+                    { value: 'map', label: it.map },
+                  ]}
+                />
+              </View>
+              {isGroup && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: mineShown }}
+                  onPress={() => chooseMine(!mineShown)}
+                  style={[styles.minePill, mineShown && styles.mineOn]}
+                >
+                  {mineShown && <CheckIcon size={16} color={colors.surface} />}
+                  <Text
+                    variant="ui"
+                    color={mineShown ? colors.surface : colors.ink}
+                    style={{ fontFamily: font.bold }}
+                  >
+                    {it.joining.mine}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
             <TripRibbon days={ribbon} selected={dayId} today={today} onPick={setPicked} />
             {view === 'map' ? (
               agendaQuery.loading && !agendaQuery.data ? (
@@ -519,7 +661,11 @@ export default function ItineraryScreen() {
             ) : (
               <>
                 <View style={styles.panel}>
-                  <Text variant="title" accessibilityRole="header" style={styles.panelHead}>
+                  <Text
+                    variant="title"
+                    accessibilityRole="header"
+                    style={[styles.panelHead, large && isToday && styles.panelHeadLeads]}
+                  >
                     {dayLabel}
                   </Text>
                   {!isToday && dayCheck}
@@ -533,7 +679,7 @@ export default function ItineraryScreen() {
                         onRetry={() => void agendaQuery.refetch()}
                       />
                     </View>
-                  ) : agenda.length === 0 ? (
+                  ) : fullAgenda.length === 0 ? (
                     <View style={{ padding: space.m }}>
                       <EmptyBlock
                         message={t.nothingForDay}
@@ -547,8 +693,13 @@ export default function ItineraryScreen() {
                   ) : (
                     <>
                       {ahead.map(({ a, i }, n) => agendaRow(a, i, n === 0))}
+                      {isToday && hidden.size > 0 && ahead.length === 0 && (
+                        <Text variant="ui" color={colors.inkSecondary} style={styles.nothingElse}>
+                          {it.joining.nothingElse}
+                        </Text>
+                      )}
                       {over.length > 0 && (
-                        <View style={ahead.length > 0 && styles.hairline}>
+                        <View style={(ahead.length > 0 || hidden.size > 0) && styles.hairline}>
                           <Pressable
                             accessibilityRole="button"
                             accessibilityState={{ expanded: showDone }}
@@ -567,6 +718,11 @@ export default function ItineraryScreen() {
                           {showDone && over.map(({ a, i }) => agendaRow(a, i, false))}
                         </View>
                       )}
+                      {hiddenCount > 0 && (
+                        <View style={agenda.length > 0 && styles.hairline}>
+                          {hiddenLine(hiddenCount)}
+                        </View>
+                      )}
                     </>
                   )}
                   {isToday && (
@@ -581,21 +737,25 @@ export default function ItineraryScreen() {
                   <View style={styles.panel}>
                     <View style={styles.panelHead}>
                       <Text variant="title" accessibilityRole="header">
-                        {t.unplannedCount(unplanned.length)}
+                        {t.unplannedCount(unplannedShown.length)}
                       </Text>
                       <Text variant="meta" color={colors.inkMuted}>
                         {t.unplannedBody}
                       </Text>
                     </View>
-                    {unplanned.map((p, i) => (
+                    {unplannedShown.map((p, i) => (
                       <AgendaRow
                         key={p.id}
                         item={{ time: p.startTime, title: p.title, subtitle: p.location }}
                         first={i === 0}
                         note={p.description}
+                        joining={joiningOf(p)}
+                        out={outIds.has(p.id)}
                         onOpen={() => setOpen({ kind: 'plan', id: p.id })}
                       />
                     ))}
+                    {unplannedShown.length < unplanned.length &&
+                      hiddenLine(unplanned.length - unplannedShown.length)}
                   </View>
                 )}
               </>
@@ -614,6 +774,7 @@ export default function ItineraryScreen() {
           dayTitle={openedDay ? dayTitle(openedDay, today) : it.unplanned}
           canEdit={canEdit}
           movable={canEdit && !opened.booking && !openedDone}
+          over={openedPast}
           removing={removing}
           failed={removeFailed}
           issues={issues.filter((i) => i.activityId === opened.id)}
@@ -642,6 +803,10 @@ export default function ItineraryScreen() {
           onClose={() => {
             setOpen(null);
             setRemoveFailed(null);
+            if (hidden.has(opened.id))
+              closeLeftOut.current = toast(it.joining.leftOut(opened.title), {
+                action: { label: it.joining.show, onPress: () => chooseMine(false) },
+              });
           }}
         />
       )}
@@ -685,7 +850,16 @@ export default function ItineraryScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: space.m, paddingTop: space.l, paddingBottom: space.xl, gap: space.l },
+  // tight at the top: Now and Next must fit a small phone's first screen
+  content: { padding: space.m, paddingBottom: space.xl, gap: space.m - 4 },
+  add: {
+    width: TOUCH,
+    height: TOUCH,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.control,
+    backgroundColor: colors.sign,
+  },
   headRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -715,5 +889,37 @@ const styles = StyleSheet.create({
     borderRadius: radius.control,
   },
   checkBad: { backgroundColor: colors.tintOrange },
+  // the pill drops under Day · Map when large text leaves no room beside it (§1.6)
+  viewRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.s,
+  },
+  minePill: {
+    minHeight: TOUCH,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    paddingHorizontal: space.m - 4,
+    borderWidth: 1,
+    borderColor: colors.borderInput,
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+  },
+  mineOn: { backgroundColor: colors.sign, borderColor: colors.sign },
+  nothingElse: { paddingHorizontal: space.m, paddingBottom: space.m },
+  // Next's title stays on a small phone's first screen at the largest text
+  contentLarge: { gap: space.s },
+  panelHeadLeads: { paddingBottom: 0 },
+  hiddenLine: {
+    minHeight: TOUCH,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m,
+    paddingHorizontal: space.m,
+    paddingVertical: space.s,
+  },
   stripsBelow: { paddingTop: space.s },
 });

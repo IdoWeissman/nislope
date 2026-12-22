@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isLargeText, MAX_FONT_SCALE, scaledWidth } from './textScale';
+import { faceSize, isLargeText, MAX_FONT_SCALE, scaledWidth } from './textScale';
 
 describe('scaledWidth', () => {
   it('keeps the width at the default font size', () => {
@@ -29,5 +29,13 @@ describe('isLargeText', () => {
   it('is on at the larger font sizes', () => {
     expect(isLargeText(1.5)).toBe(true);
     expect(isLargeText(MAX_FONT_SCALE)).toBe(true);
+  });
+});
+
+describe('faceSize', () => {
+  it('grows only a circle too small for its initial', () => {
+    expect(faceSize(24, 1)).toBe(24);
+    expect(faceSize(24, 1.6)).toBe(34);
+    expect(faceSize(40, 1.6)).toBe(40);
   });
 });

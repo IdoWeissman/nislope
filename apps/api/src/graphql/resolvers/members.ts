@@ -84,6 +84,8 @@ export const memberResolvers: Resolvers = {
       // Their personal expenses go with the membership: nobody else could ever see them.
       await ctx.db.$transaction([
         ctx.db.expense.deleteMany({ where: { tripId, paidById: userId, personal: true } }),
+        // Someone who left isn't joining anything.
+        ctx.db.attendance.deleteMany({ where: { userId, activity: { tripId } } }),
         ctx.db.tripMember.delete({ where: { tripId_userId: { tripId, userId } } }),
       ]);
       await publishTripEvent(tripId, 'MEMBER_CHANGED', { actorId: ctx.viewerId });

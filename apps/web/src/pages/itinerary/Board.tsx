@@ -32,7 +32,8 @@ import { ActivityCard } from './ActivityCard';
 import { BookingCard, CarStrip, StayStrip } from './DayBookings';
 import { DayCheck } from './DayCheck';
 import type { Day, DayPlan, ItineraryActivity, PlanIssue } from './queries';
-import { dayTimeline, entryKey, entryStates, shownBookings } from './timeline';
+import { AwayLine, DoneFold, HiddenLine, NothingElse } from './DayParts';
+import { dayRows, dayTimeline, entryKey, shownBookings, visibleItems, withEnds } from './timeline';
 import { TripRibbon } from './TripRibbon';
 
 export interface Column {
@@ -51,6 +52,12 @@ type Items = Record<string, string[]>;
 interface BoardProps {
   columns: Column[];
   items: Items;
+  /** My plans: activities left out of sight. They stay in `items`, so drag positions stay true. */
+  hidden: Set<string>;
+  /** Activities the viewer said they're out of. */
+  out: Set<string>;
+  /** Turns My plans off. */
+  onShowHidden: () => void;
   byId: Map<string, ItineraryActivity>;
   currency: string;
   avatarIndex: (userId: string) => number;
@@ -100,6 +107,9 @@ const weekdayMonth = (d: Date) => {
 export function Board({
   columns,
   items,
+  hidden,
+  out,
+  onShowHidden,
   byId,
   currency,
   avatarIndex,
@@ -197,7 +207,7 @@ export function Board({
   };
   const position = (id: UniqueIdentifier) => {
     const col = findColumn(items, id);
-    const list = col ? items[col]! : [];
+    const list = col ? items[col]!.filter((x) => !hidden.has(x)) : [];
     return drag.position(dayName(col), list.indexOf(String(id)) + 1, list.length);
   };
   const announcements: Announcements = {
@@ -290,7 +300,7 @@ export function Board({
       <div className="mb-4">
         <TripRibbon
           columns={columns}
-          items={items}
+          items={visibleItems(items, hidden)}
           byId={byId}
           active={inView}
           mode="scroll"
@@ -303,21 +313,78 @@ export function Board({
         <div className="flex w-max items-start gap-4 pe-8">
           {columns.map((c) => {
             const bookings = c.day ? shownBookings(c.day) : [];
-            const entries = dayTimeline(items[c.id] ?? [], timeOf, bookings);
-            const ids = entries.flatMap((e) => (e.kind === 'activity' ? [e.id] : []));
-            const states = entryStates(entries, c, nowTime);
-            const pill = (i: number) =>
-              states[i] === 'now' || states[i] === 'next' ? states[i] : undefined;
+            const all = items[c.id] ?? [];
+            const shown = all.filter((id) => !hidden.has(id));
+            const rows = dayRows(
+              withEnds(dayTimeline(all, timeOf, bookings), c.day, byId),
+              c,
+              nowTime,
+              out,
+              hidden,
+            );
+            const folds = (r: (typeof rows)[number]) => !!c.isToday && r.state === 'done';
+            const over = rows.filter(folds);
+            const rest = rows.filter((r) => !folds(r));
+            const away = (r: (typeof rows)[number]) =>
+              r.state === 'now' && r.entry.kind === 'activity' && out.has(r.entry.id);
+            const ids = rest.flatMap((r) =>
+              r.entry.kind === 'activity' && !away(r) ? [r.entry.id] : [],
+            );
+            const card = (r: (typeof rows)[number]) => {
+              const { entry: e, state } = r;
+              const pill = state === 'now' || state === 'next' ? state : undefined;
+              const done = state === 'done';
+              if (e.kind === 'booking')
+                return (
+                  <BookingCard key={entryKey(e.entry)} entry={e.entry} state={pill} done={done} />
+                );
+              const a = byId.get(e.id);
+              if (!a) return null;
+              if (away(r))
+                return (
+                  <AwayLine key={e.id} title={a.title} end={e.end} onOpen={() => onOpen(a.id)} />
+                );
+              // folded away, so nothing can be dropped on it
+              if (c.isToday && done)
+                return (
+                  <ActivityCard
+                    key={e.id}
+                    activity={a}
+                    currency={currency}
+                    avatarIndex={avatarIndex(a.createdBy.id)}
+                    done
+                    onOpen={() => onOpen(a.id)}
+                  />
+                );
+              return (
+                <SortableCard
+                  key={e.id}
+                  activity={a}
+                  currency={currency}
+                  avatarIndex={avatarIndex(a.createdBy.id)}
+                  // A booked plan moves with its booking; a finished one stays where it happened.
+                  disabled={!canEdit || !!a.booking || done}
+                  done={done}
+                  onOpen={() => onOpen(a.id)}
+                  issues={issuesById.get(a.id)}
+                  state={pill}
+                />
+              );
+            };
             return (
               <DayColumn
                 key={c.id}
                 column={c}
                 ids={ids}
-                empty={ids.length === 0 && bookings.length === 0}
+                empty={all.length === 0 && bookings.length === 0}
+                hiddenCount={all.length - shown.length}
+                onShowHidden={onShowHidden}
                 canEdit={canEdit}
                 onAdd={() => onAdd(c)}
                 check={
-                  c.day && (
+                  // it sums up the group's day, so it doesn't fit a day with plans left out
+                  c.day &&
+                  all.length === shown.length && (
                     <DayCheck
                       plan={plans.get(c.id)}
                       loading={plansLoading}
@@ -327,32 +394,12 @@ export function Board({
                   )
                 }
               >
-                {entries.map((e, i) => {
-                  if (e.kind === 'booking')
-                    return (
-                      <BookingCard
-                        key={entryKey(e.entry)}
-                        entry={e.entry}
-                        state={pill(i)}
-                        done={states[i] === 'done'}
-                      />
-                    );
-                  const a = byId.get(e.id);
-                  return a ? (
-                    <SortableCard
-                      key={e.id}
-                      activity={a}
-                      currency={currency}
-                      avatarIndex={avatarIndex(a.createdBy.id)}
-                      // A booked plan moves with its booking; a finished one stays where it happened.
-                      disabled={!canEdit || !!a.booking || states[i] === 'done'}
-                      done={states[i] === 'done'}
-                      onOpen={() => onOpen(a.id)}
-                      issues={issuesById.get(a.id)}
-                      state={pill(i)}
-                    />
-                  ) : null;
-                })}
+                {rest.map(card)}
+                {c.isToday &&
+                  hidden.size > 0 &&
+                  rest.length === 0 &&
+                  (rows.length > 0 || all.length > 0) && <NothingElse />}
+                <DoneFold count={over.length}>{over.map(card)}</DoneFold>
               </DayColumn>
             );
           })}
@@ -377,6 +424,8 @@ function DayColumn({
   column,
   ids,
   empty,
+  hiddenCount,
+  onShowHidden,
   canEdit,
   onAdd,
   check,
@@ -385,6 +434,8 @@ function DayColumn({
   column: Column;
   ids: string[];
   empty: boolean;
+  hiddenCount: number;
+  onShowHidden: () => void;
   canEdit: boolean;
   onAdd: () => void;
   check: React.ReactNode;
@@ -441,6 +492,7 @@ function DayColumn({
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         {children}
       </SortableContext>
+      <HiddenLine count={hiddenCount} onShow={onShowHidden} />
       {empty && (
         // an empty day points at the group's ideas, where its plans usually come from
         <div className="flex flex-col items-center gap-1 rounded-card border-[1.5px] border-dashed border-border-input px-3 py-4 text-center text-meta text-ink-muted">

@@ -23,3 +23,8 @@ export const LARGE_TEXT_SCALE = 1.3;
 export function isLargeText(fontScale: number): boolean {
   return fontScale > LARGE_TEXT_SCALE;
 }
+
+/** A face's circle, grown when it's too small to hold its initial at the phone's font scale. */
+export function faceSize(size: number, fontScale: number): number {
+  return Math.max(size, scaledWidth(21, fontScale));
+}
