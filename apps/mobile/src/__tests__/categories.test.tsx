@@ -15,6 +15,7 @@ const category = (id: string, name: string) => ({
   name,
   icon: 'GIFT' as const,
   color: 'PLUM' as const,
+  expenseCount: 2,
 });
 const souvenirs = category('c1', 'Souvenirs');
 
@@ -46,20 +47,28 @@ describe('Categories', () => {
     expect(await screen.findByText('Souvenirs')).toBeTruthy();
   });
 
-  test('asks before deleting, saying its expenses move to Other', async () => {
+  test('asks before deleting, saying how many expenses move and where to', async () => {
     await renderScreen(<CategoriesScreen />, {
       inTrip: true,
       mocks: [
         listed([souvenirs]),
+        failing(RemoveCategoryDocument, { id: 'c1', moveTo: 'Food' }),
         {
-          request: { query: RemoveCategoryDocument, variables: { id: 'c1' } },
+          request: { query: RemoveCategoryDocument, variables: { id: 'c1', moveTo: 'Food' } },
           result: { data: { deleteTripCategory: true } },
         },
         listed([]),
       ],
     });
-    await fireEvent.press(await screen.findByLabelText('Delete Souvenirs'));
-    expect(screen.getByText(/Expenses in “Souvenirs” move to Other/)).toBeTruthy();
+    expect(await screen.findByText('2 expenses')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Delete category Souvenirs'));
+    expect(screen.getByText(/^2 expenses move to Other/)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(/^Move its expenses to: Other/));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Food' }));
+    expect(screen.getByText(/^2 expenses move to Food/)).toBeTruthy();
+    // A failure is said in the sheet, which stays to try again.
+    await fireEvent.press(screen.getByText('Delete'));
+    expect(await screen.findByRole('alert')).toBeTruthy();
     await fireEvent.press(screen.getByText('Delete'));
     expect(await screen.findByText(/^None yet/)).toBeTruthy();
   });
@@ -71,8 +80,24 @@ describe('Categories', () => {
       mocks: [listed([souvenirs])],
     });
     expect(await screen.findByText('Souvenirs')).toBeTruthy();
-    expect(screen.queryByLabelText('Edit Souvenirs')).toBeNull();
+    expect(screen.queryByLabelText('Edit category Souvenirs')).toBeNull();
     expect(screen.queryByTestId('category-new')).toBeNull();
+  });
+});
+
+describe('New category', () => {
+  test('takes the icon its name suggests, and refuses a name that is taken', async () => {
+    await renderScreen(<CategoriesScreen />, { inTrip: true, mocks: [listed([souvenirs])] });
+    await fireEvent.press(await screen.findByTestId('category-new'));
+    const name = screen.getByTestId('category-name');
+    await fireEvent.changeText(name, 'Ferry');
+    expect(screen.getByRole('radio', { name: 'Sailing boat', checked: true })).toBeTruthy();
+    await fireEvent.changeText(name, 'food');
+    expect(screen.getByText('“Food” is already on every trip.')).toBeTruthy();
+    await fireEvent.changeText(name, 'SOUVENIRS');
+    expect(screen.getByText('This trip already has “Souvenirs”.')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('category-save'));
+    expect(screen.getByTestId('category-name')).toBeTruthy();
   });
 });
 

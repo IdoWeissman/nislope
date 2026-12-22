@@ -172,7 +172,7 @@ export function ExpenseForm({
   const [knownCategories, setKnownCategories] = useState(loadedCategories);
   if (loadedCategories && loadedCategories !== knownCategories) {
     setKnownCategories(loadedCategories);
-    setCategory(followCategory(category, knownCategories ?? [], loadedCategories));
+    setCategory(followCategory(category, knownCategories ?? [], loadedCategories, 'Other'));
   }
   const [addingCategory, setAddingCategory] = useState(false);
   const categories = categoryChoices(own, category).map((c) => ({

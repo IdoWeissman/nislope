@@ -10,6 +10,7 @@ export const TripCategoriesDocument = graphql(`
         name
         icon
         color
+        expenseCount
       }
     }
   }

@@ -64,6 +64,18 @@ export function ExpenseRow({
     .filter(Boolean)
     .join(' · ');
   const share = shareInHome(e, home);
+  /** Who paid, when, in what, and your share: under the title, and read out with it. */
+  const about =
+    [
+      e.personal ? m.personal : m.paid(nameOf(e.paidBy), e.paidBy.id === viewerId),
+      shortDate(e.spentAt),
+      !e.isSettlement && categoryLabel(e.category),
+    ]
+      .filter(Boolean)
+      .join(' · ') +
+    (!mine && !e.isSettlement && toNumber(e.viewerShare)
+      ? m.app.yourShare(money(e.viewerShare, e.currency))
+      : '');
   /**
    * The amount, and under it what it comes to. Beside the title at normal text sizes; under it
    * above 1.3× (`isLargeText`), where beside it they'd squeeze the title until it broke mid-word.
@@ -105,7 +117,15 @@ export function ExpenseRow({
         disabled={!canChange}
         accessibilityRole={canChange ? 'button' : undefined}
         accessibilityLabel={
-          canChange ? m.app.editLabel(e.description, money(e.amount, e.currency)) : undefined
+          canChange
+            ? [
+                m.app.editLabel(e.description, money(e.amount, e.currency)),
+                about,
+                e.excludeFromBudget && m.notInBudget,
+              ]
+                .filter(Boolean)
+                .join('. ')
+            : undefined
         }
         onPress={onEdit}
         style={({ pressed }) => [styles.rowMain, pressed && styles.rowPressed]}
@@ -120,12 +140,7 @@ export function ExpenseRow({
             {e.description}
           </Text>
           <Text variant="meta" color={colors.inkMuted}>
-            {e.personal ? m.personal : m.paid(nameOf(e.paidBy), e.paidBy.id === viewerId)} ·{' '}
-            {shortDate(e.spentAt)}
-            {e.isSettlement ? '' : ` · ${categoryLabel(e.category)}`}
-            {!mine && !e.isSettlement && toNumber(e.viewerShare)
-              ? m.app.yourShare(money(e.viewerShare, e.currency))
-              : ''}
+            {about}
           </Text>
           {e.excludeFromBudget && (
             <View style={styles.marker}>

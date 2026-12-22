@@ -717,13 +717,13 @@ appId: ${APP_ID}
       true: ${FONT == '1x'}
     commands:
       - scrollUntilVisible:
-          element: Edit Café Roma, €23\.40
+          element: Edit Café Roma, €23\.40.*
           direction: DOWN
           timeout: 60000
           optional: true
       - runFlow:
           when:
-            visible: Edit Café Roma, €23\.40
+            visible: Edit Café Roma, €23\.40.*
           commands:
             - takeScreenshot: expenses-auto-confirmed-${FONT}
 # The list sits right under the stats (above, after the auto-confirmed row).

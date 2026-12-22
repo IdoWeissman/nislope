@@ -345,7 +345,7 @@ describe('Expenses', () => {
       inTrip: true,
       mocks: [expenses({ expenses: [dinner] })],
     });
-    fireEvent.press(await screen.findByLabelText('Edit Dinner at Taberna, €84.50'));
+    fireEvent.press(await screen.findByLabelText(/^Edit Dinner at Taberna, €84\.50\. .* · FOOD/));
     expect(router.push).toHaveBeenCalledWith({
       pathname: '/trips/[id]/expenses/[expenseId]',
       params: { id: trip.id, expenseId: 'expense-1' },

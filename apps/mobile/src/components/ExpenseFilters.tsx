@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import {
   categoryOptions,
@@ -15,6 +16,7 @@ import { CloseIcon, SearchIcon } from './Icons';
 import { PickerField } from './PickerField';
 import { Text } from './Text';
 import { useMessages } from '../lib/language';
+import { useReduceMotion } from '../lib/useReduceMotion';
 
 /**
  * The expense list's filters on the phone (rules §2 · 05 · Filters, App Expenses): a search field,
@@ -50,6 +52,24 @@ export function ExpenseFilters({
   // One category alone is nothing to choose between; the chosen one always stays.
   const showPills =
     categories.filter((c) => c.value && c.count > 0).length > 1 || filter.category !== '';
+
+  // The chosen pill can be out of sight, most of all when Spending stats chose it.
+  const track = useRef<ComponentRef<typeof ScrollView>>(null);
+  const places = useRef(new Map<string, { x: number; width: number }>());
+  const [trackWidth, setTrackWidth] = useState(0);
+  const show = useCallback(
+    (value: string, animated: boolean) => {
+      const at = places.current.get(value);
+      if (!at || !trackWidth) return;
+      track.current?.scrollTo({ x: Math.max(0, at.x - (trackWidth - at.width) / 2), animated });
+    },
+    [trackWidth],
+  );
+  const reduceMotion = useReduceMotion();
+  useEffect(
+    () => show(filter.category, !reduceMotion.current),
+    [filter.category, show, reduceMotion],
+  );
 
   return (
     <View style={styles.wrap}>
@@ -87,7 +107,9 @@ export function ExpenseFilters({
 
       {showPills && (
         <ScrollView
+          ref={track}
           horizontal
+          onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
           showsHorizontalScrollIndicator={false}
           accessibilityLabel={m.byCategory}
           style={styles.pillTrack}
@@ -104,6 +126,10 @@ export function ExpenseFilters({
                 accessibilityState={{ selected: on }}
                 accessibilityLabel={m.app.pillLabel(c.label, c.count)}
                 onPress={() => set({ category: c.value })}
+                onLayout={(e) => {
+                  places.current.set(c.value, e.nativeEvent.layout);
+                  if (on) show(c.value, false);
+                }}
                 style={[styles.pill, on && styles.pillOn]}
               >
                 {look && (

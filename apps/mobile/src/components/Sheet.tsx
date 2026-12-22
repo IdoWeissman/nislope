@@ -18,7 +18,8 @@ import { useMessages } from '../lib/language';
 
 /**
  * The phone dialog (rules §1.5 Dialog): a sheet from the bottom edge, as tall as its content
- * (up to 90%), with its title and a 44px close button. Tapping outside or Back closes it.
+ * (up to 90%), with its title and a 44px close button. Tapping outside or Back closes it; once
+ * something was typed (`dirty`) only × and Back do.
  */
 export function Sheet({
   title,
@@ -26,6 +27,7 @@ export function Sheet({
   children,
   footer,
   scrollRef,
+  dirty = false,
 }: {
   title: string;
   onClose: () => void;
@@ -34,6 +36,8 @@ export function Sheet({
   footer?: ReactNode;
   /** The sheet's scroll view, e.g. to bring the current choice into view. */
   scrollRef?: RefObject<ComponentRef<typeof ScrollView> | null>;
+  /** Something was typed that closing loses: a tap outside no longer closes it. */
+  dirty?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -48,7 +52,7 @@ export function Sheet({
           style={StyleSheet.absoluteFill}
           accessible={false}
           importantForAccessibility="no"
-          onPress={onClose}
+          onPress={dirty ? undefined : onClose}
         />
         <View
           style={[
@@ -223,6 +227,8 @@ const styles = StyleSheet.create({
 export function ConfirmSheet({
   title,
   body,
+  children,
+  error,
   confirmLabel,
   busy = false,
   busyLabel,
@@ -231,6 +237,10 @@ export function ConfirmSheet({
 }: {
   title: string;
   body: string;
+  /** Under the text, e.g. a choice that goes with it. */
+  children?: ReactNode;
+  /** Why confirming failed; it stays open. */
+  error?: string | null;
   confirmLabel: string;
   busy?: boolean;
   busyLabel?: string;
@@ -262,6 +272,16 @@ export function ConfirmSheet({
       }
     >
       <Text color={colors.inkSecondary}>{body}</Text>
+      {children}
+      {error ? (
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="assertive"
+          color={colors.negativeInk}
+        >
+          {error}
+        </Text>
+      ) : null}
     </Sheet>
   );
 }

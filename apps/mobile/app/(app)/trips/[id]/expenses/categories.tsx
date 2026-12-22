@@ -7,6 +7,7 @@ import { CategoryTile } from '../../../../../src/components/CategoryIcon';
 import { CategorySheet } from '../../../../../src/components/expenses/CategorySheet';
 import { ChevronLeftIcon, PencilIcon, TrashIcon } from '../../../../../src/components/Icons';
 import { ConfirmSheet } from '../../../../../src/components/Sheet';
+import { PickerField } from '../../../../../src/components/PickerField';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../../src/components/States';
 import { Text } from '../../../../../src/components/Text';
 import { useToast } from '../../../../../src/components/Toast';
@@ -14,8 +15,10 @@ import { graphql } from '../../../../../src/gql';
 import { messageFromError } from '../../../../../src/lib/errors';
 import { useMessages } from '../../../../../src/lib/language';
 import {
+  categoryChoices,
   categoryLabel,
   categoryLook,
+  followCategory,
   USUAL_CATEGORIES,
   type TripCategory,
 } from '../../../../../src/lib/shared';
@@ -24,8 +27,8 @@ import { useTripCategories } from '../../../../../src/lib/tripCategories';
 import { colors, font, radius, space, TOUCH } from '../../../../../src/theme/tokens';
 
 export const RemoveCategoryDocument = graphql(`
-  mutation RemoveCategory($id: ID!) {
-    deleteTripCategory(id: $id)
+  mutation RemoveCategory($id: ID!, $moveTo: String) {
+    deleteTripCategory(id: $id, moveTo: $moveTo)
   }
 `);
 
@@ -39,28 +42,14 @@ export default function CategoriesScreen() {
   const all = useMessages();
   const t = all.categories;
   const toast = useToast();
-  const client = useApolloClient();
   const params = useLocalSearchParams<{ new?: string }>();
   const { categories, loading, error, refetch } = useTripCategories(trip.id);
   const [editing, setEditing] = useState<TripCategory | 'new' | null>(
     params.new && canEdit ? 'new' : null,
   );
   const [deleting, setDeleting] = useState<TripCategory | null>(null);
-  const [remove, { loading: removing }] = useMutation(RemoveCategoryDocument);
   const back = () =>
     router.dismissTo({ pathname: '/trips/[id]/expenses', params: { id: trip.id } });
-
-  async function confirmDelete(category: TripCategory) {
-    try {
-      await remove({ variables: { id: category.id } });
-    } catch (err) {
-      toast(messageFromError(err), 'error');
-      return;
-    }
-    await client.refetchQueries({ include: 'active' }).catch(() => undefined);
-    setDeleting(null);
-    toast(t.deleted(category.name));
-  }
 
   const own = categories ?? [];
   return (
@@ -81,9 +70,19 @@ export default function CategoriesScreen() {
           </Text>
         </View>
         <View style={styles.card}>
-          <Text variant="title" accessibilityRole="header">
-            {t.own}
-          </Text>
+          <View style={styles.cardHead}>
+            <Text variant="title" accessibilityRole="header">
+              {t.own}
+            </Text>
+            {canEdit && categories && (
+              <Button
+                testID="category-new"
+                variant={own.length > 0 ? 'secondary' : 'primary'}
+                label={t.add}
+                onPress={() => setEditing('new')}
+              />
+            )}
+          </View>
           {loading && !categories ? (
             <Skeleton style={{ height: 112, borderRadius: radius.control }} />
           ) : !categories ? (
@@ -95,9 +94,14 @@ export default function CategoriesScreen() {
               {own.map((c) => (
                 <View key={c.id} style={styles.row}>
                   <CategoryTile look={c} />
-                  <Text variant="ui" style={[styles.semibold, { flex: 1 }]}>
-                    {c.name}
-                  </Text>
+                  <View style={{ flex: 1, minWidth: 0, paddingVertical: space.s }}>
+                    <Text variant="ui" style={styles.semibold}>
+                      {c.name}
+                    </Text>
+                    <Text variant="meta" color={colors.inkMuted}>
+                      {c.expenseCount ? all.expenses.expensesCount(c.expenseCount) : t.unused}
+                    </Text>
+                  </View>
                   {canEdit && (
                     <View style={{ flexDirection: 'row' }}>
                       <Pressable
@@ -121,9 +125,6 @@ export default function CategoriesScreen() {
                 </View>
               ))}
             </View>
-          )}
-          {canEdit && categories && (
-            <Button testID="category-new" label={t.add} onPress={() => setEditing('new')} />
           )}
         </View>
         <View style={styles.card}>
@@ -153,16 +154,75 @@ export default function CategoriesScreen() {
         />
       )}
       {deleting && (
-        <ConfirmSheet
-          title={t.deleteTitle}
-          body={t.deleteBody(deleting.name)}
-          confirmLabel={t.deleteConfirm}
-          busy={removing}
-          onConfirm={() => void confirmDelete(deleting)}
-          onClose={() => setDeleting(null)}
-        />
+        <DeleteCategory category={deleting} categories={own} onClose={() => setDeleting(null)} />
       )}
     </View>
+  );
+}
+
+/** What deleting does, in numbers, and where the category's expenses go. */
+function DeleteCategory({
+  category: opened,
+  categories,
+  onClose,
+}: {
+  category: TripCategory;
+  categories: readonly TripCategory[];
+  onClose: () => void;
+}) {
+  const t = useMessages().categories;
+  const toast = useToast();
+  const client = useApolloClient();
+  // As it is now: someone may use or rename it, or the one it moves to, while this is open.
+  const category = categories.find((c) => c.id === opened.id) ?? opened;
+  const [moveTo, setMoveTo] = useState('Other');
+  const [known, setKnown] = useState(categories);
+  if (categories !== known) {
+    setKnown(categories);
+    setMoveTo(followCategory(moveTo, known, categories, 'Other'));
+  }
+  const [remove, { loading, error }] = useMutation(RemoveCategoryDocument);
+  const [refreshing, setRefreshing] = useState(false);
+  const count = category.expenseCount ?? 0;
+  const others = categories.filter((c) => c.id !== category.id);
+  const to = categoryLabel(moveTo);
+
+  async function confirm() {
+    try {
+      await remove({ variables: { id: category.id, moveTo } });
+    } catch {
+      return; // shown in the sheet
+    }
+    setRefreshing(true);
+    await client.refetchQueries({ include: 'active' }).catch(() => undefined);
+    onClose();
+    toast(t.deleted(category.name));
+  }
+
+  return (
+    <ConfirmSheet
+      title={t.deleteTitle(category.name)}
+      body={t.deleteBody(count, to)}
+      error={error && messageFromError(error)}
+      confirmLabel={t.deleteConfirm}
+      busy={loading || refreshing}
+      onConfirm={() => void confirm()}
+      onClose={onClose}
+    >
+      {count > 0 && (
+        <PickerField
+          label={t.moveTo}
+          value={moveTo}
+          onChange={setMoveTo}
+          options={categoryChoices(others, 'Other').map((c) => ({
+            value: c,
+            label: categoryLabel(c),
+            icon: <CategoryTile look={categoryLook(c, others)} size="sm" />,
+          }))}
+        />
+      )}
+      <Text color={colors.inkSecondary}>{t.deletePersonal(to)}</Text>
+    </ConfirmSheet>
   );
 }
 
@@ -184,6 +244,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
+  },
+  cardHead: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.s,
   },
   row: {
     minHeight: 56,

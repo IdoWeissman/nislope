@@ -1,6 +1,6 @@
 import { useApolloClient, useMutation } from '@apollo/client/react';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { graphql } from '../../gql';
 import { messageFromError } from '../../lib/errors';
 import { useMessages } from '../../lib/language';
@@ -9,9 +9,11 @@ import {
   CATEGORY_ICONS,
   MAX_CATEGORY_NAME,
   nextColor,
+  suggestIcon,
+  takenName,
   type TripCategory,
 } from '../../lib/shared';
-import { colors, radius, space, TOUCH } from '../../theme/tokens';
+import { colors, lineHeight, radius, space, TOUCH } from '../../theme/tokens';
 import { Button } from '../Button';
 import { CATEGORY_COLOR, CategoryIcon, CategoryTile } from '../CategoryIcon';
 import { Sheet } from '../Sheet';
@@ -25,6 +27,7 @@ export const NewCategoryDocument = graphql(`
       name
       icon
       color
+      expenseCount
     }
   }
 `);
@@ -36,6 +39,7 @@ export const ChangeCategoryDocument = graphql(`
       name
       icon
       color
+      expenseCount
     }
   }
 `);
@@ -62,7 +66,9 @@ export function CategorySheet({
   const t = all.categories;
   const client = useApolloClient();
   const [name, setName] = useState(category?.name ?? '');
-  const [icon, setIcon] = useState(category?.icon ?? 'TAG');
+  // A new one takes the icon its name suggests until someone picks one.
+  const [picked, setPicked] = useState(category?.icon ?? null);
+  const icon = picked ?? suggestIcon(name) ?? 'TAG';
   const [chosenColor, setColor] = useState(category?.color ?? null);
   // Not kept in state: a link can open this before the trip's categories have loaded.
   const color = chosenColor ?? nextColor(categories);
@@ -70,13 +76,27 @@ export function CategorySheet({
   const [add, addState] = useMutation(NewCategoryDocument);
   const [update, updateState] = useMutation(ChangeCategoryDocument);
   const [refreshing, setRefreshing] = useState(false);
+  const dirty =
+    name !== (category?.name ?? '') ||
+    picked !== (category?.icon ?? null) ||
+    chosenColor !== (category?.color ?? null);
+  // The rows run a little past the sheet's padding, so eight 44px targets fit a 360px phone. On a
+  // narrower one the colours make two rows of four.
+  const { width, fontScale } = useWindowDimensions();
+  const across = Math.min(8, Math.floor((width - 2 * space.m + 2 * GRID_OUTSET) / TOUCH));
+  const iconCell = { width: `${100 / across}%` as const };
+  const colorCell = { width: across === 8 ? ('12.5%' as const) : ('25%' as const) };
   const busy = addState.loading || updateState.loading || refreshing;
+  // Not while saving: the new one is in the trip's list before this closes, and isn't its own clash.
+  const taken = busy ? null : takenName(name, categories, category?.id);
 
   async function save() {
     if (!name.trim()) {
       setProblem(t.nameEmpty);
       return;
     }
+    if (taken) return;
+    setColor(color); // the default moves on once this one is in the list
     const fields = { name, icon, color };
     let saved: string | undefined;
     try {
@@ -98,6 +118,7 @@ export function CategorySheet({
     <Sheet
       title={category ? t.editTitle : t.add}
       onClose={onClose}
+      dirty={dirty}
       footer={
         <Button
           testID="category-save"
@@ -108,7 +129,10 @@ export function CategorySheet({
       }
     >
       <View style={styles.nameRow}>
-        <CategoryTile look={{ icon, color }} size="lg" />
+        {/* level with the field, under its label, also when an error shows below it */}
+        <View style={{ paddingTop: lineHeight.body * fontScale + 6 }}>
+          <CategoryTile look={{ icon, color }} size="lg" />
+        </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <TextField
             testID="category-name"
@@ -120,7 +144,9 @@ export function CategorySheet({
             }}
             maxLength={MAX_CATEGORY_NAME}
             placeholder={t.namePlaceholder}
-            error={problem}
+            error={
+              taken ? (taken.usual ? t.takenUsual(taken.name) : t.takenOwn(taken.name)) : problem
+            }
           />
         </View>
       </View>
@@ -137,7 +163,7 @@ export function CategorySheet({
               accessibilityLabel={t.colors[c]}
               accessibilityState={{ checked: c === color }}
               onPress={() => setColor(c)}
-              style={styles.cell}
+              style={[styles.cell, colorCell]}
             >
               <View style={[styles.ring, c === color && { borderColor: colors.ink }]}>
                 <View style={[styles.dot, { backgroundColor: CATEGORY_COLOR[c].ink }]} />
@@ -157,9 +183,10 @@ export function CategorySheet({
                 accessibilityRole="radio"
                 accessibilityLabel={t.icons[i]}
                 accessibilityState={{ checked: on }}
-                onPress={() => setIcon(i)}
+                onPress={() => setPicked(i)}
                 style={[
                   styles.cell,
+                  iconCell,
                   on && {
                     borderColor: colors.ink,
                     backgroundColor: CATEGORY_COLOR[color].tint,
@@ -180,12 +207,12 @@ export function CategorySheet({
   );
 }
 
+const GRID_OUTSET = space.s + 4;
+
 const styles = StyleSheet.create({
-  nameRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.s + 4 },
-  // Eight in a row, 44px each on a 360px phone.
-  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -(space.s + 4) },
+  nameRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.s + 4 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -GRID_OUTSET },
   cell: {
-    width: '12.5%',
     height: TOUCH,
     alignItems: 'center',
     justifyContent: 'center',

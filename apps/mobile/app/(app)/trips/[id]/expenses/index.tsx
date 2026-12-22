@@ -277,7 +277,7 @@ export default function ExpensesScreen() {
     setKnownCategories(own);
     const follow = (f: typeof NO_FILTER) => ({
       ...f,
-      category: followCategory(f.category, knownCategories ?? own, own),
+      category: followCategory(f.category, knownCategories ?? own, own, ''),
     });
     setFilters({ group: follow(filters.group), mine: follow(filters.mine) });
   }
