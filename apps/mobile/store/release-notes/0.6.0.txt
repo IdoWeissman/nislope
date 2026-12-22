@@ -1,0 +1,14 @@
+<en-US>
+• Pay with Google Wallet on a trip and add the payment as an expense in one tap. Turn it on in Settings.
+• Nislope now speaks Hebrew, right to left. Pick your language in Settings.
+• See where the money goes: spending by category and by day, for the group and for you.
+• Personal expenses only you can see, with your own budget.
+• Leave a shared expense out of the trip budget.
+</en-US>
+<iw-IL>
+• שילמתם ב-Google Wallet בטיול? אפשר להוסיף את התשלום כהוצאה בהקשה אחת. מפעילים בהגדרות.
+• Nislope עכשיו בעברית, מימין לשמאל. בוחרים שפה בהגדרות.
+• רואים לאן הולך הכסף: הוצאות לפי קטגוריה ולפי יום, של הקבוצה ושלך.
+• הוצאות אישיות שאף אחד אחר לא רואה, עם תקציב משלך.
+• אפשר להשאיר הוצאה משותפת מחוץ לתקציב הטיול.
+</iw-IL>

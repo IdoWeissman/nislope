@@ -120,7 +120,7 @@ export const authResolvers: Resolvers = {
       latest: ctx.env.APP_LATEST_VERSION ?? null,
       minimum: ctx.env.APP_MIN_VERSION ?? null,
       whatsNew: ctx.env.APP_LATEST_VERSION
-        ? await releaseNotes(ctx.env.RELEASE_NOTES_DIR, ctx.env.APP_LATEST_VERSION)
+        ? await releaseNotes(ctx.env.RELEASE_NOTES_DIR, ctx.env.APP_LATEST_VERSION, ctx.locale)
         : [],
     }),
 
