@@ -140,6 +140,35 @@ describe('app versions', () => {
     }
   });
 
+  it("answers in the app's language, or in English when a release has no Hebrew notes", async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'release-notes-'));
+    writeFileSync(
+      join(dir, '0.6.0.txt'),
+      '<en-US>\n• Spending stats.\n</en-US>\n<iw-IL>\n• סיכום הוצאות.\n</iw-IL>\n',
+    );
+    writeFileSync(join(dir, '0.5.0.txt'), '<en-US>\n• Faster start.\n</en-US>\n');
+    const whatsNew = async (version: string, language: string) => {
+      const env = loadEnv({ ...RAW_ENV, APP_LATEST_VERSION: version, RELEASE_NOTES_DIR: dir });
+      const app = await createApp(env, createDb(env.DATABASE_URL));
+      try {
+        const res = await request(app.app)
+          .post('/graphql')
+          .set('Accept-Language', language)
+          .send({ query: '{ appVersions { whatsNew } }' });
+        return res.body.data.appVersions.whatsNew;
+      } finally {
+        await app.stop();
+      }
+    };
+    try {
+      expect(await whatsNew('0.6.0', 'en')).toEqual(['Spending stats.']);
+      expect(await whatsNew('0.6.0', 'he')).toEqual(['סיכום הוצאות.']);
+      expect(await whatsNew('0.5.0', 'he')).toEqual(['Faster start.']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("finds the repository's release notes by default", async () => {
     const env = loadEnv({ ...RAW_ENV, APP_LATEST_VERSION: '0.4.0' });
     const app = await createApp(env, createDb(env.DATABASE_URL));
