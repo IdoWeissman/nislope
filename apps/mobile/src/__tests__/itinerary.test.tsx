@@ -3,10 +3,15 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import ItineraryScreen, {
   ItineraryAgendaDocument,
   ItineraryDaysDocument,
+  ItineraryIssuesDocument,
   RemovePlanDocument,
 } from '../../app/(app)/trips/[id]/itinerary/index';
 import { AppPlacesOnDocument } from '../components/itinerary/TripPlaceField';
-import type { ItineraryAgendaQuery, ItineraryDaysQuery } from '../gql/graphql';
+import type {
+  ItineraryAgendaQuery,
+  ItineraryDaysQuery,
+  ItineraryIssuesQuery,
+} from '../gql/graphql';
 import { failing, renderScreen, trip, tripDatesFit } from './render';
 
 const day = {
@@ -249,18 +254,61 @@ describe('Itinerary', () => {
     ).toBeTruthy();
   });
 
-  test('a row at a real place opens its details', async () => {
+  test('a booking row opens the booking, and Place details its place', async () => {
     const { router } = jest.requireMock<{ router: { push: jest.Mock } }>('expo-router');
     await renderScreen(<ItineraryScreen />, {
       inTrip: true,
       mocks: [days, placedAgenda, tripDatesFit],
     });
     expect(await screen.findByText('Place details')).toBeTruthy();
-    fireEvent.press(screen.getByText('Pena Palace'));
-    expect(router.push).toHaveBeenCalledWith({
+    await fireEvent.press(screen.getByText('Pena Palace'));
+    expect(router.push).toHaveBeenLastCalledWith({
+      pathname: '/trips/[id]/bookings/[bookingId]',
+      params: { id: trip.id, bookingId: 'b-1' },
+    });
+    await fireEvent.press(screen.getByText('Place details'));
+    expect(router.push).toHaveBeenLastCalledWith({
       pathname: '/trips/[id]/itinerary/place/[placeId]',
       params: { id: trip.id, placeId: 'place-1', title: 'Pena Palace' },
     });
+  });
+
+  test('a plan that does not work says why under the day, on its row and when opened', async () => {
+    const issue = (message: string, blocking: boolean) => ({
+      __typename: 'PlanIssue' as const,
+      message,
+      activityId: museum.id,
+      blocking,
+    });
+    const issues = {
+      request: {
+        query: ItineraryIssuesDocument,
+        variables: { id: trip.id, dayId: day.id },
+      },
+      result: {
+        data: {
+          __typename: 'Query',
+          trip: {
+            __typename: 'Trip',
+            id: trip.id,
+            day: {
+              __typename: 'Day',
+              id: day.id,
+              plan: {
+                __typename: 'DayPlan',
+                issues: [issue('A long day', false), issue('Closed on Wednesday', true)],
+              },
+            },
+          },
+        } satisfies ItineraryIssuesQuery,
+      },
+    };
+    await renderScreen(<ItineraryScreen />, { inTrip: true, mocks: [...planned, issues] });
+    expect(await screen.findAllByText('Closed on Wednesday')).toHaveLength(2);
+    // advice waits until the plan is opened
+    expect(screen.queryByText('A long day')).toBeNull();
+    await fireEvent.press(screen.getByText('Tile museum'));
+    expect(await screen.findByText('A long day')).toBeTruthy();
   });
 
   test('a plan opens to its details, and Edit starts from what it has', async () => {

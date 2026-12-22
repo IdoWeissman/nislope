@@ -5,6 +5,7 @@ import { useMessages } from '../lib/language';
 import { scaledWidth } from '../lib/textScale';
 import { colors, font, radius, space, TOUCH } from '../theme/tokens';
 import { ChevronRightIcon, ExternalIcon, PinIcon } from './Icons';
+import { IssueNotes, type PlanIssue } from './itinerary/IssueNotes';
 import { Skeleton } from './States';
 import { Text } from './Text';
 
@@ -19,14 +20,14 @@ export interface AgendaRowItem {
  * One timetable row (rules §1.5 Timetable rows), shared by Overview and Itinerary: the big time,
  * the type chip (booked = solid tint, a plan nobody booked = dashed PLAN), title and subtitle.
  * Now and Next lift; done rows are muted. `onOpen` makes the row a button with a chevron that opens
- * the plan. With `onOpenPlace` (a booking at a real place) it carries a "Place details" line and opens
- * App place details. `onDirections` adds the way there under the row.
+ * the plan or the booking. `onOpenPlace` and `onDirections` are links of their own under the row.
  */
 export function AgendaRow({
   item,
   state = 'untimed',
   first = false,
   note,
+  issues,
   onOpen,
   onOpenPlace,
   onDirections,
@@ -36,6 +37,8 @@ export function AgendaRow({
   first?: boolean;
   /** The plan's notes, one line. */
   note?: string | null;
+  /** What doesn't work about it (closed, a clash). */
+  issues?: readonly PlanIssue[];
   onOpen?: () => void;
   onOpenPlace?: () => void;
   onDirections?: () => void;
@@ -53,17 +56,16 @@ export function AgendaRow({
   const done = state === 'done';
   const type = item.booking ? BOOKING_TYPES[item.booking.type] : null;
   const label = `${stateSr}${item.time ?? o.anyTime}, ${type ? type.label : o.plan}: ${item.title}${item.subtitle ? `, ${item.subtitle}` : ''}`;
-  const press = onOpen ?? onOpenPlace;
-  const Main = press ? Pressable : View;
+  const Main = onOpen ? Pressable : View;
   return (
     <View style={[styles.block, !first && styles.hairline, state === 'now' && styles.nowRow]}>
       <Main
         accessible
-        {...(press
+        {...(onOpen
           ? {
               accessibilityRole: 'button' as const,
-              accessibilityLabel: onOpen ? label : `${label}. ${o.app.placeDetails}`,
-              onPress: press,
+              accessibilityLabel: [label, ...(issues ?? []).map((i) => i.message)].join('. '),
+              onPress: onOpen,
               android_ripple: { color: colors.surfaceMuted },
             }
           : { accessibilityLabel: label })}
@@ -115,14 +117,7 @@ export function AgendaRow({
               {note}
             </Text>
           ) : null}
-          {onOpenPlace && !onOpen && (
-            <View style={styles.place}>
-              <PinIcon size={14} color={colors.accentStrong} />
-              <Text variant="meta" color={colors.accentStrong} style={{ fontFamily: font.bold }}>
-                {o.app.placeDetails}
-              </Text>
-            </View>
-          )}
+          {issues && <IssueNotes issues={issues} />}
         </View>
         {onOpen && (
           <View style={styles.chevron}>
@@ -130,23 +125,36 @@ export function AgendaRow({
           </View>
         )}
       </Main>
-      {onDirections && (
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel={`${o.directions}, ${item.title}`}
-          onPress={onDirections}
-          style={({ pressed }) => [
-            styles.directions,
-            // lined up under the title, past the time
-            { marginStart: scaledWidth(64, fontScale) + space.m },
-            pressed && { opacity: 0.7 },
-          ]}
-        >
-          <Text variant="ui" color={colors.accentStrong} style={{ fontFamily: font.bold }}>
-            {o.directions}
-          </Text>
-          <ExternalIcon size={14} color={colors.accentStrong} />
-        </Pressable>
+      {(onOpenPlace || onDirections) && (
+        // lined up under the title, past the time
+        <View style={[styles.links, { marginStart: scaledWidth(64, fontScale) + space.m }]}>
+          {onOpenPlace && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${o.app.placeDetails}, ${item.title}`}
+              onPress={onOpenPlace}
+              style={({ pressed }) => [styles.link, pressed && { opacity: 0.7 }]}
+            >
+              <PinIcon size={14} color={colors.accentStrong} />
+              <Text variant="ui" color={colors.accentStrong} style={{ fontFamily: font.bold }}>
+                {o.app.placeDetails}
+              </Text>
+            </Pressable>
+          )}
+          {onDirections && (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={`${o.directions}, ${item.title}`}
+              onPress={onDirections}
+              style={({ pressed }) => [styles.link, pressed && { opacity: 0.7 }]}
+            >
+              <Text variant="ui" color={colors.accentStrong} style={{ fontFamily: font.bold }}>
+                {o.directions}
+              </Text>
+              <ExternalIcon size={14} color={colors.accentStrong} />
+            </Pressable>
+          )}
+        </View>
       )}
     </View>
   );
@@ -176,16 +184,19 @@ const styles = StyleSheet.create({
   },
   block: { paddingHorizontal: space.m, paddingVertical: space.m - 4 },
   chevron: { alignSelf: 'center' },
-  directions: {
+  links: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: space.l,
+    marginBottom: -space.s,
+  },
+  link: {
     minHeight: TOUCH,
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
     gap: space.xs,
-    marginBottom: -space.s,
   },
   main: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'flex-start', gap: space.m },
-  place: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingTop: 2 },
   hairline: { borderTopWidth: 1, borderTopColor: colors.border },
   nowRow: { backgroundColor: colors.signalTint },
   chips: { flexDirection: 'row', gap: space.s, alignItems: 'center' },

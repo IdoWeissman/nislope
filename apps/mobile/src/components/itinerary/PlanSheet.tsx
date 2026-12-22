@@ -11,6 +11,7 @@ import { ExternalIcon } from '../Icons';
 import { PickerField } from '../PickerField';
 import { Sheet } from '../Sheet';
 import { Text } from '../Text';
+import { IssueNotes, type PlanIssue } from './IssueNotes';
 import { dayOptions, UNPLANNED, type PlanDay } from './planDays';
 
 /** An opened plan (rules M1–M4 · App Itinerary): everything about it, Edit, Move and Remove. */
@@ -24,6 +25,7 @@ export function PlanSheet({
   movable,
   removing,
   failed,
+  issues,
   onEdit,
   onMove,
   onRemove,
@@ -42,6 +44,8 @@ export function PlanSheet({
   removing: boolean;
   /** Why Remove didn't work. */
   failed?: string | null;
+  /** What doesn't work about it, or could be better. */
+  issues: readonly PlanIssue[];
   onEdit: () => void;
   onMove: (dayId: string) => void;
   onRemove: () => void;
@@ -74,6 +78,7 @@ export function PlanSheet({
         )
       }
     >
+      <IssueNotes issues={issues} />
       <Row label={t.when}>
         <Text variant="strong">
           {dayTitle} · {p.startTime ?? it.anyTime}

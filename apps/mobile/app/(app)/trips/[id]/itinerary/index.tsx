@@ -8,6 +8,7 @@ import { Segmented } from '../../../../../src/components/Segmented';
 import { ChevronDownIcon, ChevronUpIcon } from '../../../../../src/components/Icons';
 import { PlanForm } from '../../../../../src/components/itinerary/PlanForm';
 import { dayTitle, UNPLANNED } from '../../../../../src/components/itinerary/planDays';
+import { IssueNotes } from '../../../../../src/components/itinerary/IssueNotes';
 import { PlanSheet } from '../../../../../src/components/itinerary/PlanSheet';
 import { DayStrips } from '../../../../../src/components/DayStrips';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../../src/components/States';
@@ -155,6 +156,25 @@ export const ItineraryAgendaDocument = graphql(`
   }
 `);
 
+/** What doesn't work about the chosen day; loads after it, as travel and opening hours take longer. */
+export const ItineraryIssuesDocument = graphql(`
+  query ItineraryIssues($id: ID!, $dayId: ID!) {
+    trip(id: $id) {
+      id
+      day(id: $dayId) {
+        id
+        plan {
+          issues {
+            message
+            activityId
+            blocking
+          }
+        }
+      }
+    }
+  }
+`);
+
 const MovePlanDocument = graphql(`
   mutation MovePlan($input: MoveActivityInput!) {
     moveActivity(input: $input) {
@@ -208,6 +228,10 @@ export default function ItineraryScreen() {
   const agendaQuery = useQuery(ItineraryAgendaDocument, {
     variables: { id: trip.id, dayId: dayId ?? '' },
     skip: !dayId,
+  });
+  const issuesQuery = useQuery(ItineraryIssuesDocument, {
+    variables: { id: trip.id, dayId: dayId ?? '' },
+    skip: !dayId || !agendaQuery.data,
   });
   const [move] = useMutation(MovePlanDocument, { refetchQueries: 'active' });
   const [remove, { loading: removing }] = useMutation(RemovePlanDocument, {
@@ -305,9 +329,12 @@ export default function ItineraryScreen() {
   const refetchTripDates = useRefetchTripDates();
   const refresh = async () => {
     setRefreshing(true);
-    await Promise.all([refetch(), dayId ? agendaQuery.refetch() : null, refetchTripDates()]).catch(
-      () => undefined,
-    );
+    await Promise.all([
+      refetch(),
+      dayId ? agendaQuery.refetch() : null,
+      dayId ? issuesQuery.refetch() : null,
+      refetchTripDates(),
+    ]).catch(() => undefined);
     setRefreshing(false);
   };
 
@@ -377,6 +404,30 @@ export default function ItineraryScreen() {
   };
 
   const isToday = dayDate === today;
+  // What's already over asks nothing of anyone (the web's day check).
+  const doneIds = new Set(agenda.flatMap((a, i) => (states[i] === 'done' ? [a.activity?.id] : [])));
+  const issues =
+    dayDate && dayDate < today
+      ? []
+      : (issuesQuery.data?.trip?.day?.plan.issues ?? []).filter(
+          (i) => !i.activityId || !doneIds.has(i.activityId),
+        );
+  const problems = issues.filter((i) => i.blocking);
+  // Problems first and named; advice only speaks when nothing is wrong.
+  const worth = problems.length ? problems : issues;
+  const dayCheck = worth[0] && (
+    <View style={[styles.check, problems.length > 0 && styles.checkBad]}>
+      <IssueNotes
+        issues={[worth[0]]}
+        more={worth.length > 1 ? it.moreIssues(worth.length - 1) : undefined}
+      />
+    </View>
+  );
+  const openBooking = (bookingId: string) =>
+    router.push({
+      pathname: '/trips/[id]/bookings/[bookingId]',
+      params: { id: trip.id, bookingId },
+    });
   const agendaRow = (a: (typeof agenda)[number], i: number, first: boolean) => {
     // A booked plan reads as its booking's row, and still opens like any plan.
     const plan = a.activity ? plansById.get(a.activity.id) : undefined;
@@ -395,8 +446,15 @@ export default function ItineraryScreen() {
         state={states[i]}
         first={first}
         note={plan?.description}
-        onOpen={plan ? () => setOpen({ kind: 'plan', id: plan.id }) : undefined}
-        onOpenPlace={openPlace(a.booking?.place, a.title)}
+        issues={plan && problems.filter((p) => p.activityId === plan.id)}
+        onOpen={
+          plan
+            ? () => setOpen({ kind: 'plan', id: plan.id })
+            : a.booking
+              ? () => openBooking(a.booking!.id)
+              : undefined
+        }
+        onOpenPlace={plan ? undefined : openPlace(a.booking?.place, a.title)}
         onDirections={way ? () => void Linking.openURL(way) : undefined}
       />
     );
@@ -464,6 +522,7 @@ export default function ItineraryScreen() {
                   <Text variant="title" accessibilityRole="header" style={styles.panelHead}>
                     {dayLabel}
                   </Text>
+                  {!isToday && dayCheck}
                   {!isToday && <DayStrips tripId={trip.id} day={day} />}
                   {agendaQuery.loading && !agendaQuery.data ? (
                     <AgendaSkeleton />
@@ -512,6 +571,7 @@ export default function ItineraryScreen() {
                   )}
                   {isToday && (
                     <View style={styles.stripsBelow}>
+                      {dayCheck}
                       <DayStrips tripId={trip.id} day={day} />
                     </View>
                   )}
@@ -556,6 +616,7 @@ export default function ItineraryScreen() {
           movable={canEdit && !opened.booking && !openedDone}
           removing={removing}
           failed={removeFailed}
+          issues={issues.filter((i) => i.activityId === opened.id)}
           onEdit={() => setOpen({ kind: 'edit', id: opened.id })}
           onMove={(target) => {
             setOpen(null);
@@ -574,10 +635,7 @@ export default function ItineraryScreen() {
             opened.booking
               ? () => {
                   setOpen(null);
-                  router.push({
-                    pathname: '/trips/[id]/bookings/[bookingId]',
-                    params: { id: trip.id, bookingId: opened.booking!.id },
-                  });
+                  openBooking(opened.booking!.id);
                 }
               : undefined
           }
@@ -649,5 +707,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.m,
   },
   foldText: { fontFamily: font.semibold, flex: 1 },
+  check: {
+    marginHorizontal: space.m,
+    marginBottom: space.s,
+    paddingHorizontal: space.s,
+    paddingVertical: space.s,
+    borderRadius: radius.control,
+  },
+  checkBad: { backgroundColor: colors.tintOrange },
   stripsBelow: { paddingTop: space.s },
 });
