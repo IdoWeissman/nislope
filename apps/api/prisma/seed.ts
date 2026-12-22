@@ -224,6 +224,27 @@ async function main() {
     ],
   });
 
+  // Who's joining: today splits up (Ido sits lunch out), so the cards show faces, one says
+  // "You're out" and My plans has a plan to hide. Ido hasn't said about tonight: "You in?".
+  const answers: [string, { id: string }[], { id: string }[]][] = [
+    ['Dinner at Taberna da Rua', [ido, maya, noa, daniel], []],
+    ['Tram 28 + Castelo de São Jorge', [ido, noa], [maya]],
+    ['Sintra day trip', [noa, ido, maya], [daniel]],
+    ['Lunch in Sintra village', [daniel, maya], [ido]],
+    ['Fado night', [maya, noa, daniel], []],
+    ['Pastéis de Belém + Jerónimos', [daniel, noa], []],
+  ];
+  await db.attendance.createMany({
+    data: answers.flatMap(([title, joining, out]) =>
+      [...joining, ...out].map((u, i) => ({
+        activityId: byTitle(title),
+        userId: u.id,
+        joining: joining.includes(u),
+        answeredAt: new Date(start.getTime() - 7 * DAY + i * 60_000),
+      })),
+    ),
+  });
+
   // The trip's own categories, beside the usual five: one on group expenses, one only on Ido's.
   await db.tripCategory.createMany({
     data: [

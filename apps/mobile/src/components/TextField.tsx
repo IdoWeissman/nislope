@@ -87,7 +87,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   input: {
-    height: 48,
+    // grows with the phone's text size; a fixed height cuts the letters off
+    minHeight: 48,
+    paddingVertical: 10,
     borderWidth: 1,
     borderColor: colors.borderInput,
     borderRadius: radius.control,

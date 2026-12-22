@@ -360,10 +360,15 @@ appId: ${APP_ID}
     timeout: 30000
 - tapOn: (?!Directions).*Lunch in Sintra village.*
 - extendedWaitUntil:
-    visible: Edit
+    visible: Who's joining|Who joined
     timeout: 30000
 - waitForAnimationToEnd
 - takeScreenshot: itinerary-plan-${FONT}
+# Edit follows the plan's details while the footer holds I'm in / I'm out.
+- scrollUntilVisible:
+    element: Edit
+    direction: DOWN
+    timeout: 30000
 - tapOn: Edit
 - extendedWaitUntil:
     visible: Save changes
@@ -373,12 +378,29 @@ appId: ${APP_ID}
 # Nothing was typed, so Close goes back to the plan without asking; the second closes that.
 - tapOn: Close
 - extendedWaitUntil:
-    visible: Edit
+    visible: Who's joining|Who joined
     timeout: 30000
 - tapOn: Close
 - extendedWaitUntil:
     visible: (?!Directions).*Lunch in Sintra village.*
     timeout: 30000
+# My plans leaves that lunch out: the seed has the demo account say it isn't joining.
+- scrollUntilVisible:
+    element: Add plan
+    direction: UP
+    timeout: 30000
+- tapOn: My plans
+- scrollUntilVisible:
+    element: ".* hidden: you're not joining.*"
+    direction: DOWN
+    timeout: 30000
+- assertNotVisible: (?!Directions).*Lunch in Sintra village.*
+- takeScreenshot: itinerary-my-day-${FONT}
+- scrollUntilVisible:
+    element: Add plan
+    direction: UP
+    timeout: 30000
+- tapOn: My plans
 
 # Bookings
 - tapOn:

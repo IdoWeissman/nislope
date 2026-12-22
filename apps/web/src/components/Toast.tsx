@@ -14,13 +14,14 @@ interface Toast {
   tone: Tone;
   action?: ToastAction;
 }
-type Push = (message: string, how?: Tone | { action: ToastAction }) => void;
+/** Shows a toast; the returned function closes it early, once what it says is no longer true. */
+type Push = (message: string, how?: Tone | { action: ToastAction }) => () => void;
 
 const SHOW_FOR = 4000;
 /** Undo needs longer to read, reach and press. */
 const SHOW_ACTION_FOR = 8000;
 
-const ToastContext = createContext<Push>(() => {});
+const ToastContext = createContext<Push>(() => () => {});
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -52,8 +53,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       // its Undo the one that can still be meant. An error stays until it has been read.
       setToasts((t) => [...t.filter((x) => x.tone === 'error'), { id, message, tone, action }]);
       dropLater(id, action ? SHOW_ACTION_FOR : SHOW_FOR);
+      return () => drop(id);
     },
-    [dropLater],
+    [drop, dropLater],
   );
 
   // The page and every open dialog keep a live region of their own from the start, since a screen

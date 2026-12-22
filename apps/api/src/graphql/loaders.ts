@@ -84,6 +84,18 @@ export function createLoaders(db: Db, viewerId: string | null) {
       return ids.map((id) => voted.has(id));
     }),
 
+    /** Everyone's in or out on each plan, in the order they answered. */
+    attendanceByActivity: new DataLoader<string, { user: User; joining: boolean }[]>(
+      async (ids) => {
+        const rows = await db.attendance.findMany({
+          where: { activityId: { in: [...ids] } },
+          include: { user: true },
+          orderBy: { answeredAt: 'asc' },
+        });
+        return ids.map((id) => rows.filter((r) => r.activityId === id));
+      },
+    ),
+
     splitsByExpense: new DataLoader<string, ExpenseSplit[]>(async (ids) => {
       const rows = await db.expenseSplit.findMany({ where: { expenseId: { in: [...ids] } } });
       return ids.map((id) => rows.filter((r) => r.expenseId === id));

@@ -24,6 +24,8 @@ import { budgetLine, myBudgetLine } from '../../../../src/lib/shared';
 import {
   BOOKING_TYPES,
   agendaStates,
+  endsAt,
+  asksWho,
   countdown,
   dayShift,
   daysFrom,
@@ -122,9 +124,18 @@ export const DayAgendaDocument = graphql(`
         booking {
           id
           type
+          confirmationCode
+          endLocal
+          segments {
+            id
+            departLocal
+            arriveLocal
+          }
         }
         activity {
           id
+          viewerJoining
+          durationMinutes
         }
       }
     }
@@ -238,9 +249,14 @@ export default function OverviewScreen() {
       : dayDate && dayDate < today
         ? 'past'
         : '';
+    const out = agenda.map(
+      (a) => asksWho(a, trip.members.length) && a.activity?.viewerJoining === false,
+    );
     const states = agendaStates(
-      agenda.map((a) => a.time),
+      agenda.map((a) => ({ time: a.time, end: endsAt(a, dayDate ?? '') })),
       now,
+      // what the viewer isn't joining is never their next thing
+      out,
     );
     const nextIdx = isToday ? states.indexOf('next') : -1;
     const nextToday = nextIdx >= 0 ? agenda[nextIdx]! : null;
@@ -316,7 +332,9 @@ export default function OverviewScreen() {
                 : o.today
           }
           agenda={agenda}
+          date={dayDate ?? ''}
           states={states}
+          out={out}
           loading={agendaQuery.loading && !agendaQuery.data}
           error={!!agendaQuery.error && !agendaQuery.data}
           onRetry={() => void agendaQuery.refetch()}
@@ -570,7 +588,9 @@ function SignLink({ label, hint, onPress }: { label: string; hint: string; onPre
 function Timetable({
   heading,
   agenda,
+  date,
   states,
+  out,
   loading,
   error,
   onRetry,
@@ -581,7 +601,11 @@ function Timetable({
 }: {
   heading: string;
   agenda: NonNullable<DayAgendaQuery['trip']>['agenda'];
+  /** The day shown, "YYYY-MM-DD". */
+  date: string;
   states: AgendaState[];
+  /** Per row: the viewer said they're not joining. */
+  out: boolean[];
   loading: boolean;
   error: boolean;
   onRetry: () => void;
@@ -625,6 +649,8 @@ function Timetable({
               key={`${a.kind}-${a.booking?.id ?? a.activity?.id ?? i}`}
               item={a}
               state={states[i]}
+              out={out[i]}
+              end={endsAt(a, date)}
               first={i === 0}
             />
           ))}

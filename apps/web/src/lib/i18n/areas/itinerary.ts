@@ -112,6 +112,41 @@ const en = {
     saved: 'Changes saved.',
     saveFailed: "Couldn't save the changes. Please try again.",
   },
+  /** Who's joining a plan: each person's own in or out, on the web and in the phone app. */
+  joining: {
+    title: "Who's joining",
+    in: "I'm in",
+    out: "I'm out",
+    joining: 'Joining',
+    notJoining: 'Not joining',
+    noAnswer: 'No answer yet',
+    /** Once the plan is over: a record, nothing left to answer. */
+    titleOver: 'Who joined',
+    joined: 'Joined',
+    didntJoin: "Didn't join",
+    neverSaid: "Didn't say",
+    you: 'You',
+    /** On a plan's card or row. */
+    youreOut: "You're out",
+    /** One line for what's on now and the viewer is out of; `until` when its end is known. */
+    nowWithoutYou: (title: string, until: string | null) =>
+      `Now, without you${until ? ` until ${until}` : ''}: ${title}`,
+    /** Takes the viewer's own answer back. */
+    clear: 'Clear my answer',
+    /** My plans, today, when nothing the viewer is in on is left. */
+    nothingElse: 'Nothing else for you today.',
+    ask: "Who's in?",
+    /** Instead, while the viewer hasn't said. */
+    askYou: 'You in?',
+    joiningSr: (names: string) => `Joining: ${names}`,
+    failed: "Couldn't save your answer. Please try again.",
+    /** The filter that hides the plans the viewer is out of. */
+    mine: 'My plans',
+    hidden: (n: number) => `${n} hidden: you're not joining`,
+    show: 'Show',
+    /** A plan just answered "out" while the filter is on. */
+    leftOut: (title: string) => `${title} is hidden from My plans.`,
+  },
   /** An opened plan: everything about it, and what can be done with it. */
   sheet: {
     when: 'When',
@@ -371,6 +406,32 @@ const he: Translation<typeof en> = {
     added: (day: string) => `נוסף: ${day}.`,
     saved: 'השינויים נשמרו.',
     saveFailed: 'לא הצלחנו לשמור את השינויים. אפשר לנסות שוב.',
+  },
+  joining: {
+    title: 'מי מצטרפים',
+    in: 'אצטרף',
+    out: 'לא אצטרף',
+    joining: 'מצטרפים',
+    notJoining: 'לא מצטרפים',
+    noAnswer: 'עדיין לא ענו',
+    titleOver: 'מי הצטרפו',
+    joined: 'הצטרפו',
+    didntJoin: 'לא הצטרפו',
+    neverSaid: 'לא ענו',
+    you: 'אני',
+    youreOut: 'לא אצטרף',
+    nowWithoutYou: (title: string, until: string | null) =>
+      `עכשיו, בלעדיי${until ? ` עד ${until}` : ''}: ${title}`,
+    clear: 'ביטול התשובה שלי',
+    nothingElse: 'אין לי עוד תוכניות היום.',
+    ask: 'מי מצטרפים?',
+    askYou: 'אצטרף?',
+    joiningSr: (names: string) => `מצטרפים: ${names}`,
+    failed: 'התשובה לא נשמרה. אפשר לנסות שוב.',
+    mine: 'התוכניות שלי',
+    hidden: (n: number) => (n === 1 ? 'אחת מוסתרת: לא אצטרף' : `${n} מוסתרות: לא אצטרף`),
+    show: 'הצגה',
+    leftOut: (title: string) => `${title} לא מופיע בתוכניות שלי.`,
   },
   sheet: {
     when: 'מתי',

@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { ClockIcon } from '../../components/Icons';
 import { BOOKING_TYPES, dayShift, directions, localDay, localTime } from '../../lib/bookings';
 import type { Day } from './queries';
 import { useMessages } from '../../lib/language';
@@ -104,7 +105,26 @@ export function BookingCard({
     <article
       className={`relative flex flex-col gap-1 rounded-card border bg-surface px-3 py-2.5 hover:border-border-input ${needs ? 'border-[1.5px] border-dashed border-attention-ink' : 'border-border'} ${done ? 'bg-surface/60' : ''}`}
     >
-      <span className="flex min-h-7 items-center justify-between gap-2">
+      <span className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1">
+        {/* the same time, in the same place, as an activity's card */}
+        {start ? (
+          <span
+            className={`flex items-center gap-1.5 figures ${done ? 'text-ink-muted' : 'text-accent-strong'}`}
+          >
+            <ClockIcon size={14} />
+            {/* a time range reads left to right in every language */}
+            <bdi dir="ltr" className="whitespace-nowrap">
+              <span className="text-base font-extrabold">{start}</span>
+              {end && <span className="text-xs font-semibold text-ink-secondary">–{end}</span>}
+            </bdi>
+          </span>
+        ) : (
+          <span
+            className={`text-xs font-semibold ${needs ? 'text-attention-ink' : 'text-ink-muted'}`}
+          >
+            {m.timeMissing}
+          </span>
+        )}
         <span
           className={`rounded-chip px-1.5 py-0.5 text-xs font-bold tracking-[0.04em] ${t.chip}`}
         >
@@ -112,12 +132,6 @@ export function BookingCard({
           {t.code}
         </span>
         {state && !done && <StatePill state={state} />}
-        <span className="flex-1" />
-        <span
-          className={`text-xs font-semibold figures ${needs ? 'text-attention-ink' : 'text-ink-secondary'}`}
-        >
-          {start ? (end ? `${start}–${end}` : start) : m.timeMissing}
-        </span>
       </span>
       <span
         className={`text-sm leading-snug font-semibold text-balance wrap-anywhere ${done ? 'text-ink-muted' : ''}`}

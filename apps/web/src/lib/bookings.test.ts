@@ -8,6 +8,7 @@ import {
   countdown,
   dayHeading,
   dayShift,
+  endsAt,
   duration,
   fileExt,
   groupByDay,
@@ -100,16 +101,53 @@ describe('booking cards', () => {
     ]);
   });
   it('reads a day as done / now / next', () => {
-    const times = ['09:00', '09:30', null, '13:00', '20:00'];
-    // 10:00: Pena Palace (09:30) is in progress, not done; lunch is next.
-    expect(agendaStates(times, '10:00')).toEqual(['done', 'now', 'untimed', 'next', 'ahead']);
-    // 21:00: the last item stays in progress for a while, then counts as done.
-    expect(agendaStates(times, '21:00').at(-1)).toBe('now');
-    expect(agendaStates(times, '23:30').at(-1)).toBe('done');
-    expect(agendaStates(times, '08:00')).toEqual(['next', 'ahead', 'untimed', 'ahead', 'ahead']);
-    expect(agendaStates(times, 'past')).toEqual(['done', 'done', 'untimed', 'done', 'done']);
+    // A day trip that lasts all day, a timed entry, no time, lunch, and a show that ends at 22:30.
+    const rows = [
+      { time: '09:00', end: '17:00' },
+      { time: '09:30' },
+      { time: null },
+      { time: '13:00' },
+      { time: '20:00', end: '22:30' },
+    ];
+    // Two at once: the trip goes on while the palace is visited.
+    expect(agendaStates(rows, '10:00')).toEqual(['now', 'now', 'untimed', 'next', 'ahead']);
+    // With no end of its own, something lasts two hours, whatever starts next.
+    expect(agendaStates(rows, '12:00')).toEqual(['now', 'done', 'untimed', 'next', 'ahead']);
+    expect(agendaStates(rows, '16:00')).toEqual(['now', 'done', 'untimed', 'done', 'next']);
+    expect(agendaStates(rows, '17:00')[0]).toBe('done');
+    expect(agendaStates(rows, '22:29').at(-1)).toBe('now');
+    expect(agendaStates(rows, '22:30').at(-1)).toBe('done');
+    expect(agendaStates([{ time: '23:00' }], '23:59')).toEqual(['now']);
+    expect(agendaStates(rows, '08:00')).toEqual(['next', 'ahead', 'untimed', 'ahead', 'ahead']);
+    expect(agendaStates(rows, 'past')).toEqual(['done', 'done', 'untimed', 'done', 'done']);
+    // Out of the 13:00 lunch: it's still what's on, but next is the evening.
+    const out = [false, false, false, true, false];
+    expect(agendaStates(rows, '12:00', out)).toEqual(['now', 'done', 'untimed', 'ahead', 'next']);
+    expect(agendaStates(rows, '14:45', out)).toEqual(['now', 'done', 'untimed', 'now', 'next']);
     expect(untilTime('10:00', '13:00')).toBe('in 3 h');
     expect(untilTime('12:20', '13:00')).toBe('in 40 min');
+  });
+  it('knows when a plan, a booking or a leg ends', () => {
+    const day = '2027-05-14';
+    const at = (time: string, booking: object) =>
+      endsAt({ time, booking: { type: 'EVENT', ...booking } }, day);
+    expect(endsAt({ time: '13:00', activity: { durationMinutes: 90 } }, day)).toBe('14:30');
+    expect(endsAt({ time: '23:00', activity: { durationMinutes: 120 } }, day)).toBe('24:00');
+    expect(endsAt({ time: '13:00', activity: { durationMinutes: null } }, day)).toBeNull();
+    expect(endsAt({ time: null, activity: { durationMinutes: 90 } }, day)).toBeNull();
+    expect(at('20:00', { endLocal: '2027-05-14T22:30' })).toBe('22:30');
+    expect(at('20:00', { endLocal: '2027-05-15T00:30' })).toBe('24:00');
+    // an end before the start (or with no time) says nothing
+    expect(at('20:00', { endLocal: '2027-05-14T19:00' })).toBeNull();
+    expect(at('20:00', { endLocal: '2027-05-15' })).toBeNull();
+    // a round trip: this leg's arrival, not the way home
+    const segments = [
+      { departLocal: '2027-05-14T06:10', arriveLocal: '2027-05-14T10:05' },
+      { departLocal: '2027-05-19T17:40', arriveLocal: '2027-05-20T00:25' },
+    ];
+    expect(at('06:10', { type: 'FLIGHT', segments, endLocal: '2027-05-20T00:25' })).toBe('10:05');
+    // checking in is not the whole stay
+    expect(at('14:00', { type: 'STAY', endLocal: '2027-05-19T11:00' })).toBeNull();
   });
   it('formats prices', () => {
     expect(bookingPrice('1248', 'EUR')).toBe('€1,248.00');

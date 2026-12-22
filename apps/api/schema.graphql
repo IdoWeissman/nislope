@@ -891,6 +891,12 @@ type Activity {
   viewerHasVoted: Boolean!
   "Members who voted for it, in the order they voted."
   voters: [User!]!
+  "Members who said they're joining this plan, in the order they answered."
+  joining: [User!]!
+  "Members who said they're not joining. Anyone in neither list hasn't said."
+  notJoining: [User!]!
+  "The viewer's own answer: true = in, false = out, null = they haven't said."
+  viewerJoining: Boolean
   """
   The booking this scheduled plan stands for (same day, same time or no time, and the booking's
   name or place in the plan), so apps show the event once. Null when none matches.
@@ -1285,6 +1291,11 @@ type Mutation {
   proposeActivity(input: ProposeActivityInput!): Activity!
   "Toggles the viewer's vote. Proposals reaching the trip's threshold are scheduled."
   toggleVote(activityId: ID!): Activity!
+  """
+  Any member, for themselves: in (true) or out (false) on a plan on the itinerary; null takes the
+  answer back. When a vote puts an idea on the itinerary, the people who voted for it start as in.
+  """
+  setJoining(activityId: ID!, joining: Boolean): Activity!
   "Owner only."
   declineActivity(activityId: ID!): Activity!
   moveActivity(input: MoveActivityInput!): Activity!

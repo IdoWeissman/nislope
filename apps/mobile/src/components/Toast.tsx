@@ -23,8 +23,9 @@ export interface ToastAction {
 /** How long a toast shows; one with an action stays as long as its Undo works (undoTime.ts). */
 const SHOW_FOR = 4000;
 
-type Show = (message: string, kind?: Kind | { kind?: Kind; action?: ToastAction }) => void;
-const ToastContext = createContext<Show>(() => undefined);
+/** Shows a toast; the returned function closes it early, once what it says is no longer true. */
+type Show = (message: string, kind?: Kind | { kind?: Kind; action?: ToastAction }) => () => void;
+const ToastContext = createContext<Show>(() => () => undefined);
 
 /** "Saved" and "Couldn't save" notes (rules §1.5 Toast), with at most one action. */
 export const useToast = () => useContext(ToastContext);
@@ -59,8 +60,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback<Show>((message, how = 'info') => {
     const { kind = 'info', action } = typeof how === 'string' ? { kind: how } : how;
     clearTimeout(timer.current);
-    setToast({ message, kind, action, id: Date.now() });
+    const id = Date.now();
+    setToast({ message, kind, action, id });
     timer.current = setTimeout(() => setToast(null), action ? undoTime() : SHOW_FOR);
+    return () => setToast((now) => (now?.id === id ? null : now));
   }, []);
   const action = toast?.action;
   return (

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { PageHeader } from '../components/Bits';
 import { Button } from '../components/Button';
-import { ChevronDownIcon, PlusIcon } from '../components/Icons';
+import { CheckIcon, PlusIcon } from '../components/Icons';
 import { Segmented } from '../components/Segmented';
 import { useMaps } from '../lib/maps';
 import { EmptyState, ErrorState, Skeleton } from '../components/States';
@@ -13,6 +13,8 @@ import { localTime } from '../lib/bookings';
 import { messageFromError } from '../lib/errors';
 import { formatDay, nowHHMM, todayIn } from '../lib/format';
 import { messagesFor } from '../lib/i18n/messages';
+import { asksWho } from '../lib/joining';
+import { keepMine, keptMine } from '../lib/myPlans';
 import { useMessages } from '../lib/language';
 import { useNow } from '../lib/useNow';
 import { useMemberIndexOf, useTrip } from '../lib/trip';
@@ -21,6 +23,7 @@ import { ActivityCard } from './itinerary/ActivityCard';
 import { ActivityDialog } from './itinerary/ActivityDialog';
 import { ActivityFormDialog } from './itinerary/ActivityFormDialog';
 import { Board, type Column } from './itinerary/Board';
+import { AwayLine, DoneFold, HiddenLine, NothingElse } from './itinerary/DayParts';
 import { BookingCard, CarStrip, StayStrip } from './itinerary/DayBookings';
 import { dayTitle } from './itinerary/days';
 import { DayCheck } from './itinerary/DayCheck';
@@ -41,15 +44,19 @@ import {
 import {
   dayTimeline,
   doneActivityIds,
+  dayRows,
   entryStates,
   entryKey,
   orderedActivities,
   shownBookings,
+  visibleItems,
+  withEnds,
 } from './itinerary/timeline';
 import { TripMap } from './itinerary/TripMap';
 import { TripRibbon } from './itinerary/TripRibbon';
 
 type Items = Record<string, string[]>;
+const NONE = new Set<string>();
 
 export function ItineraryPage() {
   const { trip, canEdit } = useTrip();
@@ -133,16 +140,44 @@ export function ItineraryPage() {
 
   const items = pending ?? serverItems;
 
+  // My plans leaves out what the viewer said they're out of. The filter is there
+  // wherever there's a group to split up, so it can be found before anyone says no.
+  const isGroup = trip.members.length > 1;
+  const outIds = useMemo(
+    () =>
+      new Set(
+        [...byId.values()]
+          .filter((a) => asksWho(a, trip.members.length) && a.viewerJoining === false)
+          .map((a) => a.id),
+      ),
+    [byId, trip.members.length],
+  );
+  const [mineKept, setMineKept] = useState(() => keptMine(trip.id));
+  const mine = isGroup && (params.get('mine') === '1' || mineKept);
+  const setMine = (on: boolean) => {
+    setMineKept(on);
+    keepMine(trip.id, on);
+    setParam((p) => (on ? p.set('mine', '1') : p.delete('mine')));
+    // it said a plan is hidden
+    if (!on) closeLeftOut.current?.();
+  };
+  const closeLeftOut = useRef<() => void>(undefined);
+  const hidden = mine ? outIds : NONE;
+
   // Plans that are already over: their warnings no longer ask anything of anyone, so they drop
   // out of the day check, the cards and the day plan (rules §2 · 03 Day check).
   const doneIds = useMemo(() => {
     const done = new Set<string>();
     for (const col of columns) {
       if (!col.isToday && !col.isPast) continue;
-      const entries = dayTimeline(
-        items[col.id] ?? [],
-        (id) => byId.get(id)?.startTime,
-        col.day ? shownBookings(col.day) : [],
+      const entries = withEnds(
+        dayTimeline(
+          items[col.id] ?? [],
+          (id) => byId.get(id)?.startTime,
+          col.day ? shownBookings(col.day) : [],
+        ),
+        col.day,
+        byId,
       );
       doneActivityIds(entries, entryStates(entries, col, nowTime)).forEach((id) => done.add(id));
     }
@@ -170,10 +205,8 @@ export function ItineraryPage() {
   const planSettings = plans.data?.trip;
   // The change is already saved when these run: a failed refresh must not read as a failed save.
   const refreshAll = () => Promise.allSettled([refetch(), plans.refetch()]);
-  const refreshBoard = async () => {
-    void plans.refetch().catch(() => undefined);
-    await refetch().catch(() => undefined);
-    // What had focus may have left the page with its card.
+  /** What had focus may have left the page with its card. */
+  const keepFocus = () =>
     setTimeout(() => {
       if (document.activeElement !== document.body) return;
       const top = [...document.querySelectorAll<HTMLElement>('dialog[open]')].at(-1);
@@ -181,6 +214,10 @@ export function ItineraryPage() {
         preventScroll: true,
       });
     });
+  const refreshBoard = async () => {
+    void plans.refetch().catch(() => undefined);
+    await refetch().catch(() => undefined);
+    keepFocus();
   };
 
   const columnOf = (activityId: string) =>
@@ -380,18 +417,49 @@ export function ItineraryPage() {
   // return to it; else on today while the trip is on, otherwise on the first day.
   const dayParam = params.get('day');
   const linked = dayParam && columns.find((c) => dayKey(c) === dayParam || c.id === dayParam);
-  const selectedDay = linked
+  // A link to an activity opens it over its own day; gone from the trip (someone else removed it),
+  // there's nothing to show.
+  const opened = openId ? byId.get(openId) : undefined;
+  const openedIn = opened && columnOf(opened.id);
+  const pickedDay = linked
     ? linked.id
     : (columns.find((c) => c.isToday)?.id ??
       columns.find((c) => c.id !== UNPLANNED)?.id ??
       columns[0]!.id);
+  const selectedDay = openedIn?.id ?? pickedDay;
+  /** Closes the opened activity and stays on its day, where focus goes back to. */
+  const closeActivity = () =>
+    setParam((p) => {
+      p.delete('activity');
+      if (openedIn && openedIn.id !== pickedDay) p.set('day', dayKey(openedIn));
+    });
+
+  const minePill = isGroup && (
+    <button
+      id="my-plans"
+      type="button"
+      aria-pressed={mine}
+      onClick={() => setMine(!mine)}
+      className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-bold ${
+        mine
+          ? 'border-sign bg-sign text-white'
+          : 'border-border-input bg-surface text-ink hover:bg-surface-muted'
+      }`}
+    >
+      {mine && <CheckIcon size={16} />}
+      {t.joining.mine}
+    </button>
+  );
+
+  // The line it was pressed on goes away, so focus lands on the filter it turned off.
+  const showHidden = () => {
+    setMine(false);
+    document.getElementById('my-plans')?.focus();
+  };
 
   const addParam = canEdit ? params.get('add') : null;
   const adding =
     addParam === null ? undefined : (columns.find((c) => dayKey(c) === addParam) ?? addTo);
-  // Gone from the trip (someone else removed it): nothing to show.
-  const opened = openId ? byId.get(openId) : undefined;
-  const openedIn = opened && columnOf(opened.id);
   const edited = editId ? byId.get(editId) : undefined;
 
   return (
@@ -401,8 +469,8 @@ export function ItineraryPage() {
       <OutsideDatesNotice />
 
       {/* Phones keep the settings beside the title, so the day starts higher up. */}
-      {(maps.mapEnabled || isDesktop) && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      {(maps.mapEnabled || isDesktop || minePill) && (
+        <div className="flex flex-wrap items-center gap-3">
           {maps.mapEnabled && (
             <Segmented
               label={t.view}
@@ -417,14 +485,17 @@ export function ItineraryPage() {
               ]}
             />
           )}
-          {isDesktop && <div className="flex min-w-0 flex-wrap items-center gap-2">{settings}</div>}
+          {minePill}
+          {isDesktop && (
+            <div className="ms-auto flex min-w-0 flex-wrap items-center gap-2">{settings}</div>
+          )}
         </div>
       )}
 
       {view === 'map' && maps.browserKey ? (
         <TripMap
           columns={columns}
-          items={items}
+          items={visibleItems(items, hidden)}
           byId={byId}
           browserKey={maps.browserKey}
           mapId={maps.mapId}
@@ -434,6 +505,9 @@ export function ItineraryPage() {
         <Board
           columns={columns}
           items={items}
+          hidden={hidden}
+          out={outIds}
+          onShowHidden={showHidden}
           byId={byId}
           currency={trip.currency}
           avatarIndex={avatarIndex}
@@ -452,6 +526,9 @@ export function ItineraryPage() {
         <MobileDayList
           columns={columns}
           items={items}
+          hidden={hidden}
+          out={outIds}
+          onShowHidden={showHidden}
           byId={byId}
           selected={selectedDay}
           onSelect={(id) =>
@@ -498,15 +575,24 @@ export function ItineraryPage() {
           movable={canEdit && !opened.booking && !doneIds.has(opened.id)}
           onEdit={() => show('edit', opened.id)}
           onMove={(col) => {
-            hide('activity');
+            closeActivity();
             void moveTo(opened.id, col, (items[col] ?? []).length);
           }}
           onRemove={() => void removeActivity(opened)}
           removing={removing}
           failed={removeFailed}
+          over={!!openedIn.isPast}
+          returnFocus={() =>
+            document.querySelector<HTMLElement>(`[data-column="${openedIn.id}"] h2`)
+          }
           onClose={() => {
-            hide('activity');
+            closeActivity();
             setRemoveFailed(null);
+            if (hidden.has(opened.id))
+              closeLeftOut.current = toast(t.joining.leftOut(opened.title), {
+                action: { label: t.joining.show, onAction: showHidden },
+              });
+            keepFocus();
           }}
         />
       )}
@@ -552,6 +638,12 @@ const dayKey = (c: Column) => c.day?.date.slice(0, 10) ?? c.id;
 interface MobileProps {
   columns: Column[];
   items: Items;
+  /** My plans: activities left out of sight. */
+  hidden: Set<string>;
+  /** Activities the viewer said they're out of. */
+  out: Set<string>;
+  /** Turns My plans off. */
+  onShowHidden: () => void;
   byId: Map<string, ItineraryActivity>;
   selected: string;
   onSelect: (id: string) => void;
@@ -583,6 +675,9 @@ function dayCount(activities: number, bookings: number) {
 function MobileDayList({
   columns,
   items,
+  hidden,
+  out,
+  onShowHidden,
   byId,
   selected,
   onSelect,
@@ -600,16 +695,26 @@ function MobileDayList({
   const t = useMessages().itinerary;
   const column = columns.find((c) => c.id === selected)!;
   const bookings = column.day ? shownBookings(column.day) : [];
-  const ids = items[selected] ?? [];
-  const entries = dayTimeline(ids, (id) => byId.get(id)?.startTime, bookings);
-  const states = entryStates(entries, column, nowTime);
+  const all = items[selected] ?? [];
+  const ids = all.filter((id) => !hidden.has(id));
+  const hiddenCount = all.length - ids.length;
+  const rows = dayRows(
+    withEnds(
+      dayTimeline(all, (id) => byId.get(id)?.startTime, bookings),
+      column.day,
+      byId,
+    ),
+    column,
+    nowTime,
+    out,
+    hidden,
+  );
   // Mid-trip the day leads with what's next: what's already over folds into one row.
-  const folds = (i: number) => !!column.isToday && states[i] === 'done';
-  const done = entries.flatMap((e, i) => (folds(i) ? [{ e, i }] : []));
-  const rest = entries.flatMap((e, i) => (folds(i) ? [] : [{ e, i }]));
+  const folds = (r: (typeof rows)[number]) => !!column.isToday && r.state === 'done';
+  const done = rows.filter(folds);
+  const rest = rows.filter((r) => !folds(r));
 
-  const card = ({ e, i }: { e: (typeof entries)[number]; i: number }) => {
-    const st = states[i];
+  const card = ({ entry: e, state: st }: (typeof rows)[number]) => {
     const state = st === 'now' || st === 'next' ? st : undefined;
     if (e.kind === 'booking')
       return (
@@ -617,6 +722,8 @@ function MobileDayList({
       );
     const a = byId.get(e.id);
     if (!a) return null;
+    if (st === 'now' && out.has(a.id))
+      return <AwayLine key={e.id} title={a.title} end={e.end} onOpen={() => onOpen(a.id)} />;
     return (
       <ActivityCard
         key={e.id}
@@ -633,43 +740,39 @@ function MobileDayList({
 
   const about: ReactNode = column.day && (
     <>
-      <DayCheck
-        plan={plans.get(column.id)}
-        loading={plansLoading}
-        dayName={`${column.label}, ${column.sublabel}`}
-        onOpen={() => onOpenPlan(column)}
-      />
+      {/* it sums up the group's day, so it doesn't fit a day with plans left out */}
+      {hiddenCount === 0 && (
+        <DayCheck
+          plan={plans.get(column.id)}
+          loading={plansLoading}
+          dayName={`${column.label}, ${column.sublabel}`}
+          onOpen={() => onOpenPlan(column)}
+        />
+      )}
       <StayStrip day={column.day} />
       <CarStrip day={column.day} />
     </>
   );
-  const empty = ids.length === 0 && bookings.length === 0 && (
+  const left = <HiddenLine count={hiddenCount} onShow={onShowHidden} />;
+  const empty = all.length === 0 && bookings.length === 0 && (
     <EmptyState title={t.nothingPlanned} body={t.nothingPlannedBody} />
   );
-  const fold = done.length > 0 && (
-    <details className="group rounded-card bg-surface-column">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-semibold text-ink-secondary">
-        {t.doneEarlier(done.length)}
-        <ChevronDownIcon size={16} className="transition-transform group-open:rotate-180" />
-      </summary>
-      <div className="flex flex-col gap-2.5 px-2 pb-2">{done.map(card)}</div>
-    </details>
-  );
+  const fold = <DoneFold count={done.length}>{done.map(card)}</DoneFold>;
 
   // Today leads with what's happening: now and next come right under the day, everything about
   // the day after them. Any other day is read as a plan: how it holds together first.
   return (
-    <div className="flex flex-col gap-3">
+    <div data-column={selected} className="flex flex-col gap-3">
       <TripRibbon
         columns={columns}
-        items={items}
+        items={visibleItems(items, hidden)}
         byId={byId}
         active={new Set([selected])}
         mode="select"
         onPick={onSelect}
       />
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <h2 className="text-lg font-extrabold">
+        <h2 tabIndex={-1} className="rounded-control text-lg font-extrabold">
           {column.label} · {column.sublabel}
           {column.isToday && <span className="sr-only">{t.todaySuffix}</span>}
         </h2>
@@ -680,7 +783,9 @@ function MobileDayList({
       {column.isToday ? (
         <>
           {rest.map(card)}
+          {hidden.size > 0 && rest.length === 0 && !empty && <NothingElse />}
           {fold}
+          {left}
           {empty}
           {about}
         </>
@@ -689,6 +794,7 @@ function MobileDayList({
           {about}
           {empty}
           {rest.map(card)}
+          {left}
         </>
       )}
       {canEdit && (

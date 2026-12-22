@@ -1,4 +1,5 @@
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
+import { faceSize } from '../lib/textScale';
 import { memberPalette } from '../theme/tokens';
 import { Text } from './Text';
 
@@ -15,21 +16,27 @@ export function Avatar({
   /** The colour behind a stack, for the 2px ring. */
   ring?: string;
 }) {
+  const { fontScale } = useWindowDimensions();
+  const side = faceSize(size, fontScale);
   const tone = memberPalette[index % memberPalette.length]!;
   return (
     <View
       accessibilityLabel={name}
       style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
+        width: side,
+        height: side,
+        borderRadius: side / 2,
         backgroundColor: tone.bg,
         alignItems: 'center',
         justifyContent: 'center',
         ...(ring ? { borderWidth: 2, borderColor: ring, marginRight: -8 } : null),
       }}
     >
-      <Text variant="label" color={tone.ink} style={{ letterSpacing: 0 }}>
+      <Text
+        variant="label"
+        color={tone.ink}
+        style={{ letterSpacing: 0, includeFontPadding: false }}
+      >
         {name.charAt(0).toUpperCase()}
       </Text>
     </View>
