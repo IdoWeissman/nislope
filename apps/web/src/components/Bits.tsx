@@ -29,21 +29,30 @@ export function LiveIndicator({
 export function AvatarStack({
   people,
   max = 5,
+  size = 'md',
   ringClassName = 'border-surface',
 }: {
   people: { id: string; name: string; index: number }[];
   max?: number;
+  size?: 'sm' | 'md';
   ringClassName?: string;
 }) {
   const shown = people.slice(0, max);
   return (
     <div className="flex pe-2">
       {shown.map((p) => (
-        <Avatar key={p.id} name={p.name} index={p.index} stacked ringClassName={ringClassName} />
+        <Avatar
+          key={p.id}
+          name={p.name}
+          index={p.index}
+          size={size}
+          stacked
+          ringClassName={ringClassName}
+        />
       ))}
       {people.length > max && (
         <span
-          className={`-me-2 flex size-8 items-center justify-center rounded-full border-2 ${ringClassName} bg-surface-muted text-xs font-bold text-ink-secondary`}
+          className={`-me-2 flex items-center justify-center rounded-full border-2 ${size === 'sm' ? 'size-6 text-[11px]' : 'size-8 text-xs'} ${ringClassName} bg-surface-muted font-bold text-ink-secondary`}
         >
           +{people.length - max}
         </span>

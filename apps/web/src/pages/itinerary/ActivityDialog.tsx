@@ -15,6 +15,7 @@ import { dayOptions, dayTitle } from './days';
 import { IssueNotes } from './IssueNotes';
 import { durationText } from './planText';
 import type { ItineraryActivity, PlanIssue } from './queries';
+import { WhosJoining } from './WhosJoining';
 
 interface Props {
   activity: ItineraryActivity;
@@ -85,6 +86,7 @@ export function ActivityDialog({
     >
       <div className="flex flex-col gap-4">
         <IssueNotes issues={issues} />
+        {trip.members.length > 1 && <WhosJoining activity={a} />}
         <dl className="flex flex-col gap-3">
           <Row label={t.when}>
             {dayTitle(column)}

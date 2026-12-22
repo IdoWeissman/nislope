@@ -32,7 +32,7 @@ import { ActivityCard } from './ActivityCard';
 import { BookingCard, CarStrip, StayStrip } from './DayBookings';
 import { DayCheck } from './DayCheck';
 import type { Day, DayPlan, ItineraryActivity, PlanIssue } from './queries';
-import { dayTimeline, entryKey, entryStates, shownBookings } from './timeline';
+import { dayTimeline, entryKey, entryStates, shownBookings, visibleItems } from './timeline';
 import { TripRibbon } from './TripRibbon';
 
 export interface Column {
@@ -51,6 +51,8 @@ type Items = Record<string, string[]>;
 interface BoardProps {
   columns: Column[];
   items: Items;
+  /** My day: activities left out of sight. They stay in `items`, so drag positions stay true. */
+  hidden: Set<string>;
   byId: Map<string, ItineraryActivity>;
   currency: string;
   avatarIndex: (userId: string) => number;
@@ -100,6 +102,7 @@ const weekdayMonth = (d: Date) => {
 export function Board({
   columns,
   items,
+  hidden,
   byId,
   currency,
   avatarIndex,
@@ -197,7 +200,7 @@ export function Board({
   };
   const position = (id: UniqueIdentifier) => {
     const col = findColumn(items, id);
-    const list = col ? items[col]! : [];
+    const list = col ? items[col]!.filter((x) => !hidden.has(x)) : [];
     return drag.position(dayName(col), list.indexOf(String(id)) + 1, list.length);
   };
   const announcements: Announcements = {
@@ -290,7 +293,7 @@ export function Board({
       <div className="mb-4">
         <TripRibbon
           columns={columns}
-          items={items}
+          items={visibleItems(items, hidden)}
           byId={byId}
           active={inView}
           mode="scroll"
@@ -303,7 +306,9 @@ export function Board({
         <div className="flex w-max items-start gap-4 pe-8">
           {columns.map((c) => {
             const bookings = c.day ? shownBookings(c.day) : [];
-            const entries = dayTimeline(items[c.id] ?? [], timeOf, bookings);
+            const all = items[c.id] ?? [];
+            const shown = all.filter((id) => !hidden.has(id));
+            const entries = dayTimeline(shown, timeOf, bookings);
             const ids = entries.flatMap((e) => (e.kind === 'activity' ? [e.id] : []));
             const states = entryStates(entries, c, nowTime);
             const pill = (i: number) =>
@@ -313,11 +318,14 @@ export function Board({
                 key={c.id}
                 column={c}
                 ids={ids}
-                empty={ids.length === 0 && bookings.length === 0}
+                empty={all.length === 0 && bookings.length === 0}
+                hiddenCount={all.length - shown.length}
                 canEdit={canEdit}
                 onAdd={() => onAdd(c)}
                 check={
-                  c.day && (
+                  // it sums up the group's day, so it doesn't fit a day with plans left out
+                  c.day &&
+                  all.length === shown.length && (
                     <DayCheck
                       plan={plans.get(c.id)}
                       loading={plansLoading}
@@ -377,6 +385,7 @@ function DayColumn({
   column,
   ids,
   empty,
+  hiddenCount,
   canEdit,
   onAdd,
   check,
@@ -385,6 +394,7 @@ function DayColumn({
   column: Column;
   ids: string[];
   empty: boolean;
+  hiddenCount: number;
   canEdit: boolean;
   onAdd: () => void;
   check: React.ReactNode;
@@ -441,6 +451,9 @@ function DayColumn({
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         {children}
       </SortableContext>
+      {hiddenCount > 0 && (
+        <p className="px-1 text-meta text-ink-muted">{t.joining.hidden(hiddenCount)}</p>
+      )}
       {empty && (
         // an empty day points at the group's ideas, where its plans usually come from
         <div className="flex flex-col items-center gap-1 rounded-card border-[1.5px] border-dashed border-border-input px-3 py-4 text-center text-meta text-ink-muted">

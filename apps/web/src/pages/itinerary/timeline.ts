@@ -92,3 +92,14 @@ export function doneActivityIds(
     entries.flatMap((e, i) => (e.kind === 'activity' && states[i] === 'done' ? [e.id] : [])),
   );
 }
+
+/** Each day's activities without the hidden ones (My day leaves out what the viewer isn't joining). */
+export function visibleItems(
+  items: Record<string, string[]>,
+  hidden: ReadonlySet<string>,
+): Record<string, string[]> {
+  if (hidden.size === 0) return items;
+  return Object.fromEntries(
+    Object.entries(items).map(([day, ids]) => [day, ids.filter((id) => !hidden.has(id))]),
+  );
+}

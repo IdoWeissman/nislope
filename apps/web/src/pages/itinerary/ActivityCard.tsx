@@ -1,13 +1,15 @@
 import { forwardRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Avatar } from '../../components/Avatar';
+import { AvatarStack } from '../../components/Bits';
 import { PlaceSheet } from '../../components/PlaceSheet';
 import { ClockIcon, PinIcon } from '../../components/Icons';
 import { activityDirections } from '../../lib/activityForm';
 import { BOOKING_TYPES } from '../../lib/bookings';
 import { useMessages } from '../../lib/language';
 import { formatMoney, toNumber } from '../../lib/format';
-import { useTrip } from '../../lib/trip';
+import { nameList } from '../../lib/joining';
+import { useMemberIndexOf, useTrip } from '../../lib/trip';
 import { DirectionsLink } from './DirectionsLink';
 import { IssueNotes } from './IssueNotes';
 import { StatePill } from './StatePill';
@@ -52,7 +54,8 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
 ) {
   const t = useMessages().itinerary;
   const booked = a.booking ? BOOKING_TYPES[a.booking.type] : null;
-  const { trip } = useTrip();
+  const { trip, viewerId } = useTrip();
+  const indexOf = useMemberIndexOf();
   const [placeOpen, setPlaceOpen] = useState(false);
   const directions = state && !lifted ? activityDirections(a) : null;
   const cost = a.costPerPerson
@@ -88,6 +91,11 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
             <span className="text-xs text-ink-muted">{t.anyTime}</span>
           )}
           {state && !done && <StatePill state={state} />}
+          {trip.members.length > 1 && a.viewerJoining === false && (
+            <span className="shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-xs font-bold text-ink-secondary">
+              {t.joining.youreOut}
+            </span>
+          )}
         </span>
         {control && <span className="relative z-10 -my-2 flex">{control}</span>}
       </div>
@@ -139,12 +147,35 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
           )}
           {cost && <span className="shrink-0 figures">{cost}</span>}
         </span>
-        <span title={t.addedBy(a.createdBy.name)} className="shrink-0">
-          <span className="sr-only">{t.addedBy(a.createdBy.name)}</span>
-          <span aria-hidden="true">
-            <Avatar name={a.createdBy.name} index={avatarIndex} size="sm" />
+        {trip.members.length === 1 ? (
+          <span title={t.addedBy(a.createdBy.name)} className="shrink-0">
+            <span className="sr-only">{t.addedBy(a.createdBy.name)}</span>
+            <span aria-hidden="true">
+              <Avatar name={a.createdBy.name} index={avatarIndex} size="sm" />
+            </span>
           </span>
-        </span>
+        ) : a.joining.length > 0 ? (
+          // the faces of who's joining; who added it is on the opened activity
+          <span className="shrink-0">
+            <span className="sr-only">
+              {t.joining.joiningSr(nameList(a.joining, viewerId, t.joining.you))}
+            </span>
+            <span aria-hidden="true">
+              <AvatarStack
+                size="sm"
+                // "+1" would take the room of the fourth face
+                max={a.joining.length === 4 ? 4 : 3}
+                people={a.joining.map((p) => ({ ...p, index: indexOf(p.id) }))}
+              />
+            </span>
+          </span>
+        ) : (
+          !done && (
+            <span className="flex h-6 shrink-0 items-center text-xs font-semibold text-ink-muted">
+              {t.joining.ask}
+            </span>
+          )
+        )}
       </div>
       {a.description && (
         <p dir="auto" className="truncate text-xs text-ink-secondary">
