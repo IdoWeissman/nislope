@@ -1,7 +1,15 @@
 import { useMutation, useQuery } from '@apollo/client/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Linking,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { AgendaRow, AgendaSkeleton } from '../../../../../src/components/AgendaRow';
 import { Segmented } from '../../../../../src/components/Segmented';
 import {
@@ -27,6 +35,8 @@ import { TripMap } from '../../../../../src/components/TripMap';
 import { TripRibbon, type RibbonDay } from '../../../../../src/components/TripRibbon';
 import { graphql } from '../../../../../src/gql';
 import type { ItineraryDaysQuery } from '../../../../../src/gql/graphql';
+import { readPref, writePref } from '../../../../../src/lib/devicePrefs';
+import { isLargeText } from '../../../../../src/lib/textScale';
 import { messageFromError } from '../../../../../src/lib/errors';
 import { formatDay, nowHHMM, todayIn } from '../../../../../src/lib/format';
 import { mapStops } from '../../../../../src/lib/mapStops';
@@ -143,6 +153,7 @@ export const ItineraryAgendaDocument = graphql(`
           type
           location
           address
+          confirmationCode
           endLocal
           segments {
             id
@@ -272,6 +283,7 @@ export default function ItineraryScreen() {
   const [view, setView] = useState<'day' | 'map'>('day');
   // My plans leaves out what the viewer said they're out of. It's there wherever
   // there's a group to split up, so it can be found before anyone says no.
+  const large = isLargeText(useWindowDimensions().fontScale);
   const [mineOn, setMineOn] = useState(mine === '1');
   const [lastMine, setLastMine] = useState(mine);
   if (mine !== lastMine) {
@@ -279,6 +291,22 @@ export default function ItineraryScreen() {
     setLastMine(mine);
     if (mine === '1') setMineOn(true);
   }
+  // Left on, it's on again the next time this trip opens.
+  const mineKey = `my-plans-${trip.id}`;
+  useEffect(() => {
+    let live = true;
+    void readPref(mineKey).then((kept) => live && kept === '1' && setMineOn(true));
+    return () => {
+      live = false;
+    };
+  }, [mineKey]);
+  const closeLeftOut = useRef<() => void>(undefined);
+  const chooseMine = (on: boolean) => {
+    setMineOn(on);
+    writePref(mineKey, on ? '1' : '0').catch(() => undefined);
+    // it said a plan is hidden
+    if (!on) closeLeftOut.current?.();
+  };
   const isGroup = trip.members.length > 1;
   const mineShown = isGroup && mineOn;
 
@@ -508,6 +536,7 @@ export default function ItineraryScreen() {
         state={states[i]}
         first={first}
         leads
+        end={endsAt(a, dayDate ?? '')}
         note={plan?.description}
         joining={plan && joiningOf(plan)}
         out={!!plan && outIds.has(plan.id)}
@@ -528,7 +557,7 @@ export default function ItineraryScreen() {
   const hiddenLine = (count: number) => (
     <Pressable
       accessibilityRole="button"
-      onPress={() => setMineOn(false)}
+      onPress={() => chooseMine(false)}
       style={({ pressed }) => [styles.hiddenLine, pressed && { opacity: 0.7 }]}
     >
       <Text variant="meta" color={colors.inkSecondary} style={{ flex: 1 }}>
@@ -554,7 +583,7 @@ export default function ItineraryScreen() {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, large && styles.contentLarge]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >
         <View style={styles.headRow}>
@@ -602,7 +631,7 @@ export default function ItineraryScreen() {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityState={{ selected: mineShown }}
-                  onPress={() => setMineOn(!mineShown)}
+                  onPress={() => chooseMine(!mineShown)}
                   style={[styles.minePill, mineShown && styles.mineOn]}
                 >
                   {mineShown && <CheckIcon size={16} color={colors.surface} />}
@@ -632,7 +661,11 @@ export default function ItineraryScreen() {
             ) : (
               <>
                 <View style={styles.panel}>
-                  <Text variant="title" accessibilityRole="header" style={styles.panelHead}>
+                  <Text
+                    variant="title"
+                    accessibilityRole="header"
+                    style={[styles.panelHead, large && isToday && styles.panelHeadLeads]}
+                  >
                     {dayLabel}
                   </Text>
                   {!isToday && dayCheck}
@@ -660,8 +693,13 @@ export default function ItineraryScreen() {
                   ) : (
                     <>
                       {ahead.map(({ a, i }, n) => agendaRow(a, i, n === 0))}
+                      {isToday && hidden.size > 0 && ahead.length === 0 && (
+                        <Text variant="ui" color={colors.inkSecondary} style={styles.nothingElse}>
+                          {it.joining.nothingElse}
+                        </Text>
+                      )}
                       {over.length > 0 && (
-                        <View style={ahead.length > 0 && styles.hairline}>
+                        <View style={(ahead.length > 0 || hidden.size > 0) && styles.hairline}>
                           <Pressable
                             accessibilityRole="button"
                             accessibilityState={{ expanded: showDone }}
@@ -765,7 +803,10 @@ export default function ItineraryScreen() {
           onClose={() => {
             setOpen(null);
             setRemoveFailed(null);
-            if (hidden.has(opened.id)) toast(it.joining.leftOut(opened.title));
+            if (hidden.has(opened.id))
+              closeLeftOut.current = toast(it.joining.leftOut(opened.title), {
+                action: { label: it.joining.show, onPress: () => chooseMine(false) },
+              });
           }}
         />
       )}
@@ -868,6 +909,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   mineOn: { backgroundColor: colors.sign, borderColor: colors.sign },
+  nothingElse: { paddingHorizontal: space.m, paddingBottom: space.m },
+  // Next's title stays on a small phone's first screen at the largest text
+  contentLarge: { gap: space.s },
+  panelHeadLeads: { paddingBottom: 0 },
   hiddenLine: {
     minHeight: TOUCH,
     flexDirection: 'row',

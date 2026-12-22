@@ -600,6 +600,10 @@ export function endsAt(item: Lasting, date: string): string | null {
   return end.slice(0, 10) > date ? MIDNIGHT : end.slice(11, 16);
 }
 
+/** An `endsAt` worth saying: null past midnight, where it's only a stand-in. */
+export const shownEnd = (end: string | null | undefined): string | null =>
+  end && end < MIDNIGHT ? end : null;
+
 /**
  * State of each agenda row (rows are in time order). `now` is "HH:MM" on that day, 'past' for a
  * day that is over, '' for one still ahead. A started row is **in progress** until its end

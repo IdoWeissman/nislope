@@ -124,6 +124,7 @@ export const DayAgendaDocument = graphql(`
         booking {
           id
           type
+          confirmationCode
           endLocal
           segments {
             id
@@ -331,6 +332,7 @@ export default function OverviewScreen() {
                 : o.today
           }
           agenda={agenda}
+          date={dayDate ?? ''}
           states={states}
           out={out}
           loading={agendaQuery.loading && !agendaQuery.data}
@@ -586,6 +588,7 @@ function SignLink({ label, hint, onPress }: { label: string; hint: string; onPre
 function Timetable({
   heading,
   agenda,
+  date,
   states,
   out,
   loading,
@@ -598,6 +601,8 @@ function Timetable({
 }: {
   heading: string;
   agenda: NonNullable<DayAgendaQuery['trip']>['agenda'];
+  /** The day shown, "YYYY-MM-DD". */
+  date: string;
   states: AgendaState[];
   /** Per row: the viewer said they're not joining. */
   out: boolean[];
@@ -645,6 +650,7 @@ function Timetable({
               item={a}
               state={states[i]}
               out={out[i]}
+              end={endsAt(a, date)}
               first={i === 0}
             />
           ))}

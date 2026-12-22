@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { ChevronDownIcon } from '../../components/Icons';
+import { ChevronDownIcon, ChevronRightIcon } from '../../components/Icons';
+import { shownEnd } from '../../lib/bookings';
 import { useMessages } from '../../lib/language';
 
 /** Today's finished stops, folded into one row so Now and Next lead (rules §2 · 03 Today). */
@@ -15,6 +16,38 @@ export function DoneFold({ count, children }: { count: number; children: ReactNo
       <div className="flex flex-col gap-2.5 px-2 pb-2">{children}</div>
     </details>
   );
+}
+
+/**
+ * What's on now without the viewer (they said they're out): one line, so their own Next leads.
+ * `end` as `endsAt` gives it; past midnight there's no time worth saying.
+ */
+export function AwayLine({
+  title,
+  end,
+  onOpen,
+}: {
+  title: string;
+  end?: string | null;
+  onOpen: () => void;
+}) {
+  const t = useMessages().itinerary.joining;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex min-h-11 w-full items-center justify-between gap-2 rounded-card border border-border bg-surface px-3 py-2 text-start text-sm text-ink-secondary hover:border-border-input"
+    >
+      <span className="min-w-0 wrap-anywhere">{t.nowWithoutYou(title, shownEnd(end))}</span>
+      <ChevronRightIcon size={16} className="shrink-0" />
+    </button>
+  );
+}
+
+/** My plans, today: nothing the viewer is in on is left. */
+export function NothingElse() {
+  const t = useMessages().itinerary.joining;
+  return <p className="px-1 py-2 text-sm text-ink-secondary">{t.nothingElse}</p>;
 }
 
 /** What My plans left out of a day, and the way to see it. */

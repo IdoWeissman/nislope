@@ -1,7 +1,7 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import { fireEvent, screen } from '@testing-library/react-native';
 import * as ExpoRouter from 'expo-router';
-import { AgendaRow } from '../components/AgendaRow';
+import { AgendaRow, splitCode } from '../components/AgendaRow';
 import ItineraryScreen, {
   ItineraryAgendaDocument,
   ItineraryDaysDocument,
@@ -116,6 +116,7 @@ const placedAgenda = {
               type: 'ATTRACTION' as const,
               location: 'Pena Palace',
               address: null,
+              confirmationCode: null,
               endLocal: null,
               segments: [],
               place: {
@@ -414,6 +415,10 @@ describe('Itinerary', () => {
     await fireEvent.press(screen.getByText("I'm out"));
     expect(await screen.findByText('Not joining · 1')).toBeTruthy();
     expect(screen.queryByText('No answer yet · 1')).toBeNull();
+    // a second press to be sure doesn't lose it
+    await fireEvent.press(screen.getByText("I'm out"));
+    expect(screen.getByText('Not joining · 1')).toBeTruthy();
+    expect(screen.getByText('Clear my answer')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Close'));
 
     expect(await screen.findByText("You're out")).toBeTruthy();
@@ -450,12 +455,24 @@ describe('AgendaRow', () => {
 
   test("what's on now without the viewer is one line that still opens", async () => {
     const onOpen = jest.fn();
-    await renderScreen(<AgendaRow item={lunch} state="now" out onOpen={onOpen} />, {
+    await renderScreen(<AgendaRow item={lunch} state="now" out end="15:00" onOpen={onOpen} />, {
       inTrip: true,
     });
-    await fireEvent.press(await screen.findByText('Now, without you: Lunch in Sintra village'));
+    await fireEvent.press(
+      await screen.findByText('Now, without you until 15:00: Lunch in Sintra village'),
+    );
     expect(onOpen).toHaveBeenCalled();
     expect(screen.queryByText('Sintra')).toBeNull();
     expect(screen.getByLabelText(/Lunch in Sintra village, Sintra\. You're out$/)).toBeTruthy();
+  });
+
+  test('keeps a booking code apart from its place, so it never breaks', () => {
+    expect(splitCode('Bairro Alto · ref. FD-20491', 'FD-20491')).toEqual({
+      place: 'Bairro Alto',
+      code: 'ref. FD-20491',
+    });
+    expect(splitCode('ref. FD-1', 'FD-1')).toEqual({ place: null, code: 'ref. FD-1' });
+    expect(splitCode('TP 1395 · arrives 00:25 local', 'K7Q2ZP').code).toBeNull();
+    expect(splitCode('Sintra', null)).toEqual({ place: 'Sintra', code: null });
   });
 });

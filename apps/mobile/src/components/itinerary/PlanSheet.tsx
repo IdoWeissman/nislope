@@ -13,7 +13,7 @@ import { Sheet } from '../Sheet';
 import { Text } from '../Text';
 import { IssueNotes, type PlanIssue } from './IssueNotes';
 import { dayOptions, UNPLANNED, type PlanDay } from './planDays';
-import { AnswerButtons, WhosJoining } from './WhosJoining';
+import { AnswerButtons, useAnswer, WhosJoining } from './WhosJoining';
 
 /** An opened plan (rules M1–M4 · App Itinerary): everything about it, Edit, Move and Remove. */
 export function PlanSheet({
@@ -65,6 +65,7 @@ export function PlanSheet({
   const minutes = p.durationMinutes;
   const group = asksWho(p, trip.members.length);
   const asks = group && !over;
+  const answer = useAnswer(p);
   const manage = canEdit && (
     <View style={{ flexDirection: 'row', gap: space.s }}>
       <Button
@@ -87,10 +88,12 @@ export function PlanSheet({
       title={p.title}
       onClose={onClose}
       // the common answer sits within thumb's reach; managing the plan comes after it
-      footer={asks ? <AnswerButtons plan={p} /> : manage}
+      footer={asks ? <AnswerButtons plan={p} answer={answer} /> : manage}
     >
       <IssueNotes issues={issues} />
-      {group && <WhosJoining plan={p} over={over} />}
+      {group && (
+        <WhosJoining plan={p} over={over} onClear={asks ? () => answer.give(null) : undefined} />
+      )}
       <Row label={t.when}>
         <Text variant="strong">
           {dayTitle} · {p.startTime ?? it.anyTime}

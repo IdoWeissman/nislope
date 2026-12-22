@@ -1,4 +1,4 @@
-import { forwardRef, useState, type HTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useId, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Avatar } from '../../components/Avatar';
 import { AvatarStack } from '../../components/Bits';
@@ -57,6 +57,7 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
   const { trip, viewerId } = useTrip();
   const indexOf = useMemberIndexOf();
   const [placeOpen, setPlaceOpen] = useState(false);
+  const stateId = useId();
   const isGroup = trip.members.length > 1;
   const asks = asksWho(a, trip.members.length);
   const out = asks && a.viewerJoining === false;
@@ -82,7 +83,7 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
       {...rest}
     >
       <div className="flex min-h-7 items-center justify-between gap-2">
-        <span className="flex min-w-0 items-center gap-2">
+        <span id={stateId} className="flex min-w-0 items-center gap-2">
           {/* the time leads the card, a step above its title (rules §1.2 figures) */}
           {a.startTime ? (
             <span
@@ -120,6 +121,8 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
           <button
             type="button"
             onClick={onOpen}
+            // tabbing hears the time, Next and "You in?" too, not only the title
+            aria-describedby={stateId}
             className="text-start after:absolute after:inset-0 after:rounded-card focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent"
           >
             <bdi dir="auto">{a.title}</bdi>

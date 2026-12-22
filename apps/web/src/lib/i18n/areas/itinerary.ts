@@ -128,8 +128,13 @@ const en = {
     you: 'You',
     /** On a plan's card or row. */
     youreOut: "You're out",
-    /** The app's one line for what's on now and the viewer is out of. */
-    nowWithoutYou: (title: string) => `Now, without you: ${title}`,
+    /** One line for what's on now and the viewer is out of; `until` when its end is known. */
+    nowWithoutYou: (title: string, until: string | null) =>
+      `Now, without you${until ? ` until ${until}` : ''}: ${title}`,
+    /** Takes the viewer's own answer back. */
+    clear: 'Clear my answer',
+    /** My plans, today, when nothing the viewer is in on is left. */
+    nothingElse: 'Nothing else for you today.',
     ask: "Who's in?",
     /** Instead, while the viewer hasn't said. */
     askYou: 'You in?',
@@ -415,7 +420,10 @@ const he: Translation<typeof en> = {
     neverSaid: 'לא ענו',
     you: 'אני',
     youreOut: 'לא אצטרף',
-    nowWithoutYou: (title: string) => `עכשיו, בלעדיי: ${title}`,
+    nowWithoutYou: (title: string, until: string | null) =>
+      `עכשיו, בלעדיי${until ? ` עד ${until}` : ''}: ${title}`,
+    clear: 'ביטול התשובה שלי',
+    nothingElse: 'אין לי עוד תוכניות היום.',
     ask: 'מי מצטרפים?',
     askYou: 'אצטרף?',
     joiningSr: (names: string) => `מצטרפים: ${names}`,

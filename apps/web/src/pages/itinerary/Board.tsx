@@ -32,7 +32,7 @@ import { ActivityCard } from './ActivityCard';
 import { BookingCard, CarStrip, StayStrip } from './DayBookings';
 import { DayCheck } from './DayCheck';
 import type { Day, DayPlan, ItineraryActivity, PlanIssue } from './queries';
-import { DoneFold, HiddenLine } from './DayParts';
+import { AwayLine, DoneFold, HiddenLine, NothingElse } from './DayParts';
 import { dayRows, dayTimeline, entryKey, shownBookings, visibleItems, withEnds } from './timeline';
 import { TripRibbon } from './TripRibbon';
 
@@ -325,8 +325,13 @@ export function Board({
             const folds = (r: (typeof rows)[number]) => !!c.isToday && r.state === 'done';
             const over = rows.filter(folds);
             const rest = rows.filter((r) => !folds(r));
-            const ids = rest.flatMap(({ entry: e }) => (e.kind === 'activity' ? [e.id] : []));
-            const card = ({ entry: e, state }: (typeof rows)[number]) => {
+            const away = (r: (typeof rows)[number]) =>
+              r.state === 'now' && r.entry.kind === 'activity' && out.has(r.entry.id);
+            const ids = rest.flatMap((r) =>
+              r.entry.kind === 'activity' && !away(r) ? [r.entry.id] : [],
+            );
+            const card = (r: (typeof rows)[number]) => {
+              const { entry: e, state } = r;
               const pill = state === 'now' || state === 'next' ? state : undefined;
               const done = state === 'done';
               if (e.kind === 'booking')
@@ -335,6 +340,10 @@ export function Board({
                 );
               const a = byId.get(e.id);
               if (!a) return null;
+              if (away(r))
+                return (
+                  <AwayLine key={e.id} title={a.title} end={e.end} onOpen={() => onOpen(a.id)} />
+                );
               // folded away, so nothing can be dropped on it
               if (c.isToday && done)
                 return (
@@ -386,6 +395,10 @@ export function Board({
                 }
               >
                 {rest.map(card)}
+                {c.isToday &&
+                  hidden.size > 0 &&
+                  rest.length === 0 &&
+                  (rows.length > 0 || all.length > 0) && <NothingElse />}
                 <DoneFold count={over.length}>{over.map(card)}</DoneFold>
               </DayColumn>
             );

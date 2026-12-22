@@ -7,7 +7,7 @@ import { messageFromError } from '../../lib/errors';
 import { useMessages } from '../../lib/language';
 import { nameList, notAnswered, withAnswer } from '../../lib/shared';
 import { useTrip } from '../../lib/trip';
-import { colors, font, radius, space } from '../../theme/tokens';
+import { colors, font, radius, space, TOUCH } from '../../theme/tokens';
 import { CheckIcon } from '../Icons';
 import { Text } from '../Text';
 import { Faces } from './Faces';
@@ -33,17 +33,21 @@ export const SetJoiningDocument = graphql(`
   }
 `);
 
-/** The viewer's own answer, in the sheet's footer. Pressing the chosen one again takes it back. */
-export function AnswerButtons({ plan: p }: { plan: MobilePlanFragment }) {
+interface Answer {
+  /** In, out, or null to take the answer back. */
+  give: (next: boolean | null) => void;
+  failed: string | null;
+}
+
+/** Saves the viewer's own answer: it shows at once, and goes back when saving fails. */
+export function useAnswer(p: MobilePlanFragment): Answer {
   const t = useMessages().itinerary.joining;
   const { trip, viewerId } = useTrip();
   const [failed, setFailed] = useState<string | null>(null);
   const [setJoining] = useMutation(SetJoiningDocument);
   const me = trip.members.find((m) => m.user.id === viewerId)?.user;
-
-  const answer = async (choice: boolean) => {
-    if (!me) return;
-    const next = p.viewerJoining === choice ? null : choice;
+  const save = async (next: boolean | null) => {
+    if (!me || next === p.viewerJoining) return;
     setFailed(null);
     try {
       await setJoining({
@@ -61,7 +65,12 @@ export function AnswerButtons({ plan: p }: { plan: MobilePlanFragment }) {
       setFailed(messageFromError(err, t.failed));
     }
   };
+  return { give: (next) => void save(next), failed };
+}
 
+/** The viewer's own answer, in the sheet's footer. Pressing the chosen one again changes nothing. */
+export function AnswerButtons({ plan: p, answer }: { plan: MobilePlanFragment; answer: Answer }) {
+  const t = useMessages().itinerary.joining;
   return (
     <View style={{ gap: space.s }}>
       <View style={styles.choices}>
@@ -72,7 +81,7 @@ export function AnswerButtons({ plan: p }: { plan: MobilePlanFragment }) {
               key={String(choice)}
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
-              onPress={() => void answer(choice)}
+              onPress={() => answer.give(choice)}
               style={({ pressed }) => [
                 styles.choice,
                 on && styles.chosen,
@@ -91,9 +100,9 @@ export function AnswerButtons({ plan: p }: { plan: MobilePlanFragment }) {
           );
         })}
       </View>
-      {failed && (
+      {answer.failed && (
         <Text variant="meta" color={colors.negativeInk} accessibilityRole="alert">
-          {failed}
+          {answer.failed}
         </Text>
       )}
     </View>
@@ -107,9 +116,12 @@ export function AnswerButtons({ plan: p }: { plan: MobilePlanFragment }) {
 export function WhosJoining({
   plan: p,
   over = false,
+  onClear,
 }: {
   plan: MobilePlanFragment;
   over?: boolean;
+  /** Takes the viewer's own answer back. */
+  onClear?: () => void;
 }) {
   const t = useMessages().itinerary.joining;
   const { trip, viewerId } = useTrip();
@@ -121,9 +133,22 @@ export function WhosJoining({
   ].filter((g) => g.people.length > 0);
   return (
     <View style={{ gap: space.s }}>
-      <Text variant="meta" color={colors.inkMuted} accessibilityRole="header">
-        {over ? t.titleOver : t.title}
-      </Text>
+      <View style={styles.head}>
+        <Text variant="meta" color={colors.inkMuted} accessibilityRole="header">
+          {over ? t.titleOver : t.title}
+        </Text>
+        {onClear && p.viewerJoining !== null && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onClear}
+            style={({ pressed }) => [styles.clear, pressed && { opacity: 0.7 }]}
+          >
+            <Text variant="ui" color={colors.accentStrong} style={{ fontFamily: font.bold }}>
+              {t.clear}
+            </Text>
+          </Pressable>
+        )}
+      </View>
       {groups.map((g) => (
         <View key={g.label} accessible style={styles.group}>
           <Faces people={g.people} size={32} />
@@ -140,6 +165,15 @@ export function WhosJoining({
 }
 
 const styles = StyleSheet.create({
+  head: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: space.m,
+  },
+  // a full target without making the line taller
+  clear: { minHeight: TOUCH, justifyContent: 'center', marginVertical: -space.s },
   choices: { flexDirection: 'row', gap: space.s },
   choice: {
     flex: 1,

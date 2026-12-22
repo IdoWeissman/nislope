@@ -97,8 +97,16 @@ try {
   await unfold();
 
   await card().click();
+  // Pressing the chosen answer again keeps it; Clear takes it back.
   await dialog.getByRole('button', { name: "I'm out" }).click();
+  await page.waitForTimeout(400);
+  await expectAnswer('pressed again', false);
+  const buttonTop = () =>
+    dialog.getByRole('button', { name: "I'm in" }).evaluate((el) => el.getBoundingClientRect().top);
+  const top = await buttonTop();
+  await dialog.getByRole('button', { name: 'Clear my answer' }).click();
   await expectAnswer('taken back', null);
+  if ((await buttonTop()) !== top) throw new Error('the answer buttons moved');
 
   // A save that fails puts the answer back and says so.
   await page.route('**/graphql', (route) =>

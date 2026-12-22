@@ -14,6 +14,7 @@ import { messageFromError } from '../lib/errors';
 import { formatDay, nowHHMM, todayIn } from '../lib/format';
 import { messagesFor } from '../lib/i18n/messages';
 import { asksWho } from '../lib/joining';
+import { keepMine, keptMine } from '../lib/myPlans';
 import { useMessages } from '../lib/language';
 import { useNow } from '../lib/useNow';
 import { useMemberIndexOf, useTrip } from '../lib/trip';
@@ -22,7 +23,7 @@ import { ActivityCard } from './itinerary/ActivityCard';
 import { ActivityDialog } from './itinerary/ActivityDialog';
 import { ActivityFormDialog } from './itinerary/ActivityFormDialog';
 import { Board, type Column } from './itinerary/Board';
-import { DoneFold, HiddenLine } from './itinerary/DayParts';
+import { AwayLine, DoneFold, HiddenLine, NothingElse } from './itinerary/DayParts';
 import { BookingCard, CarStrip, StayStrip } from './itinerary/DayBookings';
 import { dayTitle } from './itinerary/days';
 import { DayCheck } from './itinerary/DayCheck';
@@ -151,7 +152,16 @@ export function ItineraryPage() {
       ),
     [byId, trip.members.length],
   );
-  const mine = isGroup && params.get('mine') === '1';
+  const [mineKept, setMineKept] = useState(() => keptMine(trip.id));
+  const mine = isGroup && (params.get('mine') === '1' || mineKept);
+  const setMine = (on: boolean) => {
+    setMineKept(on);
+    keepMine(trip.id, on);
+    setParam((p) => (on ? p.set('mine', '1') : p.delete('mine')));
+    // it said a plan is hidden
+    if (!on) closeLeftOut.current?.();
+  };
+  const closeLeftOut = useRef<() => void>(undefined);
   const hidden = mine ? outIds : NONE;
 
   // Plans that are already over: their warnings no longer ask anything of anyone, so they drop
@@ -429,7 +439,7 @@ export function ItineraryPage() {
       id="my-plans"
       type="button"
       aria-pressed={mine}
-      onClick={() => setParam((p) => (mine ? p.delete('mine') : p.set('mine', '1')))}
+      onClick={() => setMine(!mine)}
       className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-bold ${
         mine
           ? 'border-sign bg-sign text-white'
@@ -443,7 +453,7 @@ export function ItineraryPage() {
 
   // The line it was pressed on goes away, so focus lands on the filter it turned off.
   const showHidden = () => {
-    setParam((p) => p.delete('mine'));
+    setMine(false);
     document.getElementById('my-plans')?.focus();
   };
 
@@ -578,7 +588,10 @@ export function ItineraryPage() {
           onClose={() => {
             closeActivity();
             setRemoveFailed(null);
-            if (hidden.has(opened.id)) toast(t.joining.leftOut(opened.title));
+            if (hidden.has(opened.id))
+              closeLeftOut.current = toast(t.joining.leftOut(opened.title), {
+                action: { label: t.joining.show, onAction: showHidden },
+              });
             keepFocus();
           }}
         />
@@ -709,6 +722,8 @@ function MobileDayList({
       );
     const a = byId.get(e.id);
     if (!a) return null;
+    if (st === 'now' && out.has(a.id))
+      return <AwayLine key={e.id} title={a.title} end={e.end} onOpen={() => onOpen(a.id)} />;
     return (
       <ActivityCard
         key={e.id}
@@ -768,6 +783,7 @@ function MobileDayList({
       {column.isToday ? (
         <>
           {rest.map(card)}
+          {hidden.size > 0 && rest.length === 0 && !empty && <NothingElse />}
           {fold}
           {left}
           {empty}

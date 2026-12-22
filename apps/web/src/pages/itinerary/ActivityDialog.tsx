@@ -16,6 +16,7 @@ import { dayOptions, dayTitle } from './days';
 import { IssueNotes } from './IssueNotes';
 import { durationText } from './planText';
 import type { ItineraryActivity, PlanIssue } from './queries';
+import { useAnswer } from './useAnswer';
 import { AnswerButtons, WhosJoining } from './WhosJoining';
 
 interface Props {
@@ -68,6 +69,7 @@ export function ActivityDialog({
   const booked = a.booking ? BOOKING_TYPES[a.booking.type] : null;
   const group = asksWho(a, trip.members.length);
   const asks = group && !over;
+  const answer = useAnswer(a);
   const manage = canEdit && (
     <>
       <Button
@@ -91,12 +93,18 @@ export function ActivityDialog({
       onClose={onClose}
       title={a.title}
       // the common answer sits within thumb's reach; managing the activity comes after it
-      footer={asks ? <AnswerButtons activity={a} /> : manage}
+      footer={asks ? <AnswerButtons activity={a} answer={answer} /> : manage}
       returnFocus={returnFocus}
     >
       <div className="flex flex-col gap-4">
         <IssueNotes issues={issues} />
-        {group && <WhosJoining activity={a} over={over} />}
+        {group && (
+          <WhosJoining
+            activity={a}
+            over={over}
+            onClear={asks ? () => answer.give(null) : undefined}
+          />
+        )}
         <dl className="flex flex-col gap-3">
           <Row label={t.when}>
             {dayTitle(column)}

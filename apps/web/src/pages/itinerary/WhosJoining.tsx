@@ -1,45 +1,28 @@
-import { useMutation } from '@apollo/client/react';
-import { useState } from 'react';
 import { AvatarStack } from '../../components/Bits';
 import { CheckIcon } from '../../components/Icons';
-import { messageFromError } from '../../lib/errors';
-import { nameList, notAnswered, withAnswer } from '../../lib/joining';
+import { nameList, notAnswered } from '../../lib/joining';
 import { useMessages } from '../../lib/language';
 import { useMemberIndexOf, useTrip } from '../../lib/trip';
-import { SetJoiningDocument, type ItineraryActivity } from './queries';
+import type { ItineraryActivity } from './queries';
+import type { Answer } from './useAnswer';
 
-/** The viewer's own answer, in the sheet's footer. Pressing the chosen one again takes it back. */
-export function AnswerButtons({ activity: a }: { activity: ItineraryActivity }) {
+/** The viewer's own answer, in the sheet's footer. Pressing the chosen one again changes nothing. */
+export function AnswerButtons({
+  activity: a,
+  answer,
+}: {
+  activity: ItineraryActivity;
+  answer: Answer;
+}) {
   const t = useMessages().itinerary.joining;
-  const { trip, viewerId } = useTrip();
-  const [failed, setFailed] = useState<string | null>(null);
-  const [setJoining] = useMutation(SetJoiningDocument);
-  const me = trip.members.find((m) => m.user.id === viewerId)?.user;
-
-  const answer = async (choice: boolean) => {
-    if (!me) return;
-    const next = a.viewerJoining === choice ? null : choice;
-    setFailed(null);
-    try {
-      await setJoining({
-        variables: { activityId: a.id, joining: next },
-        optimisticResponse: {
-          __typename: 'Mutation',
-          setJoining: {
-            __typename: 'Activity',
-            id: a.id,
-            ...withAnswer(a, { __typename: 'User' as const, id: me.id, name: me.name }, next),
-          },
-        },
-      });
-    } catch (err) {
-      setFailed(messageFromError(err, t.failed));
-    }
-  };
-
   return (
     <div className="flex w-full flex-col gap-2">
-      <div role="group" aria-labelledby="whos-joining" className="grid grid-cols-2 gap-2">
+      <div
+        id="my-answer"
+        role="group"
+        aria-labelledby="whos-joining"
+        className="grid grid-cols-2 gap-2"
+      >
         {[true, false].map((choice) => {
           const on = a.viewerJoining === choice;
           return (
@@ -47,7 +30,7 @@ export function AnswerButtons({ activity: a }: { activity: ItineraryActivity }) 
               key={String(choice)}
               type="button"
               aria-pressed={on}
-              onClick={() => void answer(choice)}
+              onClick={() => answer.give(choice)}
               className={`flex min-h-11 items-center justify-center gap-2 rounded-control border-[1.5px] px-3 text-body font-bold ${
                 on
                   ? 'border-accent-strong bg-accent-tint text-accent-strong'
@@ -60,9 +43,9 @@ export function AnswerButtons({ activity: a }: { activity: ItineraryActivity }) 
           );
         })}
       </div>
-      {failed && (
+      {answer.failed && (
         <p role="alert" className="text-sm text-negative-ink">
-          {failed}
+          {answer.failed}
         </p>
       )}
     </div>
@@ -71,14 +54,17 @@ export function AnswerButtons({ activity: a }: { activity: ItineraryActivity }) 
 
 /**
  * Everyone's answers on an opened activity (rules §2 · 03): faces and names by answer. Once it's
- * `over` this is a record of who joined, and says nothing when nobody answered.
+ * `over` this is a record of who joined, and says nothing when nobody answered. `onClear` takes
+ * the viewer's own answer back.
  */
 export function WhosJoining({
   activity: a,
   over = false,
+  onClear,
 }: {
   activity: ItineraryActivity;
   over?: boolean;
+  onClear?: () => void;
 }) {
   const t = useMessages().itinerary.joining;
   const { trip, viewerId } = useTrip();
@@ -92,10 +78,26 @@ export function WhosJoining({
 
   return (
     <section aria-labelledby="whos-joining" className="flex flex-col gap-3">
-      <h3 id="whos-joining" className="text-meta text-ink-muted">
-        {over ? t.titleOver : t.title}
-      </h3>
-      <ul aria-live="polite" className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <h3 id="whos-joining" className="text-meta text-ink-muted">
+          {over ? t.titleOver : t.title}
+        </h3>
+        {onClear && a.viewerJoining !== null && (
+          <button
+            type="button"
+            onClick={() => {
+              onClear();
+              // the button leaves with the answer
+              document.querySelector<HTMLElement>('#my-answer button')?.focus();
+            }}
+            className="-my-3 min-h-11 text-sm font-bold text-accent-strong underline-offset-2 hover:underline"
+          >
+            {t.clear}
+          </button>
+        )}
+      </div>
+      {/* room for all three answers in the centred dialog, so the buttons below never move */}
+      <ul aria-live="polite" className={`flex flex-col gap-2 ${onClear ? 'md:min-h-34' : ''}`}>
         {groups.map((g) => (
           <li key={g.label} className="flex items-center gap-3">
             <span aria-hidden="true" className="shrink-0">
@@ -105,9 +107,10 @@ export function WhosJoining({
               <span className="text-meta text-ink-muted">
                 {g.label} · <span className="figures">{g.people.length}</span>
               </span>
-              <bdi className="font-semibold wrap-anywhere">
-                {nameList(g.people, viewerId, t.you)}
-              </bdi>
+              <span className="font-semibold wrap-anywhere">
+                {/* inline in its line, so Latin names keep to the reading edge in Hebrew */}
+                <bdi>{nameList(g.people, viewerId, t.you)}</bdi>
+              </span>
             </span>
           </li>
         ))}

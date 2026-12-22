@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { BookingType } from '../gql/graphql';
-import { BOOKING_TYPES, type AgendaState } from '../lib/shared';
+import { BOOKING_TYPES, shownEnd, type AgendaState } from '../lib/shared';
 import { useMessages } from '../lib/language';
 import { isLargeText, scaledWidth } from '../lib/textScale';
 import { colors, font, radius, space, TOUCH } from '../theme/tokens';
@@ -14,7 +14,7 @@ export interface AgendaRowItem {
   time?: string | null;
   title: string;
   subtitle?: string | null;
-  booking?: { type: BookingType } | null;
+  booking?: { type: BookingType; confirmationCode?: string | null } | null;
 }
 
 /**
@@ -32,6 +32,7 @@ export function AgendaRow({
   joining,
   out = false,
   leads = false,
+  end,
   onOpen,
   onOpenPlace,
   onDirections,
@@ -49,6 +50,8 @@ export function AgendaRow({
   out?: boolean;
   /** Next is yellow here; elsewhere a board above the rows already carries it (Overview). */
   leads?: boolean;
+  /** When it ends (`endsAt`), said on the one line for what's on without the viewer. */
+  end?: string | null;
   onOpen?: () => void;
   onOpenPlace?: () => void;
   onDirections?: () => void;
@@ -82,7 +85,13 @@ export function AgendaRow({
       {item.time ?? '—'}
     </Text>
   );
+  const title = (
+    <Text variant="strong" color={done ? colors.inkMuted : colors.ink}>
+      {item.title}
+    </Text>
+  );
   const label = `${stateSr}${item.time ?? o.anyTime}, ${type ? type.label : o.plan}: ${item.title}${item.subtitle ? `, ${item.subtitle}` : ''}`;
+  const { place, code } = splitCode(item.subtitle, item.booking?.confirmationCode);
   const Main = onOpen ? Pressable : View;
   // On now without them: one line, so what's next for them comes first on a small phone.
   if (out && state === 'now')
@@ -100,7 +109,7 @@ export function AgendaRow({
         style={[styles.awayLine, !first && styles.hairline]}
       >
         <Text variant="ui" color={colors.inkSecondary} style={{ flex: 1 }}>
-          {j.nowWithoutYou(item.title)}
+          {j.nowWithoutYou(item.title, shownEnd(end))}
         </Text>
         {onOpen && <ChevronRightIcon size={18} color={colors.inkMuted} />}
       </Main>
@@ -128,6 +137,7 @@ export function AgendaRow({
         {!large && time}
         <View style={{ flex: 1, gap: 4 }}>
           {large && time}
+          {large && title}
           <View style={styles.chips}>
             <View
               style={[
@@ -170,18 +180,16 @@ export function AgendaRow({
               </View>
             )}
           </View>
-          <Text variant="strong" color={done ? colors.inkMuted : colors.ink}>
-            {item.title}
-          </Text>
-          {item.subtitle || joining ? (
+          {!large && title}
+          {place || joining ? (
             <View style={large ? styles.metaLarge : styles.meta}>
-              {item.subtitle || !large ? (
+              {place || !large ? (
                 <Text
                   variant="meta"
                   color={colors.inkMuted}
                   style={large ? undefined : { flex: 1 }}
                 >
-                  {item.subtitle}
+                  {place}
                 </Text>
               ) : null}
               {joining && joining.people.length > 0 && (
@@ -193,6 +201,12 @@ export function AgendaRow({
                 </Text>
               )}
             </View>
+          ) : null}
+          {code ? (
+            // what's shown at the door: on its own line, never broken (§1.6)
+            <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
+              {code}
+            </Text>
           ) : null}
           {note ? (
             <Text variant="meta" color={colors.inkSecondary} numberOfLines={1}>
@@ -242,6 +256,16 @@ export function AgendaRow({
       )}
     </View>
   );
+}
+
+/** "Bairro Alto · ref. FD-20491" as its place and its code: beside faces, the two don't fit a line. */
+export function splitCode(
+  subtitle: string | null | undefined,
+  code: string | null | undefined,
+): { place: string | null; code: string | null } {
+  const ref = `ref. ${code}`;
+  if (!subtitle || !code || !subtitle.endsWith(ref)) return { place: subtitle ?? null, code: null };
+  return { place: subtitle.slice(0, -ref.length).replace(/ · $/, '') || null, code: ref };
 }
 
 /** Three timetable-shaped placeholders (loading). */
