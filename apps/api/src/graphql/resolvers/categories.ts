@@ -6,7 +6,8 @@ import {
   isUsualCategory,
   MAX_CATEGORY_NAME,
   MAX_TRIP_CATEGORIES,
-  OTHER_CATEGORY,
+  savedCategory,
+  USUAL_CATEGORIES,
 } from '../../lib/categories.js';
 import type { Resolvers } from '../__generated__/resolvers-types.js';
 import type { Context } from '../context.js';
@@ -50,19 +51,29 @@ async function requireCategoryEditor(ctx: Context, id: string) {
 }
 
 /**
- * Holds the category until the transaction ends and gives its name as it is now, so renaming and
- * deleting it at the same time can't leave expenses under a name that is gone.
+ * Holds the categories until the transaction ends and gives their names as they are now, so
+ * renaming and deleting at the same time can't leave expenses under a name that is gone. Always
+ * locked in the same order, so two of these never wait for each other.
  */
-async function lockedName(tx: Prisma.TransactionClient, id: string) {
-  const [row] = await tx.$queryRaw<{ name: string }[]>`
-    SELECT "name" FROM "TripCategory" WHERE "id" = ${id} FOR UPDATE`;
-  if (!row) throw notFound();
-  return row.name;
+async function lockedNames(tx: Prisma.TransactionClient, ids: string[]) {
+  const rows = await tx.$queryRaw<{ id: string; name: string }[]>`
+    SELECT "id", "name" FROM "TripCategory" WHERE "id" IN (${Prisma.join(ids)})
+    ORDER BY "id" FOR UPDATE`;
+  return ids.map((id) => {
+    const row = rows.find((r) => r.id === id);
+    if (!row) throw notFound();
+    return row.name;
+  });
 }
 
 export const categoryResolvers: Resolvers = {
   Trip: {
     categories: (trip, _a, ctx) => ctx.loaders.categoriesByTrip.load(trip.id),
+  },
+
+  TripCategory: {
+    expenseCount: async (category, _a, ctx) =>
+      (await ctx.loaders.categoryCountsByTrip.load(category.tripId)).get(category.name) ?? 0,
   },
 
   Mutation: {
@@ -86,7 +97,7 @@ export const categoryResolvers: Resolvers = {
       // ones included (nobody is told about those: only their category's name changes).
       const category = await orNameTaken(
         ctx.db.$transaction(async (tx) => {
-          const was = await lockedName(tx, id);
+          const [was] = await lockedNames(tx, [id]);
           await tx.expense.updateMany({
             where: { tripId, category: was },
             data: { category: named.name },
@@ -98,13 +109,19 @@ export const categoryResolvers: Resolvers = {
       return category;
     },
 
-    deleteTripCategory: async (_p, { id }, ctx) => {
+    deleteTripCategory: async (_p, { id, moveTo }, ctx) => {
       const { tripId } = await requireCategoryEditor(ctx, id);
+      const own = await ctx.loaders.categoriesByTrip.load(tripId);
+      const target = savedCategory(moveTo, own);
+      const targetOwn = own.find((c) => c.name === target);
+      if (targetOwn?.id === id || (!targetOwn && !USUAL_CATEGORIES.includes(target))) {
+        throw badInput('Choose another category for its expenses.');
+      }
       await ctx.db.$transaction(async (tx) => {
-        const was = await lockedName(tx, id);
+        const [was, to] = await lockedNames(tx, targetOwn ? [id, targetOwn.id] : [id]);
         await tx.expense.updateMany({
           where: { tripId, category: was },
-          data: { category: OTHER_CATEGORY },
+          data: { category: to ?? target },
         });
         await tx.tripCategory.delete({ where: { id } });
       });

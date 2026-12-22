@@ -527,18 +527,21 @@ enum CategoryIcon {
   GIFT
   BED
   CAR
+  BUS
   TRAIN
   PLANE
+  BOAT
   FUEL
   TICKET
+  MUSEUM
   MUSIC
   CAMERA
   BEACH
   MOUNTAIN
   HEALTH
+  LAUNDRY
   PHONE
   TAG
-  MORE
 }
 
 enum CategoryColor {
@@ -561,6 +564,11 @@ type TripCategory {
   name: String!
   icon: CategoryIcon!
   color: CategoryColor!
+  """
+  The expenses in it that the viewer can see: the shared ones and their own personal ones. Other
+  members' personal expenses are never counted, so nobody learns of them.
+  """
+  expenseCount: Int!
 }
 
 type Expense {
@@ -1268,8 +1276,11 @@ type Mutation {
   addTripCategory(input: AddTripCategoryInput!): TripCategory!
   "Editors. Changes a trip category; a new name is carried over to every expense in it."
   updateTripCategory(input: UpdateTripCategoryInput!): TripCategory!
-  "Editors. Deletes a trip category; the expenses in it move to Other."
-  deleteTripCategory(id: ID!): Boolean!
+  """
+  Editors. Deletes a trip category for good. The expenses in it, everyone's personal ones included,
+  move to `moveTo`: a usual category or another of the trip's own (Other when left out).
+  """
+  deleteTripCategory(id: ID!, moveTo: String): Boolean!
   "Any member. Sets the viewer's own budget for the trip (decimal string in its currency); null removes it."
   setMyBudget(tripId: ID!, budget: String): Trip!
   "The signed-in person's home currency (ISO 4217); null stops showing amounts in it."

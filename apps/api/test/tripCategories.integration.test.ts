@@ -186,6 +186,32 @@ describe.runIf(run)('Trip categories', () => {
     expect((await trip('owner')).myExpenses.map((e: any) => e.category)).toContain('Diving');
   });
 
+  it("counts shared expenses and the viewer's own personal ones, never another member's", async () => {
+    const COUNTS = `query($id: ID!) { trip(id: $id) { categories { name expenseCount } } }`;
+    const count = async (who: string) =>
+      (await as(who, COUNTS, { id: tripId })).data.trip.categories.find(
+        (c: { name: string }) => c.name === 'SOUVENIRS',
+      ).expenseCount;
+    expect(await count('viewer')).toBe(2); // the shared gift and their own secret one
+    expect(await count('editor')).toBe(1);
+  });
+
+  it('moves its expenses to the category chosen when deleted, and refuses others', async () => {
+    const { data } = await add('owner', 'Taxis');
+    const { id } = data.addTripCategory;
+    await as('owner', EXPENSE, {
+      i: { tripId, amount: '3.00', category: 'Taxis', description: 'Ride', personal: true },
+    });
+    const DELETE_TO = `mutation($id: ID!, $to: String) { deleteTripCategory(id: $id, moveTo: $to) }`;
+    for (const to of ['Taxis', 'Settlement', 'No such one']) {
+      const refused = await as('owner', DELETE_TO, { id, to });
+      expect(refused.errors?.[0]?.message).toBe('Choose another category for its expenses.');
+    }
+    expect((await as('owner', DELETE_TO, { id, to: 'souvenirs' })).errors).toBeUndefined();
+    const mine = (await trip('owner')).myExpenses;
+    expect(mine.find((e: any) => e.description === 'Ride').category).toBe('SOUVENIRS');
+  });
+
   it('moves its expenses to Other when deleted', async () => {
     const { id } = await db.tripCategory.findFirstOrThrow({
       where: { tripId, nameKey: 'souvenirs' },

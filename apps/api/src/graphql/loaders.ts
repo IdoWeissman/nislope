@@ -155,6 +155,22 @@ export function createLoaders(db: Db, viewerId: string | null) {
       return tripIds.map((id) => rows.filter((r) => r.tripId === id));
     }),
 
+    /** Expenses per category name on each trip: shared ones and the viewer's own personal ones. */
+    categoryCountsByTrip: new DataLoader<string, Map<string, number>>(async (tripIds) => {
+      const rows = await db.expense.groupBy({
+        by: ['tripId', 'category'],
+        where: {
+          tripId: { in: [...tripIds] },
+          OR: [{ personal: false }, ...(viewerId ? [{ paidById: viewerId }] : [])],
+        },
+        _count: { _all: true },
+      });
+      return tripIds.map(
+        (id) =>
+          new Map(rows.filter((r) => r.tripId === id).map((r) => [r.category, r._count._all])),
+      );
+    }),
+
     /** The viewer's personal budget on each trip (in its currency); null when they have none. */
     myBudgetByTrip: new DataLoader<string, Prisma.Decimal | null>(async (tripIds) => {
       if (!viewerId) return tripIds.map(() => null);

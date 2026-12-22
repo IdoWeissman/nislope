@@ -10,6 +10,7 @@ const EXACT: Record<string, string> = {
   'Your role does not allow this action.': 'התפקיד בטיול לא מאפשר את הפעולה הזו.',
   'Trip not found': 'הטיול לא נמצא',
   'Category not found': 'הקטגוריה לא נמצאה',
+  'Choose another category for its expenses.': 'צריך לבחור קטגוריה אחרת להוצאות שלה.',
   'Give the category a name.': 'צריך לתת לקטגוריה שם.',
   'This trip already has a category with that name.': 'כבר יש בטיול קטגוריה עם השם הזה.',
   'Expense not found': 'ההוצאה לא נמצאה',

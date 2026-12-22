@@ -250,18 +250,21 @@ enum CategoryIcon {
   GIFT
   BED
   CAR
+  BUS
   TRAIN
   PLANE
+  BOAT
   FUEL
   TICKET
+  MUSEUM
   MUSIC
   CAMERA
   BEACH
   MOUNTAIN
   HEALTH
+  LAUNDRY
   PHONE
   TAG
-  MORE
 }
 
 enum CategoryColor {

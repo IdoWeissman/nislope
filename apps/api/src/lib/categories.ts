@@ -20,7 +20,7 @@ export function categoryKey(name: string) {
   return name.trim().normalize('NFC').toLowerCase();
 }
 
-const USUAL = ['Food', 'Stay', 'Transport', 'Activities', OTHER_CATEGORY];
+export const USUAL_CATEGORIES = ['Food', 'Stay', 'Transport', 'Activities', OTHER_CATEGORY];
 
 /**
  * The category an expense is saved under: the usual or trip category (`own`) with that name when
@@ -30,7 +30,9 @@ export function savedCategory(typed: string | null | undefined, own: readonly { 
   const name = typed?.trim();
   if (!name) return OTHER_CATEGORY;
   const key = categoryKey(cleanCategoryName(name));
-  return [...USUAL, ...own.map((c) => c.name)].find((c) => categoryKey(c) === key) ?? name;
+  return (
+    [...USUAL_CATEGORIES, ...own.map((c) => c.name)].find((c) => categoryKey(c) === key) ?? name
+  );
 }
 
 export const isUsualCategory = (name: string) => TAKEN.has(categoryKey(name));
