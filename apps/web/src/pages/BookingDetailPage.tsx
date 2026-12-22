@@ -430,7 +430,7 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
           </section>
 
           <section aria-labelledby="bk-docs" className={`${card} flex flex-col gap-3 p-5`}>
-            <h2 id="bk-docs" className="text-[17px] font-bold">
+            <h2 id="bk-docs" tabIndex={-1} className="text-[17px] font-bold">
               {t.documents}
             </h2>
             {b.attachments.length === 0 && <p className="text-sm text-ink-muted">{t.noFiles}</p>}
@@ -621,6 +621,7 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
           body={t.deleteFileBody}
           confirmLabel={t.deleteFileConfirm}
           busy={deletingDoc}
+          returnFocus={() => document.getElementById('bk-docs')}
           onClose={() => setRemovingDoc(null)}
           onConfirm={() =>
             void deleteAttachment({ variables: { id: removingDoc.id } })

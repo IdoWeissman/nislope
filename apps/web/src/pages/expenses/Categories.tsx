@@ -1,19 +1,23 @@
 import { useApolloClient, useMutation } from '@apollo/client/react';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Button } from '../../components/Button';
 import { categoryColor } from '../../components/categoryColor';
 import { CategoryIcon, CategoryTile } from '../../components/CategoryIcon';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Dialog } from '../../components/Dialog';
-import { TextField } from '../../components/Fields';
+import { SelectField, TextField } from '../../components/Fields';
 import { PencilIcon, PlusIcon, TrashIcon } from '../../components/Icons';
 import { useToast } from '../../components/Toast';
 import {
   CATEGORY_COLORS,
   CATEGORY_ICONS,
+  categoryChoices,
   categoryLook,
+  followCategory,
   MAX_CATEGORY_NAME,
   nextColor,
+  suggestIcon,
+  takenName,
   USUAL_CATEGORIES,
   type TripCategory,
 } from '../../lib/categories';
@@ -38,7 +42,7 @@ function useRefresh() {
 
 /**
  * §2 · 05 · Categories: the trip's own categories, which editors add, change and delete, and the
- * usual five every trip has. Adding and editing take the dialog's place, so there is one dialog.
+ * usual five every trip has. Adding, editing and deleting open over it and come back to it.
  */
 export function CategoriesDialog({
   tripId,
@@ -49,36 +53,29 @@ export function CategoriesDialog({
   categories: readonly TripCategory[];
   onClose: () => void;
 }) {
-  const t = useMessages().categories;
+  const all = useMessages();
+  const t = all.categories;
   const toast = useToast();
   const [editing, setEditing] = useState<TripCategory | 'new' | null>(null);
   const [deleting, setDeleting] = useState<TripCategory | null>(null);
-  const [remove, { loading: removing }] = useMutation(DeleteTripCategoryDocument);
-  const refresh = useRefresh();
-
-  if (editing) {
-    const category = editing === 'new' ? null : editing;
-    return (
-      <CategoryDialog
-        key={category?.id ?? 'new'}
-        tripId={tripId}
-        categories={categories}
-        category={category}
-        onClose={() => setEditing(null)}
-        onSaved={(name) => {
-          setEditing(null);
-          toast(category ? t.updated : t.added(name));
-        }}
-      />
-    );
-  }
+  const addButton = useRef<HTMLButtonElement>(null);
 
   return (
     <Dialog open onClose={onClose} title={t.title}>
       <div className="flex flex-col gap-5">
-        <p className="text-sm text-ink-secondary">{t.intro}</p>
+        <p className="text-sm text-pretty text-ink-secondary">{t.intro}</p>
         <section aria-label={t.own} className="flex flex-col gap-2">
-          <h3 className="text-sm font-bold">{t.own}</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-bold">{t.own}</h3>
+            <Button
+              ref={addButton}
+              variant={categories.length > 0 ? 'secondary' : 'primary'}
+              onClick={() => setEditing('new')}
+            >
+              <PlusIcon />
+              {t.add}
+            </Button>
+          </div>
           {categories.length === 0 ? (
             <p className="rounded-card border border-dashed border-border-input p-4 text-sm text-ink-secondary">
               {t.none}
@@ -91,8 +88,11 @@ export function CategoriesDialog({
                   className="flex min-h-14 items-center gap-3 border-b border-surface-muted"
                 >
                   <CategoryTile look={c} />
-                  <span className="min-w-0 flex-1 text-sm font-semibold wrap-anywhere">
-                    {c.name}
+                  <span className="flex min-w-0 flex-1 flex-col py-2">
+                    <span className="text-sm font-semibold wrap-anywhere">{c.name}</span>
+                    <span className="text-meta text-ink-muted">
+                      {c.expenseCount ? all.expenses.expensesCount(c.expenseCount) : t.unused}
+                    </span>
                   </span>
                   <span className="-me-2 flex">
                     <button
@@ -116,10 +116,6 @@ export function CategoriesDialog({
               ))}
             </ul>
           )}
-          <Button className="mt-1 self-start" onClick={() => setEditing('new')}>
-            <PlusIcon />
-            {t.add}
-          </Button>
         </section>
         <section aria-label={t.usual} className="flex flex-col gap-3">
           <h3 className="text-sm font-bold">{t.usual}</h3>
@@ -133,26 +129,97 @@ export function CategoriesDialog({
           </ul>
         </section>
       </div>
-      {deleting && (
-        <ConfirmDialog
-          title={t.deleteTitle}
-          body={t.deleteBody(deleting.name)}
-          confirmLabel={t.deleteConfirm}
-          busy={removing}
-          onClose={() => setDeleting(null)}
-          onConfirm={async () => {
-            try {
-              await remove({ variables: { id: deleting.id } });
-              await refresh();
-              setDeleting(null);
-              toast(t.deleted(deleting.name));
-            } catch (err) {
-              toast(messageFromError(err), 'error');
-            }
+      {editing && (
+        <CategoryDialog
+          tripId={tripId}
+          categories={categories}
+          category={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={(name) => {
+            setEditing(null);
+            toast(editing === 'new' ? t.added(name) : t.updated);
           }}
         />
       )}
+      {deleting && (
+        <DeleteCategory
+          category={deleting}
+          categories={categories}
+          returnFocus={() => addButton.current}
+          onClose={() => setDeleting(null)}
+        />
+      )}
     </Dialog>
+  );
+}
+
+/** What deleting does, in numbers, and where the category's expenses go. */
+function DeleteCategory({
+  category: opened,
+  categories,
+  returnFocus,
+  onClose,
+}: {
+  category: TripCategory;
+  categories: readonly TripCategory[];
+  returnFocus: () => HTMLElement | null | undefined;
+  onClose: () => void;
+}) {
+  const t = useMessages().categories;
+  const toast = useToast();
+  // As it is now: someone may use or rename it, or the one it moves to, while this is open.
+  const category = categories.find((c) => c.id === opened.id) ?? opened;
+  const [moveTo, setMoveTo] = useState('Other');
+  const [known, setKnown] = useState(categories);
+  if (categories !== known) {
+    setKnown(categories);
+    setMoveTo(followCategory(moveTo, known, categories, 'Other'));
+  }
+  const [remove, { loading, error }] = useMutation(DeleteTripCategoryDocument);
+  const refresh = useRefresh();
+  const [refreshing, setRefreshing] = useState(false);
+  const count = category.expenseCount ?? 0;
+  const others = categories.filter((c) => c.id !== category.id);
+  const to = categoryLabel(moveTo);
+
+  return (
+    <ConfirmDialog
+      title={t.deleteTitle(category.name)}
+      body={
+        <div className="flex flex-col gap-4">
+          <p>{t.deleteBody(count, to)}</p>
+          {count > 0 && (
+            <SelectField
+              label={t.moveTo}
+              value={moveTo}
+              onValueChange={setMoveTo}
+              options={categoryChoices(others, 'Other').map((c) => ({
+                value: c,
+                label: categoryLabel(c),
+                icon: <CategoryTile look={categoryLook(c, others)} size="sm" />,
+              }))}
+            />
+          )}
+          <p>{t.deletePersonal(to)}</p>
+        </div>
+      }
+      error={error && messageFromError(error)}
+      confirmLabel={t.deleteConfirm}
+      busy={loading || refreshing}
+      returnFocus={returnFocus}
+      onClose={onClose}
+      onConfirm={async () => {
+        try {
+          await remove({ variables: { id: category.id, moveTo } });
+        } catch {
+          return; // shown in the dialog
+        }
+        setRefreshing(true);
+        await refresh();
+        onClose();
+        toast(t.deleted(category.name));
+      }}
+    />
   );
 }
 
@@ -161,6 +228,7 @@ export function CategoryDialog({
   tripId,
   categories,
   category = null,
+  returnFocus,
   onClose,
   onSaved,
 }: {
@@ -168,13 +236,17 @@ export function CategoryDialog({
   categories: readonly TripCategory[];
   /** The one being edited; none makes a new one. */
   category?: TripCategory | null;
+  returnFocus?: () => HTMLElement | null | undefined;
   onClose: () => void;
   onSaved: (name: string) => void;
 }) {
   const all = useMessages();
   const t = all.categories;
   const [name, setName] = useState(category?.name ?? '');
-  const [icon, setIcon] = useState(category?.icon ?? 'TAG');
+  // A new one takes the icon its name suggests until someone picks one.
+  const [picked, setPicked] = useState(category?.icon ?? null);
+  const icon = picked ?? suggestIcon(name) ?? 'TAG';
+  const [dirty, setDirty] = useState(false);
   const [color, setColor] = useState(category?.color ?? nextColor(categories));
   const [add, addState] = useMutation(AddTripCategoryDocument);
   const [update, updateState] = useMutation(UpdateTripCategoryDocument);
@@ -182,9 +254,12 @@ export function CategoryDialog({
   const [refreshing, setRefreshing] = useState(false);
   const { loading: saving, error } = category ? updateState : addState;
   const loading = saving || refreshing;
+  // Not while saving: the new one is in the trip's list before this closes, and isn't its own clash.
+  const taken = loading ? null : takenName(name, categories, category?.id);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (taken) return;
     const fields = { name, icon, color };
     try {
       const saved = category
@@ -201,8 +276,14 @@ export function CategoryDialog({
   };
 
   return (
-    <Dialog open onClose={onClose} title={category ? t.editTitle : t.add}>
-      <form onSubmit={submit} className="flex flex-col gap-5">
+    <Dialog
+      open
+      onClose={onClose}
+      title={category ? t.editTitle : t.add}
+      dirty={dirty}
+      returnFocus={returnFocus}
+    >
+      <form onSubmit={submit} onChange={() => setDirty(true)} className="flex flex-col gap-5">
         <div className="flex items-start gap-3">
           {/* level with the field, under its label */}
           <span className="pt-[26px]">
@@ -218,13 +299,14 @@ export function CategoryDialog({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t.namePlaceholder}
+              error={taken && (taken.usual ? t.takenUsual(taken.name) : t.takenOwn(taken.name))}
               hint={category ? t.renames : t.everyoneSees}
             />
           </div>
         </div>
         <fieldset>
           <legend className="mb-1.5 text-sm font-semibold">{t.color}</legend>
-          <div className="-mx-1.5 grid max-w-96 grid-cols-8">
+          <div className="-mx-1.5 grid max-w-96 grid-cols-4 min-[380px]:grid-cols-8">
             {CATEGORY_COLORS.map((c) => (
               <label
                 key={c}
@@ -264,7 +346,7 @@ export function CategoryDialog({
                   name="category-icon"
                   aria-label={t.icons[i]}
                   checked={i === icon}
-                  onChange={() => setIcon(i)}
+                  onChange={() => setPicked(i)}
                   className="absolute inset-0 cursor-pointer appearance-none rounded-control"
                 />
                 <CategoryIcon icon={i} size={20} className="pointer-events-none" />
@@ -281,7 +363,7 @@ export function CategoryDialog({
           <Button variant="secondary" onClick={onClose}>
             {all.common.cancel}
           </Button>
-          <Button type="submit" disabled={loading || !name.trim()}>
+          <Button type="submit" disabled={loading || !name.trim() || !!taken}>
             {loading ? all.common.saving : category ? all.common.save : t.saveNew}
           </Button>
         </div>

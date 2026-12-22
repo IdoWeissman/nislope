@@ -4,8 +4,11 @@ import {
   CATEGORY_ICONS,
   categoryChoices,
   categoryLook,
+  firstFew,
   followCategory,
   nextColor,
+  suggestIcon,
+  takenName,
   type TripCategory,
 } from './categories';
 import { categoryLabel } from './expenseFilters';
@@ -40,21 +43,63 @@ describe('categories', () => {
     expect(categoryLabel('constructor')).toBe('constructor');
   });
 
-  it('follows a renamed category, and to Other when it is deleted', () => {
+  it('follows a renamed category, and to what the caller asks for when it is deleted', () => {
     const renamed = [{ ...own[0]!, name: 'Scuba' }];
-    expect(followCategory('Diving', own, renamed)).toBe('Scuba');
-    expect(followCategory('Diving', own, [])).toBe('Other');
-    expect(followCategory('Food', own, [])).toBe('Food');
-    expect(followCategory('', own, [])).toBe('');
+    expect(followCategory('Diving', own, renamed, 'Other')).toBe('Scuba');
+    expect(followCategory('Diving', own, [], 'Other')).toBe('Other');
+    expect(followCategory('Diving', own, [], '')).toBe('');
+    expect(followCategory('Food', own, [], 'Other')).toBe('Food');
+    expect(followCategory('', own, [], 'Other')).toBe('');
   });
 
-  it('starts a new one with a colour the trip’s own don’t use', () => {
-    expect(nextColor([])).toBe('PLUM');
-    expect(nextColor(own)).toBe('OLIVE');
+  it('starts a new one with the colour used least, the usual five’s counted too', () => {
+    const added: TripCategory[] = [];
+    for (let i = 0; i < 4; i++)
+      added.push({ id: String(i), name: `n${i}`, icon: 'TAG', color: nextColor(added) });
+    expect(added.map((c) => c.color)).toEqual(['PLUM', 'OLIVE', 'BROWN', 'PLUM']);
   });
 
-  it('names every icon and colour in both languages, and never offers the payment icon', () => {
+  it.each([
+    ['Groceries', 'GROCERIES'],
+    ['Ferry to Capri', 'BOAT'],
+    ['Bus tickets', 'BUS'],
+    ['Business', null],
+    ['Barcelona', null],
+    ['Scuba diving', 'BEACH'],
+    ['Museum tickets', 'MUSEUM'],
+    ['Washington', null],
+    ['סופר-פארם', 'HEALTH'],
+    ['חופשה', null],
+    ['Dry cleaning', 'LAUNDRY'],
+    ['כביסה', 'LAUNDRY'],
+    ['מזכרות', 'GIFT'],
+    ['בית קפה', 'COFFEE'],
+    ['', null],
+  ])('suggests an icon for “%s”: %s', (name, icon) => {
+    expect(suggestIcon(name)).toBe(icon);
+  });
+
+  it('says what a name clashes with, whatever its case, spacing or language', () => {
+    expect(takenName(' food ', own)).toEqual({ name: 'Food', usual: true });
+    expect(takenName('אוכל', own)).toEqual({ name: 'אוכל', usual: true });
+    expect(takenName('settlement', own)?.usual).toBe(true);
+    expect(takenName('DIVING', own)).toEqual({ name: 'Diving', usual: false });
+    expect(takenName('diving', own, 'c1')).toBeNull();
+    expect(takenName('Taxis', own)).toBeNull();
+    expect(takenName(' ', own)).toBeNull();
+  });
+
+  it('folds a long list, keeps the chosen one and never hides just one', () => {
+    const list = [1, 2, 3, 4, 5];
+    expect(firstFew(list, 4, () => false)).toEqual({ first: list, more: 0 });
+    expect(firstFew(list, 3, () => false)).toEqual({ first: [1, 2, 3], more: 2 });
+    expect(firstFew(list, 3, (n) => n === 5)).toEqual({ first: list, more: 0 });
+    expect(firstFew(list, 2, (n) => n === 5)).toEqual({ first: [1, 2, 5], more: 2 });
+  });
+
+  it('names every icon and colour in both languages, and never offers Other’s or the payment icon', () => {
     expect(CATEGORY_ICONS).not.toContain('PAYMENT');
+    expect(CATEGORY_ICONS).not.toContain('MORE');
     for (const locale of ['en', 'he'] as const) {
       const t = messagesFor(locale).categories;
       expect(CATEGORY_ICONS.filter((i) => !t.icons[i])).toEqual([]);

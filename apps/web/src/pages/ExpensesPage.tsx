@@ -88,7 +88,7 @@ export function ExpensesPage() {
     setKnownCategories(own);
     const follow = (f: typeof NO_FILTER) => ({
       ...f,
-      category: followCategory(f.category, knownCategories ?? own, own),
+      category: followCategory(f.category, knownCategories ?? own, own, ''),
     });
     setFilters({ group: follow(filters.group), mine: follow(filters.mine) });
   }
@@ -335,12 +335,13 @@ export function ExpensesPage() {
           }
           confirmLabel={m.deleteConfirm}
           busy={removing}
+          returnFocus={() => document.getElementById('expense-list')}
           onClose={() => setDeleting(null)}
           onConfirm={async () => {
             try {
               await remove({ variables: { id: deleting.id } });
+              await refetch().catch(() => undefined);
               setDeleting(null);
-              await refetch();
             } catch (err) {
               toast(messageFromError(err), 'error');
             }

@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@apollo/client/react';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -110,7 +110,7 @@ export function AddExpenseDialog({
   const [knownCategories, setKnownCategories] = useState(categories);
   if (categories !== knownCategories) {
     setKnownCategories(categories);
-    setCategory(followCategory(category, knownCategories, categories));
+    setCategory(followCategory(category, knownCategories, categories, 'Other'));
   }
   const [method, setMethod] = useState<SplitMethod>(start?.method ?? 'EQUAL');
   const [included, setIncluded] = useState<Set<string>>(
@@ -137,6 +137,22 @@ export function AddExpenseDialog({
   const [update, updateState] = useMutation(UpdateExpenseDocument);
   const { loading, error } = expense ? updateState : addState;
   const [addingCategory, setAddingCategory] = useState(false);
+  const entered = JSON.stringify([
+    personal,
+    amount,
+    description,
+    paidById,
+    category,
+    method,
+    [...included],
+    values,
+    date,
+    currency,
+    typedRate,
+    excludeFromBudget,
+  ]);
+  const [untouched] = useState(entered);
+  const selects = useRef<HTMLDivElement>(null);
 
   const totalCents = parseCents(amount) ?? 0;
   const fmt = (cents: number) => formatMoney(cents / 100, currency);
@@ -219,7 +235,13 @@ export function AddExpenseDialog({
   };
 
   return (
-    <Dialog open onClose={onClose} title={expense ? t.editExpense : t.newExpense} wide>
+    <Dialog
+      open
+      onClose={onClose}
+      title={expense ? t.editExpense : t.newExpense}
+      dirty={entered !== untouched}
+      wide
+    >
       <form onSubmit={submit} className="flex flex-col gap-5">
         {kindFixed ? (
           personal && (
@@ -312,7 +334,7 @@ export function AddExpenseDialog({
           onChange={(e) => setDescription(e.target.value)}
           placeholder={t.descriptionPlaceholder}
         />
-        <div className={`grid gap-3 ${personal ? '' : 'grid-cols-2'}`}>
+        <div ref={selects} className={`grid gap-3 ${personal ? '' : 'sm:grid-cols-2'}`}>
           {!personal && (
             <SelectField
               label={t.colPaidBy}
@@ -344,7 +366,7 @@ export function AddExpenseDialog({
                           <PlusIcon size={16} />
                         </span>
                       ),
-                      separated: true,
+                      action: true,
                     },
                   ]
                 : []),
@@ -479,6 +501,8 @@ export function AddExpenseDialog({
         <CategoryDialog
           tripId={trip.id}
           categories={categories}
+          // The menu item that opened it is gone by then: back to the field.
+          returnFocus={() => selects.current?.querySelector<HTMLElement>('div:last-child > button')}
           onClose={() => setAddingCategory(false)}
           onSaved={(name) => {
             setAddingCategory(false);

@@ -16,6 +16,7 @@ export const ExpensesDocument = graphql(`
         name
         icon
         color
+        expenseCount
       }
       homeRate {
         currency
@@ -166,6 +167,7 @@ export const AddTripCategoryDocument = graphql(`
       name
       icon
       color
+      expenseCount
     }
   }
 `);
@@ -177,13 +179,14 @@ export const UpdateTripCategoryDocument = graphql(`
       name
       icon
       color
+      expenseCount
     }
   }
 `);
 
 export const DeleteTripCategoryDocument = graphql(`
-  mutation DeleteTripCategory($id: ID!) {
-    deleteTripCategory(id: $id)
+  mutation DeleteTripCategory($id: ID!, $moveTo: String) {
+    deleteTripCategory(id: $id, moveTo: $moveTo)
   }
 `);
 
