@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@apollo/client/react';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { AgendaRow, AgendaSkeleton } from '../../../../../src/components/AgendaRow';
@@ -214,7 +214,15 @@ export default function ItineraryScreen() {
     refetchQueries: 'active',
   });
   const [restore] = useMutation(RestorePlanDocument, { refetchQueries: 'active' });
-  const [open, setOpen] = useState<Open>(null);
+  // A link can open a plan over the day (?activity=…).
+  const { activity: linkedPlan } = useLocalSearchParams<{ activity?: string }>();
+  const [open, setOpen] = useState<Open>(linkedPlan ? { kind: 'plan', id: linkedPlan } : null);
+  const [lastLink, setLastLink] = useState(linkedPlan);
+  if (linkedPlan !== lastLink) {
+    // the screen was already open when the link came
+    setLastLink(linkedPlan);
+    if (linkedPlan) setOpen({ kind: 'plan', id: linkedPlan });
+  }
   const [removeFailed, setRemoveFailed] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
   const [refreshing, setRefreshing] = useState(false);

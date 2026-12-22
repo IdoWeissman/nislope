@@ -72,7 +72,7 @@ async function discover() {
   const found = trip
     ? (
         await q(
-          'query($id: ID!) { trip(id: $id) { bookings { id place { id details { openingHours } } } expenses { id isSettlement } } }',
+          'query($id: ID!) { trip(id: $id) { bookings { id place { id details { openingHours } } } expenses { id isSettlement } days { activities { id link description } } } }',
           { id: trip },
           token,
         )
@@ -85,7 +85,10 @@ async function discover() {
   const placed = found?.bookings.filter((b) => b.place) ?? [];
   const place =
     (placed.find((b) => b.place.details?.openingHours.length) ?? placed[0])?.place.id ?? null;
-  return { trip, booking, expense, place, reset: resetLink() };
+  // An activity with notes and a link, so its sheet shows both.
+  const planned = found?.days.flatMap((d) => d.activities) ?? [];
+  const activity = (planned.find((a) => a.link && a.description) ?? planned[0])?.id ?? null;
+  return { trip, booking, expense, place, activity, reset: resetLink() };
 }
 
 /**

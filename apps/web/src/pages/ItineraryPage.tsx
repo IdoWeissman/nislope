@@ -67,11 +67,7 @@ export function ItineraryPage() {
   const [restore] = useMutation(RestoreActivityDocument);
   /** Local order while dragging / until the server confirms. */
   const [pending, setPending] = useState<Items | null>(null);
-  const [adding, setAdding] = useState<Column | null>(null);
-  /** The opened activity, and the one being edited (over it, or over the day plan). */
-  const [openId, setOpenId] = useState<string | null>(null);
   const [removeFailed, setRemoveFailed] = useState<string | null>(null);
-  const [editId, setEditId] = useState<string | null>(null);
   const [planFor, setPlanFor] = useState<Column | null>(null);
   const maps = useMaps();
   // Board or Map; kept in the URL so a link (or the back button) returns to the same view.
@@ -84,6 +80,17 @@ export function ItineraryPage() {
       },
       { replace: true },
     );
+  // What's open is in the address too, so Back closes it: the opened activity, and the form that
+  // edits one (over it, or over the day plan) or adds one.
+  const openId = params.get('activity');
+  const editId = canEdit ? params.get('edit') : null;
+  const show = (key: 'activity' | 'edit' | 'add', value: string) =>
+    setParams((p) => {
+      p.set(key, value);
+      return p;
+    });
+  const hide = (key: 'activity' | 'edit' | 'add') => setParam((p) => p.delete(key));
+  const addOn = (column: Column) => show('add', dayKey(column));
   const view = maps.mapEnabled && params.get('view') === 'map' ? 'map' : 'board';
   // The destination's clock, ticking: today's done / now / next move on their own (rules §2 · 03).
   const nowMs = useNow();
@@ -246,7 +253,7 @@ export function ItineraryPage() {
     setRemoveFailed(null);
     try {
       await remove({ variables: { activityId: a.id } });
-      setOpenId(null);
+      hide('activity');
       await refreshBoard();
       toast(t.sheet.removed(a.title), {
         action: { label: t.sheet.undo, onAction: () => void bringBack(a) },
@@ -311,7 +318,7 @@ export function ItineraryPage() {
             <Link to="../proposals" className={SECONDARY_LINK}>
               {t.proposeIdea}
             </Link>
-            <Button onClick={() => setAdding(addTo)}>
+            <Button onClick={() => addOn(addTo)}>
               <PlusIcon />
               {t.addActivity}
             </Button>
@@ -379,6 +386,9 @@ export function ItineraryPage() {
       columns.find((c) => c.id !== UNPLANNED)?.id ??
       columns[0]!.id);
 
+  const addParam = canEdit ? params.get('add') : null;
+  const adding =
+    addParam === null ? undefined : (columns.find((c) => dayKey(c) === addParam) ?? addTo);
   // Gone from the trip (someone else removed it): nothing to show.
   const opened = openId ? byId.get(openId) : undefined;
   const openedIn = opened && columnOf(opened.id);
@@ -430,12 +440,12 @@ export function ItineraryPage() {
           canEdit={canEdit}
           onItemsChange={setPending}
           onMove={(id, col, pos) => void moveTo(id, col, pos)}
-          onAdd={setAdding}
+          onAdd={addOn}
           plans={planByDay}
           plansLoading={plans.loading}
           issuesById={issuesById}
           onOpenPlan={setPlanFor}
-          onOpen={setOpenId}
+          onOpen={(id) => show('activity', id)}
           nowTime={nowTime}
         />
       ) : (
@@ -450,12 +460,12 @@ export function ItineraryPage() {
           currency={trip.currency}
           avatarIndex={avatarIndex}
           canEdit={canEdit}
-          onAdd={setAdding}
+          onAdd={addOn}
           plans={planByDay}
           plansLoading={plans.loading}
           issuesById={issuesById}
           onOpenPlan={setPlanFor}
-          onOpen={setOpenId}
+          onOpen={(id) => show('activity', id)}
           nowTime={nowTime}
         />
       )}
@@ -472,7 +482,7 @@ export function ItineraryPage() {
           pace={planSettings.pace}
           getAround={planSettings.getAround}
           canEdit={canEdit}
-          onEdit={setEditId}
+          onEdit={(id) => show('edit', id)}
           onClose={() => setPlanFor(null)}
           onChanged={refreshAll}
         />
@@ -486,16 +496,16 @@ export function ItineraryPage() {
           issues={issuesById.get(opened.id)}
           canEdit={canEdit}
           movable={canEdit && !opened.booking && !doneIds.has(opened.id)}
-          onEdit={() => setEditId(opened.id)}
+          onEdit={() => show('edit', opened.id)}
           onMove={(col) => {
-            setOpenId(null);
+            hide('activity');
             void moveTo(opened.id, col, (items[col] ?? []).length);
           }}
           onRemove={() => void removeActivity(opened)}
           removing={removing}
           failed={removeFailed}
           onClose={() => {
-            setOpenId(null);
+            hide('activity');
             setRemoveFailed(null);
           }}
         />
@@ -507,10 +517,10 @@ export function ItineraryPage() {
           columns={columns}
           dayId={columnOf(edited.id)?.id ?? UNPLANNED}
           nearFor={nearFor}
-          onClose={() => setEditId(null)}
+          onClose={() => hide('edit')}
           onSaved={async () => {
             await refreshBoard();
-            setEditId(null);
+            hide('edit');
             toast(t.form.saved);
           }}
         />
@@ -521,10 +531,10 @@ export function ItineraryPage() {
           columns={columns}
           dayId={adding.id}
           nearFor={nearFor}
-          onClose={() => setAdding(null)}
+          onClose={() => hide('add')}
           onSaved={async ({ id, dayId }) => {
             await refreshBoard();
-            setAdding(null);
+            hide('add');
             const col = columns.find((c) => c.id === dayId);
             toast(t.form.added(col ? dayTitle(col) : t.unplanned), {
               action: { label: t.sheet.undo, onAction: () => void takeBack(id) },
