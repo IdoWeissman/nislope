@@ -57,7 +57,10 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
   const { trip, viewerId } = useTrip();
   const indexOf = useMemberIndexOf();
   const [placeOpen, setPlaceOpen] = useState(false);
-  const directions = state && !lifted ? activityDirections(a) : null;
+  const isGroup = trip.members.length > 1;
+  const out = isGroup && a.viewerJoining === false;
+  const unanswered = isGroup && a.viewerJoining === null && !done;
+  const directions = state && !lifted && !out ? activityDirections(a) : null;
   const cost = a.costPerPerson
     ? toNumber(a.costPerPerson) === 0
       ? t.free
@@ -90,10 +93,15 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
           ) : (
             <span className="text-xs text-ink-muted">{t.anyTime}</span>
           )}
-          {state && !done && <StatePill state={state} />}
-          {trip.members.length > 1 && a.viewerJoining === false && (
+          {state && !done && <StatePill state={state} away={out} />}
+          {out && (
             <span className="shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-xs font-bold text-ink-secondary">
               {t.joining.youreOut}
+            </span>
+          )}
+          {unanswered && (
+            <span className="shrink-0 rounded-full bg-accent-tint px-2 py-0.5 text-xs font-bold text-accent-strong">
+              {t.joining.askYou}
             </span>
           )}
         </span>
@@ -147,7 +155,7 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
           )}
           {cost && <span className="shrink-0 figures">{cost}</span>}
         </span>
-        {trip.members.length === 1 ? (
+        {!isGroup ? (
           <span title={t.addedBy(a.createdBy.name)} className="shrink-0">
             <span className="sr-only">{t.addedBy(a.createdBy.name)}</span>
             <span aria-hidden="true">
@@ -170,7 +178,9 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
             </span>
           </span>
         ) : (
-          !done && (
+          // "You in?" beside the time already asks
+          !done &&
+          !unanswered && (
             <span className="flex h-6 shrink-0 items-center text-xs font-semibold text-ink-muted">
               {t.joining.ask}
             </span>

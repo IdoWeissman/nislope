@@ -225,13 +225,13 @@ async function main() {
   });
 
   // Who's joining: today splits up (Ido sits lunch out), so the cards show faces, one says
-  // "You're out" and My day has a plan to hide.
+  // "You're out" and My day has a plan to hide. Ido hasn't said about tonight: "You in?".
   const answers: [string, { id: string }[], { id: string }[]][] = [
     ['Dinner at Taberna da Rua', [ido, maya, noa, daniel], []],
     ['Tram 28 + Castelo de São Jorge', [ido, noa], [maya]],
     ['Sintra day trip', [noa, ido, maya], [daniel]],
     ['Lunch in Sintra village', [daniel, maya], [ido]],
-    ['Fado night', [ido, maya, noa, daniel], []],
+    ['Fado night', [maya, noa, daniel], []],
     ['Pastéis de Belém + Jerónimos', [daniel, noa], []],
   ];
   await db.attendance.createMany({

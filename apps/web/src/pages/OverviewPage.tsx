@@ -61,6 +61,7 @@ const DayAgendaDocument = graphql(`
         }
         activity {
           id
+          viewerJoining
         }
       }
     }
@@ -241,9 +242,12 @@ export function OverviewPage() {
     : dayDate && dayDate < today
       ? 'past'
       : '';
+  const out = agenda.map((a) => trip.members.length > 1 && a.activity?.viewerJoining === false);
   const states = agendaStates(
     agenda.map((a) => a.time),
     now,
+    // what the viewer isn't joining is never their next thing
+    out,
   );
   const nextIdx = isToday ? states.indexOf('next') : -1;
   const nextToday = nextIdx >= 0 ? agenda[nextIdx]! : null;
@@ -332,6 +336,7 @@ export function OverviewPage() {
       onRetry={() => void agendaQuery.refetch()}
       agenda={agenda}
       states={states}
+      out={out}
       heading={
         // the status line above already carries today's date
         isToday ? o.today : day ? o.dayHeading(day.position + 1, localDay(dayDate) ?? '') : o.today
@@ -918,6 +923,7 @@ const stateSr = (state: AgendaState, o: Messages['overview']) =>
 function Timetable({
   agenda,
   states,
+  out,
   heading,
   loading,
   error,
@@ -928,6 +934,8 @@ function Timetable({
 }: {
   agenda: Agenda;
   states: AgendaState[];
+  /** Per row: the viewer said they're not joining. */
+  out: boolean[];
   heading: string;
   loading: boolean;
   error: boolean;
@@ -938,6 +946,7 @@ function Timetable({
   canEdit: boolean;
 }) {
   const o = useMessages().overview;
+  const { youreOut } = useMessages().itinerary.joining;
   const tryAgain = useMessages().common.tryAgain;
   // A free day (or the rest of one) points at the group's open ideas, or at the itinerary.
   const freeAction =
@@ -996,6 +1005,7 @@ function Timetable({
             const code = end?.code ?? type?.code ?? 'PLAN';
             const label = end?.label ?? type?.label ?? o.planNotBooked;
             const done = state === 'done';
+            const away = !!out[i];
             // Booked = solid chip; a plan nobody has booked yet = dashed.
             const chip = done
               ? 'bg-surface-muted text-ink-muted'
@@ -1032,7 +1042,9 @@ function Timetable({
                     {state === 'now' && (
                       <span
                         aria-hidden="true"
-                        className="shrink-0 rounded-full bg-signal px-2 py-0.5 text-xs font-extrabold text-sign"
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-extrabold ${
+                          away ? 'bg-surface-muted text-ink-secondary' : 'bg-signal text-sign'
+                        }`}
                       >
                         {o.now}
                       </span>
@@ -1045,6 +1057,11 @@ function Timetable({
                         {o.next}
                       </span>
                     )}
+                    {away && (
+                      <span className="shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-xs font-bold text-ink-secondary">
+                        {youreOut}
+                      </span>
+                    )}
                   </span>
                   {a.subtitle && (
                     <span className="truncate text-meta text-ink-muted" dir="auto">
@@ -1055,7 +1072,7 @@ function Timetable({
               </>
             );
             const cls = `grid min-h-16 grid-cols-[64px_56px_minmax(0,1fr)] items-center gap-3 border-t border-border px-5 py-3 text-ink no-underline hover:bg-bg hover:text-ink md:grid-cols-[88px_64px_minmax(0,1fr)] md:gap-4 md:px-6 ${
-              state === 'now' ? 'bg-signal-tint/60' : ''
+              state === 'now' && !away ? 'bg-signal-tint/60' : ''
             }`;
             return (
               <li key={`${a.kind}-${a.booking?.id ?? a.activity?.id ?? i}`}>

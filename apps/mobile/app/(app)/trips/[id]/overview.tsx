@@ -125,6 +125,7 @@ export const DayAgendaDocument = graphql(`
         }
         activity {
           id
+          viewerJoining
         }
       }
     }
@@ -238,9 +239,12 @@ export default function OverviewScreen() {
       : dayDate && dayDate < today
         ? 'past'
         : '';
+    const out = agenda.map((a) => trip.members.length > 1 && a.activity?.viewerJoining === false);
     const states = agendaStates(
       agenda.map((a) => a.time),
       now,
+      // what the viewer isn't joining is never their next thing
+      out,
     );
     const nextIdx = isToday ? states.indexOf('next') : -1;
     const nextToday = nextIdx >= 0 ? agenda[nextIdx]! : null;
@@ -317,6 +321,7 @@ export default function OverviewScreen() {
           }
           agenda={agenda}
           states={states}
+          out={out}
           loading={agendaQuery.loading && !agendaQuery.data}
           error={!!agendaQuery.error && !agendaQuery.data}
           onRetry={() => void agendaQuery.refetch()}
@@ -571,6 +576,7 @@ function Timetable({
   heading,
   agenda,
   states,
+  out,
   loading,
   error,
   onRetry,
@@ -582,6 +588,8 @@ function Timetable({
   heading: string;
   agenda: NonNullable<DayAgendaQuery['trip']>['agenda'];
   states: AgendaState[];
+  /** Per row: the viewer said they're not joining. */
+  out: boolean[];
   loading: boolean;
   error: boolean;
   onRetry: () => void;
@@ -625,6 +633,7 @@ function Timetable({
               key={`${a.kind}-${a.booking?.id ?? a.activity?.id ?? i}`}
               item={a}
               state={states[i]}
+              out={out[i]}
               first={i === 0}
             />
           ))}

@@ -275,8 +275,12 @@ export default function ItineraryScreen() {
   );
   const outIds = useMemo(
     () =>
-      new Set([...plansById.values()].filter((a) => a.viewerJoining === false).map((a) => a.id)),
-    [plansById],
+      new Set(
+        [...plansById.values()]
+          .filter((a) => isGroup && a.viewerJoining === false)
+          .map((a) => a.id),
+      ),
+    [plansById, isGroup],
   );
   const hidden = myDay ? outIds : NONE;
 
@@ -369,14 +373,16 @@ export default function ItineraryScreen() {
   const unplannedShown = unplanned.filter((a) => !hidden.has(a.id));
   const dayDate = day?.date.slice(0, 10);
   // A day gone by is all done, plans without a time included (the web's entryStates).
-  const statesOf = (list: typeof agenda) =>
+  // Worked out from the whole day, so leaving a plan out of sight never changes another's state.
+  const fullStates =
     dayDate && dayDate < today
-      ? list.map(() => 'done' as const)
+      ? fullAgenda.map(() => 'done' as const)
       : agendaStates(
-          list.map((a) => a.time),
+          fullAgenda.map((a) => a.time),
           dayDate === today ? nowHHMM(trip.timeZone, new Date(nowMs)) : '',
+          fullAgenda.map((a) => !!a.activity && outIds.has(a.activity.id)),
         );
-  const states = statesOf(agenda);
+  const states = fullStates.filter((_, i) => agenda.includes(fullAgenda[i]!));
   const dayLabel = day ? t.dayLabel(day.position + 1, formatDay(day.date)) : t.noDaysYet;
 
   // The React Compiler memoizes this; a manual useMemo can't keep the day label's dependencies.
@@ -467,20 +473,21 @@ export default function ItineraryScreen() {
       ? {
           people: p.joining,
           names: nameList(p.joining, viewerId, it.joining.you),
-          out: p.viewerJoining === false,
+          unanswered: p.viewerJoining === null,
         }
       : undefined;
   const agendaRow = (a: (typeof agenda)[number], i: number, first: boolean) => {
     // A booked plan reads as its booking's row, and still opens like any plan.
     const plan = a.activity ? plansById.get(a.activity.id) : undefined;
     const soon = states[i] === 'now' || states[i] === 'next';
-    const way = !soon
-      ? null
-      : plan
-        ? activityDirections(plan)
-        : a.booking && a.kind !== 'DROP_OFF'
-          ? (directions(a.booking)?.url ?? null)
-          : null;
+    const way =
+      !soon || (plan && outIds.has(plan.id))
+        ? null
+        : plan
+          ? activityDirections(plan)
+          : a.booking && a.kind !== 'DROP_OFF'
+            ? (directions(a.booking)?.url ?? null)
+            : null;
     return (
       <AgendaRow
         key={`${a.kind}-${a.booking?.id ?? a.activity?.id ?? i}`}
@@ -489,6 +496,7 @@ export default function ItineraryScreen() {
         first={first}
         note={plan?.description}
         joining={plan && joiningOf(plan)}
+        out={!!plan && outIds.has(plan.id)}
         issues={plan && problems.filter((p) => p.activityId === plan.id)}
         onOpen={
           plan
@@ -511,8 +519,7 @@ export default function ItineraryScreen() {
   const openedDay = opened && dayOf(opened.id);
   const openedAt = opened ? fullAgenda.findIndex((a) => a.activity?.id === opened.id) : -1;
   const openedDone =
-    (!!openedDay && openedDay.date.slice(0, 10) < today) ||
-    statesOf(fullAgenda)[openedAt] === 'done';
+    (!!openedDay && openedDay.date.slice(0, 10) < today) || fullStates[openedAt] === 'done';
   const openedPlace = opened?.place ?? opened?.booking?.place;
 
   return (
@@ -665,6 +672,7 @@ export default function ItineraryScreen() {
                         first={i === 0}
                         note={p.description}
                         joining={joiningOf(p)}
+                        out={outIds.has(p.id)}
                         onOpen={() => setOpen({ kind: 'plan', id: p.id })}
                       />
                     ))}

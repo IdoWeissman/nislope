@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { BookingType } from '../gql/graphql';
 import { BOOKING_TYPES, type AgendaState } from '../lib/shared';
 import { useMessages } from '../lib/language';
-import { scaledWidth } from '../lib/textScale';
+import { isLargeText, scaledWidth } from '../lib/textScale';
 import { colors, font, radius, space, TOUCH } from '../theme/tokens';
 import { ChevronRightIcon, ExternalIcon, PinIcon } from './Icons';
 import { Faces } from './itinerary/Faces';
@@ -30,6 +30,7 @@ export function AgendaRow({
   note,
   issues,
   joining,
+  out = false,
   onOpen,
   onOpenPlace,
   onDirections,
@@ -41,8 +42,10 @@ export function AgendaRow({
   note?: string | null;
   /** What doesn't work about it (closed, a clash). */
   issues?: readonly PlanIssue[];
-  /** A plan's answers, on a trip with others: who's in, and whether the viewer said they're out. */
-  joining?: { people: { id: string; name: string }[]; names: string; out: boolean };
+  /** A plan's answers, on a trip with others: who's in, and whether the viewer has yet to say. */
+  joining?: { people: { id: string; name: string }[]; names: string; unanswered: boolean };
+  /** The viewer said they're not joining: it's what the group does, not where they are. */
+  out?: boolean;
   onOpen?: () => void;
   onOpenPlace?: () => void;
   onDirections?: () => void;
@@ -61,10 +64,24 @@ export function AgendaRow({
           : '';
   const done = state === 'done';
   const type = item.booking ? BOOKING_TYPES[item.booking.type] : null;
+  // Above 1.3× the time goes over the title: beside it, words and codes break apart (§1.6).
+  const large = isLargeText(fontScale);
+  const asks = !!joining?.unanswered && !done;
+  const here = state === 'now' && !out;
+  const time = (
+    <Text
+      variant="timetable"
+      color={done ? colors.inkMuted : state === 'next' ? colors.accentStrong : colors.ink}
+      numberOfLines={1}
+      style={large ? undefined : { width: scaledWidth(64, fontScale) }}
+    >
+      {item.time ?? '—'}
+    </Text>
+  );
   const label = `${stateSr}${item.time ?? o.anyTime}, ${type ? type.label : o.plan}: ${item.title}${item.subtitle ? `, ${item.subtitle}` : ''}`;
   const Main = onOpen ? Pressable : View;
   return (
-    <View style={[styles.block, !first && styles.hairline, state === 'now' && styles.nowRow]}>
+    <View style={[styles.block, !first && styles.hairline, here && styles.nowRow]}>
       <Main
         accessible
         {...(onOpen
@@ -72,25 +89,20 @@ export function AgendaRow({
               accessibilityRole: 'button' as const,
               accessibilityLabel: [
                 label,
-                ...(joining?.out ? [j.youreOut] : []),
+                ...(out ? [j.youreOut] : []),
+                ...(asks ? [j.askYou] : []),
                 ...(joining?.names ? [j.joiningSr(joining.names)] : []),
                 ...(issues ?? []).map((i) => i.message),
               ].join('. '),
               onPress: onOpen,
               android_ripple: { color: colors.surfaceMuted },
             }
-          : { accessibilityLabel: label })}
+          : { accessibilityLabel: out ? `${label}. ${j.youreOut}` : label })}
         style={styles.main}
       >
-        <Text
-          variant="timetable"
-          color={done ? colors.inkMuted : state === 'next' ? colors.accentStrong : colors.ink}
-          numberOfLines={1}
-          style={{ width: scaledWidth(64, fontScale) }}
-        >
-          {item.time ?? '—'}
-        </Text>
+        {!large && time}
         <View style={{ flex: 1, gap: 4 }}>
+          {large && time}
           <View style={styles.chips}>
             <View
               style={[
@@ -104,20 +116,34 @@ export function AgendaRow({
               </Text>
             </View>
             {(state === 'now' || state === 'next') && (
-              <View style={[styles.pill, state === 'now' ? styles.pillNow : styles.pillNext]}>
+              <View
+                style={[
+                  styles.pill,
+                  state === 'next' ? styles.pillNext : out ? styles.pillOut : styles.pillNow,
+                ]}
+              >
                 <Text
                   variant="label"
-                  color={state === 'now' ? colors.sign : colors.accentStrong}
+                  color={
+                    state === 'next' ? colors.accentStrong : out ? colors.inkSecondary : colors.sign
+                  }
                   style={{ letterSpacing: 0 }}
                 >
                   {state === 'now' ? o.now : o.next}
                 </Text>
               </View>
             )}
-            {joining?.out && (
+            {out && (
               <View style={[styles.pill, styles.pillOut]}>
                 <Text variant="label" color={colors.inkSecondary} style={{ letterSpacing: 0 }}>
                   {j.youreOut}
+                </Text>
+              </View>
+            )}
+            {asks && (
+              <View style={[styles.pill, styles.pillAsk]}>
+                <Text variant="label" color={colors.accentStrong} style={{ letterSpacing: 0 }}>
+                  {j.askYou}
                 </Text>
               </View>
             )}
@@ -126,17 +152,20 @@ export function AgendaRow({
             {item.title}
           </Text>
           {item.subtitle || joining ? (
-            <View style={styles.meta}>
-              <Text variant="meta" color={colors.inkMuted} style={{ flex: 1 }}>
-                {item.subtitle}
-              </Text>
+            <View style={large ? styles.metaLarge : styles.meta}>
+              {item.subtitle || !large ? (
+                <Text
+                  variant="meta"
+                  color={colors.inkMuted}
+                  style={large ? undefined : { flex: 1 }}
+                >
+                  {item.subtitle}
+                </Text>
+              ) : null}
               {joining && joining.people.length > 0 && (
-                <Faces
-                  people={joining.people}
-                  ring={state === 'now' ? colors.signalTint : colors.surface}
-                />
+                <Faces people={joining.people} ring={here ? colors.signalTint : colors.surface} />
               )}
-              {joining && joining.people.length === 0 && !done && (
+              {joining && joining.people.length === 0 && !done && !asks && (
                 <Text variant="meta" color={colors.inkSecondary}>
                   {j.ask}
                 </Text>
@@ -158,7 +187,9 @@ export function AgendaRow({
       </Main>
       {(onOpenPlace || onDirections) && (
         // lined up under the title, past the time
-        <View style={[styles.links, { marginStart: scaledWidth(64, fontScale) + space.m }]}>
+        <View
+          style={[styles.links, !large && { marginStart: scaledWidth(64, fontScale) + space.m }]}
+        >
           {onOpenPlace && (
             <Pressable
               accessibilityRole="button"
@@ -232,11 +263,13 @@ const styles = StyleSheet.create({
   nowRow: { backgroundColor: colors.signalTint },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, alignItems: 'center' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  metaLarge: { alignItems: 'flex-start', gap: space.xs },
   chip: { borderRadius: radius.chip, paddingHorizontal: 6, paddingVertical: 2 },
   chipBooked: { backgroundColor: colors.accentTint },
   chipPlan: { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.accentStrong },
   pill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   pillOut: { backgroundColor: colors.surfaceMuted },
+  pillAsk: { backgroundColor: colors.accentTint },
   pillNow: { backgroundColor: colors.signal },
   pillNext: { borderWidth: 1, borderColor: colors.accentStrong },
 });

@@ -567,16 +567,20 @@ const LAST_ITEM_MINUTES = 180;
 /**
  * State of each agenda row (rows are in time order). `now` is "HH:MM" on that day, 'past' for a
  * day that is over, '' for one still ahead. A started row is **in progress** until the next one
- * starts, and only then done; the first row not yet started is next.
+ * starts, and only then done; the first row not yet started is next. `out` marks the rows the
+ * viewer said they're not joining: next is always something they are. It takes the whole day, also
+ * when some rows are out of sight (My day), so hiding a row never changes another one's state.
  */
 export function agendaStates(
   times: readonly (string | null | undefined)[],
   now: string,
+  out: readonly boolean[] = [],
 ): AgendaState[] {
   if (now === 'past') return times.map((t) => (t ? 'done' : 'untimed'));
   if (!now) return times.map((t) => (t ? 'ahead' : 'untimed'));
   const started = times.flatMap((t, i) => (t && t <= now ? [i] : []));
-  const nextIdx = times.findIndex((t) => !!t && t > now);
+  const nextIdx = times.findIndex((t, i) => !!t && t > now && !out[i]);
+  const more = times.some((t) => !!t && t > now);
   const current = started.at(-1);
   return times.map((t, i) => {
     if (!t) return 'untimed';
@@ -584,7 +588,7 @@ export function agendaStates(
     if (t > now) return 'ahead';
     if (i !== current) return 'done';
     // The latest started row: in progress until the next row starts (or for a while, if last).
-    return nextIdx !== -1 || toMinutes(now) - toMinutes(t) < LAST_ITEM_MINUTES ? 'now' : 'done';
+    return more || toMinutes(now) - toMinutes(t) < LAST_ITEM_MINUTES ? 'now' : 'done';
   });
 }
 

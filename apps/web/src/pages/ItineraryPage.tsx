@@ -41,6 +41,7 @@ import {
 import {
   dayTimeline,
   doneActivityIds,
+  dayRows,
   entryStates,
   entryKey,
   orderedActivities,
@@ -137,11 +138,14 @@ export function ItineraryPage() {
 
   // My day leaves out what the viewer said they're out of. The filter shows once there is
   // something for it to leave out, and only where there's a group to split up.
-  const outIds = useMemo(
-    () => new Set([...byId.values()].filter((a) => a.viewerJoining === false).map((a) => a.id)),
-    [byId],
-  );
   const isGroup = trip.members.length > 1;
+  const outIds = useMemo(
+    () =>
+      new Set(
+        [...byId.values()].filter((a) => isGroup && a.viewerJoining === false).map((a) => a.id),
+      ),
+    [byId, isGroup],
+  );
   const myDay = isGroup && params.get('mine') === '1';
   const hidden = myDay ? outIds : NONE;
 
@@ -467,6 +471,7 @@ export function ItineraryPage() {
           columns={columns}
           items={items}
           hidden={hidden}
+          out={outIds}
           byId={byId}
           currency={trip.currency}
           avatarIndex={avatarIndex}
@@ -486,6 +491,7 @@ export function ItineraryPage() {
           columns={columns}
           items={items}
           hidden={hidden}
+          out={outIds}
           byId={byId}
           selected={selectedDay}
           onSelect={(id) =>
@@ -589,6 +595,8 @@ interface MobileProps {
   items: Items;
   /** My day: activities left out of sight. */
   hidden: Set<string>;
+  /** Activities the viewer said they're out of. */
+  out: Set<string>;
   byId: Map<string, ItineraryActivity>;
   selected: string;
   onSelect: (id: string) => void;
@@ -621,6 +629,7 @@ function MobileDayList({
   columns,
   items,
   hidden,
+  out,
   byId,
   selected,
   onSelect,
@@ -641,15 +650,19 @@ function MobileDayList({
   const all = items[selected] ?? [];
   const ids = all.filter((id) => !hidden.has(id));
   const hiddenCount = all.length - ids.length;
-  const entries = dayTimeline(ids, (id) => byId.get(id)?.startTime, bookings);
-  const states = entryStates(entries, column, nowTime);
+  const rows = dayRows(
+    dayTimeline(all, (id) => byId.get(id)?.startTime, bookings),
+    column,
+    nowTime,
+    out,
+    hidden,
+  );
   // Mid-trip the day leads with what's next: what's already over folds into one row.
-  const folds = (i: number) => !!column.isToday && states[i] === 'done';
-  const done = entries.flatMap((e, i) => (folds(i) ? [{ e, i }] : []));
-  const rest = entries.flatMap((e, i) => (folds(i) ? [] : [{ e, i }]));
+  const folds = (r: (typeof rows)[number]) => !!column.isToday && r.state === 'done';
+  const done = rows.filter(folds);
+  const rest = rows.filter((r) => !folds(r));
 
-  const card = ({ e, i }: { e: (typeof entries)[number]; i: number }) => {
-    const st = states[i];
+  const card = ({ entry: e, state: st }: (typeof rows)[number]) => {
     const state = st === 'now' || st === 'next' ? st : undefined;
     if (e.kind === 'booking')
       return (

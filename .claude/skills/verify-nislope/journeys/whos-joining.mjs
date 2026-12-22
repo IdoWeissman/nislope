@@ -59,6 +59,13 @@ try {
   await page.getByText('My day', { exact: true }).first().waitFor();
   await unfold();
   await card().waitFor();
+  // A plan still ahead asks for the missing answer; Sintra (mobile) may already be over.
+  if (viewport === 'desktop')
+    await page
+      .locator('article', { hasText: TITLE })
+      .filter({ visible: true })
+      .getByText('You in?')
+      .waitFor();
   await s.shot('01-faces-on-cards');
 
   await card().click();

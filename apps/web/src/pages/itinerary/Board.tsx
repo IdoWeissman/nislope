@@ -32,7 +32,7 @@ import { ActivityCard } from './ActivityCard';
 import { BookingCard, CarStrip, StayStrip } from './DayBookings';
 import { DayCheck } from './DayCheck';
 import type { Day, DayPlan, ItineraryActivity, PlanIssue } from './queries';
-import { dayTimeline, entryKey, entryStates, shownBookings, visibleItems } from './timeline';
+import { dayRows, dayTimeline, entryKey, shownBookings, visibleItems } from './timeline';
 import { TripRibbon } from './TripRibbon';
 
 export interface Column {
@@ -53,6 +53,8 @@ interface BoardProps {
   items: Items;
   /** My day: activities left out of sight. They stay in `items`, so drag positions stay true. */
   hidden: Set<string>;
+  /** Activities the viewer said they're out of. */
+  out: Set<string>;
   byId: Map<string, ItineraryActivity>;
   currency: string;
   avatarIndex: (userId: string) => number;
@@ -103,6 +105,7 @@ export function Board({
   columns,
   items,
   hidden,
+  out,
   byId,
   currency,
   avatarIndex,
@@ -308,11 +311,8 @@ export function Board({
             const bookings = c.day ? shownBookings(c.day) : [];
             const all = items[c.id] ?? [];
             const shown = all.filter((id) => !hidden.has(id));
-            const entries = dayTimeline(shown, timeOf, bookings);
-            const ids = entries.flatMap((e) => (e.kind === 'activity' ? [e.id] : []));
-            const states = entryStates(entries, c, nowTime);
-            const pill = (i: number) =>
-              states[i] === 'now' || states[i] === 'next' ? states[i] : undefined;
+            const rows = dayRows(dayTimeline(all, timeOf, bookings), c, nowTime, out, hidden);
+            const ids = rows.flatMap(({ entry: e }) => (e.kind === 'activity' ? [e.id] : []));
             return (
               <DayColumn
                 key={c.id}
@@ -335,14 +335,16 @@ export function Board({
                   )
                 }
               >
-                {entries.map((e, i) => {
+                {rows.map(({ entry: e, state }) => {
+                  const pill = state === 'now' || state === 'next' ? state : undefined;
+                  const done = state === 'done';
                   if (e.kind === 'booking')
                     return (
                       <BookingCard
                         key={entryKey(e.entry)}
                         entry={e.entry}
-                        state={pill(i)}
-                        done={states[i] === 'done'}
+                        state={pill}
+                        done={done}
                       />
                     );
                   const a = byId.get(e.id);
@@ -353,11 +355,11 @@ export function Board({
                       currency={currency}
                       avatarIndex={avatarIndex(a.createdBy.id)}
                       // A booked plan moves with its booking; a finished one stays where it happened.
-                      disabled={!canEdit || !!a.booking || states[i] === 'done'}
-                      done={states[i] === 'done'}
+                      disabled={!canEdit || !!a.booking || done}
+                      done={done}
                       onOpen={() => onOpen(a.id)}
                       issues={issuesById.get(a.id)}
-                      state={pill(i)}
+                      state={pill}
                     />
                   ) : null;
                 })}

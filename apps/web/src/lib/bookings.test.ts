@@ -108,6 +108,10 @@ describe('booking cards', () => {
     expect(agendaStates(times, '23:30').at(-1)).toBe('done');
     expect(agendaStates(times, '08:00')).toEqual(['next', 'ahead', 'untimed', 'ahead', 'ahead']);
     expect(agendaStates(times, 'past')).toEqual(['done', 'done', 'untimed', 'done', 'done']);
+    // Out of the 13:00 lunch: next is the evening, and Pena Palace still ends when lunch starts.
+    const out = [false, false, false, true, false];
+    expect(agendaStates(times, '10:00', out)).toEqual(['done', 'now', 'untimed', 'ahead', 'next']);
+    expect(agendaStates(times, '14:45', out)).toEqual(['done', 'done', 'untimed', 'now', 'next']);
     expect(untilTime('10:00', '13:00')).toBe('in 3 h');
     expect(untilTime('12:20', '13:00')).toBe('in 40 min');
   });

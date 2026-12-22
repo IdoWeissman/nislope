@@ -402,7 +402,7 @@ describe('Itinerary', () => {
       context,
       mocks: [withNoa, ...rest, saysOut],
     });
-    expect(await screen.findByLabelText(/Tile museum.*Joining: Noa/)).toBeTruthy();
+    expect(await screen.findByLabelText(/Tile museum.*You in\?.*Joining: Noa/)).toBeTruthy();
     // nothing to leave out yet
     expect(screen.queryByText('My day')).toBeNull();
 
@@ -414,6 +414,7 @@ describe('Itinerary', () => {
     await fireEvent.press(screen.getByLabelText('Close'));
 
     expect(await screen.findByText("You're out")).toBeTruthy();
+    expect(screen.queryByText('You in?')).toBeNull();
     await fireEvent.press(screen.getByText('My day'));
     expect(await screen.findByText("1 hidden: you're not joining")).toBeTruthy();
     expect(screen.queryByText('Tile museum')).toBeNull();

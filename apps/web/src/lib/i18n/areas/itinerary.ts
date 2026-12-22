@@ -124,6 +124,8 @@ const en = {
     /** On a plan's card or row. */
     youreOut: "You're out",
     ask: "Who's in?",
+    /** Instead, while the viewer hasn't said. */
+    askYou: 'You in?',
     joiningSr: (names: string) => `Joining: ${names}`,
     failed: "Couldn't save your answer. Please try again.",
     /** The filter that hides the plans the viewer is out of. */
@@ -400,6 +402,7 @@ const he: Translation<typeof en> = {
     you: 'אני',
     youreOut: 'לא אצטרף',
     ask: 'מי מצטרפים?',
+    askYou: 'אצטרף?',
     joiningSr: (names: string) => `מצטרפים: ${names}`,
     failed: 'התשובה לא נשמרה. אפשר לנסות שוב.',
     myDay: 'היום שלי',

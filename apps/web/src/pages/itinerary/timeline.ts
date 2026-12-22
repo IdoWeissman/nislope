@@ -75,12 +75,35 @@ export function entryStates(
   entries: readonly { time: string | null }[],
   day: { isToday?: boolean; isPast?: boolean },
   now: string,
+  out?: readonly boolean[],
 ): AgendaState[] {
   if (day.isPast) return entries.map(() => 'done');
   return agendaStates(
     entries.map((e) => e.time),
     day.isToday ? now : '',
+    out,
   );
+}
+
+/**
+ * The rows a day shows, each with its state. States come from the whole day, then the hidden
+ * activities (My day) leave: what's over stays over when the plan after it is out of sight.
+ */
+export function dayRows<B extends { time: string | null }>(
+  entries: readonly Entry<B>[],
+  day: { isToday?: boolean; isPast?: boolean },
+  now: string,
+  out: ReadonlySet<string>,
+  hidden: ReadonlySet<string>,
+): { entry: Entry<B>; state: AgendaState }[] {
+  const has = (set: ReadonlySet<string>, e: Entry<B>) => e.kind === 'activity' && set.has(e.id);
+  const states = entryStates(
+    entries,
+    day,
+    now,
+    entries.map((e) => has(out, e)),
+  );
+  return entries.flatMap((entry, i) => (has(hidden, entry) ? [] : [{ entry, state: states[i]! }]));
 }
 
 /** Plans already finished: their warnings no longer ask for anything. */

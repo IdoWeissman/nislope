@@ -4,6 +4,7 @@ import {
   dayTimeline,
   doneActivityIds,
   entryKey,
+  dayRows,
   entryStates,
   orderedActivities,
   shownBookings,
@@ -91,6 +92,28 @@ describe('a day in progress', () => {
     expect(entryStates(entries, {}, '14:10')).toEqual(['ahead', 'ahead', 'ahead', 'untimed']);
     // A day gone by is all done, whatever the clock says.
     expect(new Set(entryStates(entries, { isPast: true }, '00:10'))).toEqual(new Set(['done']));
+  });
+
+  it('keeps every state when My day hides a plan', () => {
+    const palace = new Set(['palace']);
+    const none = new Set<string>();
+    const states = (hidden: Set<string>) =>
+      dayRows(entries, { isToday: true }, '14:10', palace, hidden).map((r) => [
+        r.entry.kind === 'activity' && r.entry.id,
+        r.state,
+      ]);
+    expect(states(none)).toEqual([
+      ['breakfast', 'done'],
+      ['palace', 'now'],
+      ['fado', 'next'],
+      ['souvenirs', 'untimed'],
+    ]);
+    // breakfast ended when the palace began, whether or not the viewer went
+    expect(states(palace)).toEqual([
+      ['breakfast', 'done'],
+      ['fado', 'next'],
+      ['souvenirs', 'untimed'],
+    ]);
   });
 
   it("collects today's finished plans, so their warnings can expire", () => {
