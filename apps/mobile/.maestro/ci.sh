@@ -35,6 +35,9 @@ for run in "${runs[@]}"; do
   mkdir -p "$OUT/$name"
   adb shell settings put system font_scale "$scale"
   warm_up
+  # Lets the Google Wallet listener read notifications, so the flow can turn capture and
+  # auto-confirm on (Settings · Payments). Best effort: without it the flow skips that part.
+  adb shell cmd notification allow_listener "app.nislope/app.nislope.walletlistener.WalletNotificationListener" || true
   # takeScreenshot writes to the working directory, so each run gets its own.
   (cd "$OUT/$name" && maestro test -e APP_ID=app.nislope -e FONT="$name" \
     --test-output-dir "$OUT/$name/report" --debug-output "$OUT/$name/debug" "$FLOW") || status=1

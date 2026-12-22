@@ -19,6 +19,7 @@ import settings from './areas/settings';
 import shell from './areas/shell';
 import trips from './areas/trips';
 import update from './areas/update';
+import wallet from './areas/wallet';
 import { getLocale, type Locale } from './locale';
 import type { Translation } from './translation';
 
@@ -39,6 +40,7 @@ const areas = {
   members,
   assistant,
   account,
+  wallet,
 };
 
 type Areas = typeof areas;

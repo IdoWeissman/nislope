@@ -6,7 +6,16 @@
     "noFallthroughCasesInSwitch": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
     "types": ["node"]
   },
-  "include": ["app", "src", "app.config.ts", "codegen.ts", ".expo/types/**/*.ts", "expo-env.d.ts"]
+  "include": [
+    "app",
+    "src",
+    "index.ts",
+    "app.config.ts",
+    "codegen.ts",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
+  ]
 }

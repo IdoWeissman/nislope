@@ -7,6 +7,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '../components/Toast';
 import { TripDatesCheckDocument } from '../components/TripDates';
 import type { TripDatesCheckQuery } from '../gql/graphql';
+import { createCaptureStore, memoryKeyValue, type CaptureStore } from '../lib/capturedPayments';
+import { CaptureStoreProvider } from '../lib/captureStore';
 import { TripContext, type TripContextValue, type TripShell } from '../lib/trip';
 
 const metrics = {
@@ -50,19 +52,29 @@ export function renderScreen(
     mocks = [],
     inTrip = false,
     context = tripContext,
-  }: { mocks?: MockLink.MockedResponse[]; inTrip?: boolean; context?: TripContextValue } = {},
+    captureStore,
+  }: {
+    mocks?: MockLink.MockedResponse[];
+    inTrip?: boolean;
+    context?: TripContextValue;
+    /** Captured payments on the phone (the in-memory fake from capturedPayments.ts). */
+    captureStore?: CaptureStore;
+  } = {},
 ) {
+  const phone = captureStore ?? createCaptureStore(memoryKeyValue());
   // A wrapper, so `rerender(ui)` keeps the providers.
   const wrapper = ({ children }: { children: ReactNode }) => (
     <SafeAreaProvider initialMetrics={metrics}>
       <MockedProvider mocks={mocks}>
-        <ToastProvider>
-          {inTrip ? (
-            <TripContext.Provider value={context}>{children}</TripContext.Provider>
-          ) : (
-            children
-          )}
-        </ToastProvider>
+        <CaptureStoreProvider store={phone}>
+          <ToastProvider>
+            {inTrip ? (
+              <TripContext.Provider value={context}>{children}</TripContext.Provider>
+            ) : (
+              children
+            )}
+          </ToastProvider>
+        </CaptureStoreProvider>
       </MockedProvider>
     </SafeAreaProvider>
   );
@@ -99,4 +111,28 @@ export const tripDatesFit: MockLink.MockedResponse = {
     } satisfies TripDatesCheckQuery,
   },
   maxUsageCount: Number.POSITIVE_INFINITY,
+};
+
+/** Spending stats with nothing in them, for TripExpenses mocks that aren't about the stats. */
+const NO_DAYS = {
+  byDay: [],
+  before: null,
+  after: null,
+  budgetPerDay: null,
+  averagePerDay: null,
+  notInAverage: {
+    __typename: 'NotInAverage' as const,
+    beforeTrip: '0.00',
+    laterDays: '0.00',
+    afterTrip: '0.00',
+  },
+  leftOut: '0.00',
+  today: '2027-03-02',
+};
+
+export const NO_STATS = {
+  __typename: 'SpendingStats' as const,
+  ...NO_DAYS,
+  total: '0.00',
+  byCategory: [],
 };

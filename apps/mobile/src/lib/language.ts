@@ -77,6 +77,14 @@ export async function initLanguage(): Promise<boolean> {
   return matchDirection(locale);
 }
 
+/**
+ * The language for work without a screen (the Google Wallet task, the confirmation buttons' task):
+ * the one kept on this phone, else the phone's own, with no restart for the direction.
+ */
+export async function loadLanguage(): Promise<void> {
+  setLocale(resolveLocale(parse(await readPref(KEY).catch(() => null)), deviceTags()));
+}
+
 /** Shows the app in a language and keeps it on this phone; restarts when the direction flips. */
 export async function applyLanguage(setting: LanguageSetting): Promise<void> {
   await writePref(KEY, setting ?? '').catch(() => undefined);

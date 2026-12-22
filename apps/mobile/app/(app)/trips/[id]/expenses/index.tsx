@@ -18,6 +18,12 @@ import { ChevronRightIcon } from '../../../../../src/components/Icons';
 import { BudgetCard } from '../../../../../src/components/expenses/BudgetCard';
 import { ExpenseRow } from '../../../../../src/components/expenses/ExpenseRow';
 import { MineList } from '../../../../../src/components/expenses/MineList';
+import { CaptureOffer } from '../../../../../src/components/expenses/CaptureOffer';
+import { ToReview } from '../../../../../src/components/expenses/ToReview';
+import {
+  useWalletCapture,
+  WalletDisclosure,
+} from '../../../../../src/components/WalletCaptureSetting';
 import { SpendingStats } from '../../../../../src/components/expenses/SpendingStats';
 import { ExpenseFilters } from '../../../../../src/components/ExpenseFilters';
 import { Segmented } from '../../../../../src/components/Segmented';
@@ -40,6 +46,9 @@ import { formatMoney, toNumber } from '../../../../../src/lib/format';
 import { useMessages } from '../../../../../src/lib/language';
 import { inHome } from '../../../../../src/lib/shared';
 import { isLargeText } from '../../../../../src/lib/textScale';
+import { isTripOn } from '../../../../../src/lib/capture';
+import { useToReview } from '../../../../../src/lib/captureStore';
+import { walletCaptureSupported } from '../../../../../src/lib/walletListener';
 import { useTrip } from '../../../../../src/lib/trip';
 import { useReduceMotion } from '../../../../../src/lib/useReduceMotion';
 import { colors, font, radius, space, TOUCH } from '../../../../../src/theme/tokens';
@@ -216,6 +225,16 @@ export default function ExpensesScreen() {
   const [record, { loading: recording }] = useMutation(RecordExpenseDocument);
   const [remove, { loading: removing }] = useMutation(RemoveExpenseDocument);
   const [deleting, setDeleting] = useState<Expense | null>(null);
+  const review = useToReview(trip.id);
+  const capture = useWalletCapture();
+  const [openedAt] = useState(() => new Date(Date.now()));
+  // Mine's one-time offer to capture Google Wallet payments: Android, the trip on, capture off.
+  const offer =
+    walletCaptureSupported() &&
+    capture.state.status === 'ready' &&
+    !capture.on &&
+    !capture.state.offerDismissed &&
+    isTripOn(trip, openedAt);
   const [refreshing, setRefreshing] = useState(false);
   // ?tab=mine opens the Mine tab (rules §2 · 05 · Group | Mine tabs); ?stats=open opens Spending
   // stats without changing the choice remembered on the phone.
@@ -340,7 +359,11 @@ export default function ExpensesScreen() {
       label={m.tabsLabel}
       value={tab}
       onChange={setTab}
-      options={TABS.map((value) => ({ value, label: m.tabs[value] }))}
+      options={TABS.map((value) => {
+        // Mine counts the captured payments waiting in To review ("Mine · 2").
+        const waiting = value === 'mine' ? (review.payments?.length ?? 0) : 0;
+        return { value, label: waiting > 0 ? `${m.tabs[value]} · ${waiting}` : m.tabs[value] };
+      })}
     />
   );
 
@@ -400,6 +423,17 @@ export default function ExpensesScreen() {
           row={row}
           onAdd={add}
           onSetBudget={setMyBudget}
+          toReview={
+            <>
+              {offer && <CaptureOffer capture={capture} />}
+              <ToReview
+                payments={review.payments ?? []}
+                failed={review.failed}
+                onRetry={review.reload}
+                captureOn={capture.on}
+              />
+            </>
+          }
           onListLayout={(y) => (listY.current = y)}
           listHeadRef={listHead}
           stats={
@@ -458,6 +492,7 @@ export default function ExpensesScreen() {
               {m.noRate(trip.currency, homeCurrency)}
             </Text>
           )}
+          {offer && <CaptureOffer capture={capture} tab="group" />}
           {budget ? (
             <BudgetCard
               budget={budget}
@@ -652,6 +687,7 @@ export default function ExpensesScreen() {
         {tabs}
         {body}
       </ScrollView>
+      <WalletDisclosure capture={capture} />
       {deleting && (
         <ConfirmSheet
           title={m.deleteTitle}

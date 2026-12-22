@@ -19,17 +19,25 @@ import { ErrorBlock, Skeleton } from '../../src/components/States';
 import { Text } from '../../src/components/Text';
 import { TextField } from '../../src/components/TextField';
 import { useToast } from '../../src/components/Toast';
+import { WalletCaptureSetting } from '../../src/components/WalletCaptureSetting';
 import { graphql } from '../../src/gql';
 import type { SettingsScreenQuery } from '../../src/gql/graphql';
 import { WEB_URL } from '../../src/lib/config';
 import { messageFromError } from '../../src/lib/errors';
+import { captureContextOf, CaptureTripsDocument } from '../../src/lib/captureContext';
+import { amountOf } from '../../src/lib/capturedPayments';
+import { useCaptureStore } from '../../src/lib/captureStore';
+import { canSimulatePayments } from '../../src/lib/devTools';
+import { onWalletNotification, simulatedPosting } from '../../src/lib/walletCapture';
+import { walletCaptureSupported } from '../../src/lib/walletListener';
+import { askNotificationPermission, confirmOnThisPhone } from '../../src/lib/notifications';
 import { currencyOptions } from '../../src/lib/shared';
 import { colors, radius, space, TOUCH } from '../../src/theme/tokens';
 import { useMessages, applyLanguage, deviceLocale } from '../../src/lib/language';
 import { messagesFor } from '../../../web/src/lib/i18n/messages';
 import { LANGUAGE_NAMES } from '../../../web/src/lib/i18n/languages';
 
-const SettingsScreenDocument = graphql(`
+export const SettingsScreenDocument = graphql(`
   query SettingsScreen {
     me {
       id
@@ -259,15 +267,75 @@ function SettingsForm({ me }: { me: Me }) {
 }
 
 /**
- * Settings (rules M1–M4 · App settings, §2 · 19): your name and your currency, saved together,
- * then account links. Opened from the gear in the Your trips header.
+ * Development builds only (rules M1–M4 · App settings): feeds a made-up payment made with Google
+ * Wallet through the same way in as real ones (onWalletNotification: only while "Add payments
+ * from Google Wallet" is on), into the trip's To review, and posts the
+ * confirmation notification for it (after asking to show notifications, as turning capture on does).
+ * With auto-confirm on it is filed straight away and the notice says "Added …" with Undo and Change.
+ */
+function DeveloperSection() {
+  const store = useCaptureStore();
+  const client = useApolloClient();
+  const toast = useToast();
+  const w = useMessages().wallet;
+  const [busy, setBusy] = useState(false);
+  const simulate = async () => {
+    setBusy(true);
+    try {
+      // The trips as they are now (a trip made a minute ago included); offline, the phone's copy.
+      const fresh = await client
+        .query({ query: CaptureTripsDocument, fetchPolicy: 'network-only' })
+        .catch(() => null);
+      if (fresh?.data)
+        await store.saveContext({ ...captureContextOf(fresh.data), refreshed: true });
+      // As turning capture on does: ask to show notifications, so the confirmation can appear.
+      await askNotificationPermission();
+      // The same way in as a real one: the switch, the reading, and auto-confirm if it's on.
+      const placed = await onWalletNotification(
+        simulatedPosting(),
+        store,
+        confirmOnThisPhone(store, client),
+      );
+      if (!placed) toast(w.simulateOff);
+      else if (placed.kind === 'ignore') toast(w.simulateNoTrip);
+      else if (placed.kind === 'askTrip') toast(w.simulateOverlap);
+      else {
+        const paid = w.paidAt(amountOf(placed), placed.suggestion.description);
+        if (placed.filed) {
+          toast(w.simulateAdded(paid));
+          void client.refetchQueries({ include: 'active' });
+        } else toast(w.simulateCaptured(paid));
+      }
+    } catch {
+      toast(w.simulateFailed, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Section title={w.developerTitle} line={w.developerLine}>
+      <Button
+        variant="secondary"
+        label={w.simulate}
+        testID="simulate-payment"
+        busy={busy}
+        onPress={() => void simulate()}
+      />
+    </Section>
+  );
+}
+
+/**
+ * Settings (rules M1–M4 · App settings, §2 · 19): on Android this phone's Payments switches
+ * (instant) first, then your name and your currency, saved together, then account links. Opened from the gear in the Your trips header.
  */
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { data, loading, error, refetch } = useQuery(SettingsScreenDocument);
   const [refreshing, setRefreshing] = useState(false);
   const me = data?.me;
-  const s = useMessages().settings;
+  const t = useMessages();
+  const s = t.settings;
 
   const refresh = async () => {
     setRefreshing(true);
@@ -302,7 +370,9 @@ export default function SettingsScreen() {
           <Text variant="headline" accessibilityRole="header">
             {s.title}
           </Text>
-          <Text color={colors.inkSecondary}>{s.subtitle}</Text>
+          <Text color={colors.inkSecondary}>
+            {walletCaptureSupported() ? t.wallet.settingsSubtitle : s.subtitle}
+          </Text>
         </View>
 
         {loading && !data && (
@@ -316,6 +386,12 @@ export default function SettingsScreen() {
             message={s.loadFailed}
             onRetry={() => void refetch().catch(() => undefined)}
           />
+        )}
+        {/* Instant switches first, so they never sit under the profile's Save changes. */}
+        {me && walletCaptureSupported() && (
+          <Section title={t.wallet.paymentsTitle} line={t.wallet.paymentsLine}>
+            <WalletCaptureSetting />
+          </Section>
         )}
         {me && <SettingsForm key={me.id} me={me} />}
 
@@ -338,6 +414,7 @@ export default function SettingsScreen() {
             </View>
           </Section>
         )}
+        {me && canSimulatePayments() && <DeveloperSection />}
       </ScrollView>
     </KeyboardAvoidingView>
   );

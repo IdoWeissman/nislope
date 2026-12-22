@@ -19,9 +19,10 @@ import { BudgetCard, type BudgetFigures } from './BudgetCard';
 import { useMessages } from '../../lib/language';
 
 /**
- * The Mine tab (rules §2 · 05 · Mine tab): what the trip costs the viewer (personal plus their share
- * of group), their own budget or an offer to set one, its Spending stats, then their personal
- * expenses and the shared ones they have a share in, newest first. Each row is drawn by `row` (an `ExpenseRow` on Mine).
+ * The Mine tab (rules §2 · 05 · Mine tab): To review first (§2 · 05 · To review), then what the
+ * trip costs the viewer (personal plus their share of group), their own budget or an offer to set
+ * one, its Spending stats, then their personal expenses and the shared ones they have a share in,
+ * newest first. Each row is drawn by `row` (an `ExpenseRow` on Mine).
  */
 export function MineList({
   expenses,
@@ -34,6 +35,7 @@ export function MineList({
   row,
   onAdd,
   onSetBudget,
+  toReview,
   onListLayout,
   listHeadRef,
   stats,
@@ -50,6 +52,8 @@ export function MineList({
   row: (e: TripExpenseRowFragment) => ReactNode;
   onAdd: () => void;
   onSetBudget: () => void;
+  /** Captured payments waiting on this phone (`ToReview`), first on the tab. */
+  toReview?: ReactNode;
   /** Where the list card sits in the scroll view, for the stats' "Show them". */
   onListLayout?: (y: number) => void;
   /** The list's heading, where "Show them" moves screen-reader focus. */
@@ -63,6 +67,7 @@ export function MineList({
   const shown = filterExpenses(expenses, filter, viewerId);
   return (
     <>
+      {toReview}
       {/* What the trip costs me (rules §2 · 05 · Mine tab): personal plus my share of group. */}
       <View
         accessible

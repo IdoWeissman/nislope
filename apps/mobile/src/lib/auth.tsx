@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react';
 import { createApolloClient } from './apollo';
 import { loadToken, saveToken } from './session';
+import { forgetCaptureOnThisPhone } from './toReviewReminders';
 
 type Auth = {
   /** `loading` until the stored token has been read at launch. */
@@ -35,6 +36,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(next);
   }, []);
   const signOut = useCallback(async () => {
+    // Captured payments, the trips they were placed with, their reminders and notifications stay
+    // with the person who signed in.
+    await forgetCaptureOnThisPhone();
     await saveToken(null);
     setToken(null);
   }, []);

@@ -1,0 +1,25 @@
+<!--
+  Merged into the app's manifest by the Android build (this module is a library project).
+  - WalletNotificationListener: Android binds it once the person allows Nislope to read
+    notifications (Settings · Payments). Only the system may bind it (the bind permission). Its
+    label is the app's.
+  - WalletHeadlessTaskService: runs the JavaScript capture task for each Google Wallet
+    notification, with the app open or closed. Not reachable from other apps. It holds a wake lock
+    while the task runs (HeadlessJsTaskService.acquireWakeLockNow).
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <application>
+    <service
+      android:name="app.nislope.walletlistener.WalletNotificationListener"
+      android:exported="true"
+      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+    </service>
+    <service
+      android:name="app.nislope.walletlistener.WalletHeadlessTaskService"
+      android:exported="false" />
+  </application>
+</manifest>
