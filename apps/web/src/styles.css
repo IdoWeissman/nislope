@@ -67,6 +67,24 @@
   --color-member-amber: #fff1c2;
   --color-member-amber-ink: #7a5300;
 
+  /* expense categories (rules §2 · 05 · Categories): icon, dot and bar colour / the tile behind it */
+  --color-cat-orange: #a8480c;
+  --color-cat-orange-tint: #fde8d8;
+  --color-cat-pink: #b02668;
+  --color-cat-pink-tint: #fce3ee;
+  --color-cat-plum: #83309a;
+  --color-cat-plum-tint: #f5e4f8;
+  --color-cat-indigo: #4a49b8;
+  --color-cat-indigo-tint: #e7e7fb;
+  --color-cat-cyan: #0a6a86;
+  --color-cat-cyan-tint: #d8f0f6;
+  --color-cat-olive: #5a6810;
+  --color-cat-olive-tint: #edf1d3;
+  --color-cat-brown: #7a4b2a;
+  --color-cat-brown-tint: #f1e6dc;
+  --color-cat-slate: #4a586b;
+  --color-cat-slate-tint: #e4e9f0;
+
   /* display sizes (rules §1.2) — times, amounts and counts above the 22px timetable size */
   --text-board: 56px;
   --text-board-sm: 44px;

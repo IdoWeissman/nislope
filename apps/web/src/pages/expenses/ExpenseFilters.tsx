@@ -1,4 +1,6 @@
 import { useId } from 'react';
+import { categoryColor } from '../../components/categoryColor';
+import { CategoryIcon } from '../../components/CategoryIcon';
 import { CloseIcon, SearchIcon } from '../../components/Icons';
 import { Select } from '../../components/Select';
 import {
@@ -10,7 +12,14 @@ import {
   type ExpenseFilter,
   type FilterableExpense,
 } from '../../lib/expenseFilters';
+import { categoryLook, type TripCategory } from '../../lib/categories';
 import { useMessages } from '../../lib/language';
+
+/** "Payments" is a pill too, though recorded payments aren't a category. */
+const pillLook = (value: string, own: readonly TripCategory[]) =>
+  value === 'Settlement'
+    ? ({ icon: 'PAYMENT', color: 'SLATE' } as const)
+    : categoryLook(value, own);
 
 /**
  * The expense list's toolbar (rules §2 · 05 · Filters): search, "Whose expenses" (everyone's or by
@@ -26,6 +35,7 @@ export function ExpenseFilters({
   viewerId,
   currency,
   mine = false,
+  categories: own = [],
 }: {
   expenses: readonly FilterableExpense[];
   shown: readonly FilterableExpense[];
@@ -35,6 +45,8 @@ export function ExpenseFilters({
   currency: string;
   /** The Mine tab: no "Whose expenses", and the summary only counts. */
   mine?: boolean;
+  /** The trip's own categories, for their icons and colours. */
+  categories?: readonly TripCategory[];
 }) {
   const t = useMessages().expenses;
   const searchId = useId();
@@ -104,6 +116,7 @@ export function ExpenseFilters({
             {categories.map((c) => {
               const on = c.value === filter.category;
               if (c.value && c.count === 0 && !on) return null;
+              const look = c.value ? pillLook(c.value, own) : null;
               return (
                 <button
                   key={c.value || 'all'}
@@ -116,6 +129,13 @@ export function ExpenseFilters({
                       : 'border-border-input bg-surface text-ink hover:bg-surface-muted'
                   }`}
                 >
+                  {look && (
+                    <CategoryIcon
+                      icon={look.icon}
+                      size={16}
+                      className={`-ms-1 shrink-0 ${on ? '' : categoryColor(look.color).text}`}
+                    />
+                  )}
                   {c.label}
                   <span aria-hidden="true" className="figures text-xs opacity-80">
                     {c.count}

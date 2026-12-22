@@ -10,7 +10,11 @@ import { Segmented } from '../../components/Segmented';
 import type { SplitMethod } from '../../gql/graphql';
 import { currencyOptions } from '../../lib/currencies';
 import { messageFromError } from '../../lib/errors';
+import { CategoryTile } from '../../components/CategoryIcon';
+import { PlusIcon } from '../../components/Icons';
+import { categoryChoices, categoryLook, type TripCategory } from '../../lib/categories';
 import { categoryLabel } from '../../lib/expenseFilters';
+import { CategoryDialog } from './Categories';
 import { switchLockReason } from '../../lib/expensePermissions';
 import { currencySymbol, formatDay, formatMoney, todayIn } from '../../lib/format';
 import {
@@ -26,7 +30,8 @@ import { OutOfBudgetSwitch } from './OutOfBudget';
 import { AddExpenseDocument, ExchangeRateDocument, UpdateExpenseDocument } from './queries';
 import { useMessages } from '../../lib/language';
 
-const CATEGORIES = ['Food', 'Stay', 'Transport', 'Activities', 'Other'];
+/** The category field's last choice, which opens New category instead of being one. */
+const NEW_CATEGORY = 'new-category…';
 const METHODS: SplitMethod[] = ['EQUAL', 'PERCENT', 'EXACT'];
 const KINDS = ['shared', 'personal'] as const;
 
@@ -41,11 +46,14 @@ const KINDS = ['shared', 'personal'] as const;
 export function AddExpenseDialog({
   expense,
   startPersonal = false,
+  categories = [],
   onClose,
   onSaved,
 }: {
   expense?: (EditableExpense & { id: string }) | null;
   startPersonal?: boolean;
+  /** The trip's own categories, offered with the usual five. */
+  categories?: readonly TripCategory[];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -114,8 +122,7 @@ export function AddExpenseDialog({
   const [add, addState] = useMutation(AddExpenseDocument);
   const [update, updateState] = useMutation(UpdateExpenseDocument);
   const { loading, error } = expense ? updateState : addState;
-  /** A category outside the usual five (an older expense's) stays choosable. */
-  const categories = CATEGORIES.includes(category) ? CATEGORIES : [...CATEGORIES, category];
+  const [addingCategory, setAddingCategory] = useState(false);
 
   const totalCents = parseCents(amount) ?? 0;
   const fmt = (cents: number) => formatMoney(cents / 100, currency);
@@ -306,8 +313,28 @@ export function AddExpenseDialog({
           <SelectField
             label={t.category}
             value={category}
-            onValueChange={setCategory}
-            options={categories.map((c) => ({ value: c, label: categoryLabel(c) }))}
+            onValueChange={(c) => (c === NEW_CATEGORY ? setAddingCategory(true) : setCategory(c))}
+            options={[
+              ...categoryChoices(categories, category).map((c) => ({
+                value: c,
+                label: categoryLabel(c),
+                icon: <CategoryTile look={categoryLook(c, categories)} size="sm" />,
+              })),
+              ...(canEdit
+                ? [
+                    {
+                      value: NEW_CATEGORY,
+                      label: all.categories.addOption,
+                      icon: (
+                        <span className="flex size-6 shrink-0 items-center justify-center">
+                          <PlusIcon size={16} />
+                        </span>
+                      ),
+                      separated: true,
+                    },
+                  ]
+                : []),
+            ]}
           />
         </div>
         <div className="flex flex-col gap-1.5">
@@ -434,6 +461,17 @@ export function AddExpenseDialog({
           </Button>
         </div>
       </form>
+      {addingCategory && (
+        <CategoryDialog
+          tripId={trip.id}
+          categories={categories}
+          onClose={() => setAddingCategory(false)}
+          onSaved={(name) => {
+            setAddingCategory(false);
+            setCategory(name);
+          }}
+        />
+      )}
       {confirming && (
         <ConfirmDialog
           title={t.makePersonalTitle}

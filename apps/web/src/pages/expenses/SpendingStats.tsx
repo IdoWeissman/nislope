@@ -1,5 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { categoryColor } from '../../components/categoryColor';
+import { CategoryTile } from '../../components/CategoryIcon';
 import { ChevronDownIcon } from '../../components/Icons';
+import { categoryLook, type TripCategory } from '../../lib/categories';
 import { categoryLabel } from '../../lib/expenseFilters';
 import { formatMoney, toNumber } from '../../lib/format';
 import { averageNote, budgetPerDayLine, leftOutNote, statsSummary } from '../../lib/spendingStats';
@@ -31,6 +34,7 @@ export function SpendingStats({
   listFiltered = false,
   startOpen = false,
   showDays = false,
+  categories = [],
 }: {
   stats: Stats;
   currency: string;
@@ -54,6 +58,8 @@ export function SpendingStats({
   startOpen?: boolean;
   /** Open with the day chart scrolled into view (links and PR screenshots). */
   showDays?: boolean;
+  /** The trip's own categories, for their icons and colours. */
+  categories?: readonly TripCategory[];
 }) {
   const s = useMessages().expenses.stats;
   const [open, setOpen] = useState(() => startOpen || showDays || loadStatsOpen());
@@ -148,6 +154,7 @@ export function SpendingStats({
               <ul className="-mx-2 flex flex-col">
                 {stats.byCategory.map((c) => {
                   const active = category === c.category;
+                  const look = categoryLook(c.category, categories);
                   return (
                     <li key={c.category}>
                       <button
@@ -157,15 +164,18 @@ export function SpendingStats({
                         onClick={() => onCategory(active ? '' : c.category)}
                         className={`grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-control px-2 py-1.5 text-start text-sm sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_7rem] sm:py-0 ${active ? 'bg-accent-tint text-accent-deep' : 'hover:bg-bg'}`}
                       >
-                        <span className={`truncate ${active ? 'font-bold' : 'font-semibold'}`}>
-                          {categoryLabel(c.category)}
+                        <span className="flex min-w-0 items-center gap-2">
+                          <CategoryTile look={look} size="sm" />
+                          <span className={`truncate ${active ? 'font-bold' : 'font-semibold'}`}>
+                            {categoryLabel(c.category)}
+                          </span>
                         </span>
                         <span
                           aria-hidden="true"
                           className="order-last col-span-2 h-2 overflow-hidden rounded-full bg-surface-muted sm:order-none sm:col-span-1"
                         >
                           <span
-                            className={`block h-full rounded-full ${active ? 'bg-accent' : 'bg-ink-muted'}`}
+                            className={`block h-full rounded-full ${categoryColor(look.color).bar}`}
                             style={{ width: `${(toNumber(c.amount) / largest) * 100}%` }}
                           />
                         </span>

@@ -6,7 +6,13 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { TripContext } from '../../lib/trip';
 import { AddExpenseDialog } from './AddExpenseDialog';
 import type { EditableExpense } from './editing';
-import { AddExpenseDocument, ExchangeRateDocument, UpdateExpenseDocument } from './queries';
+import type { TripCategory } from '../../lib/categories';
+import {
+  AddExpenseDocument,
+  AddTripCategoryDocument,
+  ExchangeRateDocument,
+  UpdateExpenseDocument,
+} from './queries';
 
 // The native dialog and Radix Select need these, which jsdom lacks.
 beforeAll(() => {
@@ -45,7 +51,11 @@ const context: TripContext = {
 function renderDialog(
   mocks: MockLink.MockedResponse[],
   expense?: EditableExpense & { id: string },
-  { startPersonal = false, ctx = context }: { startPersonal?: boolean; ctx?: TripContext } = {},
+  {
+    startPersonal = false,
+    ctx = context,
+    categories = [],
+  }: { startPersonal?: boolean; ctx?: TripContext; categories?: TripCategory[] } = {},
 ) {
   const onSaved = vi.fn();
   render(
@@ -59,6 +69,7 @@ function renderDialog(
                 <AddExpenseDialog
                   expense={expense}
                   startPersonal={startPersonal}
+                  categories={categories}
                   onClose={() => {}}
                   onSaved={onSaved}
                 />
@@ -420,5 +431,66 @@ describe('AddExpenseDialog', () => {
       'aria-checked',
       'true',
     );
+  });
+});
+
+describe('the category field', () => {
+  const diving: TripCategory = { id: 'c1', name: 'Diving', icon: 'BEACH', color: 'CYAN' };
+  const openField = () =>
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Category' }), { key: 'Enter' });
+  const offered = async () =>
+    (await screen.findAllByRole('option')).map((o) => o.textContent?.trim());
+
+  it('offers the usual ones, the trip’s own, then New category', async () => {
+    renderDialog([], undefined, { categories: [diving] });
+    openField();
+    expect(await offered()).toEqual([
+      'Food',
+      'Stay',
+      'Transport',
+      'Activities',
+      'Diving',
+      'Other',
+      'New category…',
+    ]);
+  });
+
+  it('lets a viewer use the trip’s own but not add one', async () => {
+    renderDialog([], undefined, { categories: [diving], ctx: { ...context, canEdit: false } });
+    openField();
+    const names = await offered();
+    expect(names).toContain('Diving');
+    expect(names).not.toContain('New category…');
+  });
+
+  it('chooses a category as soon as it is added, keeping what was typed', async () => {
+    const added = {
+      request: {
+        query: AddTripCategoryDocument,
+        variables: { input: { tripId: 't1', name: 'Souvenirs', icon: 'GIFT', color: 'PLUM' } },
+      },
+      result: {
+        data: {
+          addTripCategory: {
+            __typename: 'TripCategory',
+            id: 'c2',
+            name: 'Souvenirs',
+            icon: 'GIFT',
+            color: 'PLUM',
+          },
+        },
+      },
+    } as MockLink.MockedResponse;
+    renderDialog([added]);
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Tiles' } });
+    openField();
+    fireEvent.click(await screen.findByRole('option', { name: 'New category…' }));
+    fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Souvenirs' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Gift' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add category' }));
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Category' })).toHaveTextContent('Souvenirs'),
+    );
+    expect(screen.getByLabelText('Description')).toHaveValue('Tiles');
   });
 });

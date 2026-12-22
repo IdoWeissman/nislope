@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { Avatar } from '../components/Avatar';
 import { PageHeader, StatTile } from '../components/Bits';
 import { Button } from '../components/Button';
+import { ExpenseTile } from '../components/CategoryIcon';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { filterExpenses, isFiltered, NO_FILTER } from '../lib/expenseFilters';
 import { ExpenseFilters } from './expenses/ExpenseFilters';
@@ -14,6 +15,7 @@ import { useToast } from '../components/Toast';
 import { messageFromError } from '../lib/errors';
 import { formatMoney, toNumber } from '../lib/format';
 import { useMemberIndexOf, useTrip } from '../lib/trip';
+import { CategoriesDialog } from './expenses/Categories';
 import { AddExpenseDialog } from './expenses/AddExpenseDialog';
 import { NotInBudget } from './expenses/OutOfBudget';
 import { BudgetCard, BudgetDialog } from './expenses/Budget';
@@ -31,6 +33,7 @@ import {
 import { useMessages } from '../lib/language';
 import { intlLocale } from '../lib/i18n/locale';
 import { categoryLabel } from '../lib/expenseFilters';
+import { followCategory } from '../lib/categories';
 
 const shortDate = (iso: string) =>
   new Intl.DateTimeFormat(intlLocale(), { month: 'short', day: 'numeric' }).format(new Date(iso));
@@ -41,9 +44,11 @@ export function ExpensesPage() {
   const { trip, viewerId, canEdit, isOwner } = useTrip();
   const avatarIndex = useMemberIndexOf();
   const toast = useToast();
-  const m = useMessages().expenses;
+  const all = useMessages();
+  const m = all.expenses;
   // ?add opens the dialog, so Today (and others) can link straight to it; ?edit=<id> edits an
   // expense and ?budget sets the budget (?my-budget the viewer's own), so Back closes them too.
+  // ?categories opens the trip's categories.
   // ?tab=mine is the Mine tab, kept while a dialog is open over it. ?stats=open opens Spending
   // stats without changing the choice remembered on this device; ?stats=day also scrolls to its
   // day chart.
@@ -58,7 +63,8 @@ export function ExpensesPage() {
   const budgeting = params.has('budget');
   const budgetingMine = params.has('my-budget');
   const choosingHome = params.has('currency');
-  const open = (key: 'edit' | 'budget' | 'my-budget' | 'currency', value = '') =>
+  const managingCategories = params.has('categories');
+  const open = (key: 'edit' | 'budget' | 'my-budget' | 'currency' | 'categories', value = '') =>
     setParams(inTab({ [key]: value }));
   const closeDialog = () => setParams(inTab(), { replace: true });
   const fromSetup = params.get('from') === 'setup';
@@ -75,6 +81,17 @@ export function ExpensesPage() {
   const { data, loading, error, refetch } = useQuery(ExpensesDocument, {
     variables: { id: trip.id },
   });
+  // A list filtered by a trip category follows it when someone renames or deletes it.
+  const own = data?.trip?.categories;
+  const [knownCategories, setKnownCategories] = useState(own);
+  if (own && own !== knownCategories) {
+    setKnownCategories(own);
+    const follow = (f: typeof NO_FILTER) => ({
+      ...f,
+      category: followCategory(f.category, knownCategories ?? own, own),
+    });
+    setFilters({ group: follow(filters.group), mine: follow(filters.mine) });
+  }
   const [record, { loading: recording }] = useMutation(AddExpenseDocument);
   const [remove, { loading: removing }] = useMutation(DeleteExpenseDocument);
 
@@ -200,6 +217,16 @@ export function ExpensesPage() {
       </button>
     );
 
+  const categoriesButton = canEdit && (
+    <button
+      type="button"
+      onClick={() => open('categories')}
+      className="-my-2 flex min-h-11 items-center rounded-control px-2 text-sm font-bold text-accent-strong hover:bg-surface-muted"
+    >
+      {all.categories.title}
+    </button>
+  );
+
   const markPaid = async (s: (typeof t.settlements)[number]) => {
     try {
       await record({
@@ -227,6 +254,7 @@ export function ExpensesPage() {
       {adding && (
         <AddExpenseDialog
           startPersonal={tab === 'mine'}
+          categories={t.categories}
           onClose={() => setAdding(false)}
           onSaved={() => {
             setAdding(false);
@@ -240,6 +268,7 @@ export function ExpensesPage() {
         <AddExpenseDialog
           key={editing.id}
           expense={editing}
+          categories={t.categories}
           onClose={closeDialog}
           onSaved={() => {
             closeDialog();
@@ -247,6 +276,9 @@ export function ExpensesPage() {
             toast(m.updated);
           }}
         />
+      )}
+      {managingCategories && canEdit && (
+        <CategoriesDialog tripId={trip.id} categories={t.categories} onClose={closeDialog} />
       )}
       {choosingHome && (
         <HomeCurrencyDialog
@@ -363,6 +395,7 @@ export function ExpensesPage() {
               }
               startOpen={statsOpen}
               showDays={statsDays}
+              categories={t.categories}
             />
           </div>
           <div id="expense-list" tabIndex={-1} className="min-w-0 flex-[999_1_460px] scroll-mt-4">
@@ -372,7 +405,8 @@ export function ExpensesPage() {
               onFilter={(next) => setFilters({ ...filters, mine: next })}
               viewerId={viewerId}
               currency={trip.currency}
-              avatarIndex={avatarIndex}
+              categories={t.categories}
+              headAction={categoriesButton}
               home={home}
               converted={converted}
               actions={(e) => (
@@ -449,6 +483,7 @@ export function ExpensesPage() {
             onClearFilters={() => setFilter({ ...NO_FILTER, category: filter.category })}
             startOpen={statsOpen}
             showDays={statsDays}
+            categories={t.categories}
           />
         </div>
         <section
@@ -459,8 +494,11 @@ export function ExpensesPage() {
         >
           <div className="flex items-center justify-between px-5 py-3">
             <h2 className="text-card-title font-bold">{m.title}</h2>
-            <span className="text-[13px] text-ink-muted">
-              {m.countTotal(t.expenseSummary.expenseCount)}
+            <span className="flex items-center gap-2">
+              {categoriesButton}
+              <span className="text-[13px] text-ink-muted">
+                {m.countTotal(t.expenseSummary.expenseCount)}
+              </span>
             </span>
           </div>
           {t.expenses.length === 0 ? (
@@ -476,6 +514,7 @@ export function ExpensesPage() {
                 onChange={setFilter}
                 viewerId={viewerId}
                 currency={trip.currency}
+                categories={t.categories}
               />
               {shown.length === 0 && (
                 <div className="px-5 pb-4">
@@ -496,7 +535,7 @@ export function ExpensesPage() {
                     key={e.id}
                     className="flex items-center gap-3 border-t border-surface-muted px-4 py-3"
                   >
-                    <Avatar name={e.paidBy.name} index={avatarIndex(e.paidBy.id)} />
+                    <ExpenseTile expense={e} categories={t.categories} />
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span
                         className={`text-sm font-semibold ${e.isSettlement ? 'text-ink-secondary' : ''}`}
@@ -505,6 +544,7 @@ export function ExpensesPage() {
                       </span>
                       <span className="text-xs text-ink-muted">
                         {m.paidOn(name(e.paidBy), shortDate(e.spentAt), e.paidBy.id === viewerId)}
+                        {!e.isSettlement && ` · ${categoryLabel(e.category)}`}
                       </span>
                       {e.excludeFromBudget && (
                         <span className="flex">
@@ -557,15 +597,18 @@ export function ExpensesPage() {
                     {shown.map((e) => (
                       <tr key={e.id} className="border-t border-surface-muted">
                         <td className="px-5 py-3.5">
-                          <span className="flex flex-col gap-0.5">
-                            <span
-                              className={`font-semibold ${e.isSettlement ? 'text-ink-secondary' : ''}`}
-                            >
-                              {e.description}
-                            </span>
-                            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-muted">
-                              {shortDate(e.spentAt)} · {categoryLabel(e.category)}
-                              {e.excludeFromBudget && <NotInBudget />}
+                          <span className="flex items-center gap-3">
+                            <ExpenseTile expense={e} categories={t.categories} />
+                            <span className="flex min-w-0 flex-col gap-0.5">
+                              <span
+                                className={`font-semibold ${e.isSettlement ? 'text-ink-secondary' : ''}`}
+                              >
+                                {e.description}
+                              </span>
+                              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-muted">
+                                {shortDate(e.spentAt)} · {categoryLabel(e.category)}
+                                {e.excludeFromBudget && <NotInBudget />}
+                              </span>
                             </span>
                           </span>
                         </td>

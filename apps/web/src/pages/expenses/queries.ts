@@ -11,6 +11,12 @@ export const ExpensesDocument = graphql(`
       id
       currency
       budget
+      categories {
+        id
+        name
+        icon
+        color
+      }
       homeRate {
         currency
         rate
@@ -150,6 +156,34 @@ export const UpdateExpenseDocument = graphql(`
     updateExpense(input: $input) {
       id
     }
+  }
+`);
+
+export const AddTripCategoryDocument = graphql(`
+  mutation AddTripCategory($input: AddTripCategoryInput!) {
+    addTripCategory(input: $input) {
+      id
+      name
+      icon
+      color
+    }
+  }
+`);
+
+export const UpdateTripCategoryDocument = graphql(`
+  mutation UpdateTripCategory($input: UpdateTripCategoryInput!) {
+    updateTripCategory(input: $input) {
+      id
+      name
+      icon
+      color
+    }
+  }
+`);
+
+export const DeleteTripCategoryDocument = graphql(`
+  mutation DeleteTripCategory($id: ID!) {
+    deleteTripCategory(id: $id)
   }
 `);
 

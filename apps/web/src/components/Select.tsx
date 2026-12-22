@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import * as RadixSelect from '@radix-ui/react-select';
 import { CheckIcon, ChevronDownIcon } from './Icons';
 import { usePortalContainer } from './PortalContainer';
@@ -8,6 +9,10 @@ export interface SelectOption<T extends string = string> {
   value: T;
   label: string;
   disabled?: boolean;
+  /** Decorative, before the label (in the list and on the field when chosen). */
+  icon?: ReactNode;
+  /** A line above it: an action ("New category…") after the choices. */
+  separated?: boolean;
 }
 
 export interface SelectProps<T extends string> {
@@ -43,6 +48,7 @@ export function Select<T extends string>({
 }: SelectProps<T>) {
   const container = usePortalContainer();
   const t = useMessages();
+  const chosenIcon = options.find((o) => o.value === value)?.icon;
   return (
     <RadixSelect.Root
       dir={isRtl(useLocale()) ? 'rtl' : 'ltr'}
@@ -57,8 +63,11 @@ export function Select<T extends string>({
           size === 'md' ? 'h-11 w-full' : 'h-10 w-auto'
         } ${className}`}
       >
-        <span className="min-w-0 truncate">
-          <RadixSelect.Value placeholder={placeholder ?? t.shell.select} />
+        <span className="flex min-w-0 items-center gap-2">
+          {chosenIcon}
+          <span className="min-w-0 truncate">
+            <RadixSelect.Value placeholder={placeholder ?? t.shell.select} />
+          </span>
         </span>
         <RadixSelect.Icon className="flex shrink-0 text-ink-muted transition-transform group-data-[state=open]:rotate-180 group-data-[disabled]:opacity-50">
           <ChevronDownIcon size={16} />
@@ -70,7 +79,7 @@ export function Select<T extends string>({
           position="popper"
           sideOffset={6}
           collisionPadding={12}
-          className="z-[60] max-h-[min(320px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] flex flex-col overflow-hidden rounded-card border border-border bg-surface text-ink shadow-popover"
+          className="z-[60] max-h-[min(380px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] flex flex-col overflow-hidden rounded-card border border-border bg-surface text-ink shadow-popover"
         >
           <RadixSelect.Viewport className="max-h-[inherit] overflow-y-auto p-1">
             {options.map((o) => (
@@ -78,8 +87,13 @@ export function Select<T extends string>({
                 key={o.value}
                 value={o.value}
                 disabled={o.disabled}
-                className="relative flex min-h-10 cursor-pointer items-center rounded-control pe-9 ps-3 text-sm outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-muted data-[highlighted]:bg-surface-muted data-[state=checked]:font-semibold data-[state=checked]:text-accent-strong"
+                className={`relative flex min-h-10 cursor-pointer items-center gap-2 rounded-control pe-9 ps-3 text-sm outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-muted data-[highlighted]:bg-surface-muted data-[state=checked]:font-semibold data-[state=checked]:text-accent-strong ${
+                  o.separated
+                    ? 'mt-2 font-semibold text-accent-strong before:absolute before:inset-x-0 before:-top-1 before:border-t before:border-border'
+                    : ''
+                }`}
               >
+                {o.icon}
                 <RadixSelect.ItemText>{o.label}</RadixSelect.ItemText>
                 <RadixSelect.ItemIndicator className="absolute end-3 flex text-accent">
                   <CheckIcon size={16} />
