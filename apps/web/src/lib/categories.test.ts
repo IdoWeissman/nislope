@@ -8,6 +8,7 @@ import {
   nextColor,
   type TripCategory,
 } from './categories';
+import { categoryLabel } from './expenseFilters';
 import { messagesFor } from './i18n/messages';
 
 const own: TripCategory[] = [{ id: 'c1', name: 'Diving', icon: 'BEACH', color: 'PLUM' }];
@@ -32,6 +33,11 @@ describe('categories', () => {
       'Other',
     ]);
     expect(categoryChoices(own, 'Old one').at(-1)).toBe('Old one');
+  });
+
+  it('gives a category named like an object’s own method the plain look and its name', () => {
+    expect(categoryLook('constructor', [])).toEqual({ icon: 'TAG', color: 'SLATE' });
+    expect(categoryLabel('constructor')).toBe('constructor');
   });
 
   it('follows a renamed category, and to Other when it is deleted', () => {

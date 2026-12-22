@@ -1,4 +1,4 @@
-import { useMutation } from '@apollo/client/react';
+import { useApolloClient, useMutation } from '@apollo/client/react';
 import { useState, type FormEvent } from 'react';
 import { Button } from '../../components/Button';
 import { categoryColor } from '../../components/categoryColor';
@@ -27,8 +27,14 @@ import {
   UpdateTripCategoryDocument,
 } from './queries';
 
-/** The lists, stats and pickers all show categories, so a change waits for them to catch up. */
-const REFRESH = { refetchQueries: [ExpensesDocument], awaitRefetchQueries: true };
+/**
+ * The lists, stats and pickers all show categories, so a change waits for them to catch up. On its
+ * own, not as the mutation's `refetchQueries`: a failed refresh must not read as a failed save.
+ */
+function useRefresh() {
+  const client = useApolloClient();
+  return () => client.refetchQueries({ include: [ExpensesDocument] }).catch(() => undefined);
+}
 
 /**
  * §2 · 05 · Categories: the trip's own categories, which editors add, change and delete, and the
@@ -47,7 +53,8 @@ export function CategoriesDialog({
   const toast = useToast();
   const [editing, setEditing] = useState<TripCategory | 'new' | null>(null);
   const [deleting, setDeleting] = useState<TripCategory | null>(null);
-  const [remove, { loading: removing }] = useMutation(DeleteTripCategoryDocument, REFRESH);
+  const [remove, { loading: removing }] = useMutation(DeleteTripCategoryDocument);
+  const refresh = useRefresh();
 
   if (editing) {
     const category = editing === 'new' ? null : editing;
@@ -136,6 +143,7 @@ export function CategoriesDialog({
           onConfirm={async () => {
             try {
               await remove({ variables: { id: deleting.id } });
+              await refresh();
               setDeleting(null);
               toast(t.deleted(deleting.name));
             } catch (err) {
@@ -168,9 +176,12 @@ export function CategoryDialog({
   const [name, setName] = useState(category?.name ?? '');
   const [icon, setIcon] = useState(category?.icon ?? 'TAG');
   const [color, setColor] = useState(category?.color ?? nextColor(categories));
-  const [add, addState] = useMutation(AddTripCategoryDocument, REFRESH);
-  const [update, updateState] = useMutation(UpdateTripCategoryDocument, REFRESH);
-  const { loading, error } = category ? updateState : addState;
+  const [add, addState] = useMutation(AddTripCategoryDocument);
+  const [update, updateState] = useMutation(UpdateTripCategoryDocument);
+  const refresh = useRefresh();
+  const [refreshing, setRefreshing] = useState(false);
+  const { loading: saving, error } = category ? updateState : addState;
+  const loading = saving || refreshing;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -180,7 +191,10 @@ export function CategoryDialog({
         ? (await update({ variables: { input: { id: category.id, ...fields } } })).data
             ?.updateTripCategory
         : (await add({ variables: { input: { tripId, ...fields } } })).data?.addTripCategory;
-      if (saved) onSaved(saved.name);
+      if (!saved) return;
+      setRefreshing(true);
+      await refresh();
+      onSaved(saved.name);
     } catch {
       /* rendered below */
     }

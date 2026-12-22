@@ -195,6 +195,14 @@ describe('the duplicate check before filing', () => {
 });
 
 describe('rememberFiling', () => {
+  it('leaves a trip’s own category to the merchant’s keywords next time, never Other', async () => {
+    const { store, payment } = await phoneWithAPayment();
+    await rememberFiling(store, payment, { personal: false, category: 'Groceries' });
+    expect(Object.values(await store.memory())).toEqual([
+      expect.objectContaining({ personal: false, category: 'Food' }),
+    ]);
+  });
+
   it('remembers nothing for a payment it couldn’t read (no merchant to remember it by)', async () => {
     const store = createCaptureStore(memoryKeyValue());
     await store.saveContext(context);

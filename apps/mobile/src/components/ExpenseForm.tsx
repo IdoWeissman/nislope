@@ -30,6 +30,7 @@ import { currencySymbol, formatDay, formatMoney, todayIn } from '../lib/format';
 import { dateOptions } from '../lib/pickers';
 import {
   categoryChoices,
+  followCategory,
   categoryLook,
   centsToDecimal,
   convertCents,
@@ -165,7 +166,14 @@ export function ExpenseForm({
   const [update, updateState] = useMutation(ChangeExpenseDocument);
   const loading = (expense ? updateState : addState).loading;
   // Until the trip's own categories arrive (or if they can't), the usual five are there to choose.
-  const own = useTripCategories(trip.id).categories ?? [];
+  const loadedCategories = useTripCategories(trip.id).categories;
+  const own = loadedCategories ?? [];
+  // Renamed or deleted by someone while this is open: saving must not bring the old name back.
+  const [knownCategories, setKnownCategories] = useState(loadedCategories);
+  if (loadedCategories && loadedCategories !== knownCategories) {
+    setKnownCategories(loadedCategories);
+    setCategory(followCategory(category, knownCategories ?? [], loadedCategories));
+  }
   const [addingCategory, setAddingCategory] = useState(false);
   const categories = categoryChoices(own, category).map((c) => ({
     value: c,

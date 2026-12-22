@@ -51,7 +51,9 @@ export const CATEGORY_COLORS: readonly CategoryColor[] = [
 
 /** The icon and colour of an expense's category on a trip that added `own`. */
 export function categoryLook(category: string, own: readonly TripCategory[]): CategoryLook {
-  return USUAL_LOOK[category] ?? own.find((c) => c.name === category) ?? PLAIN_LOOK;
+  // hasOwn: a category can have any name, "constructor" too.
+  const usual = Object.hasOwn(USUAL_LOOK, category) ? USUAL_LOOK[category] : undefined;
+  return usual ?? own.find((c) => c.name === category) ?? PLAIN_LOOK;
 }
 
 /**

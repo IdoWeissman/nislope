@@ -35,8 +35,11 @@ const USUAL = ['Food', 'Stay', 'Transport', 'Activities', 'Other'];
 const SETTLEMENT = 'Settlement';
 
 /** Recorded payments are saved with the category "Settlement"; people call them payments. */
-export const categoryLabel = (category: string) =>
-  messagesFor().expenses.categories[category] ?? category;
+export function categoryLabel(category: string): string {
+  const labels = messagesFor().expenses.categories;
+  // hasOwn: a category can have any name, "constructor" too.
+  return (Object.hasOwn(labels, category) ? labels[category] : undefined) ?? category;
+}
 
 export const isFiltered = (f: ExpenseFilter) =>
   f.query.trim() !== '' || f.category !== '' || f.whose !== 'all';

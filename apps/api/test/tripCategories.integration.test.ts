@@ -163,6 +163,29 @@ describe.runIf(run)('Trip categories', () => {
     expect((await trip('owner')).expenses[0].category).toBe('SOUVENIRS');
   });
 
+  it('saves an expense under the category’s own spelling, however it was typed', async () => {
+    const spend = async (category: string) =>
+      (
+        await as('owner', EXPENSE, {
+          i: { tripId, amount: '1.00', category, description: 'Typed', personal: true },
+        })
+      ).data.addExpense.category;
+    expect(await spend('diving')).toBe('Diving');
+    expect(await spend(' food ')).toBe('Food');
+    expect(await spend('Laundry')).toBe('Laundry');
+  });
+
+  it('leaves no expense behind when two people rename one at the same time', async () => {
+    const { id } = await db.tripCategory.findFirstOrThrow({ where: { tripId, nameKey: 'diving' } });
+    const rename = (who: string, name: string) => as(who, UPDATE, { i: { id, name, ...look } });
+    const both = await Promise.all([rename('owner', 'Scuba'), rename('editor', 'Snorkel')]);
+    for (const r of both) expect(r.errors).toBeUndefined();
+    const { name } = await db.tripCategory.findUniqueOrThrow({ where: { id } });
+    expect((await trip('owner')).myExpenses.map((e: any) => e.category)).toContain(name);
+    await rename('owner', 'Diving');
+    expect((await trip('owner')).myExpenses.map((e: any) => e.category)).toContain('Diving');
+  });
+
   it('moves its expenses to Other when deleted', async () => {
     const { id } = await db.tripCategory.findFirstOrThrow({
       where: { tripId, nameKey: 'souvenirs' },

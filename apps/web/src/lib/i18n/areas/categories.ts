@@ -28,7 +28,6 @@ const en = {
   deleteConfirm: 'Delete',
   nameEmpty: 'Give the category a name.',
   loadFailed: "We couldn't load the categories.",
-  onlyEditors: 'Only editors can change this trip’s categories.',
   colors: {
     ORANGE: 'Orange',
     PINK: 'Pink',
@@ -89,7 +88,6 @@ const he: Translation<typeof en> = {
   deleteConfirm: 'מחיקה',
   nameEmpty: 'צריך לתת לקטגוריה שם.',
   loadFailed: 'לא הצלחנו לטעון את הקטגוריות.',
-  onlyEditors: 'רק עורכים יכולים לשנות את הקטגוריות של הטיול.',
   colors: {
     ORANGE: 'כתום',
     PINK: 'ורוד',

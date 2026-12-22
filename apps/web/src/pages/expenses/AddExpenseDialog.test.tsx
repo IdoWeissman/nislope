@@ -58,7 +58,7 @@ function renderDialog(
   }: { startPersonal?: boolean; ctx?: TripContext; categories?: TripCategory[] } = {},
 ) {
   const onSaved = vi.fn();
-  render(
+  const ui = (own: TripCategory[]) => (
     <MockedProvider mocks={mocks}>
       <MemoryRouter>
         <Routes>
@@ -69,7 +69,7 @@ function renderDialog(
                 <AddExpenseDialog
                   expense={expense}
                   startPersonal={startPersonal}
-                  categories={categories}
+                  categories={own}
                   onClose={() => {}}
                   onSaved={onSaved}
                 />
@@ -78,9 +78,10 @@ function renderDialog(
           </Route>
         </Routes>
       </MemoryRouter>
-    </MockedProvider>,
+    </MockedProvider>
   );
-  return { onSaved };
+  const { rerender } = render(ui(categories));
+  return { onSaved, setCategories: (own: TripCategory[]) => rerender(ui(own)) };
 }
 
 const pickCurrency = async (code: string) => {
@@ -461,6 +462,20 @@ describe('the category field', () => {
     const names = await offered();
     expect(names).toContain('Diving');
     expect(names).not.toContain('New category…');
+  });
+
+  it('follows a category someone renames or deletes while the form is open', () => {
+    const { setCategories } = renderDialog(
+      [],
+      { ...sharedByMaya, category: 'Diving' },
+      { categories: [diving] },
+    );
+    const field = screen.getByRole('combobox', { name: 'Category' });
+    expect(field).toHaveTextContent('Diving');
+    setCategories([{ ...diving, name: 'Scuba' }]);
+    expect(field).toHaveTextContent('Scuba');
+    setCategories([]);
+    expect(field).toHaveTextContent('Other');
   });
 
   it('chooses a category as soon as it is added, keeping what was typed', async () => {

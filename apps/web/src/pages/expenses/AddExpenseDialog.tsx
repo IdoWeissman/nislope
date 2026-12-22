@@ -12,7 +12,12 @@ import { currencyOptions } from '../../lib/currencies';
 import { messageFromError } from '../../lib/errors';
 import { CategoryTile } from '../../components/CategoryIcon';
 import { PlusIcon } from '../../components/Icons';
-import { categoryChoices, categoryLook, type TripCategory } from '../../lib/categories';
+import {
+  categoryChoices,
+  categoryLook,
+  followCategory,
+  type TripCategory,
+} from '../../lib/categories';
 import { categoryLabel } from '../../lib/expenseFilters';
 import { CategoryDialog } from './Categories';
 import { switchLockReason } from '../../lib/expensePermissions';
@@ -30,6 +35,9 @@ import { OutOfBudgetSwitch } from './OutOfBudget';
 import { AddExpenseDocument, ExchangeRateDocument, UpdateExpenseDocument } from './queries';
 import { useMessages } from '../../lib/language';
 
+/** One array for every render, as a new one would read as changed categories. */
+const NO_CATEGORIES: readonly TripCategory[] = [];
+
 /** The category field's last choice, which opens New category instead of being one. */
 const NEW_CATEGORY = 'new-category…';
 const METHODS: SplitMethod[] = ['EQUAL', 'PERCENT', 'EXACT'];
@@ -46,7 +54,7 @@ const KINDS = ['shared', 'personal'] as const;
 export function AddExpenseDialog({
   expense,
   startPersonal = false,
-  categories = [],
+  categories = NO_CATEGORIES,
   onClose,
   onSaved,
 }: {
@@ -98,6 +106,12 @@ export function AddExpenseDialog({
   const [description, setDescription] = useState(start?.description ?? '');
   const [paidById, setPaidById] = useState(start?.paidById ?? viewerId);
   const [category, setCategory] = useState(start?.category ?? 'Food');
+  // Renamed or deleted by someone while this is open: saving must not bring the old name back.
+  const [knownCategories, setKnownCategories] = useState(categories);
+  if (categories !== knownCategories) {
+    setKnownCategories(categories);
+    setCategory(followCategory(category, knownCategories, categories));
+  }
   const [method, setMethod] = useState<SplitMethod>(start?.method ?? 'EQUAL');
   const [included, setIncluded] = useState<Set<string>>(
     () => start?.included ?? new Set(members.map((m) => m.id)),

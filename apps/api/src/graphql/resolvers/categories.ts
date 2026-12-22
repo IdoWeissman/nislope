@@ -13,6 +13,9 @@ import type { Context } from '../context.js';
 import { badInput, requireTripRole } from '../errors.js';
 import { publishTripEvent } from '../pubsub.js';
 
+const notFound = () =>
+  new GraphQLError('Category not found', { extensions: { code: 'NOT_FOUND' } });
+
 const nameTaken = () => badInput('This trip already has a category with that name.');
 
 function categoryName(input: string) {
@@ -40,10 +43,21 @@ async function orNameTaken<T>(write: Promise<T>): Promise<T> {
 async function requireCategoryEditor(ctx: Context, id: string) {
   const category = await ctx.db.tripCategory.findUnique({ where: { id } });
   if (!category) {
-    throw new GraphQLError('Category not found', { extensions: { code: 'NOT_FOUND' } });
+    throw notFound();
   }
   await requireTripRole(ctx, category.tripId, 'EDITOR');
   return category;
+}
+
+/**
+ * Holds the category until the transaction ends and gives its name as it is now, so renaming and
+ * deleting it at the same time can't leave expenses under a name that is gone.
+ */
+async function lockedName(tx: Prisma.TransactionClient, id: string) {
+  const [row] = await tx.$queryRaw<{ name: string }[]>`
+    SELECT "name" FROM "TripCategory" WHERE "id" = ${id} FOR UPDATE`;
+  if (!row) throw notFound();
+  return row.name;
 }
 
 export const categoryResolvers: Resolvers = {
@@ -66,33 +80,34 @@ export const categoryResolvers: Resolvers = {
     },
 
     updateTripCategory: async (_p, { input: { id, name, icon, color } }, ctx) => {
-      const existing = await requireCategoryEditor(ctx, id);
+      const { tripId } = await requireCategoryEditor(ctx, id);
       const named = categoryName(name);
-      const { tripId } = existing;
       // Expenses hold the category's name, so a rename carries them along, everyone's personal
       // ones included (nobody is told about those: only their category's name changes).
-      const [category] = await orNameTaken(
-        ctx.db.$transaction([
-          ctx.db.tripCategory.update({ where: { id }, data: { ...named, icon, color } }),
-          ctx.db.expense.updateMany({
-            where: { tripId, category: existing.name },
+      const category = await orNameTaken(
+        ctx.db.$transaction(async (tx) => {
+          const was = await lockedName(tx, id);
+          await tx.expense.updateMany({
+            where: { tripId, category: was },
             data: { category: named.name },
-          }),
-        ]),
+          });
+          return tx.tripCategory.update({ where: { id }, data: { ...named, icon, color } });
+        }),
       );
       await publishTripEvent(tripId, 'EXPENSE_CHANGED', { actorId: ctx.viewerId });
       return category;
     },
 
     deleteTripCategory: async (_p, { id }, ctx) => {
-      const { tripId, name } = await requireCategoryEditor(ctx, id);
-      await ctx.db.$transaction([
-        ctx.db.expense.updateMany({
-          where: { tripId, category: name },
+      const { tripId } = await requireCategoryEditor(ctx, id);
+      await ctx.db.$transaction(async (tx) => {
+        const was = await lockedName(tx, id);
+        await tx.expense.updateMany({
+          where: { tripId, category: was },
           data: { category: OTHER_CATEGORY },
-        }),
-        ctx.db.tripCategory.delete({ where: { id } }),
-      ]);
+        });
+        await tx.tripCategory.delete({ where: { id } });
+      });
       await publishTripEvent(tripId, 'EXPENSE_CHANGED', { actorId: ctx.viewerId });
       return true;
     },
