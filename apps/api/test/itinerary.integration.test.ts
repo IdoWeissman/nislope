@@ -334,4 +334,70 @@ describe.runIf(run)('Itinerary', () => {
     await gql('mutation($id: ID!) { restoreActivity(activityId: $id) { id } }', { id: ids.gone });
     expect(await state()).toEqual(before);
   });
+
+  it('lets each member, viewers included, say in or out for themselves', async () => {
+    const as = async (email: string, role: 'EDITOR' | 'VIEWER') => {
+      const user = await db.user.findUniqueOrThrow({ where: { email } });
+      await db.tripMember.create({ data: { tripId, userId: user.id, role } });
+      const agent = request.agent(server.app);
+      await agent.post('/graphql').send({
+        query: 'mutation($i: SignInInput!) { signIn(input: $i) { user { id } } }',
+        variables: { i: { email, password: 'nislope-demo' } },
+      });
+      return { agent, id: user.id };
+    };
+    const maya = await as('maya@nislope.app', 'EDITOR');
+    const daniel = await as('daniel@nislope.app', 'VIEWER');
+    const answer = async (who: typeof owner, activityId: string, joining: boolean | null) =>
+      (
+        await who.post('/graphql').send({
+          query: `mutation($a: ID!, $j: Boolean) { setJoining(activityId: $a, joining: $j) {
+            viewerJoining joining { name } notJoining { name } } }`,
+          variables: { a: activityId, j: joining },
+        })
+      ).body;
+    const names = (list: { name: string }[]) => list.map((u) => u.name);
+
+    await plan('hike', 2, 'Morning hike', '08:00');
+    const hike = ids.hike!;
+    expect((await answer(owner, hike, true)).data.setJoining.viewerJoining).toBe(true);
+    await answer(maya.agent, hike, true);
+    const third = (await answer(daniel.agent, hike, false)).data.setJoining;
+    expect(third.viewerJoining).toBe(false);
+    expect(names(third.joining)).toEqual(['Ido', 'Maya']);
+    expect(names(third.notJoining)).toEqual(['Daniel']);
+    // Changing an answer replaces it; null takes it back.
+    expect(names((await answer(maya.agent, hike, false)).data.setJoining.joining)).toEqual(['Ido']);
+    const cleared = (await answer(owner, hike, null)).data.setJoining;
+    expect(cleared).toMatchObject({ viewerJoining: null, joining: [] });
+
+    // Voters start as in once their idea makes it onto the itinerary, and only then.
+    await db.trip.update({ where: { id: tripId }, data: { voteThreshold: 2 } });
+    const idea = (
+      await gql('mutation($i: ProposeActivityInput!) { proposeActivity(input: $i) { id } }', {
+        i: { tripId, title: 'Boat trip', dayId: days[2]!.id },
+      })
+    ).proposeActivity.id;
+    expect((await answer(owner, idea, true)).errors[0].message).toBe(
+      'Only plans on the itinerary can be joined.',
+    );
+    const vote = (who: typeof owner) =>
+      who.post('/graphql').send({
+        query:
+          'mutation($a: ID!) { toggleVote(activityId: $a) { status viewerJoining joining { name } } }',
+        variables: { a: idea },
+      });
+    expect((await vote(owner)).body.data.toggleVote.joining).toEqual([]);
+    const won = (await vote(maya.agent)).body.data.toggleVote;
+    expect(won).toMatchObject({ status: 'SCHEDULED', viewerJoining: true });
+    expect(names(won.joining)).toEqual(['Ido', 'Maya']);
+
+    // Outsiders can't answer, and leaving the trip takes the answers along.
+    await gql('mutation($t: ID!, $u: ID!) { removeMember(tripId: $t, userId: $u) }', {
+      t: tripId,
+      u: maya.id,
+    });
+    expect((await answer(maya.agent, hike, true)).errors).toHaveLength(1);
+    expect(await db.attendance.count({ where: { userId: maya.id, activity: { tripId } } })).toBe(0);
+  });
 });

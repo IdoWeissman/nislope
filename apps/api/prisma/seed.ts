@@ -224,6 +224,27 @@ async function main() {
     ],
   });
 
+  // Who's joining: today splits up (Ido sits lunch out), so the cards show faces, one says
+  // "You're out" and My day has a plan to hide.
+  const answers: [string, { id: string }[], { id: string }[]][] = [
+    ['Dinner at Taberna da Rua', [ido, maya, noa, daniel], []],
+    ['Tram 28 + Castelo de São Jorge', [ido, noa], [maya]],
+    ['Sintra day trip', [noa, ido, maya], [daniel]],
+    ['Lunch in Sintra village', [daniel, maya], [ido]],
+    ['Fado night', [ido, maya, noa, daniel], []],
+    ['Pastéis de Belém + Jerónimos', [daniel, noa], []],
+  ];
+  await db.attendance.createMany({
+    data: answers.flatMap(([title, joining, out]) =>
+      [...joining, ...out].map((u, i) => ({
+        activityId: byTitle(title),
+        userId: u.id,
+        joining: joining.includes(u),
+        answeredAt: new Date(start.getTime() - 7 * DAY + i * 60_000),
+      })),
+    ),
+  });
+
   const everyone = [ido, maya, noa, daniel].map((u) => ({ userId: u.id }));
   // Day index from the trip's first day; a negative one is dated before the trip, so Spending stats
   // show a "Before the trip" bar (the apartment deposit was paid three weeks ahead).
