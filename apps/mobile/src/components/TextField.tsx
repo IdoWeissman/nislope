@@ -15,10 +15,12 @@ export const TextField = forwardRef<
   TextInputProps & {
     label: string;
     error?: string | null;
+    /** A quiet line under the field; an error takes its place. */
+    hint?: string;
     password?: boolean;
     aside?: ReactNode;
   }
->(function TextField({ label, error, password, aside, style, ...props }, ref) {
+>(function TextField({ label, error, hint, password, aside, style, ...props }, ref) {
   const t = useMessages();
   const [shown, setShown] = useState(false);
   return (
@@ -65,6 +67,11 @@ export const TextField = forwardRef<
       {!!error && (
         <Text variant="meta" color={colors.negativeInk} accessibilityLiveRegion="polite">
           {error}
+        </Text>
+      )}
+      {!error && !!hint && (
+        <Text variant="meta" color={colors.inkMuted}>
+          {hint}
         </Text>
       )}
     </View>

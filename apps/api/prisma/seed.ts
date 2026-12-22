@@ -245,13 +245,27 @@ async function main() {
     ),
   });
 
+  // The trip's own categories, beside the usual five: one on group expenses, one only on Ido's.
+  await db.tripCategory.createMany({
+    data: [
+      {
+        tripId: trip.id,
+        name: 'Groceries',
+        nameKey: 'groceries',
+        icon: 'GROCERIES',
+        color: 'OLIVE',
+      },
+      { tripId: trip.id, name: 'Souvenirs', nameKey: 'souvenirs', icon: 'GIFT', color: 'PLUM' },
+    ],
+  });
+
   const everyone = [ido, maya, noa, daniel].map((u) => ({ userId: u.id }));
   // Day index from the trip's first day; a negative one is dated before the trip, so Spending stats
   // show a "Before the trip" bar (the apartment deposit was paid three weeks ahead).
   const expenses: [string, string, { id: string }, string, number][] = [
     ['Apartment deposit', 'Stay', maya, '200.00', -21],
     ['Apartment balance', 'Stay', maya, '318.40', 0],
-    ['Groceries', 'Food', ido, '48.50', 0],
+    ['Groceries', 'Groceries', ido, '48.50', 0],
     ['Dinner at Taberna da Rua', 'Food', daniel, '184.00', 0],
     ['Tram & castle tickets', 'Activities', noa, '60.00', 1],
     ['Wine & snacks', 'Food', daniel, '71.80', 1],
@@ -260,7 +274,7 @@ async function main() {
     ['Sintra train', 'Transport', ido, '88.00', 2],
     ['Airport taxi', 'Transport', ido, '64.00', 0],
     ['Museum passes', 'Activities', noa, '120.00', 3],
-    ['Pastelaria + market run', 'Food', noa, '43.70', 3],
+    ['Pastelaria + market run', 'Groceries', noa, '43.70', 3],
   ];
   for (const [description, category, payer, amount, dayIndex] of expenses) {
     const shares = computeShares(toCents(amount), 'EQUAL', everyone);
@@ -283,7 +297,7 @@ async function main() {
 
   // Ido's personal expenses: only he sees them (on the Mine tab), never the group.
   const personalExpenses: [string, string, string, number][] = [
-    ['Azulejo tiles for home', 'Other', '36.00', 1],
+    ['Azulejo tiles for home', 'Souvenirs', '36.00', 1],
     ['Pastéis de nata, solo run', 'Food', '7.40', 2],
     ['Fado CD', 'Other', '18.00', 2],
   ];

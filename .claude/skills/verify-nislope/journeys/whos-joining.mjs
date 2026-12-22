@@ -80,6 +80,8 @@ try {
   await page.getByText(/hidden: you're not joining$/).first().scrollIntoViewIfNeeded();
   await s.shot('04-my-day');
   await myDay.click();
+  // the group's day is back once nothing says it is hidden
+  await page.getByText(/hidden: you're not joining$/).first().waitFor({ state: 'detached' });
   await unfold();
 
   await card().click();

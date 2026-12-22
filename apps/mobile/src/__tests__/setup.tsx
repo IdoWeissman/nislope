@@ -11,6 +11,7 @@ jest.mock('expo-router', () => ({
     replace: jest.fn(),
     back: jest.fn(),
     dismissTo: jest.fn(),
+    setParams: jest.fn(),
     canGoBack: () => true,
   },
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),

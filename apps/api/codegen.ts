@@ -24,6 +24,7 @@ const config: CodegenConfig = {
           Day: `${prisma}#Day as DayModel`,
           Activity: `${prisma}#Activity as ActivityModel`,
           Expense: `${models}#ExpenseModel`,
+          TripCategory: `${prisma}#TripCategory as TripCategoryModel`,
           ExpenseSplit: `${models}#ExpenseSplitModel`,
           Balance: `${models}#BalanceModel`,
           Settlement: `${models}#SettlementModel`,

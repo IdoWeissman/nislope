@@ -2,7 +2,7 @@ import type { ApolloClient } from '@apollo/client';
 import { messagesFor } from '../../../web/src/lib/i18n/messages';
 import { graphql } from '../gql';
 import type { FilingKnownExpenseFragment } from '../gql/graphql';
-import { CATEGORIES, isLikelyDuplicate, sameMoney } from './capture';
+import { CATEGORIES, guessCategory, isLikelyDuplicate, sameMoney } from './capture';
 import { NewExpenseDocument } from './expenseDocuments';
 import type { CapturedPayment, CaptureStore } from './capturedPayments';
 
@@ -168,9 +168,11 @@ export async function rememberFiling(
 ): Promise<void> {
   // A payment the phone couldn't read has no merchant to remember the choice by.
   if (payment.reason === 'unreadable' || !payment.suggestion.description) return;
-  const category = CATEGORIES.find((c) => c === filed.category) ?? 'Other';
+  const merchant = payment.suggestion.description;
+  // A trip's own category can be renamed or deleted, so the merchant's keywords choose next time.
+  const category = CATEGORIES.find((c) => c === filed.category) ?? guessCategory(merchant);
   await store
-    .remember(payment.tripId, payment.suggestion.description, {
+    .remember(payment.tripId, merchant, {
       personal: filed.personal,
       category,
     })

@@ -5,17 +5,24 @@ import {
   averageNote,
   budgetPerDayLine,
   categoryLabel,
+  categoryLook,
+  firstFew,
   leftOutNote,
   statsSummary,
   type NotInAverage,
+  type TripCategory,
 } from '../../lib/shared';
 import { useStatsOpen } from '../../lib/statsSection';
 import { useReduceMotion } from '../../lib/useReduceMotion';
 import { colors, font, motion, radius, space, TOUCH } from '../../theme/tokens';
+import { CATEGORY_COLOR, CategoryTile } from '../CategoryIcon';
 import { ChevronDownIcon } from '../Icons';
 import { DayChart, type DaysFigures } from './DayChart';
 import { Text } from '../Text';
 import { useMessages } from '../../lib/language';
+
+/** How many categories show before "Show more", as on the web. */
+const BARS = 6;
 
 const SLIDE_EASING = Easing.bezier(...motion.slide.easing);
 
@@ -51,12 +58,15 @@ export function SpendingStats({
   leftToday = null,
   todayShare = null,
   listFiltered = false,
+  categories = [],
   startOpen = false,
 }: {
   stats: StatsFigures;
   currency: string;
   /** The list's category filter ('' for all). */
   category: string;
+  /** The trip's own categories, for their icons and colours. */
+  categories?: readonly TripCategory[];
   onCategory: (category: string) => void;
   /** How many expenses the list shows for the chosen category. */
   matching?: number;
@@ -75,6 +85,7 @@ export function SpendingStats({
   startOpen?: boolean;
 }) {
   const [open, toggle] = useStatsOpen(startOpen);
+  const [allBars, setAllBars] = useState(false);
   const reduceMotion = useReduceMotion();
   const [turn] = useState(() => new Animated.Value(open ? 1 : 0));
   const [fade] = useState(() => new Animated.Value(1));
@@ -99,6 +110,7 @@ export function SpendingStats({
   const top = stats.byCategory[0];
   if (!top) return null;
   const money = (decimal: string) => formatMoney(toNumber(decimal), currency);
+  const { first, more } = firstFew(stats.byCategory, BARS, (c) => c.category === category);
   const largest = Math.max(1, toNumber(top.amount));
   const summary = statsSummary(stats, currency, leftToday);
   const summaryText = [summary.verdict, summary.text].filter(Boolean).join(' · ');
@@ -165,9 +177,10 @@ export function SpendingStats({
             {s.byCategory.toLocaleUpperCase()}
           </Text>
           <View>
-            {stats.byCategory.map((c) => {
+            {(allBars ? stats.byCategory : first).map((c) => {
               const active = category === c.category;
               const label = categoryLabel(c.category);
+              const look = categoryLook(c.category, categories);
               return (
                 <Pressable
                   key={c.category}
@@ -180,9 +193,10 @@ export function SpendingStats({
                   style={[styles.row, active && { backgroundColor: colors.accentTint }]}
                 >
                   <View style={styles.rowText}>
+                    <CategoryTile look={look} size="sm" />
                     <Text
                       variant="ui"
-                      numberOfLines={1}
+                      numberOfLines={2}
                       color={active ? colors.accentDeep : undefined}
                       style={[{ flex: 1 }, active ? styles.bold : styles.semibold]}
                     >
@@ -203,8 +217,10 @@ export function SpendingStats({
                     <View
                       style={[
                         styles.fill,
-                        active && { backgroundColor: colors.accent },
-                        { width: `${(toNumber(c.amount) / largest) * 100}%` as const },
+                        {
+                          width: `${(toNumber(c.amount) / largest) * 100}%` as const,
+                          backgroundColor: CATEGORY_COLOR[look.color].ink,
+                        },
                       ]}
                     />
                   </View>
@@ -212,6 +228,13 @@ export function SpendingStats({
               );
             })}
           </View>
+          {more > 0 && (
+            <LinkButton
+              label={allBars ? s.showFewer : s.showMore(more)}
+              expanded={allBars}
+              onPress={() => setAllBars(!allBars)}
+            />
+          )}
           {chosen ? (
             <View testID="stats-category-result" style={styles.result}>
               {/* The sentence alone is announced; its button sits beside it. */}
@@ -245,11 +268,21 @@ export function SpendingStats({
   );
 }
 
-function LinkButton({ label, onPress }: { label: string; onPress: () => void }) {
+function LinkButton({
+  label,
+  expanded,
+  onPress,
+}: {
+  label: string;
+  /** For one that shows and hides something. */
+  expanded?: boolean;
+  onPress: () => void;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={expanded === undefined ? undefined : { expanded }}
       onPress={onPress}
       hitSlop={8}
       style={styles.show}
@@ -338,7 +371,7 @@ const styles = StyleSheet.create({
     marginHorizontal: -space.s,
     borderRadius: radius.control,
   },
-  rowText: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
+  rowText: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   percent: { minWidth: 36, textAlign: 'right' },
   track: {
     height: 6,
@@ -346,8 +379,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: colors.surfaceMuted,
   },
-  // Neutral: in the day chart solid green means "in the budget", and a category mixes both.
-  fill: { height: 6, borderRadius: 999, backgroundColor: colors.inkMuted },
+  fill: { height: 6, borderRadius: 999 },
   result: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.s },
   show: { minHeight: TOUCH, justifyContent: 'center' },
 });

@@ -124,6 +124,7 @@ model Trip {
   attachments   Attachment[]
   reminderPrefs ReminderPreference[]
   chunks        TripChunk[]
+  categories    TripCategory[]
 }
 
 model TripMember {
@@ -244,6 +245,60 @@ model Expense {
 
   @@index([tripId, spentAt])
   @@index([tripId, personal, paidById])
+}
+
+/// A category a trip added beside the usual five. Expenses keep their category as its name
+/// (`Expense.category`), so renaming or deleting one here also updates the trip's expenses.
+model TripCategory {
+  id        String        @id @default(uuid()) @db.Uuid
+  tripId    String        @db.Uuid
+  name      String
+  /// The name folded for comparing (trimmed, lower case), so "Gifts" and "gifts" can't both exist.
+  nameKey   String
+  icon      CategoryIcon
+  color     CategoryColor
+  createdAt DateTime      @default(now())
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, nameKey])
+}
+
+enum CategoryIcon {
+  FOOD
+  COFFEE
+  DRINKS
+  GROCERIES
+  SHOPPING
+  GIFT
+  BED
+  CAR
+  BUS
+  TRAIN
+  PLANE
+  BOAT
+  FUEL
+  TICKET
+  MUSEUM
+  MUSIC
+  CAMERA
+  BEACH
+  MOUNTAIN
+  HEALTH
+  LAUNDRY
+  PHONE
+  TAG
+}
+
+enum CategoryColor {
+  ORANGE
+  PINK
+  PLUM
+  INDIGO
+  CYAN
+  OLIVE
+  BROWN
+  SLATE
 }
 
 model ExpenseSplit {

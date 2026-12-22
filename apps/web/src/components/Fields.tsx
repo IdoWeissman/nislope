@@ -22,8 +22,8 @@ function FieldShell({ label, error, hint, children }: FieldShellProps) {
   const id = useId();
   const msgId = `${id}-msg`;
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-semibold">
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label id={`${id}-label`} htmlFor={id} className="text-sm font-semibold">
         {label}
       </label>
       {children(id, error || hint ? msgId : undefined)}
@@ -80,6 +80,7 @@ export function SelectField<T extends string>({
       {(id, describedBy) => (
         <Select
           id={id}
+          labelledBy={`${id}-label`}
           aria-describedby={describedBy}
           aria-invalid={error ? true : undefined}
           {...rest}

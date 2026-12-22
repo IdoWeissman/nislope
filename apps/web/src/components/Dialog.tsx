@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { dialogOpened } from './dialogStack';
 import { Button } from './Button';
 import { CloseIcon } from './Icons';
 import { PortalContainerContext } from './PortalContainer';
@@ -6,7 +7,6 @@ import { useMessages } from '../lib/language';
 import { ignoreSecondTap } from '../lib/secondTap';
 
 interface DialogProps {
-  open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
@@ -18,14 +18,22 @@ interface DialogProps {
   footer?: ReactNode;
   /** Something was typed: Esc, the backdrop and Close ask before throwing it away. */
   dirty?: boolean;
+  /** Where focus goes on closing when what opened it is gone (its row was deleted, a menu item). */
+  returnFocus?: () => HTMLElement | null | undefined;
 }
 
 const FOOTER =
   'flex flex-wrap items-center justify-end gap-3 border-t border-border bg-surface px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]';
 
-/** Native <dialog>: focus trapping, Esc and backdrop come from the browser. */
-export function Dialog({
-  open,
+/**
+ * Native <dialog>: focus trapping, Esc and backdrop come from the browser. Focus starts on the
+ * content's `autoFocus`, else on Close, and goes back to what opened it.
+ */
+export function Dialog({ open, ...props }: DialogProps & { open: boolean }) {
+  return open ? <OpenDialog {...props} /> : null;
+}
+
+function OpenDialog({
   onClose,
   title,
   children,
@@ -33,37 +41,47 @@ export function Dialog({
   extraWide = false,
   footer,
   dirty = false,
+  returnFocus,
 }: DialogProps) {
   const t = useMessages();
   const ref = useRef<HTMLDialogElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const [container, setContainer] = useState<HTMLDialogElement | null>(null);
   const [asking, setAsking] = useState(false);
   const keepRef = useRef<HTMLButtonElement>(null);
   const askedFrom = useRef<HTMLElement | null>(null);
-
+  const opener = useRef<Element | null>(null);
+  const goBack = useRef(returnFocus);
   useEffect(() => {
+    goBack.current = returnFocus;
+  });
+
+  // The content waits for `container`, so it mounts in a dialog that is already showing: a field
+  // in one that isn't can't take `autoFocus`.
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (open && !el.open) {
-      el.showModal?.();
-      // React focuses an autoFocus field before the dialog is shown, which does nothing.
-      el.querySelector<HTMLElement>('[data-autofocus]')?.focus();
-    }
-    if (!open && el.open) el.close?.();
-  }, [open]);
-
-  const [opener] = useState(() => document.activeElement as HTMLElement | null);
-  // A dialog taken off the page doesn't give focus back by itself: return it to what opened it.
-  useEffect(() => {
-    if (!open) return;
+    // Kept from the first run: StrictMode runs this twice, and by then the dialog has the focus.
+    opener.current ??= document.activeElement;
+    if (!el.open) el.showModal?.();
+    setContainer(el);
     ignoreSecondTap();
+    const closed = dialogOpened(el);
     return () => {
+      closed();
       ignoreSecondTap();
-      setTimeout(() => {
-        if (opener?.isConnected && document.activeElement === document.body) opener.focus();
+      // Once it has left the page: until then everything behind it can't be focused.
+      queueMicrotask(() => {
+        if (el.isConnected || document.activeElement !== document.body) return;
+        const from = opener.current;
+        const there = from instanceof HTMLElement && from !== document.body && from.isConnected;
+        (there ? from : goBack.current?.())?.focus();
       });
     };
-  }, [open, opener]);
+  }, []);
+  useEffect(() => {
+    if (container && !container.querySelector(':focus')) closeRef.current?.focus();
+  }, [container]);
 
   useEffect(() => {
     if (asking) keepRef.current?.focus();
@@ -81,10 +99,8 @@ export function Dialog({
 
   return (
     <dialog
-      ref={(el) => {
-        ref.current = el;
-        setContainer(el);
-      }}
+      ref={ref}
+      // React passes a nested dialog's close up here too; closing that one mustn't close this one.
       onClose={(e) => e.target === ref.current && onClose()}
       // Esc: a list open inside the dialog takes it first (and marks it handled).
       onKeyDown={(e) => {
@@ -105,7 +121,7 @@ export function Dialog({
         extraWide ? 'sm:max-w-[1000px]' : wide ? 'sm:max-w-[560px]' : 'sm:max-w-[440px]'
       }`}
     >
-      {open && (
+      {container && (
         <PortalContainerContext.Provider value={container}>
           {/* Phones: full-height sheet. From sm: as tall as the content, capped at 90vh minus the 2px border so the dialog itself never scrolls; only the body does. */}
           <div className="flex h-full flex-col sm:h-auto sm:max-h-[calc(90vh-2px)]">
@@ -114,6 +130,7 @@ export function Dialog({
                 <bdi dir="auto">{title}</bdi>
               </h2>
               <button
+                ref={closeRef}
                 type="button"
                 aria-label={t.common.close}
                 onClick={close}

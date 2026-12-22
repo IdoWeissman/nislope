@@ -1,5 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { categoryColor } from '../../components/categoryColor';
+import { CategoryTile } from '../../components/CategoryIcon';
 import { ChevronDownIcon } from '../../components/Icons';
+import { categoryLook, firstFew, type TripCategory } from '../../lib/categories';
 import { categoryLabel } from '../../lib/expenseFilters';
 import { formatMoney, toNumber } from '../../lib/format';
 import { averageNote, budgetPerDayLine, leftOutNote, statsSummary } from '../../lib/spendingStats';
@@ -9,6 +12,9 @@ import type { ExpensesTrip } from './queries';
 import { useMessages } from '../../lib/language';
 
 type Stats = ExpensesTrip['expenseSummary']['stats'];
+
+/** How many categories show before "Show more": the list below stays in reach. */
+const BARS = 6;
 
 /**
  * §2 · 05 · Spending stats: where the tab's money went. Collapsed it gives the pace while the trip
@@ -31,6 +37,7 @@ export function SpendingStats({
   listFiltered = false,
   startOpen = false,
   showDays = false,
+  categories = [],
 }: {
   stats: Stats;
   currency: string;
@@ -54,6 +61,8 @@ export function SpendingStats({
   startOpen?: boolean;
   /** Open with the day chart scrolled into view (links and PR screenshots). */
   showDays?: boolean;
+  /** The trip's own categories, for their icons and colours. */
+  categories?: readonly TripCategory[];
 }) {
   const s = useMessages().expenses.stats;
   const [open, setOpen] = useState(() => startOpen || showDays || loadStatsOpen());
@@ -63,6 +72,7 @@ export function SpendingStats({
   const summaryId = useId();
   // The body fades in when opened by hand, not when the page loads with it open.
   const [toggled, setToggled] = useState(false);
+  const [allBars, setAllBars] = useState(false);
   const days = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLElement>(null);
   // A link that opens the section brings it into view: on a phone it sits below the side column.
@@ -74,6 +84,7 @@ export function SpendingStats({
   if (!top) return null;
 
   const money = (decimal: string) => formatMoney(toNumber(decimal), currency);
+  const { first, more } = firstFew(stats.byCategory, BARS, (c) => c.category === category);
   const largest = Math.max(1, toNumber(top.amount));
   const toggle = () => {
     saveStatsOpen(!open);
@@ -146,8 +157,9 @@ export function SpendingStats({
             <div className="flex flex-col gap-1">
               <h3 className={statsLabel}>{s.byCategory}</h3>
               <ul className="-mx-2 flex flex-col">
-                {stats.byCategory.map((c) => {
+                {(allBars ? stats.byCategory : first).map((c) => {
                   const active = category === c.category;
+                  const look = categoryLook(c.category, categories);
                   return (
                     <li key={c.category}>
                       <button
@@ -155,17 +167,22 @@ export function SpendingStats({
                         aria-pressed={active}
                         aria-describedby={chosen ? undefined : hintId}
                         onClick={() => onCategory(active ? '' : c.category)}
-                        className={`grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-control px-2 py-1.5 text-start text-sm sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_7rem] sm:py-0 ${active ? 'bg-accent-tint text-accent-deep' : 'hover:bg-bg'}`}
+                        className={`grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-control px-2 py-1.5 text-start text-sm sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_7rem] sm:py-0 ${active ? 'bg-accent-tint text-accent-deep' : 'hover:bg-bg'}`}
                       >
-                        <span className={`truncate ${active ? 'font-bold' : 'font-semibold'}`}>
-                          {categoryLabel(c.category)}
+                        <span className="flex min-w-0 items-center gap-2">
+                          <CategoryTile look={look} size="sm" />
+                          <span
+                            className={`line-clamp-2 min-w-0 wrap-anywhere ${active ? 'font-bold' : 'font-semibold'}`}
+                          >
+                            {categoryLabel(c.category)}
+                          </span>
                         </span>
                         <span
                           aria-hidden="true"
                           className="order-last col-span-2 h-2 overflow-hidden rounded-full bg-surface-muted sm:order-none sm:col-span-1"
                         >
                           <span
-                            className={`block h-full rounded-full ${active ? 'bg-accent' : 'bg-ink-muted'}`}
+                            className={`block h-full rounded-full ${categoryColor(look.color).bar}`}
                             style={{ width: `${(toNumber(c.amount) / largest) * 100}%` }}
                           />
                         </span>
@@ -180,6 +197,16 @@ export function SpendingStats({
                   );
                 })}
               </ul>
+              {more > 0 && (
+                <button
+                  type="button"
+                  aria-expanded={allBars}
+                  onClick={() => setAllBars(!allBars)}
+                  className="min-h-11 self-start text-sm font-semibold text-accent underline-offset-2 hover:underline"
+                >
+                  {allBars ? s.showFewer : s.showMore(more)}
+                </button>
+              )}
               {/* The sentence alone is announced; its button sits beside it. */}
               <div className="flex flex-wrap items-center gap-x-2 text-meta">
                 <p role="status" className="text-ink-secondary">
