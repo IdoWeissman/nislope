@@ -217,6 +217,8 @@ type Trip {
   datesToFit: DateRange
   "The group's expenses, newest first. Never holds anyone's personal expenses, the viewer's included."
   expenses: [Expense!]!
+  "The categories this trip added beside the usual five, by name."
+  categories: [TripCategory!]!
   """
   The viewer's personal expenses plus the shared expenses they have a share in, newest first.
   Settlements are left out.
@@ -513,6 +515,52 @@ type ExpenseSplit {
   amount: String!
   "The percentage given (\"12.5\") when the expense is split by percent; null otherwise."
   percent: String
+}
+
+"What a trip category can wear; the clients draw each one."
+enum CategoryIcon {
+  FOOD
+  COFFEE
+  DRINKS
+  GROCERIES
+  SHOPPING
+  GIFT
+  BED
+  CAR
+  TRAIN
+  PLANE
+  FUEL
+  TICKET
+  MUSIC
+  CAMERA
+  BEACH
+  MOUNTAIN
+  HEALTH
+  PHONE
+  TAG
+  MORE
+}
+
+enum CategoryColor {
+  ORANGE
+  PINK
+  PLUM
+  INDIGO
+  CYAN
+  OLIVE
+  BROWN
+  SLATE
+}
+
+"""
+A category the trip added beside the usual five (Food, Stay, Transport, Activities, Other). An
+expense in it has its name as `Expense.category`.
+"""
+type TripCategory {
+  id: ID!
+  name: String!
+  icon: CategoryIcon!
+  color: CategoryColor!
 }
 
 type Expense {
@@ -1032,6 +1080,22 @@ input UpdateExpenseInput {
   excludeFromBudget: Boolean
 }
 
+input AddTripCategoryInput {
+  tripId: ID!
+  "Up to 30 characters."
+  name: String!
+  icon: CategoryIcon!
+  color: CategoryColor!
+}
+
+input UpdateTripCategoryInput {
+  id: ID!
+  "Up to 30 characters."
+  name: String!
+  icon: CategoryIcon!
+  color: CategoryColor!
+}
+
 input AddExpenseInput {
   tripId: ID!
   description: String!
@@ -1200,6 +1264,12 @@ type Mutation {
   deleteExpense(id: ID!): Boolean!
   "Editors and owners. Sets the trip's budget (decimal string in its currency); null removes it."
   setTripBudget(tripId: ID!, budget: String): Trip!
+  "Editors. Adds a category every member of the trip can use. The name must be new to the trip."
+  addTripCategory(input: AddTripCategoryInput!): TripCategory!
+  "Editors. Changes a trip category; a new name is carried over to every expense in it."
+  updateTripCategory(input: UpdateTripCategoryInput!): TripCategory!
+  "Editors. Deletes a trip category; the expenses in it move to Other."
+  deleteTripCategory(id: ID!): Boolean!
   "Any member. Sets the viewer's own budget for the trip (decimal string in its currency); null removes it."
   setMyBudget(tripId: ID!, budget: String): Trip!
   "The signed-in person's home currency (ISO 4217); null stops showing amounts in it."

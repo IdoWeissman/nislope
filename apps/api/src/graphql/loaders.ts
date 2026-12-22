@@ -7,6 +7,7 @@ import type {
   Place,
   Prisma,
   Trip,
+  TripCategory,
   User,
 } from '../generated/prisma/client.js';
 import { composeItinerary, type Itinerary } from '../itinerary/index.js';
@@ -141,6 +142,15 @@ export function createLoaders(db: Db, viewerId: string | null) {
         },
         include: { splits: true },
         orderBy: [{ spentAt: 'desc' }, { createdAt: 'desc' }],
+      });
+      return tripIds.map((id) => rows.filter((r) => r.tripId === id));
+    }),
+
+    /** The categories each trip added, by name. */
+    categoriesByTrip: new DataLoader<string, TripCategory[]>(async (tripIds) => {
+      const rows = await db.tripCategory.findMany({
+        where: { tripId: { in: [...tripIds] } },
+        orderBy: { nameKey: 'asc' },
       });
       return tripIds.map((id) => rows.filter((r) => r.tripId === id));
     }),

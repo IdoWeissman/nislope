@@ -9,6 +9,9 @@ const EXACT: Record<string, string> = {
   'You do not have access to this trip.': 'אין גישה לטיול הזה.',
   'Your role does not allow this action.': 'התפקיד בטיול לא מאפשר את הפעולה הזו.',
   'Trip not found': 'הטיול לא נמצא',
+  'Category not found': 'הקטגוריה לא נמצאה',
+  'Give the category a name.': 'צריך לתת לקטגוריה שם.',
+  'This trip already has a category with that name.': 'כבר יש בטיול קטגוריה עם השם הזה.',
   'Expense not found': 'ההוצאה לא נמצאה',
   'Activity not found': 'הפעילות לא נמצאה',
   'Trips can be at most 60 days long.': 'טיול יכול להיות באורך של 60 יום לכל היותר.',
@@ -122,6 +125,14 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
     (what) =>
       ({ Booking: 'ההזמנה לא נמצאה', Day: 'היום לא נמצא', User: 'המשתמש לא נמצא' })[what] ??
       'המסמך לא נמצא',
+  ],
+  [
+    /^A category name can be up to (\d+) characters\.$/,
+    (n) => `שם של קטגוריה יכול להיות עד ${n} תווים.`,
+  ],
+  [
+    /^A trip can have up to (\d+) categories of its own\.$/,
+    (n) => `לטיול יכולות להיות עד ${n} קטגוריות משלו.`,
   ],
   [
     /^You can have up to (\d+) tokens\. Revoke one first\.$/,
