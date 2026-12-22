@@ -1,11 +1,18 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Linking, Platform } from 'react-native';
 import { UpdateDialog } from '../components/UpdateDialog';
 import { UpdateRequired } from '../components/UpdateRequired';
 import { AppVersionsDocument } from '../lib/appUpdate';
+import { checkPlay, playBuildVar } from '../lib/playUpdates';
 import { TripsDocument } from '../lib/trips';
 import { networkError, renderScreen } from './render';
+
+const mockAvailableBuild = jest.fn<() => Promise<number | null>>();
+jest.mock('expo', () => ({
+  requireOptionalNativeModule: (name: string) =>
+    name === 'PlayUpdates' ? { availableBuild: () => mockAvailableBuild() } : null,
+}));
 
 jest.mock('expo-constants', () => ({
   __esModule: true,
@@ -23,6 +30,8 @@ jest.mock('expo-secure-store', () => {
 const onPlatform = (os: 'android' | 'ios') => jest.replaceProperty(Platform, 'OS', os);
 beforeEach(() => {
   onPlatform('android');
+  mockAvailableBuild.mockResolvedValue(null);
+  playBuildVar(null);
 });
 afterEach(() => {
   jest.restoreAllMocks();
@@ -32,12 +41,13 @@ const versions = (
   latest: string | null,
   minimum: string | null = null,
   whatsNew: string[] = [],
+  whatsNewAfter: string[] = [],
 ) => ({
-  request: { query: AppVersionsDocument },
+  request: { query: AppVersionsDocument, variables: { current: '0.4.0' } },
   result: {
     data: {
       __typename: 'Query',
-      appVersions: { __typename: 'AppVersions', latest, minimum, whatsNew },
+      appVersions: { __typename: 'AppVersions', latest, minimum, whatsNew, whatsNewAfter },
     },
   },
 });
@@ -114,10 +124,40 @@ describe('Update dialog', () => {
 
   test('says nothing when the versions cannot be loaded', async () => {
     await renderScreen(<UpdateDialog />, {
-      mocks: [{ request: { query: AppVersionsDocument }, error: networkError }, trips()],
+      mocks: [{ ...versions(null), result: undefined, error: networkError }, trips()],
     });
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByTestId('update-dialog')).toBeNull();
+  });
+});
+
+describe('Update from Google Play', () => {
+  test('offers what Play has when the server announces nothing', async () => {
+    mockAvailableBuild.mockResolvedValue(21);
+    await renderScreen(<UpdateDialog />, {
+      mocks: [versions(null, null, [], ['Spending stats.']), trips()],
+    });
+    expect(await screen.findByText("It's ready on Google Play.")).toBeTruthy();
+    expect(screen.getByText('Spending stats.')).toBeTruthy();
+    expect(screen.getByText('You have 0.4.0.')).toBeTruthy();
+  });
+
+  test('Not now hides that build, and a later one asks again', async () => {
+    mockAvailableBuild.mockResolvedValue(22);
+    await renderScreen(<UpdateDialog />, { mocks: [versions(null), trips()] });
+    fireEvent.press(await screen.findByText('Not now'));
+    await waitFor(() => expect(screen.queryByTestId('update-dialog')).toBeNull());
+    await act(() => checkPlay());
+    expect(screen.queryByTestId('update-dialog')).toBeNull();
+    mockAvailableBuild.mockResolvedValue(23);
+    await act(() => checkPlay());
+    expect(await screen.findByTestId('update-dialog')).toBeTruthy();
+  });
+
+  test("still offers the server's release when Play can't answer", async () => {
+    mockAvailableBuild.mockRejectedValue(new Error('ERROR_APP_NOT_OWNED'));
+    await renderScreen(<UpdateDialog />, { mocks: [versions('1.1.0'), trips()] });
+    expect(await screen.findByText('Version 1.1.0 is on Google Play.')).toBeTruthy();
   });
 });
 

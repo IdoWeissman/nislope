@@ -12,7 +12,7 @@ import {
 import type { Context } from '../context.js';
 import { badInput, errorWithCode } from '../errors.js';
 import { safeNext } from '../../auth/redirect.js';
-import { releaseNotes } from '../../appUpdates/releaseNotes.js';
+import { releaseNotes, releaseNotesAfter } from '../../appUpdates/releaseNotes.js';
 import type { Resolvers } from '../__generated__/resolvers-types.js';
 import { passwordChangedEmail, resetLinkEmail } from '../../mail/passwordEmails.js';
 import { accountLocale } from '../../i18n/locale.js';
@@ -129,6 +129,11 @@ export const authResolvers: Resolvers = {
       return account ? { email: account.email } : null;
     },
   },
+  AppVersions: {
+    whatsNewAfter: (_p, { version }, ctx) =>
+      releaseNotesAfter(ctx.env.RELEASE_NOTES_DIR, version, ctx.locale),
+  },
+
   User: {
     // Only the signed-in account sees its own methods (one small query, never in a list).
     signInMethods: async (u, _a, ctx) => {

@@ -56,6 +56,8 @@ services:
         sync: false
       - key: MAIL_FROM # e.g. Nislope <you@gmail.com>
         sync: false
+      # Optional: apps up to 0.6.0 offer an update only when this names a newer release that is live
+      # on Google Play. Later apps ask Google Play themselves.
       - key: APP_LATEST_VERSION
         sync: false
       - key: APP_MIN_VERSION

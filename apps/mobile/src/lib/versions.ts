@@ -19,8 +19,10 @@ export type UpdateState = 'required' | 'available' | 'current';
 export function updateState(
   current: string,
   versions: { latest?: string | null; minimum?: string | null } | null | undefined,
+  playBuild: number | null = null,
 ): UpdateState {
   if (versions?.minimum && isOlder(current, versions.minimum)) return 'required';
+  if (playBuild !== null) return 'available';
   if (versions?.latest && isOlder(current, versions.latest)) return 'available';
   return 'current';
 }

@@ -89,7 +89,8 @@ type AuthConfig {
 """
 Which phone app versions this server asks for (from APP_LATEST_VERSION and APP_MIN_VERSION). The
 app compares its own version: below `minimum` it asks you to update before going on, below `latest`
-it offers the update in a banner you can dismiss.
+it offers the update in a dialog you can dismiss. Apps after 0.6.0 also ask Google Play themselves,
+so they offer an update without `latest`.
 """
 type AppVersions {
   "The newest version in the app stores, such as 0.5.0, or null when none is announced."
@@ -98,6 +99,12 @@ type AppVersions {
   minimum: String
   "What's new in the latest version, one change per line, from its store release notes. Empty when there are none."
   whatsNew: [String!]!
+  """
+  What's new in the first release after `version` that has release notes, for an app that knows from
+  Google Play only that something newer is out. That release is part of any newer one, so its
+  changes are true even while the notes of a later, unreleased version are already here.
+  """
+  whatsNewAfter(version: String!): [String!]!
 }
 
 """
