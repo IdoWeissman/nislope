@@ -1,25 +1,31 @@
-import { forwardRef, useContext, useState, type HTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Avatar } from '../../components/Avatar';
 import { PlaceSheet } from '../../components/PlaceSheet';
-import { AlertIcon, ClockIcon, PinIcon } from '../../components/Icons';
+import { ClockIcon, PinIcon } from '../../components/Icons';
+import { activityDirections } from '../../lib/activityForm';
 import { BOOKING_TYPES } from '../../lib/bookings';
 import { useMessages } from '../../lib/language';
-import { formatMoney, isPast, toNumber } from '../../lib/format';
+import { formatMoney, toNumber } from '../../lib/format';
 import { useTrip } from '../../lib/trip';
-import { DayDateContext } from './dayDate';
+import { DirectionsLink } from './DirectionsLink';
+import { IssueNotes } from './IssueNotes';
 import { StatePill } from './StatePill';
-import type { ItineraryActivity } from './queries';
+import type { ItineraryActivity, PlanIssue } from './queries';
 
 interface ActivityCardProps extends HTMLAttributes<HTMLElement> {
   activity: ItineraryActivity;
   currency: string;
   avatarIndex: number;
-  /** Drag handle or "Move to" control. */
+  /** Drag handle. */
   control?: ReactNode;
   lifted?: boolean;
-  /** What the day plan found wrong with this stop ("Closed on Mondays …"). */
-  issues?: string[];
+  /** What the day plan noticed about this stop ("Closed on Mondays …"). */
+  issues?: PlanIssue[];
+  /** Already over (the timeline decides: entryStates). */
+  done?: boolean;
+  /** Opens the activity: details, Edit, Remove. */
+  onOpen?: () => void;
   /** Today: the stop in progress, or the next one ahead. */
   state?: 'now' | 'next';
 }
@@ -36,6 +42,8 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
     control,
     lifted = false,
     issues,
+    done = false,
+    onOpen,
     state,
     className = '',
     ...rest
@@ -45,19 +53,24 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
   const t = useMessages().itinerary;
   const booked = a.booking ? BOOKING_TYPES[a.booking.type] : null;
   const { trip } = useTrip();
-  const date = useContext(DayDateContext);
-  // Done steps back a tone; the "Done:" screen-reader text carries it too (rules §1.3).
-  const done = !lifted && isPast(date, a.startTime, trip.timeZone);
   const [placeOpen, setPlaceOpen] = useState(false);
+  const directions = state && !lifted ? activityDirections(a) : null;
+  const cost = a.costPerPerson
+    ? toNumber(a.costPerPerson) === 0
+      ? t.free
+      : t.perPerson(formatMoney(toNumber(a.costPerPerson), currency))
+    : null;
   return (
     <article
       ref={ref}
-      className={`flex flex-col gap-1 rounded-card border bg-surface px-3 py-2.5 ${
+      className={`relative flex flex-col gap-1 rounded-card border bg-surface px-3 py-2.5 ${
         lifted
           ? '-rotate-[1.5deg] border-accent shadow-lifted'
-          : issues?.length
+          : issues?.some((i) => i.blocking)
             ? 'border-attention'
-            : 'border-border'
+            : onOpen
+              ? 'border-border hover:border-border-input'
+              : 'border-border'
       } ${done ? 'bg-surface/60' : ''} ${className}`}
       {...rest}
     >
@@ -76,7 +89,7 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
           )}
           {state && !done && <StatePill state={state} />}
         </span>
-        {control}
+        {control && <span className="relative z-10 -my-2 flex">{control}</span>}
       </div>
       <h3
         className={`text-sm leading-snug font-semibold text-balance ${done ? 'text-ink-muted' : ''}`}
@@ -85,7 +98,18 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
         {state === 'now' && <span className="sr-only">{t.nowSr}</span>}
         {state === 'next' && <span className="sr-only">{t.nextSr}</span>}
         {/* its own direction run, so a Hebrew title reads right to left */}
-        <bdi dir="auto">{a.title}</bdi>
+        {onOpen ? (
+          // The whole card opens it; the controls above sit on their own layer.
+          <button
+            type="button"
+            onClick={onOpen}
+            className="text-start after:absolute after:inset-0 after:rounded-card focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent"
+          >
+            <bdi dir="auto">{a.title}</bdi>
+          </button>
+        ) : (
+          <bdi dir="auto">{a.title}</bdi>
+        )}
       </h3>
       <div className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1.5 text-xs text-ink-muted">
@@ -96,28 +120,24 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
                 type="button"
                 onClick={() => setPlaceOpen(true)}
                 onPointerDown={(e) => e.stopPropagation()}
-                className="-my-3 flex min-h-11 min-w-0 items-center gap-1.5 font-semibold text-accent-strong"
+                className="relative z-10 -my-3 flex min-h-11 min-w-0 items-center gap-1.5 font-semibold text-accent-strong"
               >
                 <PinIcon size={14} className="shrink-0" />
                 <span className="truncate">{a.location ?? t.placeDetails}</span>
                 <span className="sr-only">{t.placeDetailsFor(a.title)}</span>
               </button>
-              <span aria-hidden="true">·</span>
+              {cost && <span aria-hidden="true">·</span>}
             </>
           ) : (
             a.location && (
               <>
                 <PinIcon size={14} className="shrink-0" />
                 <span className="truncate">{a.location}</span>
-                <span aria-hidden="true">·</span>
+                {cost && <span aria-hidden="true">·</span>}
               </>
             )
           )}
-          <span className="shrink-0 figures">
-            {a.costPerPerson
-              ? t.perPerson(formatMoney(toNumber(a.costPerPerson), currency))
-              : t.free}
-          </span>
+          {cost && <span className="shrink-0 figures">{cost}</span>}
         </span>
         <span title={t.addedBy(a.createdBy.name)} className="shrink-0">
           <span className="sr-only">{t.addedBy(a.createdBy.name)}</span>
@@ -126,18 +146,18 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
           </span>
         </span>
       </div>
-      {!lifted &&
-        issues?.map((m, i) => (
-          <p key={i} className="flex items-start gap-1.5 text-xs font-semibold text-attention-ink">
-            <AlertIcon size={14} className="mt-px shrink-0" />
-            {m}
-          </p>
-        ))}
+      {a.description && (
+        <p dir="auto" className="truncate text-xs text-ink-secondary">
+          {a.description}
+        </p>
+      )}
+      {!lifted && <IssueNotes issues={issues} size="sm" />}
+      {directions && <DirectionsLink href={directions} title={a.title} />}
       {a.booking && booked && (
         <Link
           to={`../bookings/${a.booking.id}`}
           relative="path"
-          className="mt-1 flex min-h-11 items-center gap-2 rounded-control border border-border bg-surface px-2.5 text-xs font-semibold text-ink-secondary no-underline hover:bg-surface-muted hover:text-ink"
+          className="relative z-10 mt-1 flex min-h-11 items-center gap-2 rounded-control border border-border bg-surface px-2.5 text-xs font-semibold text-ink-secondary no-underline hover:bg-surface-muted hover:text-ink"
         >
           <span className={`rounded-chip px-1.5 py-0.5 tracking-[0.04em] ${booked.chip}`}>
             <span className="sr-only">{booked.label} </span>

@@ -142,7 +142,7 @@ describe('planDay', () => {
     );
     const relaxed = planDay(day({ pace: 'RELAXED', stops }));
     expect(relaxed.issues.map((i) => i.kind)).toEqual(['PACKED', 'NO_LUNCH']);
-    expect(relaxed.issues[0]!.message).toBe('4 stops and 8 h out — a lot for a relaxed pace');
+    expect(relaxed.issues[0]!.message).toBe('4 activities and 8 h out — a lot for a relaxed pace');
     const packed = planDay(day({ pace: 'PACKED', stops }));
     expect(packed.issues.map((i) => i.kind)).toEqual(['NO_LUNCH']);
     // A restaurant at lunchtime is lunch.

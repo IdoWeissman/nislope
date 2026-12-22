@@ -55,6 +55,7 @@ export function TextField({ label, error, hint, className = '', ...rest }: TextF
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           className={`${control} h-11 ${className}`}
+          data-autofocus={rest.autoFocus || undefined}
           {...rest}
         />
       )}

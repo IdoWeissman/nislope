@@ -67,21 +67,23 @@ export function orderedActivities(
 
 /**
  * Each entry's state on the day (rules §2 · 03 Today): on today, "done" / "now" (in progress) /
- * "next" / "ahead" by the destination's clock, the same rule as Today's timetable; on any other
- * day nothing is done or next. Entries without a time are "untimed".
+ * "next" / "ahead" by the destination's clock, the same rule as Today's timetable; a day gone by
+ * is all done, a day ahead has nothing done or next. Entries without a time are "untimed". This is
+ * the one place that decides it: the cards, the day check and dragging all follow it.
  */
 export function entryStates(
   entries: readonly { time: string | null }[],
-  isToday: boolean,
+  day: { isToday?: boolean; isPast?: boolean },
   now: string,
 ): AgendaState[] {
+  if (day.isPast) return entries.map(() => 'done');
   return agendaStates(
     entries.map((e) => e.time),
-    isToday ? now : '',
+    day.isToday ? now : '',
   );
 }
 
-/** Plans already finished today: their warnings no longer ask for anything. */
+/** Plans already finished: their warnings no longer ask for anything. */
 export function doneActivityIds(
   entries: readonly ({ kind: 'activity'; id: string } | { kind: 'booking' })[],
   states: readonly AgendaState[],

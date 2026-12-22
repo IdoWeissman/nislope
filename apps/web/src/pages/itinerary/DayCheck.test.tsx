@@ -29,24 +29,53 @@ describe('DayCheck', () => {
     const onOpen = vi.fn();
     render(<DayCheck plan={plan()} loading={false} dayName="Day 2, Sun, Nov 15" onOpen={onOpen} />);
     const button = screen.getByRole('button', {
-      name: 'Day plan for Day 2, Sun, Nov 15: 2 stops · 40 min travel · 09:30–13:15',
+      name: 'Day plan for Day 2, Sun, Nov 15: 2 activities · 40 min travel · from 09:30',
     });
     fireEvent.click(button);
     expect(onOpen).toHaveBeenCalled();
   });
 
-  it('says how many things need a look, in words', () => {
+  it('gives the end time only when the last length is set', () => {
+    const set = plan();
+    set.stops[1]!.durationEstimated = false;
+    render(<DayCheck plan={set} loading={false} dayName="Day 2" onOpen={() => undefined} />);
+    expect(screen.getByText('09:30–13:15')).toBeTruthy();
+  });
+
+  const closed = {
+    kind: 'CLOSED',
+    message: 'Closes at 13:00',
+    activityId: 'Market',
+    blocking: true,
+  };
+  const clash = { ...closed, kind: 'TIGHT', message: 'No time to get there' };
+  const lunch = {
+    kind: 'NO_LUNCH',
+    message: 'No break for lunch',
+    activityId: null,
+    blocking: false,
+  };
+  const check = (issues: object[]) =>
     render(
       <DayCheck
-        plan={plan([
-          { kind: 'CLOSED', message: 'Closes at 13:00', activityId: 'Market', blocking: true },
-        ] as DayPlan['issues'])}
+        plan={plan(issues as DayPlan['issues'])}
         loading={false}
         dayName="Day 2"
         onOpen={() => undefined}
       />,
     );
-    expect(screen.getByText('1 to check')).toBeTruthy();
+
+  it('names the first problem and counts the other problems, not the advice', () => {
+    check([lunch, closed, clash]);
+    expect(screen.getByRole('button').textContent).toContain('Closes at 13:00 +1 more');
+    expect(screen.queryByText(/lunch/)).toBeNull();
+    expect(screen.getByRole('button').className).toContain('border-attention');
+  });
+
+  it('keeps advice quiet', () => {
+    check([lunch]);
+    expect(screen.getByText('No break for lunch')).toBeTruthy();
+    expect(screen.getByRole('button').className).not.toContain('attention');
   });
 
   it('shows nothing for a day without plans', () => {

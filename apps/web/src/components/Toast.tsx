@@ -1,20 +1,60 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 
+type Tone = 'info' | 'error';
+/** "Undo" and the like: one thing the toast can do. */
+interface ToastAction {
+  label: string;
+  onAction: () => void;
+}
 interface Toast {
   id: number;
   message: string;
-  tone: 'info' | 'error';
+  tone: Tone;
+  action?: ToastAction;
 }
+type Push = (message: string, how?: Tone | { action: ToastAction }) => void;
 
-const ToastContext = createContext<(message: string, tone?: Toast['tone']) => void>(() => {});
+const SHOW_FOR = 4000;
+/** Undo needs longer to read, reach and press. */
+const SHOW_ACTION_FOR = 8000;
+
+const ToastContext = createContext<Push>(() => {});
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const push = useCallback((message: string, tone: Toast['tone'] = 'info') => {
-    const id = Date.now() + Math.random();
-    setToasts((t) => [...t, { id, message, tone }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4000);
+  const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  const drop = useCallback((id: number) => {
+    clearTimeout(timers.current.get(id));
+    timers.current.delete(id);
+    setToasts((t) => t.filter((x) => x.id !== id));
   }, []);
+  const hold = useCallback((id: number) => clearTimeout(timers.current.get(id)), []);
+  const dropLater = useCallback(
+    (id: number, ms: number) => {
+      clearTimeout(timers.current.get(id));
+      timers.current.set(
+        id,
+        setTimeout(() => drop(id), ms),
+      );
+    },
+    [drop],
+  );
+  const push = useCallback<Push>(
+    (message, how = 'info') => {
+      const id = Date.now() + Math.random();
+      const { tone, action } =
+        typeof how === 'string'
+          ? { tone: how, action: undefined }
+          : { tone: 'info' as const, ...how };
+      // One Undo at a time: the newest is the one that can still be meant.
+      setToasts((t) => [
+        ...(action ? t.filter((x) => !x.action) : t),
+        { id, message, tone, action },
+      ]);
+      dropLater(id, action ? SHOW_ACTION_FOR : SHOW_FOR);
+    },
+    [dropLater],
+  );
 
   return (
     <ToastContext.Provider value={push}>
@@ -24,15 +64,33 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex flex-col items-center gap-2 px-4 lg:bottom-6"
       >
         {toasts.map((t) => (
-          <p
+          <div
             key={t.id}
-            role={t.tone === 'error' ? 'alert' : 'status'}
-            className={`pointer-events-auto rounded-control px-4 py-3 text-sm font-medium shadow-popover ${
-              t.tone === 'error' ? 'bg-negative-ink text-white' : 'bg-sign text-white'
-            }`}
+            // Reading or reaching for Undo stops the clock.
+            onPointerEnter={() => t.action && hold(t.id)}
+            onPointerLeave={() => t.action && dropLater(t.id, SHOW_FOR)}
+            onFocus={() => t.action && hold(t.id)}
+            onBlur={() => t.action && dropLater(t.id, SHOW_FOR)}
+            className={`pointer-events-auto flex items-center gap-2 rounded-control ps-4 text-sm font-medium shadow-popover ${
+              t.action ? 'pe-1' : 'pe-4'
+            } ${t.tone === 'error' ? 'bg-negative-ink text-white' : 'bg-sign text-white'}`}
           >
-            {t.message}
-          </p>
+            <p role={t.tone === 'error' ? 'alert' : 'status'} className="min-w-0 py-3">
+              {t.message}
+            </p>
+            {t.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  drop(t.id);
+                  t.action?.onAction();
+                }}
+                className="min-h-11 min-w-11 shrink-0 rounded-control px-3 font-bold underline underline-offset-2 hover:bg-sign-raised focus-visible:outline-white"
+              >
+                {t.action.label}
+              </button>
+            )}
+          </div>
         ))}
       </div>
     </ToastContext.Provider>

@@ -23,6 +23,7 @@ export const ItineraryDocument = graphql(`
             id
             number
             fromCode
+            fromName
             toCode
             departLocal
             arriveLocal
@@ -36,6 +37,8 @@ export const ItineraryDocument = graphql(`
             endLocal
             confirmationCode
             missingFields
+            location
+            address
             place {
               id
               lat
@@ -81,6 +84,8 @@ export const ItineraryDocument = graphql(`
   fragment ItineraryActivity on Activity {
     id
     title
+    description
+    link
     location
     startTime
     durationMinutes
@@ -119,6 +124,28 @@ export const MoveActivityDocument = graphql(`
 export const AddActivityDocument = graphql(`
   mutation AddActivity($input: ProposeActivityInput!) {
     proposeActivity(input: $input) {
+      id
+    }
+  }
+`);
+
+export const UpdateActivityDocument = graphql(`
+  mutation UpdateActivity($input: UpdateActivityInput!) {
+    updateActivity(input: $input) {
+      ...ItineraryActivity
+    }
+  }
+`);
+
+export const RemoveActivityDocument = graphql(`
+  mutation RemoveActivity($activityId: ID!) {
+    removeActivity(activityId: $activityId)
+  }
+`);
+
+export const RestoreActivityDocument = graphql(`
+  mutation RestoreActivity($activityId: ID!) {
+    restoreActivity(activityId: $activityId) {
       id
     }
   }
@@ -213,20 +240,6 @@ export const ArrangeDayDocument = graphql(`
   }
 `);
 
-export const SetActivityTimingDocument = graphql(`
-  mutation SetActivityTiming($activityId: ID!, $startTime: String, $durationMinutes: Int) {
-    setActivityTiming(
-      activityId: $activityId
-      startTime: $startTime
-      durationMinutes: $durationMinutes
-    ) {
-      id
-      startTime
-      durationMinutes
-    }
-  }
-`);
-
 export const UpdateTripPlanningDocument = graphql(`
   mutation UpdateTripPlanning($tripId: ID!, $pace: Pace!, $getAround: GetAround!) {
     updateTripPlanning(tripId: $tripId, pace: $pace, getAround: $getAround) {
@@ -238,6 +251,7 @@ export const UpdateTripPlanningDocument = graphql(`
 `);
 
 export type DayPlan = NonNullable<DayPlansQuery['trip']>['days'][number]['plan'];
+export type PlanIssue = DayPlan['issues'][number];
 export type Day = NonNullable<ItineraryQuery['trip']>['days'][number];
 export type ItineraryActivity = Day['activities'][number];
 export const UNPLANNED = 'unplanned';

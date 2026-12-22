@@ -1,4 +1,5 @@
 import * as RadixSelect from '@radix-ui/react-select';
+import { useRef } from 'react';
 import { CheckIcon, ChevronDownIcon } from './Icons';
 import { usePortalContainer } from './PortalContainer';
 import { useMessages, useLocale } from '../lib/language';
@@ -21,6 +22,8 @@ export interface SelectProps<T extends string> {
   /** `md` = form field (44px), `sm` = inline control in rows/cards (40px tall, 44px touch area). */
   size?: 'md' | 'sm';
   className?: string;
+  /** Opens the list at this option (highlighted, not chosen) instead of the chosen one. */
+  openAt?: T;
   'aria-label'?: string;
   'aria-describedby'?: string;
   'aria-invalid'?: boolean;
@@ -39,12 +42,25 @@ export function Select<T extends string>({
   disabled,
   size = 'md',
   className = '',
+  openAt,
   ...aria
 }: SelectProps<T>) {
   const container = usePortalContainer();
   const t = useMessages();
+  const openAtRef = useRef<HTMLDivElement>(null);
+  /** After Radix has placed the list and focused the chosen option. */
+  const goToOpenAt = (open: boolean) => {
+    if (!open || !openAt) return;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        openAtRef.current?.focus();
+        openAtRef.current?.scrollIntoView?.({ block: 'center' });
+      }),
+    );
+  };
   return (
     <RadixSelect.Root
+      onOpenChange={goToOpenAt}
       dir={isRtl(useLocale()) ? 'rtl' : 'ltr'}
       value={value}
       onValueChange={(v) => onValueChange(v as T)}
@@ -76,6 +92,7 @@ export function Select<T extends string>({
             {options.map((o) => (
               <RadixSelect.Item
                 key={o.value}
+                ref={o.value === openAt ? openAtRef : undefined}
                 value={o.value}
                 disabled={o.disabled}
                 className="relative flex min-h-10 cursor-pointer items-center rounded-control pe-9 ps-3 text-sm outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-muted data-[highlighted]:bg-surface-muted data-[state=checked]:font-semibold data-[state=checked]:text-accent-strong"

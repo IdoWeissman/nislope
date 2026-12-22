@@ -21,12 +21,14 @@ const en = {
   map: 'Map',
   bookings: (n: number) => `${n} ${n === 1 ? 'booking' : 'bookings'}`,
   activities: (n: number) => `${n} ${n === 1 ? 'activity' : 'activities'}`,
-  moveTo: (title: string) => `Move ${title} to another day`,
-  moveToPlaceholder: 'Move to…',
+  moveToAnother: 'Move to another day',
+  moveToPlaceholder: 'Choose a day',
   today: 'Today',
   todaySuffix: ', today',
   nothingPlanned: 'Nothing planned yet',
   nothingPlannedBody: 'Add an activity, or propose an idea for the group to vote on.',
+  skipToDay: (day: string) => `Skip to ${day}`,
+  moreIssues: (n: number) => `+${n} more`,
   doneEarlier: (n: number) => `${n} done earlier`,
   orPropose: 'Or propose an idea for the group',
   pickFromIdeas: "Pick from the group's ideas",
@@ -49,7 +51,7 @@ const en = {
   timeMissing: 'Time missing',
   drag: {
     instructions:
-      'To move an activity to another day, press Space to pick it up, use the arrow keys to move it, then Space to drop it or Escape to cancel. Within a day, the time sets the order; activities without a time can be reordered.',
+      'To move an activity to another day, press Space to pick it up, press Left or Right to change the day, then Space to drop it or Escape to cancel. Within a day, the time sets the order; activities without a time can be reordered.',
     activity: 'activity',
     noDay: 'no day',
     position: (day: string, i: number, n: number) => `${day}, position ${i} of ${n}`,
@@ -79,16 +81,59 @@ const en = {
     nothingPlanned: 'Nothing planned',
     noDay: 'No day',
   },
-  add: {
-    title: (day: string) => `Add activity · ${day}`,
+  /** Add and Edit share one form, on the web and in the phone app. */
+  form: {
+    addTitle: 'Add activity',
+    editTitle: 'Edit activity',
     what: 'What',
     whatPlaceholder: 'e.g. Time Out Market, or Pack day',
+    day: 'Day',
+    today: (date: string) => `Today · ${date}`,
+    noDay: 'Unplanned, no day yet',
     time: 'Time',
+    takes: 'Takes',
+    lengthNotSet: 'Not set',
     costPp: (symbol: string) => `Cost pp (${symbol})`,
     location: 'Location',
     locationPlaceholder: 'Neighbourhood or address',
+    notes: 'Notes',
+    notesPlaceholder: 'What to bring, who booked it, where to meet',
+    link: 'Link',
+    linkPlaceholder: 'Tickets, menu or website',
+    addDetails: 'Add notes or a link',
     adding: 'Adding…',
     add: 'Add to itinerary',
+    save: 'Save changes',
+    needsTitle: 'Say what the activity is.',
+    badCost: 'Enter the cost as a number, like 12 or 12.50.',
+    badLink: 'Enter a web address, like example.com/tickets.',
+    bookedFixed: 'The day and time come from the booking. Change them there.',
+    added: (day: string) => `Added to ${day}.`,
+    saved: 'Changes saved.',
+    saveFailed: "Couldn't save the changes. Please try again.",
+  },
+  /** An opened plan: everything about it, and what can be done with it. */
+  sheet: {
+    when: 'When',
+    takes: 'Takes',
+    where: 'Where',
+    cost: 'Cost',
+    notes: 'Notes',
+    link: 'Link',
+    addedBy: 'Added by',
+    booking: 'Booking',
+    openBooking: 'Open the booking',
+    edit: 'Edit',
+    remove: 'Remove',
+    removed: (title: string) => `${title} removed.`,
+    removeFailed: "Couldn't remove it. Please try again.",
+    restored: (title: string) => `${title} is back.`,
+    restoreFailed: "Couldn't bring it back. Please try again.",
+    undo: 'Undo',
+    moved: (title: string, day: string) => `${title} moved to ${day}.`,
+    movedUnplanned: (title: string) => `${title} moved to Unplanned.`,
+    directionsFor: (title: string) => ` to ${title}`,
+    opensNewTab: ' (opens in a new tab)',
   },
   plan: {
     paces: {
@@ -102,11 +147,11 @@ const en = {
     modes: { WALK: 'walk', TRANSIT: 'by transit', DRIVE: 'drive' },
     leg: (duration: string, mode: string, estimated: boolean) =>
       `${estimated ? 'About ' : ''}${duration} ${mode}`,
-    stops: (n: number) => `${n} ${n === 1 ? 'stop' : 'stops'}`,
     travel: (duration: string) => `${duration} travel`,
-    toCheck: (n: number) => `${n} to check`,
-    dayCheck: (day: string, problems: number, summary: string) =>
-      `Day plan for ${day}: ${problems ? `${problems} to check. ` : ''}${summary}`,
+    /** The span when the last stop has no set length: only the start is known. */
+    from: (time: string) => `from ${time}`,
+    dayCheck: (day: string, notes: string, summary: string) =>
+      `Day plan for ${day}: ${notes ? `${notes} ` : ''}${summary}`,
   },
   settings: {
     button: (full: string, canEdit: boolean) =>
@@ -132,22 +177,17 @@ const en = {
     arrange: 'Arrange this day',
     arrangeWhy:
       'Orders stops by route from where you stay and gives each a time. Booked plans keep theirs. You see the result before anything changes.',
-    arrangeWhyNot:
-      'Needs two plans with a place that aren’t booked: pick a place for a plan (on its card) to let the day be arranged.',
     travelEstimated: 'Travel times are estimates from distance. ',
     travelGoogle: 'Travel times and opening hours from Google, as of now. ',
     typicalNote: 'Lengths marked “typical” are usual for that kind of place.',
+    typicalLength: (duration: string) => `About ${duration} (typical)`,
+    noLength: 'Length not set',
+    setLength: 'Set length',
     fromWhereYouStay: ' from where you stay',
-    typical: ' (typical)',
     bookedFixed: ' · booked, time fixed',
     anyTime: ' · any time',
-    editTime: 'Edit time',
-    editTimeFor: (title: string) => ` for ${title}`,
-    typicalOption: (duration: string) => `Typical (${duration})`,
-    saveTimeFailed: "Couldn't save the time.",
-    starts: 'Starts',
-    takes: 'Takes',
-    saveTime: 'Save time',
+    edit: 'Edit',
+    editFor: (title: string) => ` ${title}`,
     done: 'Done',
     suggested: 'Suggested order',
     fromStay: ' from the stay',
@@ -173,8 +213,8 @@ const en = {
     booked: (code: string) => `Booked · ${code}`,
     offMap: (n: number) =>
       n === 1
-        ? '1 activity has no place yet, so it isn’t on the map. Pick a place when you add or propose one.'
-        : `${n} activities have no place yet, so they aren’t on the map. Pick a place when you add or propose one.`,
+        ? '1 activity has no place yet, so it isn’t on the map. Open it and use Edit to pick one.'
+        : `${n} activities have no place yet, so they aren’t on the map. Open one and use Edit to pick a place.`,
     failed: "The map couldn't load. The list still shows every place.",
   },
   /** Phone app only (keep the English as the app shows it: the smoke test reads some). */
@@ -215,8 +255,8 @@ const en = {
     openInMapsFor: (title: string) => `Open ${title} in Google Maps`,
     offMap: (n: number) =>
       n === 1
-        ? '1 plan has no place yet, so it isn’t on the map. Pick a place for it on the web.'
-        : `${n} plans have no place yet, so they aren’t on the map. Pick a place for it on the web.`,
+        ? '1 plan has no place yet, so it isn’t on the map. Open it and tap Edit to pick one.'
+        : `${n} plans have no place yet, so they aren’t on the map. Open one and tap Edit to pick a place.`,
     suggestionsDown: "Suggestions aren't available right now — type the place.",
     searching: 'Searching…',
     noMatches: 'No matches — any place works, just type it.',
@@ -258,12 +298,14 @@ const he: Translation<typeof en> = {
   map: 'מפה',
   bookings: (n: number) => (n === 1 ? 'הזמנה אחת' : `${n} הזמנות`),
   activities: (n: number) => (n === 1 ? 'פעילות אחת' : `${n} פעילויות`),
-  moveTo: (title: string) => `העברת ${title} ליום אחר`,
-  moveToPlaceholder: 'העברה אל…',
+  moveToAnother: 'העברה ליום אחר',
+  moveToPlaceholder: 'בחירת יום',
   today: 'היום',
   todaySuffix: ', היום',
   nothingPlanned: 'עדיין לא תוכנן כלום',
   nothingPlannedBody: 'אפשר להוסיף פעילות, או להציע רעיון שהקבוצה תצביע עליו.',
+  skipToDay: (day: string) => `דילוג אל ${day}`,
+  moreIssues: (n: number) => `ועוד ${n}`,
   doneEarlier: (n: number) => (n === 1 ? 'אחת הסתיימה קודם' : `${n} הסתיימו קודם`),
   orPropose: 'או להציע רעיון לקבוצה',
   pickFromIdeas: 'בחירה מהרעיונות של הקבוצה',
@@ -285,7 +327,7 @@ const he: Translation<typeof en> = {
   timeMissing: 'חסרה שעה',
   drag: {
     instructions:
-      'כדי להעביר פעילות ליום אחר: מקש רווח מרים אותה, החיצים מזיזים, ורווח שוב משחרר או Escape מבטל. בתוך יום השעה קובעת את הסדר, ופעילויות בלי שעה אפשר לסדר מחדש.',
+      'כדי להעביר פעילות ליום אחר: מקש רווח מרים אותה, חץ ימינה או שמאלה מחליף יום, ורווח שוב משחרר או Escape מבטל. בתוך יום השעה קובעת את הסדר, ופעילויות בלי שעה אפשר לסדר מחדש.',
     activity: 'פעילות',
     noDay: 'בלי יום',
     position: (day: string, i: number, n: number) => `${day}, מקום ${i} מתוך ${n}`,
@@ -315,16 +357,57 @@ const he: Translation<typeof en> = {
     nothingPlanned: 'לא תוכנן כלום',
     noDay: 'בלי יום',
   },
-  add: {
-    title: (day: string) => `הוספת פעילות · ${day}`,
+  form: {
+    addTitle: 'הוספת פעילות',
+    editTitle: 'עריכת פעילות',
     what: 'מה',
     whatPlaceholder: 'למשל Time Out Market, או יום אריזות',
+    day: 'יום',
+    today: (date: string) => `היום · ${date}`,
+    noDay: 'עדיין בלי יום',
     time: 'שעה',
+    takes: 'משך',
+    lengthNotSet: 'לא נקבע',
     costPp: (symbol: string) => `עלות לאדם (${symbol})`,
     location: 'מיקום',
     locationPlaceholder: 'שכונה או כתובת',
+    notes: 'הערות',
+    notesPlaceholder: 'מה להביא, מי הזמין, איפה נפגשים',
+    link: 'קישור',
+    linkPlaceholder: 'כרטיסים, תפריט או אתר',
+    addDetails: 'הוספת הערות או קישור',
     adding: 'מוסיפים…',
     add: 'הוספה למסלול',
+    save: 'שמירת השינויים',
+    needsTitle: 'צריך לכתוב מה הפעילות.',
+    badCost: 'מזינים את העלות כמספר, למשל 12 או 12.50.',
+    badLink: 'מזינים כתובת אתר, למשל example.com/tickets.',
+    bookedFixed: 'היום והשעה מגיעים מההזמנה. משנים אותם שם.',
+    added: (day: string) => `נוסף: ${day}.`,
+    saved: 'השינויים נשמרו.',
+    saveFailed: 'לא הצלחנו לשמור את השינויים. אפשר לנסות שוב.',
+  },
+  sheet: {
+    when: 'מתי',
+    takes: 'משך',
+    where: 'איפה',
+    cost: 'עלות',
+    notes: 'הערות',
+    link: 'קישור',
+    addedBy: 'נוסף ע״י',
+    booking: 'הזמנה',
+    openBooking: 'פתיחת ההזמנה',
+    edit: 'עריכה',
+    remove: 'הסרה',
+    removed: (title: string) => `${title} הוסר מהמסלול.`,
+    removeFailed: 'ההסרה לא הצליחה. אפשר לנסות שוב.',
+    restored: (title: string) => `${title} חזר למסלול.`,
+    restoreFailed: 'לא הצלחנו להחזיר. אפשר לנסות שוב.',
+    undo: 'ביטול',
+    moved: (title: string, day: string) => `${title} עבר: ${day}.`,
+    movedUnplanned: (title: string) => `${title} עבר לבלי יום.`,
+    directionsFor: (title: string) => ` אל ${title}`,
+    opensNewTab: ' (נפתח בכרטיסייה חדשה)',
   },
   plan: {
     paces: {
@@ -339,11 +422,10 @@ const he: Translation<typeof en> = {
     modes: { WALK: 'הליכה', TRANSIT: 'בתחבורה ציבורית', DRIVE: 'נסיעה' },
     leg: (duration: string, mode: string, estimated: boolean) =>
       `${estimated ? 'בערך ' : ''}${duration} ${mode}`,
-    stops: (n: number) => (n === 1 ? 'עצירה אחת' : `${n} עצירות`),
     travel: (duration: string) => `${duration} בדרכים`,
-    toCheck: (n: number) => (n === 1 ? 'דבר אחד לבדוק' : `${n} דברים לבדוק`),
-    dayCheck: (day: string, problems: number, summary: string) =>
-      `תוכנית היום ל${day}: ${problems ? `${problems} לבדיקה. ` : ''}${summary}`,
+    from: (time: string) => `מ-${time}`,
+    dayCheck: (day: string, notes: string, summary: string) =>
+      `תוכנית היום ל${day}: ${notes ? `${notes} ` : ''}${summary}`,
   },
   settings: {
     button: (full: string, canEdit: boolean) =>
@@ -369,22 +451,17 @@ const he: Translation<typeof en> = {
     arrange: 'סידור היום',
     arrangeWhy:
       'מסדר את העצירות לפי מסלול ממקום הלינה ונותן לכל אחת שעה. תוכניות שהוזמנו שומרות על השעה שלהן. התוצאה מוצגת לפני שמשהו משתנה.',
-    arrangeWhyNot:
-      'צריך שתי תוכניות עם מקום שלא הוזמנו: בוחרים מקום לתוכנית (בכרטיס שלה) כדי שאפשר יהיה לסדר את היום.',
     travelEstimated: 'זמני הנסיעה מוערכים לפי מרחק. ',
     travelGoogle: 'זמני הנסיעה ושעות הפתיחה מ-Google, נכון לעכשיו. ',
     typicalNote: 'משכים שמסומנים ״רגיל״ הם המקובלים לסוג המקום.',
+    typicalLength: (duration: string) => `בערך ${duration} (רגיל)`,
+    noLength: 'המשך לא נקבע',
+    setLength: 'קביעת משך',
     fromWhereYouStay: ' ממקום הלינה',
-    typical: ' (רגיל)',
     bookedFixed: ' · הוזמן, שעה קבועה',
     anyTime: ' · בכל שעה',
-    editTime: 'עריכת שעה',
-    editTimeFor: (title: string) => ` של ${title}`,
-    typicalOption: (duration: string) => `רגיל (${duration})`,
-    saveTimeFailed: 'לא הצלחנו לשמור את השעה.',
-    starts: 'התחלה',
-    takes: 'משך',
-    saveTime: 'שמירת השעה',
+    edit: 'עריכה',
+    editFor: (title: string) => ` של ${title}`,
     done: 'סיום',
     suggested: 'סדר מוצע',
     fromStay: ' ממקום הלינה',
@@ -409,8 +486,8 @@ const he: Translation<typeof en> = {
     booked: (code: string) => `הוזמן · ${code}`,
     offMap: (n: number) =>
       n === 1
-        ? 'לפעילות אחת עדיין אין מקום, ולכן היא לא במפה. אפשר לבחור מקום כשמוסיפים או מציעים.'
-        : `ל-${n} פעילויות עדיין אין מקום, ולכן הן לא במפה. אפשר לבחור מקום כשמוסיפים או מציעים.`,
+        ? 'לפעילות אחת עדיין אין מקום, ולכן היא לא במפה. פותחים אותה ובוחרים מקום בעריכה.'
+        : `ל-${n} פעילויות עדיין אין מקום, ולכן הן לא במפה. פותחים פעילות ובוחרים מקום בעריכה.`,
     failed: 'המפה לא נטענה. הרשימה עדיין מציגה את כל המקומות.',
   },
   app: {
@@ -450,8 +527,8 @@ const he: Translation<typeof en> = {
     openInMapsFor: (title: string) => `פתיחת ${title} ב-Google Maps`,
     offMap: (n: number) =>
       n === 1
-        ? 'לתוכנית אחת עדיין אין מקום, ולכן היא לא במפה. אפשר לבחור לה מקום באתר.'
-        : `ל-${n} תוכניות עדיין אין מקום, ולכן הן לא במפה. אפשר לבחור להן מקום באתר.`,
+        ? 'לתוכנית אחת עדיין אין מקום, ולכן היא לא במפה. פותחים אותה ובוחרים מקום בעריכה.'
+        : `ל-${n} תוכניות עדיין אין מקום, ולכן הן לא במפה. פותחים תוכנית ובוחרים מקום בעריכה.`,
     suggestionsDown: 'אין הצעות כרגע. אפשר להקליד את המקום.',
     searching: 'מחפשים…',
     noMatches: 'אין התאמות. כל מקום מתאים, פשוט מקלידים אותו.',
