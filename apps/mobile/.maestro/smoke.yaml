@@ -348,16 +348,17 @@ appId: ${APP_ID}
     visible: Place details
     timeout: 30000
 
-# Tomorrow's plan opens to its notes and link (the seed gives it both), then its edit form.
+# A plan opens to its notes and link (the seed gives this one both), then its edit form. From the
+# top it's always further down (its Directions button names it too), on its own row or in the "done earlier" opened above.
 - scrollUntilVisible:
     element: Add plan
     direction: UP
     timeout: 30000
-- tapOn: Day 4.*
-- extendedWaitUntil:
-    visible: .*Jerónimos.*
+- scrollUntilVisible:
+    element: (?!Directions).*Lunch in Sintra village.*
+    direction: DOWN
     timeout: 30000
-- tapOn: .*Jerónimos.*
+- tapOn: (?!Directions).*Lunch in Sintra village.*
 - extendedWaitUntil:
     visible: Edit
     timeout: 30000
@@ -376,7 +377,7 @@ appId: ${APP_ID}
     timeout: 30000
 - tapOn: Close
 - extendedWaitUntil:
-    visible: Add plan
+    visible: (?!Directions).*Lunch in Sintra village.*
     timeout: 30000
 
 # Bookings
