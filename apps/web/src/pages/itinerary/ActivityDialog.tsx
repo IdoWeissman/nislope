@@ -161,6 +161,7 @@ export function ActivityDialog({
             label={m.moveToAnother}
             placeholder={m.moveToPlaceholder}
             value={undefined}
+            acts
             onValueChange={onMove}
             options={dayOptions(columns, '').filter((o) => o.value !== column.id)}
           />

@@ -77,7 +77,7 @@ export function TripRibbon({ columns, items, byId, active, onPick, mode }: Props
       aria-label={t.ribbon.label}
       className="relative -mx-4 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0"
     >
-      <div className="flex min-w-full gap-0.5 rounded-card bg-surface-muted p-1 md:gap-1">
+      <div className="flex w-max min-w-full gap-0.5 rounded-card bg-surface-muted p-1 md:gap-1">
         {columns.map((c, index) => {
           const bookings = c.day ? shownBookings(c.day) : [];
           const ids = items[c.id] ?? [];

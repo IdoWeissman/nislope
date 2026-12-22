@@ -61,11 +61,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         typeof how === 'string'
           ? { tone: how, action: undefined }
           : { tone: 'info' as const, ...how };
-      // One Undo at a time: the newest is the one that can still be meant.
-      setToasts((t) => [
-        ...(action ? t.filter((x) => !x.action) : t),
-        { id, message, tone, action },
-      ]);
+      // One at a time, so they never pile up over the page: the newest is what just happened, and
+      // its Undo the one that can still be meant. An error stays until it has been read.
+      setToasts((t) => [...t.filter((x) => x.tone === 'error'), { id, message, tone, action }]);
       dropLater(id, action ? SHOW_ACTION_FOR : SHOW_FOR);
     },
     [dropLater],

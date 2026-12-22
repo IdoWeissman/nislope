@@ -24,6 +24,11 @@ export interface SelectProps<T extends string> {
   className?: string;
   /** Opens the list at this option (highlighted, not chosen) instead of the chosen one. */
   openAt?: T;
+  /**
+   * Choosing acts at once (a move, not a form field): typing a letter on the closed select must
+   * not choose, as it otherwise does.
+   */
+  acts?: boolean;
   'aria-label'?: string;
   'aria-describedby'?: string;
   'aria-invalid'?: boolean;
@@ -43,6 +48,7 @@ export function Select<T extends string>({
   size = 'md',
   className = '',
   openAt,
+  acts = false,
   ...aria
 }: SelectProps<T>) {
   const container = usePortalContainer();
@@ -69,6 +75,9 @@ export function Select<T extends string>({
       <RadixSelect.Trigger
         id={id}
         {...aria}
+        onKeyDown={(e) => {
+          if (acts && e.key.length === 1 && e.key !== ' ') e.preventDefault();
+        }}
         className={`group flex items-center justify-between gap-2 rounded-control border border-border-input bg-surface pe-3 ps-3 text-start text-sm text-ink transition-colors hover:border-ink-muted data-[disabled]:cursor-not-allowed data-[disabled]:border-border data-[disabled]:bg-bg data-[disabled]:text-ink-secondary data-[placeholder]:text-ink-muted aria-[invalid=true]:border-negative data-[state=open]:border-accent ${
           size === 'md' ? 'h-11 w-full' : 'h-10 w-auto'
         } ${className}`}
