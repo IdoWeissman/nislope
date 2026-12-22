@@ -154,6 +154,8 @@ async function main() {
       location: 'Belém',
       time: '11:00',
       cost: '12.00',
+      description: 'Pastries first, the queue is shorter before noon. Bring the student cards.',
+      link: 'https://pasteisdebelem.pt/en/',
     },
     {
       day: 1,

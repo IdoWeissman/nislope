@@ -1,15 +1,17 @@
 import { useMutation, useQuery } from '@apollo/client/react';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { AgendaRow, AgendaSkeleton } from '../../../../../src/components/AgendaRow';
 import { Button } from '../../../../../src/components/Button';
 import { Segmented } from '../../../../../src/components/Segmented';
-import { OptionSheet, Sheet } from '../../../../../src/components/Sheet';
+import { ChevronDownIcon, ChevronUpIcon } from '../../../../../src/components/Icons';
+import { PlanForm } from '../../../../../src/components/itinerary/PlanForm';
+import { dayTitle, UNPLANNED } from '../../../../../src/components/itinerary/planDays';
+import { PlanSheet } from '../../../../../src/components/itinerary/PlanSheet';
 import { DayStrips } from '../../../../../src/components/DayStrips';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../../src/components/States';
 import { Text } from '../../../../../src/components/Text';
-import { TextField } from '../../../../../src/components/TextField';
 import { useToast } from '../../../../../src/components/Toast';
 import {
   NearMissNotice,
@@ -23,7 +25,13 @@ import type { ItineraryDaysQuery } from '../../../../../src/gql/graphql';
 import { messageFromError } from '../../../../../src/lib/errors';
 import { formatDay, nowHHMM, todayIn } from '../../../../../src/lib/format';
 import { mapStops } from '../../../../../src/lib/mapStops';
-import { agendaStates } from '../../../../../src/lib/shared';
+import {
+  activityDirections,
+  agendaStates,
+  directions,
+  localTime,
+  nextFreeTime,
+} from '../../../../../src/lib/shared';
 import { useTrip } from '../../../../../src/lib/trip';
 import { useMessages } from '../../../../../src/lib/language';
 import { useNow } from '../../../../../src/lib/useNow';
@@ -81,8 +89,16 @@ export const ItineraryDaysDocument = graphql(`
   fragment MobilePlan on Activity {
     id
     title
+    description
+    link
     location
     startTime
+    durationMinutes
+    costPerPerson
+    createdBy {
+      id
+      name
+    }
     place {
       ...MobilePlace
     }
@@ -115,6 +131,9 @@ export const ItineraryAgendaDocument = graphql(`
         booking {
           id
           type
+          location
+          address
+          endLocal
           place {
             ...MobilePlace
           }
@@ -145,9 +164,15 @@ const MovePlanDocument = graphql(`
   }
 `);
 
-const AddPlanDocument = graphql(`
-  mutation AddPlan($input: ProposeActivityInput!) {
-    proposeActivity(input: $input) {
+export const RemovePlanDocument = graphql(`
+  mutation RemovePlan($activityId: ID!) {
+    removeActivity(activityId: $activityId)
+  }
+`);
+
+const RestorePlanDocument = graphql(`
+  mutation RestorePlan($activityId: ID!) {
+    restoreActivity(activityId: $activityId) {
       id
     }
   }
@@ -155,17 +180,13 @@ const AddPlanDocument = graphql(`
 
 type Days = NonNullable<ItineraryDaysQuery['trip']>['days'];
 type Plan = Days[number]['activities'][number];
-const UNPLANNED = 'unplanned';
-
-/** "Any time" plus the day in 15-minute steps (the web's Time field). */
-const STEPS = Array.from({ length: 96 }, (_, i) => {
-  const v = `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`;
-  return { value: v, label: v };
-});
+/** What's on top of the day: an opened plan, its edit form, or a new plan. */
+type Open = { kind: 'plan' | 'edit'; id: string } | { kind: 'add' } | null;
 
 /**
  * Itinerary on the phone (rules §2 · 03 and M1–M4): the trip ribbon picks the day, the day reads
- * as one timetable, and editors move a plan with "Move to…" instead of dragging it.
+ * as one timetable led by what's on now and next, and a plan opens to its details, Edit, Move and
+ * Remove (no dragging on a phone).
  */
 export default function ItineraryScreen() {
   const { trip, canEdit } = useTrip();
@@ -189,8 +210,12 @@ export default function ItineraryScreen() {
     skip: !dayId,
   });
   const [move] = useMutation(MovePlanDocument, { refetchQueries: 'active' });
-  const [moving, setMoving] = useState<Plan | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [remove, { loading: removing }] = useMutation(RemovePlanDocument, {
+    refetchQueries: 'active',
+  });
+  const [restore] = useMutation(RestorePlanDocument, { refetchQueries: 'active' });
+  const [open, setOpen] = useState<Open>(null);
+  const [showDone, setShowDone] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [view, setView] = useState<'day' | 'map'>('day');
 
@@ -218,18 +243,52 @@ export default function ItineraryScreen() {
     [days, unplanned],
   );
 
-  const moveTo = async (plan: Plan, target: string) => {
-    const toDay = target === UNPLANNED ? null : days.find((d) => d.id === target);
-    const position = toDay ? toDay.activities.length : unplanned.length;
+  const dayOf = (planId: string) => days.find((d) => d.activities.some((a) => a.id === planId));
+  const undo = (onPress: () => void) => ({ action: { label: it.sheet.undo, onPress } });
+
+  const moveTo = async (plan: Plan, target: string, at?: number) => {
+    const from = dayOf(plan.id);
+    const was = (from?.activities ?? unplanned).findIndex((a) => a.id === plan.id);
+    const toDay = days.find((d) => d.id === target);
+    const position = at ?? (toDay ? toDay.activities.length : unplanned.length);
     try {
       await move({
         variables: { input: { activityId: plan.id, dayId: toDay?.id ?? null, position } },
       });
       toast(
-        toDay ? t.movedTo(t.dayLabel(toDay.position + 1, formatDay(toDay.date))) : t.movedUnplanned,
+        toDay
+          ? it.sheet.moved(plan.title, dayTitle(toDay, today))
+          : it.sheet.movedUnplanned(plan.title),
+        // `at` = this is the Undo itself
+        at === undefined
+          ? undo(() => void undoMove.current(plan, from?.id ?? UNPLANNED, Math.max(was, 0)))
+          : 'info',
       );
     } catch (err) {
-      toast(messageFromError(err, t.moveFailed), 'error');
+      toast(messageFromError(err, it.moveFailed), 'error');
+    }
+  };
+  // Undo is pressed after the refetch, so it must see the days as they are then.
+  const undoMove = useRef(moveTo);
+  useEffect(() => {
+    undoMove.current = moveTo;
+  });
+
+  const removePlan = async (id: string, title: string) => {
+    try {
+      await remove({ variables: { activityId: id } });
+      setOpen(null);
+      toast(
+        it.sheet.removed(title),
+        undo(() => {
+          restore({ variables: { activityId: id } }).then(
+            () => toast(it.sheet.restored(title)),
+            (err) => toast(messageFromError(err, it.sheet.restoreFailed), 'error'),
+          );
+        }),
+      );
+    } catch (err) {
+      toast(messageFromError(err, it.sheet.removeFailed), 'error');
     }
   };
 
@@ -252,7 +311,6 @@ export default function ItineraryScreen() {
         ? 'past'
         : '',
   );
-  const planCount = days.reduce((n, d) => n + d.activities.length, 0);
   const dayLabel = day ? t.dayLabel(day.position + 1, formatDay(day.date)) : t.noDaysYet;
 
   // The React Compiler memoizes this; a manual useMemo can't keep the day label's dependencies.
@@ -277,19 +335,75 @@ export default function ItineraryScreen() {
           })
       : undefined;
 
-  const moveButton = (plan: Plan) =>
-    canEdit ? (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={it.moveTo(plan.title)}
-        onPress={() => setMoving(plan)}
-        style={({ pressed }) => [styles.moveBtn, pressed && { borderColor: colors.borderInput }]}
-      >
-        <Text variant="ui" style={{ fontFamily: font.bold }}>
-          {t.moveTo}
-        </Text>
-      </Pressable>
-    ) : undefined;
+  /** Where a day's time list opens: after its last timed thing, or from now on today. */
+  const nearFor = (id: string) => {
+    const d = days.find((x) => x.id === id);
+    const date = d?.date.slice(0, 10);
+    const timed = (d?.activities ?? []).map((a) => ({
+      start: a.startTime,
+      minutes: a.durationMinutes,
+    }));
+    // The open day also knows when its bookings end.
+    const booked =
+      id === dayId
+        ? agenda.flatMap((a) =>
+            a.kind === 'BOOKING' && a.booking
+              ? [
+                  {
+                    start: a.time,
+                    end:
+                      a.booking.endLocal?.slice(0, 10) === date
+                        ? localTime(a.booking.endLocal)
+                        : null,
+                  },
+                ]
+              : [],
+          )
+        : (d?.bookingEntries ?? []).map((e) => ({ start: e.time }));
+    return nextFreeTime(
+      [...timed, ...booked],
+      date === today ? nowHHMM(trip.timeZone, new Date(nowMs)) : null,
+    );
+  };
+
+  const isToday = dayDate === today;
+  const agendaRow = (a: (typeof agenda)[number], i: number, first: boolean) => {
+    // A booked plan reads as its booking's row, and still opens like any plan.
+    const plan = a.activity ? plansById.get(a.activity.id) : undefined;
+    const soon = states[i] === 'now' || states[i] === 'next';
+    const way = !soon
+      ? null
+      : plan
+        ? activityDirections(plan)
+        : a.booking && a.kind !== 'DROP_OFF'
+          ? (directions(a.booking)?.url ?? null)
+          : null;
+    return (
+      <AgendaRow
+        key={`${a.kind}-${a.booking?.id ?? a.activity?.id ?? i}`}
+        item={a}
+        state={states[i]}
+        first={first}
+        note={plan?.description}
+        onOpen={plan ? () => setOpen({ kind: 'plan', id: plan.id }) : undefined}
+        onOpenPlace={openPlace(a.booking?.place, a.title)}
+        onDirections={way ? () => void Linking.openURL(way) : undefined}
+      />
+    );
+  };
+  // Today leads with what's on now and next: what's already over folds into one row under it.
+  const rows = agenda.map((a, i) => ({ a, i }));
+  const over = isToday ? rows.filter(({ i }) => states[i] === 'done') : [];
+  const ahead = isToday ? rows.filter(({ i }) => states[i] !== 'done') : rows;
+
+  const opened = open && open.kind !== 'add' ? plansById.get(open.id) : undefined;
+  const openedDay = opened && dayOf(opened.id);
+  const openedAt = opened ? agenda.findIndex((a) => a.activity?.id === opened.id) : -1;
+  const openedDone =
+    openedAt >= 0
+      ? states[openedAt] === 'done'
+      : !!openedDay && openedDay.date.slice(0, 10) < today;
+  const openedPlace = opened?.place ?? opened?.booking?.place;
 
   return (
     <View style={{ flex: 1 }}>
@@ -297,18 +411,11 @@ export default function ItineraryScreen() {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >
-        <View style={{ gap: space.xs }}>
-          <View style={styles.headRow}>
-            <Text variant="headline" accessibilityRole="header" style={styles.heading}>
-              {it.title}
-            </Text>
-            {canEdit && day && <Button label={t.addPlan} onPress={() => setAdding(true)} />}
-          </View>
-          {data?.trip && (
-            <Text variant="ui" color={colors.inkMuted}>
-              {t.summary(days.length, planCount, canEdit)}
-            </Text>
-          )}
+        <View style={styles.headRow}>
+          <Text variant="headline" accessibilityRole="header" style={styles.heading}>
+            {it.title}
+          </Text>
+          {canEdit && day && <Button label={t.addPlan} onPress={() => setOpen({ kind: 'add' })} />}
         </View>
 
         {loading && !data ? (
@@ -349,7 +456,7 @@ export default function ItineraryScreen() {
                   <Text variant="title" accessibilityRole="header" style={styles.panelHead}>
                     {dayLabel}
                   </Text>
-                  <DayStrips tripId={trip.id} day={day} />
+                  {!isToday && <DayStrips tripId={trip.id} day={day} />}
                   {agendaQuery.loading && !agendaQuery.data ? (
                     <AgendaSkeleton />
                   ) : agendaQuery.error && !agendaQuery.data ? (
@@ -365,29 +472,40 @@ export default function ItineraryScreen() {
                         message={t.nothingForDay}
                         action={
                           canEdit
-                            ? { label: t.addAPlan, onPress: () => setAdding(true) }
+                            ? { label: t.addAPlan, onPress: () => setOpen({ kind: 'add' }) }
                             : undefined
                         }
                       />
                     </View>
                   ) : (
-                    agenda.map((a, i) => {
-                      // A booked plan reads as its booking's row, and still moves like any plan.
-                      const plan = a.activity ? plansById.get(a.activity.id) : undefined;
-                      return (
-                        <AgendaRow
-                          key={`${a.kind}-${a.booking?.id ?? a.activity?.id ?? i}`}
-                          item={a}
-                          state={states[i]}
-                          first={i === 0}
-                          action={plan ? moveButton(plan) : undefined}
-                          onOpenPlace={openPlace(
-                            a.booking?.place ?? a.activity?.place ?? a.activity?.booking?.place,
-                            a.title,
-                          )}
-                        />
-                      );
-                    })
+                    <>
+                      {ahead.map(({ a, i }, n) => agendaRow(a, i, n === 0))}
+                      {over.length > 0 && (
+                        <View style={ahead.length > 0 && styles.hairline}>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityState={{ expanded: showDone }}
+                            onPress={() => setShowDone((v) => !v)}
+                            style={styles.fold}
+                          >
+                            <Text variant="ui" color={colors.inkSecondary} style={styles.foldText}>
+                              {it.doneEarlier(over.length)}
+                            </Text>
+                            {showDone ? (
+                              <ChevronUpIcon size={18} color={colors.inkSecondary} />
+                            ) : (
+                              <ChevronDownIcon size={18} color={colors.inkSecondary} />
+                            )}
+                          </Pressable>
+                          {showDone && over.map(({ a, i }) => agendaRow(a, i, false))}
+                        </View>
+                      )}
+                    </>
+                  )}
+                  {isToday && (
+                    <View style={styles.stripsBelow}>
+                      <DayStrips tripId={trip.id} day={day} />
+                    </View>
                   )}
                 </View>
 
@@ -406,8 +524,8 @@ export default function ItineraryScreen() {
                         key={p.id}
                         item={{ time: p.startTime, title: p.title, subtitle: p.location }}
                         first={i === 0}
-                        action={moveButton(p)}
-                        onOpenPlace={openPlace(p.place ?? p.booking?.place, p.title)}
+                        note={p.description}
+                        onOpen={() => setOpen({ kind: 'plan', id: p.id })}
                       />
                     ))}
                   </View>
@@ -419,133 +537,80 @@ export default function ItineraryScreen() {
         )}
       </ScrollView>
 
-      {moving && (
-        <OptionSheet
-          title={t.moveTitle(moving.title)}
-          value={days.find((d) => d.activities.some((a) => a.id === moving.id))?.id ?? UNPLANNED}
-          options={[
-            ...days.map((d) => ({
-              value: d.id,
-              label: t.dayLabel(d.position + 1, formatDay(d.date)),
-              detail: d.date.slice(0, 10) === today ? it.today : undefined,
-            })),
-            { value: UNPLANNED, label: it.unplanned, detail: t.keepWithoutDay },
-          ]}
-          onPick={(target) => void moveTo(moving, target)}
-          onClose={() => setMoving(null)}
+      {open?.kind === 'plan' && opened && (
+        <PlanSheet
+          plan={opened}
+          days={days}
+          today={today}
+          dayId={openedDay?.id ?? UNPLANNED}
+          dayTitle={openedDay ? dayTitle(openedDay, today) : it.unplanned}
+          canEdit={canEdit}
+          movable={canEdit && !opened.booking && !openedDone}
+          removing={removing}
+          onEdit={() => setOpen({ kind: 'edit', id: opened.id })}
+          onMove={(target) => {
+            setOpen(null);
+            void moveTo(opened, target);
+          }}
+          onRemove={() => void removePlan(opened.id, opened.title)}
+          onOpenPlace={
+            openedPlace
+              ? () => {
+                  setOpen(null);
+                  openPlace(openedPlace, opened.title)?.();
+                }
+              : undefined
+          }
+          onOpenBooking={
+            opened.booking
+              ? () => {
+                  setOpen(null);
+                  router.push({
+                    pathname: '/trips/[id]/bookings/[bookingId]',
+                    params: { id: trip.id, bookingId: opened.booking!.id },
+                  });
+                }
+              : undefined
+          }
+          onClose={() => setOpen(null)}
         />
       )}
-      {adding && day && (
-        <AddPlanSheet
-          tripId={trip.id}
-          day={{ id: day.id, label: t.dayLabel(day.position + 1, formatDay(day.date)) }}
-          onClose={() => setAdding(false)}
+      {open?.kind === 'edit' && opened && (
+        <PlanForm
+          plan={opened}
+          days={days}
+          today={today}
+          dayId={openedDay?.id ?? UNPLANNED}
+          nearFor={nearFor}
+          onClose={() => setOpen({ kind: 'plan', id: opened.id })}
+          onSaved={() => {
+            setOpen(null);
+            toast(it.form.saved);
+          }}
+        />
+      )}
+      {open?.kind === 'add' && day && (
+        <PlanForm
+          days={days}
+          today={today}
+          dayId={day.id}
+          nearFor={nearFor}
+          onClose={() => setOpen(null)}
+          onSaved={({ id, dayId: to }) => {
+            setOpen(null);
+            const on = days.find((d) => d.id === to);
+            toast(
+              it.form.added(on ? dayTitle(on, today) : it.unplanned),
+              undo(() => {
+                remove({ variables: { activityId: id } }).catch((err) =>
+                  toast(messageFromError(err, it.sheet.removeFailed), 'error'),
+                );
+              }),
+            );
+          }}
         />
       )}
     </View>
-  );
-}
-
-/** Add a plan straight to the chosen day (editors): what, where, and when. */
-function AddPlanSheet({
-  tripId,
-  day,
-  onClose,
-}: {
-  tripId: string;
-  day: { id: string; label: string };
-  onClose: () => void;
-}) {
-  const it = useMessages().itinerary;
-  const t = it.app;
-  const toast = useToast();
-  const [title, setTitle] = useState('');
-  const [location, setLocation] = useState('');
-  const [time, setTime] = useState('');
-  const [picking, setPicking] = useState(false);
-  const [titleError, setTitleError] = useState<string | null>(null);
-  const [add, { loading }] = useMutation(AddPlanDocument, { refetchQueries: 'active' });
-
-  const submit = async () => {
-    if (!title.trim()) {
-      setTitleError(t.sayWhat);
-      return;
-    }
-    try {
-      await add({
-        variables: {
-          input: {
-            tripId,
-            title: title.trim(),
-            location: location.trim() || null,
-            dayId: day.id,
-            startTime: time || null,
-            scheduleNow: true,
-          },
-        },
-      });
-      toast(t.addedTo(day.label));
-      onClose();
-    } catch (err) {
-      toast(messageFromError(err, t.addFailed), 'error');
-    }
-  };
-
-  return (
-    <>
-      <Sheet
-        title={t.addTo(day.label)}
-        onClose={onClose}
-        footer={
-          <Button
-            label={loading ? it.add.adding : t.addPlan}
-            busy={loading}
-            onPress={() => void submit()}
-          />
-        }
-      >
-        <TextField
-          label={it.add.what}
-          value={title}
-          onChangeText={(v) => {
-            setTitle(v);
-            if (v.trim()) setTitleError(null);
-          }}
-          error={titleError}
-          placeholder={t.whatPlaceholder}
-          returnKeyType="next"
-        />
-        <TextField
-          label={t.whereOptional}
-          value={location}
-          onChangeText={setLocation}
-          placeholder={t.wherePlaceholder}
-        />
-        <View style={{ gap: 6 }}>
-          <Text variant="strong">{t.time}</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t.timeA11y(time || it.anyTime)}
-            onPress={() => setPicking(true)}
-            style={styles.field}
-          >
-            <Text>{time || it.anyTime}</Text>
-            <Text variant="ui" color={colors.accentStrong} style={{ fontFamily: font.bold }}>
-              {t.change}
-            </Text>
-          </Pressable>
-        </View>
-      </Sheet>
-      {picking && (
-        <OptionSheet
-          title={t.time}
-          value={time}
-          options={[{ value: '', label: it.anyTime }, ...STEPS]}
-          onPick={setTime}
-          onClose={() => setPicking(false)}
-        />
-      )}
-    </>
   );
 }
 
@@ -562,23 +627,15 @@ const styles = StyleSheet.create({
   heading: { flexGrow: 1, flexShrink: 0 },
   panel: { backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: 4 },
   panelHead: { paddingHorizontal: space.m, paddingVertical: space.m - 4, gap: 2 },
-  moveBtn: {
+  hairline: { borderTopWidth: 1, borderTopColor: colors.border },
+  fold: {
     minHeight: TOUCH,
-    justifyContent: 'center',
-    paddingHorizontal: space.m - 4,
-    borderRadius: radius.control,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  field: {
-    height: 48,
-    borderWidth: 1,
-    borderColor: colors.borderInput,
-    borderRadius: radius.control,
-    paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: space.s,
+    paddingHorizontal: space.m,
   },
+  foldText: { fontFamily: font.semibold, flex: 1 },
+  stripsBelow: { paddingTop: space.s },
 });

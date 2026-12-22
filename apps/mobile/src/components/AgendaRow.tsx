@@ -1,11 +1,10 @@
-import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { BookingType } from '../gql/graphql';
 import { BOOKING_TYPES, type AgendaState } from '../lib/shared';
 import { useMessages } from '../lib/language';
 import { scaledWidth } from '../lib/textScale';
-import { colors, font, radius, space } from '../theme/tokens';
-import { PinIcon } from './Icons';
+import { colors, font, radius, space, TOUCH } from '../theme/tokens';
+import { ChevronRightIcon, ExternalIcon, PinIcon } from './Icons';
 import { Skeleton } from './States';
 import { Text } from './Text';
 
@@ -19,22 +18,27 @@ export interface AgendaRowItem {
 /**
  * One timetable row (rules §1.5 Timetable rows), shared by Overview and Itinerary: the big time,
  * the type chip (booked = solid tint, a plan nobody booked = dashed PLAN), title and subtitle.
- * Now and Next lift; done rows are muted. `action` sits on the right (Move to…). With
- * `onOpenPlace` (a row at a real place) the row is a button with a "Place details" line that opens
- * App place details.
+ * Now and Next lift; done rows are muted. `onOpen` makes the row a button with a chevron that opens
+ * the plan. With `onOpenPlace` (a booking at a real place) it carries a "Place details" line and opens
+ * App place details. `onDirections` adds the way there under the row.
  */
 export function AgendaRow({
   item,
   state = 'untimed',
   first = false,
-  action,
+  note,
+  onOpen,
   onOpenPlace,
+  onDirections,
 }: {
   item: AgendaRowItem;
   state?: AgendaState;
   first?: boolean;
-  action?: ReactNode;
+  /** The plan's notes, one line. */
+  note?: string | null;
+  onOpen?: () => void;
   onOpenPlace?: () => void;
+  onDirections?: () => void;
 }) {
   const { fontScale } = useWindowDimensions();
   const o = useMessages().overview;
@@ -49,16 +53,17 @@ export function AgendaRow({
   const done = state === 'done';
   const type = item.booking ? BOOKING_TYPES[item.booking.type] : null;
   const label = `${stateSr}${item.time ?? o.anyTime}, ${type ? type.label : o.plan}: ${item.title}${item.subtitle ? `, ${item.subtitle}` : ''}`;
-  const Main = onOpenPlace ? Pressable : View;
+  const press = onOpen ?? onOpenPlace;
+  const Main = press ? Pressable : View;
   return (
-    <View style={[styles.row, !first && styles.hairline, state === 'now' && styles.nowRow]}>
+    <View style={[styles.block, !first && styles.hairline, state === 'now' && styles.nowRow]}>
       <Main
         accessible
-        {...(onOpenPlace
+        {...(press
           ? {
               accessibilityRole: 'button' as const,
-              accessibilityLabel: `${label}. ${o.app.placeDetails}`,
-              onPress: onOpenPlace,
+              accessibilityLabel: onOpen ? label : `${label}. ${o.app.placeDetails}`,
+              onPress: press,
               android_ripple: { color: colors.surfaceMuted },
             }
           : { accessibilityLabel: label })}
@@ -105,7 +110,12 @@ export function AgendaRow({
               {item.subtitle}
             </Text>
           ) : null}
-          {onOpenPlace && (
+          {note ? (
+            <Text variant="meta" color={colors.inkSecondary} numberOfLines={1}>
+              {note}
+            </Text>
+          ) : null}
+          {onOpenPlace && !onOpen && (
             <View style={styles.place}>
               <PinIcon size={14} color={colors.accentStrong} />
               <Text variant="meta" color={colors.accentStrong} style={{ fontFamily: font.bold }}>
@@ -114,8 +124,30 @@ export function AgendaRow({
             </View>
           )}
         </View>
+        {onOpen && (
+          <View style={styles.chevron}>
+            <ChevronRightIcon size={18} color={colors.inkMuted} />
+          </View>
+        )}
       </Main>
-      {action}
+      {onDirections && (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`${o.directions}, ${item.title}`}
+          onPress={onDirections}
+          style={({ pressed }) => [
+            styles.directions,
+            // lined up under the title, past the time
+            { marginStart: scaledWidth(64, fontScale) + space.m },
+            pressed && { opacity: 0.7 },
+          ]}
+        >
+          <Text variant="ui" color={colors.accentStrong} style={{ fontFamily: font.bold }}>
+            {o.directions}
+          </Text>
+          <ExternalIcon size={14} color={colors.accentStrong} />
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -142,7 +174,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.m,
     paddingVertical: space.m - 4,
   },
-  main: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: space.m },
+  block: { paddingHorizontal: space.m, paddingVertical: space.m - 4 },
+  chevron: { alignSelf: 'center' },
+  directions: {
+    minHeight: TOUCH,
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: space.xs,
+    marginBottom: -space.s,
+  },
+  main: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'flex-start', gap: space.m },
   place: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingTop: 2 },
   hairline: { borderTopWidth: 1, borderTopColor: colors.border },
   nowRow: { backgroundColor: colors.signalTint },

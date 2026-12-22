@@ -20,6 +20,8 @@ export function PickerField({
   invalid = false,
   hint,
   sheetTitle,
+  openAt,
+  placeholder,
 }: {
   label: string;
   value: string;
@@ -29,10 +31,15 @@ export function PickerField({
   invalid?: boolean;
   hint?: string;
   sheetTitle?: string;
+  /** Where the list opens while nothing is chosen. */
+  openAt?: string;
+  /** Shown while nothing is chosen. */
+  placeholder?: string;
 }) {
   const [open, setOpen] = useState(false);
   const sh = useMessages().shell;
-  const shown = options.find((o) => o.value === value)?.label ?? (value || sh.notSet);
+  const shown =
+    options.find((o) => o.value === value)?.label ?? (value || (placeholder ?? sh.notSet));
   return (
     <View style={styles.wrap}>
       <View style={styles.labelRow}>
@@ -65,6 +72,7 @@ export function PickerField({
           title={sheetTitle ?? label}
           value={value}
           options={options}
+          openAt={openAt}
           onPick={onChange}
           onClose={() => setOpen(false)}
         />

@@ -1,4 +1,4 @@
-import { useRef, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -18,7 +18,8 @@ import { useMessages } from '../lib/language';
 
 /**
  * The phone dialog (rules §1.5 Dialog): a sheet from the bottom edge, as tall as its content
- * (up to 90%), with its title and a 44px close button. Tapping outside or Back closes it.
+ * (up to 90%), with its title and a 44px close button. Tapping outside or Back closes it; with
+ * something typed (`dirty`) it asks first.
  */
 export function Sheet({
   title,
@@ -26,10 +27,13 @@ export function Sheet({
   children,
   footer,
   scrollRef,
+  dirty = false,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** Something was typed: closing asks before throwing it away. */
+  dirty?: boolean;
   /** Sticks to the bottom, under the scrolling content (e.g. the Save button). */
   footer?: ReactNode;
   /** The sheet's scroll view, e.g. to bring the current choice into view. */
@@ -38,8 +42,10 @@ export function Sheet({
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const t = useMessages();
+  const [asking, setAsking] = useState(false);
+  const close = () => (dirty ? setAsking(true) : onClose());
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible transparent animationType="slide" onRequestClose={close} statusBarTranslucent>
       <KeyboardAvoidingView
         style={styles.backdrop}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -48,7 +54,7 @@ export function Sheet({
           style={StyleSheet.absoluteFill}
           accessible={false}
           importantForAccessibility="no"
-          onPress={onClose}
+          onPress={close}
         />
         <View
           style={[
@@ -64,7 +70,7 @@ export function Sheet({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t.common.close}
-              onPress={onClose}
+              onPress={close}
               style={styles.close}
             >
               <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
@@ -85,7 +91,27 @@ export function Sheet({
           >
             {children}
           </ScrollView>
-          {footer ? <View style={styles.footer}>{footer}</View> : null}
+          {asking && dirty ? (
+            <View style={[styles.footer, styles.ask]} accessibilityLiveRegion="assertive">
+              <Text variant="strong">{t.common.discardAsk}</Text>
+              <View style={{ flexDirection: 'row', gap: space.s }}>
+                <Button
+                  variant="secondary"
+                  label={t.common.keepEditing}
+                  onPress={() => setAsking(false)}
+                  style={{ flex: 1 }}
+                />
+                <Button
+                  variant="confirmDelete"
+                  label={t.common.discard}
+                  onPress={onClose}
+                  style={{ flex: 1 }}
+                />
+              </View>
+            </View>
+          ) : footer ? (
+            <View style={styles.footer}>{footer}</View>
+          ) : null}
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -100,11 +126,14 @@ export function OptionSheet<T extends string>({
   title,
   value,
   options,
+  openAt,
   onPick,
   onClose,
 }: {
   title: string;
   value: T | null;
+  /** Opens the list around this option instead of the chosen one (nothing is chosen for you). */
+  openAt?: T;
   options: { value: T; label: string; detail?: string }[];
   onPick: (value: T) => void;
   onClose: () => void;
@@ -125,7 +154,7 @@ export function OptionSheet<T extends string>({
                 onClose();
               }}
               onLayout={
-                on
+                o.value === (openAt ?? value)
                   ? (e) =>
                       scroll.current?.scrollTo({
                         y: Math.max(0, e.nativeEvent.layout.y - 96),
@@ -188,6 +217,7 @@ const styles = StyleSheet.create({
   },
   close: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   body: { padding: space.m, gap: space.m },
+  ask: { gap: space.s, borderTopWidth: 1, borderTopColor: colors.border },
   footer: { paddingHorizontal: space.m, paddingTop: space.s },
   option: {
     minHeight: 48,

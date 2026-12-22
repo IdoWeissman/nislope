@@ -3,7 +3,9 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import ItineraryScreen, {
   ItineraryAgendaDocument,
   ItineraryDaysDocument,
+  RemovePlanDocument,
 } from '../../app/(app)/trips/[id]/itinerary/index';
+import { AppPlacesOnDocument } from '../components/itinerary/TripPlaceField';
 import type { ItineraryAgendaQuery, ItineraryDaysQuery } from '../gql/graphql';
 import { failing, renderScreen, trip, tripDatesFit } from './render';
 
@@ -104,6 +106,9 @@ const placedAgenda = {
               __typename: 'Booking' as const,
               id: 'b-1',
               type: 'ATTRACTION' as const,
+              location: 'Pena Palace',
+              address: null,
+              endLocal: null,
               place: {
                 __typename: 'Place' as const,
                 id: 'place-1',
@@ -119,6 +124,81 @@ const placedAgenda = {
     } satisfies ItineraryAgendaQuery,
   },
 };
+
+// No place search in these tests: What is a plain title.
+const placesOff = {
+  request: { query: AppPlacesOnDocument },
+  result: {
+    data: {
+      __typename: 'Query' as const,
+      maps: { __typename: 'MapsConfig' as const, placesEnabled: false },
+    },
+  },
+};
+
+// A plan with notes, on a day of its own.
+const museum = {
+  __typename: 'Activity' as const,
+  id: 'plan-1',
+  title: 'Tile museum',
+  description: 'Bring the student cards.',
+  link: 'https://museum.example.com/tickets',
+  location: 'Rua da Madre de Deus',
+  startTime: '11:00',
+  durationMinutes: 90,
+  costPerPerson: '0.00',
+  createdBy: { __typename: 'User' as const, id: 'user-1', name: 'Maya Cohen' },
+  place: null,
+  booking: null,
+};
+const planned = [
+  {
+    ...days,
+    result: {
+      data: {
+        __typename: 'Query',
+        trip: {
+          __typename: 'Trip',
+          id: trip.id,
+          days: [{ ...day, activities: [museum] }],
+          unplannedActivities: [],
+        },
+      } satisfies ItineraryDaysQuery,
+    },
+    maxUsageCount: Number.POSITIVE_INFINITY,
+  },
+  {
+    ...emptyAgenda,
+    result: {
+      data: {
+        __typename: 'Query',
+        trip: {
+          __typename: 'Trip',
+          id: trip.id,
+          agenda: [
+            {
+              __typename: 'AgendaItem' as const,
+              kind: 'ACTIVITY' as const,
+              time: '11:00',
+              title: museum.title,
+              subtitle: museum.location,
+              booking: null,
+              activity: {
+                __typename: 'Activity' as const,
+                id: museum.id,
+                place: null,
+                booking: null,
+              },
+            },
+          ],
+        },
+      } satisfies ItineraryAgendaQuery,
+    },
+    maxUsageCount: Number.POSITIVE_INFINITY,
+  },
+  tripDatesFit,
+  placesOff,
+];
 
 describe('Itinerary', () => {
   test('loading: skeletons and no error', async () => {
@@ -181,5 +261,50 @@ describe('Itinerary', () => {
       pathname: '/trips/[id]/itinerary/place/[placeId]',
       params: { id: trip.id, placeId: 'place-1', title: 'Pena Palace' },
     });
+  });
+
+  test('a plan opens to its details, and Edit starts from what it has', async () => {
+    await renderScreen(<ItineraryScreen />, { inTrip: true, mocks: planned });
+    await fireEvent.press(await screen.findByText('Tile museum'));
+    expect(await screen.findByText('museum.example.com/tickets')).toBeTruthy();
+    expect(screen.getByText('1 h 30 min')).toBeTruthy();
+    expect(screen.getByText('Free')).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Edit'));
+    expect((await screen.findByLabelText('Notes')).props.value).toBe('Bring the student cards.');
+    await fireEvent.changeText(screen.getByLabelText('What'), 'Tile museum, early');
+    await fireEvent.press(screen.getByLabelText('Close'));
+    expect(await screen.findByText('Discard what you typed?')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Keep editing'));
+    expect(screen.getByLabelText('What').props.value).toBe('Tile museum, early');
+  });
+
+  test('Remove takes the plan off and offers Undo', async () => {
+    await renderScreen(<ItineraryScreen />, {
+      inTrip: true,
+      mocks: [
+        ...planned,
+        {
+          request: { query: RemovePlanDocument, variables: { activityId: museum.id } },
+          result: { data: { __typename: 'Mutation', removeActivity: true } },
+        },
+      ],
+    });
+    await fireEvent.press(await screen.findByText('Tile museum'));
+    await fireEvent.press(await screen.findByText('Remove'));
+    expect(await screen.findByText('Tile museum removed.')).toBeTruthy();
+    expect(screen.getByText('Undo')).toBeTruthy();
+  });
+
+  test('Add says what is missing or wrong next to the field', async () => {
+    await renderScreen(<ItineraryScreen />, {
+      inTrip: true,
+      mocks: [days, emptyAgenda, tripDatesFit, placesOff],
+    });
+    await fireEvent.press(await screen.findByText('Add a plan'));
+    await fireEvent.changeText(await screen.findByLabelText('Cost pp (€)'), 'about 20');
+    expect(await screen.findByText('Enter the cost as a number, like 12 or 12.50.')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Add to itinerary'));
+    expect(await screen.findByText('Say what the plan is.')).toBeTruthy();
   });
 });
