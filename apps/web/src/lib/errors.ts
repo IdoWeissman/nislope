@@ -4,6 +4,8 @@ import { messagesFor } from './i18n/messages';
 /** User-facing message from any Apollo error. */
 export function messageFromError(error: unknown, fallback = messagesFor().common.somethingWrong) {
   if (CombinedGraphQLErrors.is(error)) return error.errors[0]?.message ?? fallback;
+  // The browser's own words for a lost connection ("Failed to fetch") help nobody.
+  if (error instanceof TypeError) return fallback;
   if (error instanceof Error && error.message) return error.message;
   return fallback;
 }

@@ -7,7 +7,14 @@ import { BOOKING_TYPES, localTime } from '../../lib/bookings';
 import { messageFromError } from '../../lib/errors';
 import { useMessages } from '../../lib/language';
 import type { GetAround, Pace } from '../../gql/graphql';
-import { canArrange, durationText, getAroundLabel, legText, paceLabel } from './planText';
+import {
+  canArrange,
+  durationText,
+  getAroundLabel,
+  legText,
+  paceLabel,
+  timeRange,
+} from './planText';
 import { IssueNotes } from './IssueNotes';
 import { entryKey, type DayBookingEntry } from './timeline';
 import { ArrangeDayDocument, DayArrangementDocument, type DayPlan } from './queries';
@@ -80,7 +87,8 @@ export function DayPlanDialog({
         key: entryKey(entry),
         booking: b,
         start: time,
-        end: localTime(leg?.arriveLocal ?? b.endLocal),
+        // a car's return is a moment, not a range from itself to itself
+        end: entry.kind === 'BOOKING' ? localTime(leg?.arriveLocal ?? b.endLocal) : null,
         title: leg?.fromCode && leg.toCode ? `${leg.fromCode} → ${leg.toCode}` : b.title,
       };
     })
@@ -227,7 +235,7 @@ function StopRow({
         </li>
       )}
       <li
-        className={`flex flex-col gap-1 rounded-card border bg-surface px-4 py-3 ${
+        className={`my-1 flex flex-col gap-1 rounded-card border bg-surface px-4 py-3 ${
           issues.some((i) => i.blocking) ? 'border-attention' : 'border-border'
         }`}
       >
@@ -235,9 +243,9 @@ function StopRow({
           <div className="min-w-0">
             <p className="text-body font-extrabold text-accent-strong figures">
               {/* a guessed length isn't an end time */}
-              {s.durationEstimated ? s.start : `${s.start}–${s.end}`}
+              {s.durationEstimated ? s.start : timeRange(s.start, s.end)}
             </p>
-            <p className="text-sm font-semibold text-balance">
+            <p className="text-sm font-semibold text-balance wrap-anywhere">
               <bdi dir="auto">{s.activity.title}</bdi>
             </p>
             <p className="text-meta text-ink-muted">
@@ -359,7 +367,7 @@ function BookingRow({
   return (
     <li className="my-1 flex flex-col gap-1 rounded-card border border-border bg-surface px-4 py-3">
       <p className="text-body font-extrabold text-accent-strong figures">
-        {start ? (end ? `${start}–${end}` : start) : m.timeMissing}
+        {start ? (end && end !== start ? timeRange(start, end) : start) : m.timeMissing}
       </p>
       <p className="flex items-center gap-2 text-sm font-semibold">
         <span
@@ -368,7 +376,7 @@ function BookingRow({
           <span className="sr-only">{m.bookingSr(t.label)}</span>
           {t.code}
         </span>
-        <bdi dir="auto" className="min-w-0 text-balance">
+        <bdi dir="auto" className="min-w-0 text-balance wrap-anywhere">
           {title}
         </bdi>
       </p>

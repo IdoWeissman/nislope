@@ -215,6 +215,7 @@ export default function ItineraryScreen() {
   });
   const [restore] = useMutation(RestorePlanDocument, { refetchQueries: 'active' });
   const [open, setOpen] = useState<Open>(null);
+  const [removeFailed, setRemoveFailed] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [view, setView] = useState<'day' | 'map'>('day');
@@ -275,6 +276,7 @@ export default function ItineraryScreen() {
   });
 
   const removePlan = async (id: string, title: string) => {
+    setRemoveFailed(null);
     try {
       await remove({ variables: { activityId: id } });
       setOpen(null);
@@ -288,7 +290,7 @@ export default function ItineraryScreen() {
         }),
       );
     } catch (err) {
-      toast(messageFromError(err, it.sheet.removeFailed), 'error');
+      setRemoveFailed(messageFromError(err, it.sheet.removeFailed));
     }
   };
 
@@ -303,14 +305,14 @@ export default function ItineraryScreen() {
 
   const agenda = useMemo(() => agendaQuery.data?.trip?.agenda ?? [], [agendaQuery.data]);
   const dayDate = day?.date.slice(0, 10);
-  const states = agendaStates(
-    agenda.map((a) => a.time),
-    dayDate === today
-      ? nowHHMM(trip.timeZone, new Date(nowMs))
-      : dayDate && dayDate < today
-        ? 'past'
-        : '',
-  );
+  // A day gone by is all done, plans without a time included (the web's entryStates).
+  const states =
+    dayDate && dayDate < today
+      ? agenda.map(() => 'done' as const)
+      : agendaStates(
+          agenda.map((a) => a.time),
+          dayDate === today ? nowHHMM(trip.timeZone, new Date(nowMs)) : '',
+        );
   const dayLabel = day ? t.dayLabel(day.position + 1, formatDay(day.date)) : t.noDaysYet;
 
   // The React Compiler memoizes this; a manual useMemo can't keep the day label's dependencies.
@@ -400,9 +402,7 @@ export default function ItineraryScreen() {
   const openedDay = opened && dayOf(opened.id);
   const openedAt = opened ? agenda.findIndex((a) => a.activity?.id === opened.id) : -1;
   const openedDone =
-    openedAt >= 0
-      ? states[openedAt] === 'done'
-      : !!openedDay && openedDay.date.slice(0, 10) < today;
+    (!!openedDay && openedDay.date.slice(0, 10) < today) || states[openedAt] === 'done';
   const openedPlace = opened?.place ?? opened?.booking?.place;
 
   return (
@@ -547,6 +547,7 @@ export default function ItineraryScreen() {
           canEdit={canEdit}
           movable={canEdit && !opened.booking && !openedDone}
           removing={removing}
+          failed={removeFailed}
           onEdit={() => setOpen({ kind: 'edit', id: opened.id })}
           onMove={(target) => {
             setOpen(null);
@@ -572,7 +573,10 @@ export default function ItineraryScreen() {
                 }
               : undefined
           }
-          onClose={() => setOpen(null)}
+          onClose={() => {
+            setOpen(null);
+            setRemoveFailed(null);
+          }}
         />
       )}
       {open?.kind === 'edit' && opened && (

@@ -103,7 +103,9 @@ export function TripRibbon({ columns, items, byId, active, onPick, mode }: Props
                 mode === 'scroll' && on ? t.ribbon.onScreen : ''
               }. ${summary || t.ribbon.nothingPlanned}.`}
               onClick={() => onPick(c.id)}
-              className={`flex min-h-11 min-w-14 flex-1 flex-col items-start gap-1 rounded-control px-2 py-2 text-start transition-colors md:min-w-[60px] md:px-2.5 ${
+              className={`flex min-h-11 flex-1 ${
+                c.day ? 'min-w-14' : 'min-w-20'
+              } flex-col items-start gap-1 rounded-control px-2 py-2 text-start transition-colors md:min-w-[60px] md:px-2.5 ${
                 on
                   ? 'bg-surface shadow-segment'
                   : // days off screen stay legible: a lighter panel, not a greyed-out "disabled" look

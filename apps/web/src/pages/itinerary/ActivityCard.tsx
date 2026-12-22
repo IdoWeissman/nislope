@@ -92,7 +92,7 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
         {control && <span className="relative z-10 -my-2 flex">{control}</span>}
       </div>
       <h3
-        className={`text-sm leading-snug font-semibold text-balance ${done ? 'text-ink-muted' : ''}`}
+        className={`text-sm leading-snug font-semibold text-balance wrap-anywhere ${done ? 'text-ink-muted' : ''}`}
       >
         {done && <span className="sr-only">{t.doneSr}</span>}
         {state === 'now' && <span className="sr-only">{t.nowSr}</span>}

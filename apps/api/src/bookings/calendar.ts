@@ -92,6 +92,9 @@ export function calendarRouter(env: Env, db: Db) {
       if (!wanted || !a.day) continue;
       const date = dateKey(a.day.date);
       const summary = a.status === 'PROPOSED' ? `Idea: ${a.title}` : a.title;
+      const description = [a.description, a.link, `${tripLink}/itinerary`]
+        .filter(Boolean)
+        .join('\n');
       if (a.startTime) {
         const start = localToInstant(`${date}T${a.startTime}`, trip.timeZone);
         cal.createEvent({
@@ -100,7 +103,7 @@ export function calendarRouter(env: Env, db: Db) {
           end: new Date(start.getTime() + 3_600_000),
           summary,
           location: a.location ?? undefined,
-          description: [a.description, a.link, `${tripLink}/itinerary`].filter(Boolean).join('\n'),
+          description,
         });
       } else {
         cal.createEvent({
@@ -109,6 +112,7 @@ export function calendarRouter(env: Env, db: Db) {
           allDay: true,
           summary,
           location: a.location ?? undefined,
+          description,
         });
       }
     }

@@ -2,12 +2,14 @@ import { GraphQLError } from 'graphql';
 import { placeForInput } from './places.js';
 import type { Resolvers } from '../__generated__/resolvers-types.js';
 import { badInput, requireTripRole } from '../errors.js';
+import type { Context } from '../context.js';
 import { publishTripEvent, pubsub, tripTopic } from '../pubsub.js';
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MONEY_RE = /^\d{1,10}(\.\d{1,2})?$/;
 
-const DAY_MS = 86_400_000;
+/** A removed plan can come back for a day. */
+const undoLimit = () => new Date(Date.now() - 86_400_000);
 
 /** A length in minutes, the same limits as setActivityTiming. */
 function minutes(value: number | null | undefined): number | null {
@@ -26,9 +28,24 @@ function webLink(value: string | null | undefined): string | null {
   // "example.com:8080" is a host and port, not a scheme
   const url = /^[a-z][a-z\d+.-]*:(?!\d)/i.test(text) ? text : `https://${text}`;
   if (!URL.canParse(url)) throw bad();
-  const { protocol, hostname, href } = new URL(url);
-  if (!/^https?:$/.test(protocol) || !hostname.includes('.')) throw bad();
+  const { protocol, hostname, username, href } = new URL(url);
+  // "dana@mail.com" parses as a user name on mail.com
+  if (!/^https?:$/.test(protocol) || username || !/^[^.]+(\.[^.]+)+\.?$/.test(hostname))
+    throw bad();
   return href;
+}
+
+/** Last on its day (or in Unplanned). Counting would tie with a plan after one was removed. */
+async function nextPosition(
+  db: Pick<Context['db'], 'activity'>,
+  tripId: string,
+  dayId: string | null,
+): Promise<number> {
+  const { _max } = await db.activity.aggregate({
+    where: { tripId, dayId, status: 'SCHEDULED' },
+    _max: { position: true },
+  });
+  return (_max.position ?? -1) + 1;
 }
 
 const notFound = () =>
@@ -52,11 +69,7 @@ export const activityResolvers: Resolvers = {
       const place = input.googlePlaceId ? await placeForInput(ctx, input.googlePlaceId) : null;
 
       const schedule = input.scheduleNow === true;
-      const position = schedule
-        ? await ctx.db.activity.count({
-            where: { tripId: input.tripId, dayId: input.dayId ?? null, status: 'SCHEDULED' },
-          })
-        : 0;
+      const position = schedule ? await nextPosition(ctx.db, input.tripId, input.dayId ?? null) : 0;
 
       const activity = await ctx.db.activity.create({
         data: {
@@ -85,7 +98,8 @@ export const activityResolvers: Resolvers = {
 
     setActivityPlace: async (_p, { activityId, googlePlaceId }, ctx) => {
       const activity = await ctx.db.activity.findUnique({ where: { id: activityId } });
-      if (!activity) throw badInput('That activity no longer exists.');
+      if (!activity || activity.status === 'REMOVED')
+        throw badInput('That activity no longer exists.');
       await requireTripRole(ctx, activity.tripId, 'EDITOR');
       const place = googlePlaceId ? await placeForInput(ctx, googlePlaceId) : null;
       const updated = await ctx.db.activity.update({
@@ -138,9 +152,7 @@ export const activityResolvers: Resolvers = {
           ...(moved && {
             dayId,
             // last on its new day, like a new plan (its time still decides where it shows)
-            position: await ctx.db.activity.count({
-              where: { tripId: target.tripId, dayId, status: 'SCHEDULED' },
-            }),
+            position: await nextPosition(ctx.db, target.tripId, dayId),
           }),
         },
       });
@@ -159,19 +171,14 @@ export const activityResolvers: Resolvers = {
       if (target.status === 'REMOVED') return true; // someone else got there first
       if (target.status !== 'SCHEDULED')
         throw badInput('Only plans on the itinerary can be changed.');
-      const now = new Date();
       await ctx.db.$transaction([
         ctx.db.activity.update({
           where: { id: activityId },
-          data: { status: 'REMOVED', removedAt: now },
+          data: { status: 'REMOVED', removedAt: new Date() },
         }),
-        // Removed plans past their Undo time go for good.
+        // Removed plans past their Undo time go for good, on every trip.
         ctx.db.activity.deleteMany({
-          where: {
-            tripId: target.tripId,
-            status: 'REMOVED',
-            removedAt: { lt: new Date(now.getTime() - DAY_MS) },
-          },
+          where: { status: 'REMOVED', removedAt: { lt: undoLimit() } },
         }),
       ]);
       ctx.loaders.itineraryByTrip.clear(target.tripId);
@@ -187,7 +194,8 @@ export const activityResolvers: Resolvers = {
       if (!target) throw badInput('That plan can no longer be brought back.');
       await requireTripRole(ctx, target.tripId, 'EDITOR');
       if (target.status === 'SCHEDULED') return target; // already back
-      if (target.status !== 'REMOVED') throw badInput('That plan can no longer be brought back.');
+      if (target.status !== 'REMOVED' || !target.removedAt || target.removedAt < undoLimit())
+        throw badInput('That plan can no longer be brought back.');
       const activity = await ctx.db.activity.update({
         where: { id: activityId },
         data: { status: 'SCHEDULED', removedAt: null },
@@ -218,9 +226,7 @@ export const activityResolvers: Resolvers = {
 
         const votes = await tx.vote.count({ where: { activityId } });
         if (votes >= target.trip.voteThreshold) {
-          const position = await tx.activity.count({
-            where: { tripId: target.tripId, dayId: target.dayId, status: 'SCHEDULED' },
-          });
+          const position = await nextPosition(tx, target.tripId, target.dayId);
           return tx.activity.update({
             where: { id: activityId },
             data: { status: 'SCHEDULED', position },

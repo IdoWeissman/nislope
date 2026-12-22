@@ -36,8 +36,9 @@ export function isWebLink(typed: string): boolean {
   if (/\s/.test(text)) return false;
   const url = /^[a-z][a-z\d+.-]*:(?!\d)/i.test(text) ? text : `https://${text}`;
   try {
-    const { protocol, hostname } = new URL(url);
-    return /^https?:$/.test(protocol) && hostname.includes('.');
+    const { protocol, hostname, username } = new URL(url);
+    // "dana@mail.com" parses as a user name on mail.com
+    return /^https?:$/.test(protocol) && !username && /^[^.]+(\.[^.]+)+\.?$/.test(hostname);
   } catch {
     return false;
   }

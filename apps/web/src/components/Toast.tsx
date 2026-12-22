@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 
 type Tone = 'info' | 'error';
 /** "Undo" and the like: one thing the toast can do. */
@@ -22,6 +30,13 @@ const ToastContext = createContext<Push>(() => {});
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const layer = useRef<HTMLDivElement>(null);
+  const newest = toasts.at(-1)?.id;
+  // An open dialog covers everything but the top layer: each new toast goes on top of it again.
+  useLayoutEffect(() => {
+    if (layer.current?.matches(':popover-open')) layer.current.hidePopover();
+    layer.current?.showPopover?.();
+  }, [newest]);
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
   const drop = useCallback((id: number) => {
     clearTimeout(timers.current.get(id));
@@ -60,8 +75,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={push}>
       {children}
       <div
+        ref={layer}
+        popover="manual"
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex flex-col items-center gap-2 px-4 lg:bottom-6"
+        className="pointer-events-none fixed inset-x-0 top-auto bottom-24 m-0 w-auto overflow-visible border-0 bg-transparent p-0 z-50 flex flex-col items-center gap-2 px-4 lg:bottom-6"
       >
         {toasts.map((t) => (
           <div

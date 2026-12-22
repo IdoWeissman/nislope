@@ -311,6 +311,26 @@ describe.runIf(run)('Itinerary', () => {
       variables: { i: { activityId: ids.gone, title: 'Back?' } },
     });
     expect(res.body.errors?.[0]?.message).toBe('Only plans on the itinerary can be changed.');
+    const listed = await gql(
+      'query($id: ID!) { trip(id: $id) { proposals(status: REMOVED) { id } } }',
+      { id: tripId },
+    );
+    expect(listed.trip.proposals).toEqual([]);
+    const restore = () =>
+      owner.post('/graphql').send({
+        query: 'mutation($id: ID!) { restoreActivity(activityId: $id) { id } }',
+        variables: { id: ids.gone },
+      });
+    const removedAt = (hoursAgo: number) =>
+      db.activity.update({
+        where: { id: ids.gone },
+        data: { removedAt: new Date(Date.now() - hoursAgo * 3_600_000) },
+      });
+    await removedAt(25);
+    expect((await restore()).body.errors?.[0]?.message).toBe(
+      'That plan can no longer be brought back.',
+    );
+    await removedAt(23);
     await gql('mutation($id: ID!) { restoreActivity(activityId: $id) { id } }', { id: ids.gone });
     expect(await state()).toEqual(before);
   });

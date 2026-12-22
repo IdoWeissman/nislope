@@ -63,13 +63,14 @@ export function ItineraryPage() {
   // Plans (travel, opening hours) load after the board so it never waits on them.
   const plans = useQuery(DayPlansDocument, { variables: { id: trip.id }, skip: !data });
   const [move] = useMutation(MoveActivityDocument);
-  const [remove] = useMutation(RemoveActivityDocument);
+  const [remove, { loading: removing }] = useMutation(RemoveActivityDocument);
   const [restore] = useMutation(RestoreActivityDocument);
   /** Local order while dragging / until the server confirms. */
   const [pending, setPending] = useState<Items | null>(null);
   const [adding, setAdding] = useState<Column | null>(null);
   /** The opened activity, and the one being edited (over it, or over the day plan). */
   const [openId, setOpenId] = useState<string | null>(null);
+  const [removeFailed, setRemoveFailed] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [planFor, setPlanFor] = useState<Column | null>(null);
   const maps = useMaps();
@@ -160,7 +161,20 @@ export function ItineraryPage() {
     return { planByDay, issuesById };
   }, [plans.data, doneIds, columns]);
   const planSettings = plans.data?.trip;
-  const refreshAll = () => Promise.all([refetch(), plans.refetch()]);
+  // The change is already saved when these run: a failed refresh must not read as a failed save.
+  const refreshAll = () => Promise.allSettled([refetch(), plans.refetch()]);
+  const refreshBoard = async () => {
+    void plans.refetch().catch(() => undefined);
+    await refetch().catch(() => undefined);
+    // What had focus may have left the page with its card.
+    setTimeout(() => {
+      if (document.activeElement !== document.body) return;
+      const top = [...document.querySelectorAll<HTMLElement>('dialog[open]')].at(-1);
+      (top?.querySelector('button') ?? document.getElementById('main'))?.focus({
+        preventScroll: true,
+      });
+    });
+  };
 
   const columnOf = (activityId: string) =>
     columns.find((c) => serverItems[c.id]?.includes(activityId));
@@ -181,9 +195,8 @@ export function ItineraryPage() {
           input: { activityId, dayId: columnId === UNPLANNED ? null : columnId, position },
         },
       });
-      await refetch();
+      await refreshBoard();
       setPending(null);
-      void plans.refetch();
       // A new order within a day shows by itself; a new day may be out of sight.
       if (from && from.id !== columnId)
         toast(
@@ -214,7 +227,7 @@ export function ItineraryPage() {
   const bringBack = async (a: ItineraryActivity) => {
     try {
       await restore({ variables: { activityId: a.id } });
-      await refreshAll();
+      await refreshBoard();
       toast(t.sheet.restored(a.title));
     } catch (err) {
       toast(messageFromError(err, t.sheet.restoreFailed), 'error');
@@ -224,21 +237,22 @@ export function ItineraryPage() {
   const takeBack = async (id: string) => {
     try {
       await remove({ variables: { activityId: id } });
-      await refreshAll();
+      await refreshBoard();
     } catch (err) {
       toast(messageFromError(err, t.sheet.removeFailed), 'error');
     }
   };
   const removeActivity = async (a: ItineraryActivity) => {
+    setRemoveFailed(null);
     try {
       await remove({ variables: { activityId: a.id } });
       setOpenId(null);
-      await refreshAll();
+      await refreshBoard();
       toast(t.sheet.removed(a.title), {
         action: { label: t.sheet.undo, onAction: () => void bringBack(a) },
       });
     } catch (err) {
-      toast(messageFromError(err, t.sheet.removeFailed), 'error');
+      setRemoveFailed(messageFromError(err, t.sheet.removeFailed));
     }
   };
 
@@ -478,7 +492,12 @@ export function ItineraryPage() {
             void moveTo(opened.id, col, (items[col] ?? []).length);
           }}
           onRemove={() => void removeActivity(opened)}
-          onClose={() => setOpenId(null)}
+          removing={removing}
+          failed={removeFailed}
+          onClose={() => {
+            setOpenId(null);
+            setRemoveFailed(null);
+          }}
         />
       )}
 
@@ -490,7 +509,7 @@ export function ItineraryPage() {
           nearFor={nearFor}
           onClose={() => setEditId(null)}
           onSaved={async () => {
-            await refreshAll();
+            await refreshBoard();
             setEditId(null);
             toast(t.form.saved);
           }}
@@ -504,7 +523,7 @@ export function ItineraryPage() {
           nearFor={nearFor}
           onClose={() => setAdding(null)}
           onSaved={async ({ id, dayId }) => {
-            await refreshAll();
+            await refreshBoard();
             setAdding(null);
             const col = columns.find((c) => c.id === dayId);
             toast(t.form.added(col ? dayTitle(col) : t.unplanned), {

@@ -21,6 +21,10 @@ export function durationText(minutes: number) {
 export const legText = (leg: { minutes: number; mode: TravelMode; estimated: boolean }) =>
   pt().leg(durationText(leg.minutes), pt().modes[leg.mode], leg.estimated);
 
+/** "23:00–01:45 +1": the +1 says it ends after midnight, as on bookings. */
+export const timeRange = (start: string, end: string) =>
+  `${start}–${end}${end < start ? ' +1' : ''}`;
+
 /** "3 activities · 40 min travel · 09:30–17:10", counted like the day's own header. */
 export const planSummary = (plan: DayPlan) => planSummaryParts(plan).join(' · ');
 
@@ -34,7 +38,7 @@ export function planSummaryParts(plan: DayPlan): string[] {
       // A guessed length is not an end time: say when the day starts and leave it there.
       (plan.stops.at(-1)?.durationEstimated
         ? t.from(plan.startTime)
-        : `${plan.startTime}–${plan.endTime}`),
+        : timeRange(plan.startTime, plan.endTime)),
   ].filter((x): x is string => Boolean(x));
 }
 

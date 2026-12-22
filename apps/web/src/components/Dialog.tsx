@@ -3,6 +3,7 @@ import { Button } from './Button';
 import { CloseIcon } from './Icons';
 import { PortalContainerContext } from './PortalContainer';
 import { useMessages } from '../lib/language';
+import { ignoreSecondTap } from '../lib/secondTap';
 
 interface DialogProps {
   open: boolean;
@@ -55,7 +56,9 @@ export function Dialog({
   // A dialog taken off the page doesn't give focus back by itself: return it to what opened it.
   useEffect(() => {
     if (!open) return;
+    ignoreSecondTap();
     return () => {
+      ignoreSecondTap();
       setTimeout(() => {
         if (opener?.isConnected && document.activeElement === document.body) opener.focus();
       });
@@ -107,7 +110,7 @@ export function Dialog({
           {/* Phones: full-height sheet. From sm: as tall as the content, capped at 90vh minus the 2px border so the dialog itself never scrolls; only the body does. */}
           <div className="flex h-full flex-col sm:h-auto sm:max-h-[calc(90vh-2px)]">
             <header className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
-              <h2 className="min-w-0 text-[17px] font-bold text-balance">
+              <h2 className="min-w-0 text-[17px] font-bold text-balance wrap-anywhere">
                 <bdi dir="auto">{title}</bdi>
               </h2>
               <button
@@ -123,7 +126,7 @@ export function Dialog({
             {/* Keyed: reusing "Keep editing"'s button for Save would let the same click submit. */}
             {asking ? (
               <div key="ask" role="alertdialog" aria-label={t.common.discardAsk} className={FOOTER}>
-                <p className="me-auto text-sm font-semibold">{t.common.discardAsk}</p>
+                <p className="me-auto text-sm font-semibold max-sm:w-full">{t.common.discardAsk}</p>
                 <Button ref={keepRef} variant="secondary" onClick={keepEditing}>
                   {t.common.keepEditing}
                 </Button>

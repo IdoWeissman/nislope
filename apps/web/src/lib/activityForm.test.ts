@@ -40,6 +40,8 @@ describe('checkActivity', () => {
   it('refuses links that are not web pages', () => {
     for (const bad of ['javascript:alert(1)', 'mailto:a@b.co', 'localhost', 'a b.com'])
       expect(isWebLink(bad), bad).toBe(false);
+    for (const bad of ['a..b', '.....com', 'dana@mail.com'])
+      expect(isWebLink(bad), bad).toBe(false);
     for (const good of ['https://a.co', 'a.co:8080/x', 'www.a.co'])
       expect(isWebLink(good)).toBe(true);
   });

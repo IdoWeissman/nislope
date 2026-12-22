@@ -23,6 +23,7 @@ export function PlanSheet({
   canEdit,
   movable,
   removing,
+  failed,
   onEdit,
   onMove,
   onRemove,
@@ -39,6 +40,8 @@ export function PlanSheet({
   /** A booked plan moves with its booking, and a finished one stays where it happened. */
   movable: boolean;
   removing: boolean;
+  /** Why Remove didn't work. */
+  failed?: string | null;
   onEdit: () => void;
   onMove: (dayId: string) => void;
   onRemove: () => void;
@@ -137,6 +140,11 @@ export function PlanSheet({
           onChange={onMove}
         />
       )}
+      {failed ? (
+        <Text variant="meta" color={colors.negativeInk} accessibilityRole="alert">
+          {failed}
+        </Text>
+      ) : null}
     </Sheet>
   );
 }

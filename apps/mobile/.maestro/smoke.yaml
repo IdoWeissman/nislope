@@ -306,7 +306,8 @@ appId: ${APP_ID}
 
 # Place details, from today's row at a real place (Pena Palace: CI serves demo places,
 # PLACES_DRIVER=demo, and the seed puts them on the trip), then back to the day.
-# From the afternoon on, that row is over and folded under "done earlier", after the day's rows.
+# Once over, that row is folded under "done earlier", after the day's rows; while it's on, it leads
+# the day even when something else is already folded.
 - scrollUntilVisible:
     element: .*done earlier
     direction: DOWN
@@ -320,7 +321,8 @@ appId: ${APP_ID}
       - scrollUntilVisible:
           element: Place details
           direction: DOWN
-          timeout: 30000
+          timeout: 10000
+          optional: true
 - runFlow:
     when:
       notVisible: Place details

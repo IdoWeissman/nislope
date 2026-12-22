@@ -27,6 +27,9 @@ interface Props {
   onEdit: () => void;
   onMove: (columnId: string) => void;
   onRemove: () => void;
+  removing: boolean;
+  /** Why Remove didn't work. */
+  failed?: string | null;
   onClose: () => void;
 }
 
@@ -44,6 +47,8 @@ export function ActivityDialog({
   onEdit,
   onMove,
   onRemove,
+  removing,
+  failed,
   onClose,
 }: Props) {
   const msgs = useMessages();
@@ -61,7 +66,12 @@ export function ActivityDialog({
       footer={
         canEdit && (
           <>
-            <Button variant="destructive" className="-ms-3 me-auto px-3" onClick={onRemove}>
+            <Button
+              variant="destructive"
+              className="-ms-3 me-auto px-3"
+              disabled={removing}
+              onClick={onRemove}
+            >
               <TrashIcon size={16} />
               {t.remove}
             </Button>
@@ -83,7 +93,11 @@ export function ActivityDialog({
           {a.durationMinutes && <Row label={t.takes}>{durationText(a.durationMinutes)}</Row>}
           {(a.location || a.place) && (
             <Row label={t.where}>
-              {a.location && <bdi dir="auto">{a.location}</bdi>}
+              {a.location && (
+                <bdi dir="auto" className="wrap-anywhere">
+                  {a.location}
+                </bdi>
+              )}
               <span className="flex flex-wrap gap-x-5">
                 {a.place && (
                   <button type="button" className={LINK} onClick={() => setPlaceOpen(true)}>
@@ -112,7 +126,7 @@ export function ActivityDialog({
           )}
           {a.description && (
             <Row label={t.notes}>
-              <p dir="auto" className="font-normal break-words whitespace-pre-wrap">
+              <p dir="auto" className="font-normal wrap-anywhere whitespace-pre-wrap">
                 {a.description}
               </p>
             </Row>
@@ -150,6 +164,11 @@ export function ActivityDialog({
             onValueChange={onMove}
             options={dayOptions(columns, '').filter((o) => o.value !== column.id)}
           />
+        )}
+        {failed && (
+          <p role="alert" className="text-sm text-negative-ink">
+            {failed}
+          </p>
         )}
       </div>
       {placeOpen && a.place && (

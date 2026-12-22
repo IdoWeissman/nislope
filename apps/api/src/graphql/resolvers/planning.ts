@@ -75,7 +75,8 @@ export const planningResolvers: Resolvers = {
     setActivityTiming: async (_p, { activityId, startTime, durationMinutes }, ctx) => {
       requireViewer(ctx);
       const activity = await ctx.db.activity.findUnique({ where: { id: activityId } });
-      if (!activity) throw badInput('That activity no longer exists.');
+      if (!activity || activity.status === 'REMOVED')
+        throw badInput('That activity no longer exists.');
       await requireTripRole(ctx, activity.tripId, 'EDITOR');
       const parsed = z
         .object({ startTime: Time.nullable(), durationMinutes: Minutes.nullable() })
