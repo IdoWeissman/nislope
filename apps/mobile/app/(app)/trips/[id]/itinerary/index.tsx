@@ -574,7 +574,7 @@ export default function ItineraryScreen() {
           <>
             <NearMissNotice />
             <View style={styles.viewRow}>
-              <View style={{ flex: 1 }}>
+              <View>
                 <Segmented
                   label={t.showAs}
                   value={view}
@@ -834,7 +834,14 @@ const styles = StyleSheet.create({
     borderRadius: radius.control,
   },
   checkBad: { backgroundColor: colors.tintOrange },
-  viewRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  // the pill drops under Day · Map when large text leaves no room beside it (§1.6)
+  viewRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.s,
+  },
   minePill: {
     minHeight: TOUCH,
     justifyContent: 'center',
