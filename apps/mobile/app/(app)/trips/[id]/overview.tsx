@@ -24,6 +24,7 @@ import { budgetLine, myBudgetLine } from '../../../../src/lib/shared';
 import {
   BOOKING_TYPES,
   agendaStates,
+  endsAt,
   asksWho,
   countdown,
   dayShift,
@@ -123,10 +124,17 @@ export const DayAgendaDocument = graphql(`
         booking {
           id
           type
+          endLocal
+          segments {
+            id
+            departLocal
+            arriveLocal
+          }
         }
         activity {
           id
           viewerJoining
+          durationMinutes
         }
       }
     }
@@ -244,7 +252,7 @@ export default function OverviewScreen() {
       (a) => asksWho(a, trip.members.length) && a.activity?.viewerJoining === false,
     );
     const states = agendaStates(
-      agenda.map((a) => a.time),
+      agenda.map((a) => ({ time: a.time, end: endsAt(a, dayDate ?? '') })),
       now,
       // what the viewer isn't joining is never their next thing
       out,

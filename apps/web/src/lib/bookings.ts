@@ -561,34 +561,66 @@ export function directions(
 export type AgendaState = 'done' | 'now' | 'next' | 'ahead' | 'untimed';
 
 const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
-/** A last item of the day with nothing after it counts as in progress for this long. */
-const LAST_ITEM_MINUTES = 180;
+const toClock = (minutes: number) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+const MIDNIGHT = '24:00';
+/** Something with no end of its own counts as in progress for this long. */
+const USUAL_MINUTES = 120;
+
+interface Lasting {
+  time?: string | null;
+  activity?: { durationMinutes?: number | null } | null;
+  booking?: {
+    type: BookingType;
+    endLocal?: string | null;
+    segments?: readonly { departLocal?: string | null; arriveLocal?: string | null }[];
+  } | null;
+  segment?: { departLocal?: string | null; arriveLocal?: string | null } | null;
+}
+
+/**
+ * When something on `date` ("YYYY-MM-DD") ends, as "HH:MM" that day ("24:00" when it runs past
+ * midnight): a plan's own length, else its booking's end or its leg's arrival. Null when nobody
+ * said. A stay or a rental car has no end here: its row is only the check-in or the pick-up.
+ */
+export function endsAt(item: Lasting, date: string): string | null {
+  if (!item.time) return null;
+  if (item.activity?.durationMinutes) {
+    const end = toClock(toMinutes(item.time) + item.activity.durationMinutes);
+    return end < MIDNIGHT ? end : MIDNIGHT;
+  }
+  const b = item.booking;
+  if (!b || b.type === 'STAY' || b.type === 'CAR_RENTAL') return null;
+  const start = `${date}T${item.time}`;
+  const legs = item.segment ? [item.segment] : (b.segments ?? []);
+  const end = legs.length
+    ? legs.find((l) => l.departLocal?.slice(0, 16) === start)?.arriveLocal
+    : b.endLocal;
+  if (!end || end.slice(0, 16) <= start || end.length < 16) return null;
+  return end.slice(0, 10) > date ? MIDNIGHT : end.slice(11, 16);
+}
 
 /**
  * State of each agenda row (rows are in time order). `now` is "HH:MM" on that day, 'past' for a
- * day that is over, '' for one still ahead. A started row is **in progress** until the next one
- * starts, and only then done; the first row not yet started is next. `out` marks the rows the
- * viewer said they're not joining: next is always something they are. It takes the whole day, also
- * when some rows are out of sight (My plans), so hiding a row never changes another one's state.
+ * day that is over, '' for one still ahead. A started row is **in progress** until its end
+ * (`endsAt`, or two hours when nobody said), whatever starts meanwhile, so two can be on at once;
+ * the first row not yet started is next. `out` marks the rows the viewer said they're not joining:
+ * next is always something they are. It takes the whole day, also when some rows are out of sight
+ * (My plans).
  */
 export function agendaStates(
-  times: readonly (string | null | undefined)[],
+  rows: readonly { time?: string | null; end?: string | null }[],
   now: string,
   out: readonly boolean[] = [],
 ): AgendaState[] {
-  if (now === 'past') return times.map((t) => (t ? 'done' : 'untimed'));
-  if (!now) return times.map((t) => (t ? 'ahead' : 'untimed'));
-  const started = times.flatMap((t, i) => (t && t <= now ? [i] : []));
-  const nextIdx = times.findIndex((t, i) => !!t && t > now && !out[i]);
-  const more = times.some((t) => !!t && t > now);
-  const current = started.at(-1);
-  return times.map((t, i) => {
-    if (!t) return 'untimed';
+  if (now === 'past') return rows.map((r) => (r.time ? 'done' : 'untimed'));
+  if (!now) return rows.map((r) => (r.time ? 'ahead' : 'untimed'));
+  const nextIdx = rows.findIndex((r, i) => !!r.time && r.time > now && !out[i]);
+  return rows.map(({ time, end }, i) => {
+    if (!time) return 'untimed';
     if (i === nextIdx) return 'next';
-    if (t > now) return 'ahead';
-    if (i !== current) return 'done';
-    // The latest started row: in progress until the next row starts (or for a while, if last).
-    return more || toMinutes(now) - toMinutes(t) < LAST_ITEM_MINUTES ? 'now' : 'done';
+    if (time > now) return 'ahead';
+    return now < (end ?? toClock(toMinutes(time) + USUAL_MINUTES)) ? 'now' : 'done';
   });
 }
 

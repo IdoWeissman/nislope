@@ -17,6 +17,7 @@ import { graphql } from '../gql';
 import type { DayAgendaQuery, TripOverviewQuery } from '../gql/graphql';
 import {
   agendaStates,
+  endsAt,
   BOOKING_END,
   BOOKING_TYPES,
   type BookingEnd,
@@ -59,10 +60,17 @@ const DayAgendaDocument = graphql(`
         booking {
           id
           type
+          endLocal
+          segments {
+            id
+            departLocal
+            arriveLocal
+          }
         }
         activity {
           id
           viewerJoining
+          durationMinutes
         }
       }
     }
@@ -247,7 +255,7 @@ export function OverviewPage() {
     (a) => asksWho(a, trip.members.length) && a.activity?.viewerJoining === false,
   );
   const states = agendaStates(
-    agenda.map((a) => a.time),
+    agenda.map((a) => ({ time: a.time, end: endsAt(a, dayDate ?? '') })),
     now,
     // what the viewer isn't joining is never their next thing
     out,

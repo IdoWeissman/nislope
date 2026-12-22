@@ -128,6 +128,8 @@ const en = {
     you: 'You',
     /** On a plan's card or row. */
     youreOut: "You're out",
+    /** The app's one line for what's on now and the viewer is out of. */
+    nowWithoutYou: (title: string) => `Now, without you: ${title}`,
     ask: "Who's in?",
     /** Instead, while the viewer hasn't said. */
     askYou: 'You in?',
@@ -413,6 +415,7 @@ const he: Translation<typeof en> = {
     neverSaid: 'לא ענו',
     you: 'אני',
     youreOut: 'לא אצטרף',
+    nowWithoutYou: (title: string) => `עכשיו, בלעדיי: ${title}`,
     ask: 'מי מצטרפים?',
     askYou: 'אצטרף?',
     joiningSr: (names: string) => `מצטרפים: ${names}`,

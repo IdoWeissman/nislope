@@ -1,4 +1,5 @@
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
+import { faceSize } from '../../lib/textScale';
 import { useTrip } from '../../lib/trip';
 import { colors } from '../../theme/tokens';
 import { Avatar } from '../Avatar';
@@ -18,6 +19,7 @@ export function Faces({
   ring?: string;
 }) {
   const { trip } = useTrip();
+  const side = faceSize(size, useWindowDimensions().fontScale);
   const indexOf = (id: string) =>
     Math.max(
       0,
@@ -38,8 +40,8 @@ export function Faces({
       {more > 0 && (
         <View
           style={{
-            minWidth: size,
-            height: size,
+            minWidth: side,
+            height: side,
             borderRadius: 999,
             backgroundColor: colors.surfaceMuted,
             alignItems: 'center',

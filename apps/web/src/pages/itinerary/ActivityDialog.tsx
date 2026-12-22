@@ -26,7 +26,7 @@ interface Props {
   canEdit: boolean;
   /** A booked plan moves with its booking, and a finished one stays where it happened. */
   movable: boolean;
-  /** Already over: who joined is a record now. */
+  /** Its day is over: who joined is a record now. */
   over: boolean;
   onEdit: () => void;
   onMove: (columnId: string) => void;

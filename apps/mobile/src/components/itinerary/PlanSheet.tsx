@@ -43,7 +43,7 @@ export function PlanSheet({
   canEdit: boolean;
   /** A booked plan moves with its booking, and a finished one stays where it happened. */
   movable: boolean;
-  /** Already over: who joined is a record now. */
+  /** Its day is over: who joined is a record now. */
   over: boolean;
   removing: boolean;
   /** Why Remove didn't work. */

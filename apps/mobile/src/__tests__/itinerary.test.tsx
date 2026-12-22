@@ -1,6 +1,7 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import { fireEvent, screen } from '@testing-library/react-native';
 import * as ExpoRouter from 'expo-router';
+import { AgendaRow } from '../components/AgendaRow';
 import ItineraryScreen, {
   ItineraryAgendaDocument,
   ItineraryDaysDocument,
@@ -116,6 +117,7 @@ const placedAgenda = {
               location: 'Pena Palace',
               address: null,
               endLocal: null,
+              segments: [],
               place: {
                 __typename: 'Place' as const,
                 id: 'place-1',
@@ -196,6 +198,7 @@ const planned = [
               activity: {
                 __typename: 'Activity' as const,
                 id: museum.id,
+                durationMinutes: museum.durationMinutes,
                 place: null,
                 booking: null,
               },
@@ -439,5 +442,20 @@ describe('Itinerary', () => {
     expect(await screen.findByText('Enter the cost as a number, like 12 or 12.50.')).toBeTruthy();
     await fireEvent.press(screen.getByText('Add to itinerary'));
     expect(await screen.findByText('Say what the plan is.')).toBeTruthy();
+  });
+});
+
+describe('AgendaRow', () => {
+  const lunch = { time: '13:00', title: 'Lunch in Sintra village', subtitle: 'Sintra' };
+
+  test("what's on now without the viewer is one line that still opens", async () => {
+    const onOpen = jest.fn();
+    await renderScreen(<AgendaRow item={lunch} state="now" out onOpen={onOpen} />, {
+      inTrip: true,
+    });
+    await fireEvent.press(await screen.findByText('Now, without you: Lunch in Sintra village'));
+    expect(onOpen).toHaveBeenCalled();
+    expect(screen.queryByText('Sintra')).toBeNull();
+    expect(screen.getByLabelText(/Lunch in Sintra village, Sintra\. You're out$/)).toBeTruthy();
   });
 });

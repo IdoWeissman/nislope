@@ -32,7 +32,6 @@ export function DayStrips({ tripId, day }: { tripId: string; day: StripDay | nul
           <Text
             variant="meta"
             color={colors.accentStrong}
-            numberOfLines={2}
             style={{ flex: 1, fontFamily: font.bold }}
           >
             {s.text}

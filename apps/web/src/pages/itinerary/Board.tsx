@@ -33,7 +33,7 @@ import { BookingCard, CarStrip, StayStrip } from './DayBookings';
 import { DayCheck } from './DayCheck';
 import type { Day, DayPlan, ItineraryActivity, PlanIssue } from './queries';
 import { DoneFold, HiddenLine } from './DayParts';
-import { dayRows, dayTimeline, entryKey, shownBookings, visibleItems } from './timeline';
+import { dayRows, dayTimeline, entryKey, shownBookings, visibleItems, withEnds } from './timeline';
 import { TripRibbon } from './TripRibbon';
 
 export interface Column {
@@ -315,7 +315,13 @@ export function Board({
             const bookings = c.day ? shownBookings(c.day) : [];
             const all = items[c.id] ?? [];
             const shown = all.filter((id) => !hidden.has(id));
-            const rows = dayRows(dayTimeline(all, timeOf, bookings), c, nowTime, out, hidden);
+            const rows = dayRows(
+              withEnds(dayTimeline(all, timeOf, bookings), c.day, byId),
+              c,
+              nowTime,
+              out,
+              hidden,
+            );
             const folds = (r: (typeof rows)[number]) => !!c.isToday && r.state === 'done';
             const over = rows.filter(folds);
             const rest = rows.filter((r) => !folds(r));

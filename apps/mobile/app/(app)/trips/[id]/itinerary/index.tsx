@@ -4,7 +4,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { AgendaRow, AgendaSkeleton } from '../../../../../src/components/AgendaRow';
 import { Segmented } from '../../../../../src/components/Segmented';
-import { ChevronDownIcon, ChevronUpIcon, PlusIcon } from '../../../../../src/components/Icons';
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  PlusIcon,
+} from '../../../../../src/components/Icons';
 import { PlanForm } from '../../../../../src/components/itinerary/PlanForm';
 import { dayTitle, UNPLANNED } from '../../../../../src/components/itinerary/planDays';
 import { IssueNotes } from '../../../../../src/components/itinerary/IssueNotes';
@@ -28,6 +33,7 @@ import { mapStops } from '../../../../../src/lib/mapStops';
 import {
   activityDirections,
   agendaStates,
+  endsAt,
   asksWho,
   directions,
   localTime,
@@ -138,12 +144,18 @@ export const ItineraryAgendaDocument = graphql(`
           location
           address
           endLocal
+          segments {
+            id
+            departLocal
+            arriveLocal
+          }
           place {
             ...MobilePlace
           }
         }
         activity {
           id
+          durationMinutes
           place {
             ...MobilePlace
           }
@@ -379,7 +391,7 @@ export default function ItineraryScreen() {
     dayDate && dayDate < today
       ? fullAgenda.map(() => 'done' as const)
       : agendaStates(
-          fullAgenda.map((a) => a.time),
+          fullAgenda.map((a) => ({ time: a.time, end: endsAt(a, dayDate ?? '') })),
           dayDate === today ? nowHHMM(trip.timeZone, new Date(nowMs)) : '',
           fullAgenda.map((a) => !!a.activity && outIds.has(a.activity.id)),
         );
@@ -495,6 +507,7 @@ export default function ItineraryScreen() {
         item={a}
         state={states[i]}
         first={first}
+        leads
         note={plan?.description}
         joining={plan && joiningOf(plan)}
         out={!!plan && outIds.has(plan.id)}
@@ -534,8 +547,8 @@ export default function ItineraryScreen() {
   const opened = open && open.kind !== 'add' ? plansById.get(open.id) : undefined;
   const openedDay = opened && dayOf(opened.id);
   const openedAt = opened ? fullAgenda.findIndex((a) => a.activity?.id === opened.id) : -1;
-  const openedDone =
-    (!!openedDay && openedDay.date.slice(0, 10) < today) || fullStates[openedAt] === 'done';
+  const openedPast = !!openedDay && openedDay.date.slice(0, 10) < today;
+  const openedDone = openedPast || fullStates[openedAt] === 'done';
   const openedPlace = opened?.place ?? opened?.booking?.place;
 
   return (
@@ -592,6 +605,7 @@ export default function ItineraryScreen() {
                   onPress={() => setMineOn(!mineShown)}
                   style={[styles.minePill, mineShown && styles.mineOn]}
                 >
+                  {mineShown && <CheckIcon size={16} color={colors.surface} />}
                   <Text
                     variant="ui"
                     color={mineShown ? colors.surface : colors.ink}
@@ -722,7 +736,7 @@ export default function ItineraryScreen() {
           dayTitle={openedDay ? dayTitle(openedDay, today) : it.unplanned}
           canEdit={canEdit}
           movable={canEdit && !opened.booking && !openedDone}
-          over={openedDone}
+          over={openedPast}
           removing={removing}
           failed={removeFailed}
           issues={issues.filter((i) => i.activityId === opened.id)}
@@ -844,8 +858,10 @@ const styles = StyleSheet.create({
   },
   minePill: {
     minHeight: TOUCH,
-    justifyContent: 'center',
-    paddingHorizontal: space.m,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    paddingHorizontal: space.m - 4,
     borderWidth: 1,
     borderColor: colors.borderInput,
     borderRadius: 999,

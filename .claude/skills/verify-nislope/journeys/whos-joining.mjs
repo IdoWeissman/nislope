@@ -10,7 +10,7 @@ const s = await openSession({ run: 'whos-joining', viewport });
 const { page } = s;
 page.setDefaultTimeout(8000);
 // Each viewport answers on a plan of its own, so the two can run at the same time. Fado night is
-// today at 20:00: run mobile before 23:00 in Lisbon, when it counts as over.
+// today, 20:00 to 22:30: run mobile before it ends in Lisbon, when its card stops asking.
 const TITLE = viewport === 'mobile' ? 'Fado night' : 'Pastéis de Belém + Jerónimos';
 let verdict = 'fail';
 let trip;
@@ -131,6 +131,21 @@ try {
   if ((await page.evaluate(() => document.activeElement?.tagName)) !== 'H2')
     throw new Error('focus is lost after the card left');
   await s.shot('08-left-my-plans');
+
+  // A link to a plan on another day opens over that day, and closing it leaves focus there.
+  const { trip: t } = await s.gql(
+    'query($id: ID!) { trip(id: $id) { days { position activities { id } } } }',
+    { id: trip },
+  );
+  const last = t.days.filter((d) => d.activities.length).at(-1);
+  await page.goto(`${s.base}/trips/${trip}/itinerary?activity=${last.activities[0].id}`);
+  await dialog.getByRole('button', { name: 'Close' }).waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
+  await page.waitForTimeout(200);
+  const focused = await page.evaluate(() => document.activeElement?.textContent ?? '');
+  if (!focused.startsWith(`Day ${last.position + 1}`))
+    throw new Error(`focus after closing a linked plan is on "${focused.slice(0, 40)}"`);
   verdict = 'pass';
 } catch (e) {
   await s.shot('error').catch(() => undefined);

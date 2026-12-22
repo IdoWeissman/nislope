@@ -8,6 +8,7 @@ import {
   entryStates,
   orderedActivities,
   shownBookings,
+  withEnds,
 } from './timeline';
 
 describe('shownBookings', () => {
@@ -76,7 +77,7 @@ describe('dayTimeline', () => {
 describe('a day in progress', () => {
   const entries = [
     { kind: 'activity' as const, id: 'breakfast', time: '09:00' },
-    { kind: 'activity' as const, id: 'palace', time: '11:00' },
+    { kind: 'activity' as const, id: 'palace', time: '12:30' },
     { kind: 'activity' as const, id: 'fado', time: '20:00' },
     { kind: 'activity' as const, id: 'souvenirs', time: null },
   ];
@@ -108,12 +109,31 @@ describe('a day in progress', () => {
       ['fado', 'next'],
       ['souvenirs', 'untimed'],
     ]);
-    // breakfast ended when the palace began, whether or not the viewer went
     expect(states(palace)).toEqual([
       ['breakfast', 'done'],
       ['fado', 'next'],
       ['souvenirs', 'untimed'],
     ]);
+  });
+
+  it('keeps a long plan and a booked show on until they end', () => {
+    const day = { date: '2027-05-14T00:00:00.000Z' } as never;
+    const byId = new Map([
+      ['trip', { durationMinutes: 480 }],
+      ['fado', { booking: { type: 'EVENT', endLocal: '2027-05-14T22:30', segments: [] } }],
+    ]) as never;
+    const sail = {
+      time: '18:00',
+      booking: { type: 'TOUR', endLocal: '2027-05-14T21:00' },
+    } as never;
+    const list = withEnds(
+      dayTimeline(['trip', 'fado'], (id) => (id === 'trip' ? '09:00' : '20:00'), [sail]),
+      day,
+      byId,
+    );
+    expect(list.map((e) => e.end)).toEqual(['17:00', '21:00', '22:30']);
+    expect(entryStates(list, { isToday: true }, '16:30')).toEqual(['now', 'next', 'ahead']);
+    expect(entryStates(list, { isToday: true }, '20:30')).toEqual(['done', 'now', 'now']);
   });
 
   it("collects today's finished plans, so their warnings can expire", () => {

@@ -12,6 +12,7 @@ export {
   bookingPrice,
   bookingRows,
   bookingWhen,
+  endsAt,
   dayHeading,
   fileExt,
   fileSize,

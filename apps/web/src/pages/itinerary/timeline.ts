@@ -1,5 +1,5 @@
-import { agendaStates, type AgendaState } from '../../lib/bookings';
-import type { Day } from './queries';
+import { agendaStates, endsAt, type AgendaState } from '../../lib/bookings';
+import type { Day, ItineraryActivity } from './queries';
 
 /** A booking on a day, placed by the server (docs/adr/0002): one leg, or one booking's start. */
 export type DayBookingEntry = Day['bookingEntries'][number];
@@ -20,9 +20,10 @@ export function entryKey(e: Pick<DayBookingEntry, 'kind' | 'booking' | 'segment'
   return `${e.booking.id}:${e.segment?.id ?? e.kind}`;
 }
 
-export type Entry<B> =
-  | { kind: 'booking'; entry: B; time: string | null }
-  | { kind: 'activity'; id: string; time: string | null };
+/** `end`: when it's over that day, once `withEnds` has looked it up. */
+export type Entry<B> = { time: string | null; end?: string | null } & (
+  { kind: 'booking'; entry: B } | { kind: 'activity'; id: string }
+);
 
 /**
  * One day in time order (rules §2 · 03). Anything with a time is placed by its time — a booking
@@ -57,6 +58,20 @@ export function dayTimeline<B extends { time: string | null }>(
   return entries.map(({ rank: _rank, seq: _seq, ...e }) => e as Entry<B>);
 }
 
+/** A day's entries with when each one ends, so what's still on never reads as done. */
+export function withEnds(
+  entries: readonly Entry<DayBookingEntry>[],
+  day: Pick<Day, 'date'> | undefined,
+  byId: ReadonlyMap<string, ItineraryActivity>,
+): Entry<DayBookingEntry>[] {
+  const date = day?.date.slice(0, 10) ?? '';
+  return entries.map((e) => {
+    if (e.kind === 'booking') return { ...e, end: endsAt(e.entry, date) };
+    const activity = byId.get(e.id);
+    return { ...e, end: endsAt({ time: e.time, activity, booking: activity?.booking }, date) };
+  });
+}
+
 /** Activity ids of a day in the order the timeline shows them (what the drag-and-drop list must use). */
 export function orderedActivities(
   activityIds: string[],
@@ -72,17 +87,13 @@ export function orderedActivities(
  * the one place that decides it: the cards, the day check and dragging all follow it.
  */
 export function entryStates(
-  entries: readonly { time: string | null }[],
+  entries: readonly { time: string | null; end?: string | null }[],
   day: { isToday?: boolean; isPast?: boolean },
   now: string,
   out?: readonly boolean[],
 ): AgendaState[] {
   if (day.isPast) return entries.map(() => 'done');
-  return agendaStates(
-    entries.map((e) => e.time),
-    day.isToday ? now : '',
-    out,
-  );
+  return agendaStates(entries, day.isToday ? now : '', out);
 }
 
 /**

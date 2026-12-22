@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { PageHeader } from '../components/Bits';
 import { Button } from '../components/Button';
-import { PlusIcon } from '../components/Icons';
+import { CheckIcon, PlusIcon } from '../components/Icons';
 import { Segmented } from '../components/Segmented';
 import { useMaps } from '../lib/maps';
 import { EmptyState, ErrorState, Skeleton } from '../components/States';
@@ -49,6 +49,7 @@ import {
   orderedActivities,
   shownBookings,
   visibleItems,
+  withEnds,
 } from './itinerary/timeline';
 import { TripMap } from './itinerary/TripMap';
 import { TripRibbon } from './itinerary/TripRibbon';
@@ -159,10 +160,14 @@ export function ItineraryPage() {
     const done = new Set<string>();
     for (const col of columns) {
       if (!col.isToday && !col.isPast) continue;
-      const entries = dayTimeline(
-        items[col.id] ?? [],
-        (id) => byId.get(id)?.startTime,
-        col.day ? shownBookings(col.day) : [],
+      const entries = withEnds(
+        dayTimeline(
+          items[col.id] ?? [],
+          (id) => byId.get(id)?.startTime,
+          col.day ? shownBookings(col.day) : [],
+        ),
+        col.day,
+        byId,
       );
       doneActivityIds(entries, entryStates(entries, col, nowTime)).forEach((id) => done.add(id));
     }
@@ -402,11 +407,22 @@ export function ItineraryPage() {
   // return to it; else on today while the trip is on, otherwise on the first day.
   const dayParam = params.get('day');
   const linked = dayParam && columns.find((c) => dayKey(c) === dayParam || c.id === dayParam);
-  const selectedDay = linked
+  // A link to an activity opens it over its own day; gone from the trip (someone else removed it),
+  // there's nothing to show.
+  const opened = openId ? byId.get(openId) : undefined;
+  const openedIn = opened && columnOf(opened.id);
+  const pickedDay = linked
     ? linked.id
     : (columns.find((c) => c.isToday)?.id ??
       columns.find((c) => c.id !== UNPLANNED)?.id ??
       columns[0]!.id);
+  const selectedDay = openedIn?.id ?? pickedDay;
+  /** Closes the opened activity and stays on its day, where focus goes back to. */
+  const closeActivity = () =>
+    setParam((p) => {
+      p.delete('activity');
+      if (openedIn && openedIn.id !== pickedDay) p.set('day', dayKey(openedIn));
+    });
 
   const minePill = isGroup && (
     <button
@@ -414,12 +430,13 @@ export function ItineraryPage() {
       type="button"
       aria-pressed={mine}
       onClick={() => setParam((p) => (mine ? p.delete('mine') : p.set('mine', '1')))}
-      className={`flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-bold ${
+      className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-bold ${
         mine
           ? 'border-sign bg-sign text-white'
           : 'border-border-input bg-surface text-ink hover:bg-surface-muted'
       }`}
     >
+      {mine && <CheckIcon size={16} />}
       {t.joining.mine}
     </button>
   );
@@ -433,9 +450,6 @@ export function ItineraryPage() {
   const addParam = canEdit ? params.get('add') : null;
   const adding =
     addParam === null ? undefined : (columns.find((c) => dayKey(c) === addParam) ?? addTo);
-  // Gone from the trip (someone else removed it): nothing to show.
-  const opened = openId ? byId.get(openId) : undefined;
-  const openedIn = opened && columnOf(opened.id);
   const edited = editId ? byId.get(editId) : undefined;
 
   return (
@@ -551,18 +565,18 @@ export function ItineraryPage() {
           movable={canEdit && !opened.booking && !doneIds.has(opened.id)}
           onEdit={() => show('edit', opened.id)}
           onMove={(col) => {
-            hide('activity');
+            closeActivity();
             void moveTo(opened.id, col, (items[col] ?? []).length);
           }}
           onRemove={() => void removeActivity(opened)}
           removing={removing}
           failed={removeFailed}
-          over={doneIds.has(opened.id)}
+          over={!!openedIn.isPast}
           returnFocus={() =>
             document.querySelector<HTMLElement>(`[data-column="${openedIn.id}"] h2`)
           }
           onClose={() => {
-            hide('activity');
+            closeActivity();
             setRemoveFailed(null);
             if (hidden.has(opened.id)) toast(t.joining.leftOut(opened.title));
             keepFocus();
@@ -672,7 +686,11 @@ function MobileDayList({
   const ids = all.filter((id) => !hidden.has(id));
   const hiddenCount = all.length - ids.length;
   const rows = dayRows(
-    dayTimeline(all, (id) => byId.get(id)?.startTime, bookings),
+    withEnds(
+      dayTimeline(all, (id) => byId.get(id)?.startTime, bookings),
+      column.day,
+      byId,
+    ),
     column,
     nowTime,
     out,

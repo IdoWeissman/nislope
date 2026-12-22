@@ -31,6 +31,7 @@ export function AgendaRow({
   issues,
   joining,
   out = false,
+  leads = false,
   onOpen,
   onOpenPlace,
   onDirections,
@@ -46,6 +47,8 @@ export function AgendaRow({
   joining?: { people: { id: string; name: string }[]; names: string; unanswered: boolean };
   /** The viewer said they're not joining: it's what the group does, not where they are. */
   out?: boolean;
+  /** Next is yellow here; elsewhere a board above the rows already carries it (Overview). */
+  leads?: boolean;
   onOpen?: () => void;
   onOpenPlace?: () => void;
   onDirections?: () => void;
@@ -67,7 +70,8 @@ export function AgendaRow({
   // Above 1.3× the time goes over the title: beside it, words and codes break apart (§1.6).
   const large = isLargeText(fontScale);
   const asks = !!joining?.unanswered && !done;
-  const here = state === 'now' && !out;
+  const here = state === 'now';
+  const outlined = state === 'next' && !leads;
   const time = (
     <Text
       variant="timetable"
@@ -80,6 +84,27 @@ export function AgendaRow({
   );
   const label = `${stateSr}${item.time ?? o.anyTime}, ${type ? type.label : o.plan}: ${item.title}${item.subtitle ? `, ${item.subtitle}` : ''}`;
   const Main = onOpen ? Pressable : View;
+  // On now without them: one line, so what's next for them comes first on a small phone.
+  if (out && state === 'now')
+    return (
+      <Main
+        accessible
+        accessibilityLabel={`${label}. ${j.youreOut}`}
+        {...(onOpen
+          ? {
+              accessibilityRole: 'button' as const,
+              onPress: onOpen,
+              android_ripple: { color: colors.surfaceMuted },
+            }
+          : null)}
+        style={[styles.awayLine, !first && styles.hairline]}
+      >
+        <Text variant="ui" color={colors.inkSecondary} style={{ flex: 1 }}>
+          {j.nowWithoutYou(item.title)}
+        </Text>
+        {onOpen && <ChevronRightIcon size={18} color={colors.inkMuted} />}
+      </Main>
+    );
   return (
     <View style={[styles.block, !first && styles.hairline, here && styles.nowRow]}>
       <Main
@@ -108,25 +133,22 @@ export function AgendaRow({
               style={[
                 styles.chip,
                 type ? styles.chipBooked : styles.chipPlan,
-                done && { opacity: 0.6 },
+                done && (type ? styles.chipBookedDone : styles.chipPlanDone),
               ]}
             >
-              <Text variant="label" color={colors.accentStrong} style={{ letterSpacing: 0.4 }}>
+              <Text
+                variant="label"
+                color={done ? colors.inkMuted : colors.accentStrong}
+                style={{ letterSpacing: 0.4 }}
+              >
                 {type ? type.code : 'PLAN'}
               </Text>
             </View>
             {(state === 'now' || state === 'next') && (
-              <View
-                style={[
-                  styles.pill,
-                  state === 'next' ? styles.pillNext : out ? styles.pillOut : styles.pillNow,
-                ]}
-              >
+              <View style={[styles.pill, outlined ? styles.pillNext : styles.pillNow]}>
                 <Text
                   variant="label"
-                  color={
-                    state === 'next' ? colors.accentStrong : out ? colors.inkSecondary : colors.sign
-                  }
+                  color={outlined ? colors.accentStrong : colors.sign}
                   style={{ letterSpacing: 0 }}
                 >
                   {state === 'now' ? o.now : o.next}
@@ -258,6 +280,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.xs,
   },
+  awayLine: {
+    minHeight: TOUCH,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s,
+    paddingHorizontal: space.m,
+    paddingVertical: space.s,
+  },
   main: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'flex-start', gap: space.m },
   hairline: { borderTopWidth: 1, borderTopColor: colors.border },
   nowRow: { backgroundColor: colors.signalTint },
@@ -266,6 +296,8 @@ const styles = StyleSheet.create({
   metaLarge: { alignItems: 'flex-start', gap: space.xs },
   chip: { borderRadius: radius.chip, paddingHorizontal: 6, paddingVertical: 2 },
   chipBooked: { backgroundColor: colors.accentTint },
+  chipBookedDone: { backgroundColor: colors.surfaceMuted },
+  chipPlanDone: { borderColor: colors.inkMuted },
   chipPlan: { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.accentStrong },
   pill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   pillOut: { backgroundColor: colors.surfaceMuted },
