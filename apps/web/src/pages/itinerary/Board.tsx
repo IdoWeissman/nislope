@@ -8,9 +8,11 @@ import {
   useSensor,
   useSensors,
   type Announcements,
+  type CollisionDetection,
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
+  type KeyboardCoordinateGetter,
   type UniqueIdentifier,
 } from '@dnd-kit/core';
 import {
@@ -27,10 +29,9 @@ import { GripIcon, PlusIcon } from '../../components/Icons';
 import { intlLocale } from '../../lib/i18n/locale';
 import { useMessages } from '../../lib/language';
 import { ActivityCard } from './ActivityCard';
-import { DayDateContext } from './dayDate';
 import { BookingCard, CarStrip, StayStrip } from './DayBookings';
 import { DayCheck } from './DayCheck';
-import type { Day, DayPlan, ItineraryActivity } from './queries';
+import type { Day, DayPlan, ItineraryActivity, PlanIssue } from './queries';
 import { dayTimeline, entryKey, entryStates, shownBookings } from './timeline';
 import { TripRibbon } from './TripRibbon';
 
@@ -41,6 +42,8 @@ export interface Column {
   /** The itinerary day (absent for the Unplanned column). */
   day?: Day;
   isToday?: boolean;
+  /** Already gone by at the destination. */
+  isPast?: boolean;
 }
 
 type Items = Record<string, string[]>;
@@ -57,14 +60,33 @@ interface BoardProps {
   onAdd: (column: Column) => void;
   plans: Map<string, DayPlan>;
   plansLoading: boolean;
-  issuesById: Map<string, string[]>;
+  issuesById: Map<string, PlanIssue[]>;
   onOpenPlan: (column: Column) => void;
+  /** Opens an activity: details, Edit, Remove. */
+  onOpen: (activityId: string) => void;
   /** "HH:MM" at the destination, for today's done / now / next. */
   nowTime: string;
 }
 
 const findColumn = (items: Items, id: UniqueIdentifier) =>
   String(id) in items ? String(id) : Object.keys(items).find((k) => items[k]!.includes(String(id)));
+
+const isRtl = () => document.documentElement.dir === 'rtl';
+const jump = (): ScrollBehavior =>
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+
+/**
+ * Only the day under the card counts: a tall neighbouring column's cards can otherwise be nearer
+ * than a short day's own, and the card lands on the wrong day.
+ */
+const withinDay: CollisionDetection = (args) => {
+  const x = args.collisionRect.left + args.collisionRect.width / 2;
+  const inDay = args.droppableContainers.filter((c) => {
+    const r = args.droppableRects.get(c.id);
+    return r && x >= r.left && x <= r.right;
+  });
+  return closestCorners(inDay.length ? { ...args, droppableContainers: inDay } : args);
+};
 
 /** "Sun, May" beside the day numeral (Intl alone would give "May Sun"). */
 const weekdayMonth = (d: Date) => {
@@ -89,15 +111,39 @@ export function Board({
   plansLoading,
   issuesById,
   onOpenPlan,
+  onOpen,
   nowTime,
 }: BoardProps) {
   const t = useMessages().itinerary;
   const drag = t.drag;
   const [activeId, setActiveId] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<Items | null>(null);
+  // Left and Right always mean the next day over, the way the days read; Up and Down reorder.
+  const keyboardMove: KeyboardCoordinateGetter = (event, args) => {
+    if (event.code !== 'ArrowLeft' && event.code !== 'ArrowRight')
+      return sortableKeyboardCoordinates(event, args);
+    event.preventDefault();
+    const { active, over, droppableRects, collisionRect } = args.context;
+    const from = findColumn(items, over?.id ?? active!.id);
+    const step = (event.code === 'ArrowRight') !== isRtl() ? 1 : -1;
+    const to = columns[columns.findIndex((c) => c.id === from) + step];
+    const rect = to && droppableRects.get(to.id);
+    if (!rect || !collisionRect) return undefined;
+    // the scroller follows, so a day off screen comes into view
+    scroller.current
+      ?.querySelector(`[data-column="${to.id}"]`)
+      ?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    return {
+      x: rect.left + (rect.width - collisionRect.width) / 2,
+      y: Math.min(
+        Math.max(args.currentCoordinates.y, rect.top),
+        rect.bottom - collisionRect.height,
+      ),
+    };
+  };
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, { coordinateGetter: keyboardMove }),
   );
 
   // --- horizontal scrolling: the trip ribbon shows which days are in view and jumps to any day ---
@@ -106,23 +152,26 @@ export function Board({
   const measure = useCallback(() => {
     const el = scroller.current;
     if (!el) return;
-    const left = el.scrollLeft;
-    const right = left + el.clientWidth;
+    // Rects, not offsets: right to left, scrollLeft counts down from 0.
+    const { left, right } = el.getBoundingClientRect();
     const seen = new Set<string>();
     el.querySelectorAll<HTMLElement>('[data-column]').forEach((col) => {
       // at least ~a third of the column visible
-      if (col.offsetLeft + col.offsetWidth - 96 > left && col.offsetLeft + 96 < right)
-        seen.add(col.dataset.column!);
+      const r = col.getBoundingClientRect();
+      if (r.right - 96 > left && r.left + 96 < right) seen.add(col.dataset.column!);
     });
     setInView((prev) =>
       prev.size === seen.size && [...seen].every((x) => prev.has(x)) ? prev : seen,
     );
   }, []);
   const todayId = columns.find((c) => c.isToday)?.id;
-  const scrollToColumn = useCallback((id: string, behavior: ScrollBehavior = 'smooth') => {
+  const scrollToColumn = useCallback((id: string, behavior: ScrollBehavior = jump()) => {
     const el = scroller.current;
     const col = el?.querySelector<HTMLElement>(`[data-column="${id}"]`);
-    if (el && col) el.scrollTo({ left: col.offsetLeft, behavior });
+    if (!el || !col) return;
+    const box = el.getBoundingClientRect();
+    const at = col.getBoundingClientRect();
+    el.scrollBy({ left: isRtl() ? at.right - box.right : at.left - box.left, behavior });
   }, []);
   useEffect(() => {
     if (todayId) scrollToColumn(todayId, 'auto');
@@ -130,6 +179,15 @@ export function Board({
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
   }, [todayId, scrollToColumn, measure]);
+
+  /** Shows a day and puts focus on its heading. */
+  const goToDay = (id: string) => {
+    scrollToColumn(id);
+    scroller.current
+      ?.querySelector<HTMLElement>(`[data-column="${id}"] h2`)
+      ?.focus({ preventScroll: true });
+  };
+  const start = columns.find((c) => c.isToday) ?? columns.find((c) => c.day) ?? columns[0];
 
   // --- screen-reader announcements in the user's terms (never raw ids) ---
   const title = (id: UniqueIdentifier) => byId.get(String(id))?.title ?? drag.activity;
@@ -206,7 +264,7 @@ export function Board({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCorners}
+      collisionDetection={withinDay}
       accessibility={{
         announcements,
         screenReaderInstructions: { draggable: drag.instructions },
@@ -219,6 +277,16 @@ export function Board({
         if (snapshot) onItemsChange(snapshot);
       }}
     >
+      {start && (
+        // Past the ribbon and the days gone by, straight to the day that matters.
+        <button
+          type="button"
+          onClick={() => goToDay(start.id)}
+          className="sr-only rounded-control bg-sign px-4 text-sm font-bold text-white focus:not-sr-only focus:mb-3 focus:min-h-11 focus:px-4"
+        >
+          {t.skipToDay(start.isToday ? t.today : start.label)}
+        </button>
+      )}
       <div className="mb-4">
         <TripRibbon
           columns={columns}
@@ -226,24 +294,18 @@ export function Board({
           byId={byId}
           active={inView}
           mode="scroll"
-          onPick={(id) => {
-            scrollToColumn(id);
-            // the ribbon is a way to get to a day: keyboard and screen-reader users land on it too
-            scroller.current
-              ?.querySelector<HTMLElement>(`[data-column="${id}"] h2`)
-              ?.focus({ preventScroll: true });
-          }}
+          // keyboard and screen-reader users land on the day too
+          onPick={goToDay}
         />
       </div>
       <div ref={scroller} onScroll={measure} className="relative overflow-x-auto pb-2">
         {/* trailing padding so the last column never sits flush against the edge */}
         <div className="flex w-max items-start gap-4 pe-8">
           {columns.map((c) => {
-            const date = c.day?.date.slice(0, 10) ?? '';
             const bookings = c.day ? shownBookings(c.day) : [];
             const entries = dayTimeline(items[c.id] ?? [], timeOf, bookings);
             const ids = entries.flatMap((e) => (e.kind === 'activity' ? [e.id] : []));
-            const states = entryStates(entries, !!c.isToday, nowTime);
+            const states = entryStates(entries, c, nowTime);
             const pill = (i: number) =>
               states[i] === 'now' || states[i] === 'next' ? states[i] : undefined;
             return (
@@ -265,31 +327,32 @@ export function Board({
                   )
                 }
               >
-                <DayDateContext.Provider value={date}>
-                  {entries.map((e, i) => {
-                    if (e.kind === 'booking')
-                      return (
-                        <BookingCard
-                          key={entryKey(e.entry)}
-                          entry={e.entry}
-                          date={date}
-                          state={pill(i)}
-                        />
-                      );
-                    const a = byId.get(e.id);
-                    return a ? (
-                      <SortableCard
-                        key={e.id}
-                        activity={a}
-                        currency={currency}
-                        avatarIndex={avatarIndex(a.createdBy.id)}
-                        disabled={!canEdit}
-                        issues={issuesById.get(a.id)}
+                {entries.map((e, i) => {
+                  if (e.kind === 'booking')
+                    return (
+                      <BookingCard
+                        key={entryKey(e.entry)}
+                        entry={e.entry}
                         state={pill(i)}
+                        done={states[i] === 'done'}
                       />
-                    ) : null;
-                  })}
-                </DayDateContext.Provider>
+                    );
+                  const a = byId.get(e.id);
+                  return a ? (
+                    <SortableCard
+                      key={e.id}
+                      activity={a}
+                      currency={currency}
+                      avatarIndex={avatarIndex(a.createdBy.id)}
+                      // A booked plan moves with its booking; a finished one stays where it happened.
+                      disabled={!canEdit || !!a.booking || states[i] === 'done'}
+                      done={states[i] === 'done'}
+                      onOpen={() => onOpen(a.id)}
+                      issues={issuesById.get(a.id)}
+                      state={pill(i)}
+                    />
+                  ) : null;
+                })}
               </DayColumn>
             );
           })}
@@ -382,7 +445,10 @@ function DayColumn({
         // an empty day points at the group's ideas, where its plans usually come from
         <div className="flex flex-col items-center gap-1 rounded-card border-[1.5px] border-dashed border-border-input px-3 py-4 text-center text-meta text-ink-muted">
           {t.nothingPlanned}
-          <Link to="../proposals" className="flex min-h-11 items-center text-sm font-bold">
+          <Link
+            to="../proposals"
+            className="flex min-h-11 items-center text-sm font-bold text-accent-strong"
+          >
             {t.pickFromIdeas}
           </Link>
         </div>
@@ -407,13 +473,17 @@ function SortableCard({
   avatarIndex,
   disabled,
   issues,
+  done,
+  onOpen,
   state,
 }: {
   activity: ItineraryActivity;
   currency: string;
   avatarIndex: number;
   disabled: boolean;
-  issues?: string[];
+  issues?: PlanIssue[];
+  done: boolean;
+  onOpen: () => void;
   state?: 'now' | 'next';
 }) {
   const {
@@ -451,6 +521,8 @@ function SortableCard({
       currency={currency}
       avatarIndex={avatarIndex}
       issues={issues}
+      done={done}
+      onOpen={onOpen}
       state={state}
       control={
         !disabled && (
@@ -458,7 +530,7 @@ function SortableCard({
             ref={setActivatorNodeRef}
             type="button"
             aria-label={t.dragToMove(activity.title)}
-            className="-me-2 flex size-11 cursor-grab items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted"
+            className="-me-2 flex size-11 cursor-grab touch-none items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted"
             {...attributes}
             {...listeners}
           >

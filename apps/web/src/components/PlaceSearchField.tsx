@@ -33,6 +33,7 @@ export function PlaceSearchField({
   enabled,
   placeholder,
   autoFocus,
+  error,
 }: {
   tripId: string;
   label: string;
@@ -44,6 +45,7 @@ export function PlaceSearchField({
   enabled: boolean;
   placeholder?: string;
   autoFocus?: boolean;
+  error?: string | null;
 }) {
   const t = useMessages().common.place;
   const client = useApolloClient();
@@ -136,6 +138,9 @@ export function PlaceSearchField({
           aria-activedescendant={showList && active >= 0 ? `${listId}-${active}` : undefined}
           required
           autoFocus={autoFocus}
+          data-autofocus={autoFocus || undefined}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
           placeholder={placeholder}
           value={value}
           onChange={(e) => {
@@ -146,7 +151,7 @@ export function PlaceSearchField({
           onFocus={() => setOpen(true)}
           onBlur={() => setOpen(false)}
           onKeyDown={onKeyDown}
-          className="h-11 w-full rounded-control border border-border-input bg-surface px-3 text-sm text-ink placeholder:text-ink-muted"
+          className="h-11 w-full rounded-control border border-border-input bg-surface px-3 text-sm text-ink placeholder:text-ink-muted aria-[invalid=true]:border-negative"
         />
         {enabled && (
           <ul
@@ -184,6 +189,11 @@ export function PlaceSearchField({
           </ul>
         )}
       </div>
+      {error && (
+        <p id={`${id}-error`} className="text-[13px] text-negative-ink">
+          {error}
+        </p>
+      )}
       {place ? (
         <div className="flex items-center gap-2 rounded-control bg-accent-tint py-1 pe-1 ps-3 text-accent-strong">
           <PinIcon size={16} className="shrink-0" />
@@ -201,7 +211,7 @@ export function PlaceSearchField({
           </button>
         </div>
       ) : (
-        enabled && <p className="text-[13px] text-ink-muted">{t.hint}</p>
+        enabled && !error && <p className="text-[13px] text-ink-muted">{t.hint}</p>
       )}
       <span className="sr-only" aria-live="polite">
         {settled ? `${options.length} place${options.length === 1 ? '' : 's'} found` : ''}

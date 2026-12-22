@@ -21,6 +21,8 @@ export function PickerField({
   hint,
   sheetTitle,
   action,
+  openAt,
+  placeholder,
 }: {
   label: string;
   value: string;
@@ -32,11 +34,15 @@ export function PickerField({
   sheetTitle?: string;
   /** Under the sheet's choices, e.g. "New category…". */
   action?: { label: string; onPress: () => void };
+  /** Where the list opens while nothing is chosen. */
+  openAt?: string;
+  /** Shown while nothing is chosen. */
+  placeholder?: string;
 }) {
   const [open, setOpen] = useState(false);
   const sh = useMessages().shell;
   const chosen = options.find((o) => o.value === value);
-  const shown = chosen?.label ?? (value || sh.notSet);
+  const shown = chosen?.label ?? (value || (placeholder ?? sh.notSet));
   return (
     <View style={styles.wrap}>
       <View style={styles.labelRow}>
@@ -70,6 +76,7 @@ export function PickerField({
           title={sheetTitle ?? label}
           value={value}
           options={options}
+          openAt={openAt}
           onPick={onChange}
           action={action}
           onClose={() => setOpen(false)}

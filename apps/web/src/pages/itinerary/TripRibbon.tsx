@@ -39,19 +39,24 @@ export function TripRibbon({ columns, items, byId, active, onPick, mode }: Props
     const el = track.current;
     const cell = el?.querySelector<HTMLElement>(`[data-ribbon="${first}"]`);
     if (!el || !cell || el.scrollWidth <= el.clientWidth) return;
-    const left = cell.offsetLeft - el.offsetLeft;
-    if (left < el.scrollLeft || left + cell.offsetWidth > el.scrollLeft + el.clientWidth)
-      el.scrollTo({ left: left - (el.clientWidth - cell.offsetWidth) / 2 });
+    // Rects, not offsets: right to left, scrollLeft counts down from 0.
+    const box = el.getBoundingClientRect();
+    const at = cell.getBoundingClientRect();
+    if (at.left < box.left || at.right > box.right)
+      el.scrollBy({ left: at.left + at.width / 2 - (box.left + box.width / 2) });
   }, [first]);
 
-  // Tabs pattern on phones: arrows / Home / End move between days; only the chosen day is tabbable.
+  // One Tab stop for the whole ribbon: arrows / Home / End move between days, the way they read.
+  const tabStop =
+    mode === 'select' ? first : (columns.find((c) => c.isToday)?.id ?? columns[0]?.id);
   const onKeyDown = (e: React.KeyboardEvent, index: number) => {
-    if (mode !== 'select') return;
+    const forward =
+      getComputedStyle(e.currentTarget).direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
     const last = columns.length - 1;
     const next =
-      e.key === 'ArrowRight'
+      e.key === forward
         ? Math.min(last, index + 1)
-        : e.key === 'ArrowLeft'
+        : e.key === 'ArrowLeft' || e.key === 'ArrowRight'
           ? Math.max(0, index - 1)
           : e.key === 'Home'
             ? 0
@@ -61,18 +66,18 @@ export function TripRibbon({ columns, items, byId, active, onPick, mode }: Props
     if (next === null) return;
     e.preventDefault();
     const id = columns[next]!.id;
-    onPick(id);
+    if (mode === 'select') onPick(id);
     track.current?.querySelector<HTMLElement>(`[data-ribbon="${id}"]`)?.focus();
   };
 
   return (
     <div
       ref={track}
-      role={mode === 'select' ? 'tablist' : undefined}
+      role={mode === 'select' ? 'tablist' : 'toolbar'}
       aria-label={t.ribbon.label}
       className="relative -mx-4 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0"
     >
-      <div className="flex min-w-full gap-0.5 rounded-card bg-surface-muted p-1 md:gap-1">
+      <div className="flex w-max min-w-full gap-0.5 rounded-card bg-surface-muted p-1 md:gap-1">
         {columns.map((c, index) => {
           const bookings = c.day ? shownBookings(c.day) : [];
           const ids = items[c.id] ?? [];
@@ -91,14 +96,16 @@ export function TripRibbon({ columns, items, byId, active, onPick, mode }: Props
               data-ribbon={c.id}
               role={mode === 'select' ? 'tab' : undefined}
               aria-selected={mode === 'select' ? on : undefined}
-              tabIndex={mode === 'select' && !on ? -1 : undefined}
+              tabIndex={c.id === tabStop ? 0 : -1}
               onKeyDown={(e) => onKeyDown(e, index)}
               aria-current={c.isToday ? 'date' : undefined}
               aria-label={`${c.day ? `${c.label}, ${c.sublabel}` : c.label}${c.isToday ? t.todaySuffix : ''}${
                 mode === 'scroll' && on ? t.ribbon.onScreen : ''
               }. ${summary || t.ribbon.nothingPlanned}.`}
               onClick={() => onPick(c.id)}
-              className={`flex min-h-11 min-w-14 flex-1 flex-col items-start gap-1 rounded-control px-2 py-2 text-start transition-colors md:min-w-[60px] md:px-2.5 ${
+              className={`flex min-h-11 flex-1 ${
+                c.day ? 'min-w-14' : 'min-w-20'
+              } flex-col items-start gap-1 rounded-control px-2 py-2 text-start transition-colors md:min-w-[60px] md:px-2.5 ${
                 on
                   ? 'bg-surface shadow-segment'
                   : // days off screen stay legible: a lighter panel, not a greyed-out "disabled" look
@@ -122,7 +129,7 @@ export function TripRibbon({ columns, items, byId, active, onPick, mode }: Props
                     .map((e, i) => (
                       <span
                         key={i}
-                        className={`h-full w-3 shrink-0 rounded-full ${
+                        className={`h-full max-w-3 min-w-0 flex-1 rounded-full ${
                           e.kind === 'booking' ? BOOKING_MARK : PLAN_MARK
                         }`}
                       />

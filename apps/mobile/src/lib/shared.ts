@@ -122,3 +122,14 @@ export {
   type DayBar,
   type NotInAverage,
 } from '../../../web/src/lib/spendingStats';
+
+/** The Add and Edit activity form's fields, checks and time suggestions, the same as the web's. */
+export {
+  activityDirections,
+  activityInput,
+  checkActivity,
+  durationsWith,
+  linkText,
+  nextFreeTime,
+  type ActivityValues,
+} from '../../../web/src/lib/activityForm';

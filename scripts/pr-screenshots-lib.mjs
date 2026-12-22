@@ -44,6 +44,14 @@ const PAGE_SCREENS = [
   [/^PrivacyPage\.tsx$/, ['/privacy']],
   [/^DeleteAccountPage\.tsx$/, ['/delete-account']],
   [/^NotFoundPage\.tsx$/, ['/no-such-page']],
+  [
+    /^itinerary\/(ActivityDialog|ActivityFormDialog)\.tsx$/,
+    [
+      '/trips/:trip/itinerary?activity=:activity',
+      '/trips/:trip/itinerary?edit=:activity',
+      '/trips/:trip/itinerary?add',
+    ],
+  ],
   [/^expenses\/AddExpenseDialog\.tsx$/, ['/trips/:trip/expenses?add']],
   [/^expenses\/Categories\.tsx$/, ['/trips/:trip/expenses?categories']],
   // Spending stats open from the link, so the screenshot shows them expanded (Group and Mine).
@@ -169,7 +177,8 @@ export function appScreens(files, body) {
 }
 
 /**
- * A route with the demo data's ids filled in (`:trip`, `:booking`, `:expense`, `:place`, and
+ * A route with the demo data's ids filled in (`:trip`, `:booking`, `:expense`, `:place`,
+ * `:activity`, and
  * `:reset`, a reset link token), or null when the demo data has nothing for one of them.
  */
 export function fillRoute(route, ids) {
@@ -178,10 +187,11 @@ export function fillRoute(route, ids) {
     ':booking': 'booking',
     ':expense': 'expense',
     ':place': 'place',
+    ':activity': 'activity',
     ':reset': 'reset',
   };
   let missing = false;
-  const path = route.replace(/:(trip|booking|expense|place|reset)\b/g, (m) => {
+  const path = route.replace(/:(trip|booking|expense|place|activity|reset)\b/g, (m) => {
     const id = ids[keys[m]];
     if (!id) missing = true;
     return id ?? '';
@@ -198,7 +208,7 @@ export function screenName(route) {
   if (route === '/') return 'trips';
   return (
     route
-      .replace(/=:(trip|booking|expense)\b/g, '')
+      .replace(/=:(trip|booking|expense|activity)\b/g, '')
       .replace(/^\/trips\/:trip\/?/, '')
       .replace(/\/:reset\b/g, '')
       .replace(/:booking/g, 'detail')

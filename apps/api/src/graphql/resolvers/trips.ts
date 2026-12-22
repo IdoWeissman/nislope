@@ -138,11 +138,14 @@ export const tripResolvers: Resolvers = {
       ctx.db.tripMember.findMany({ where: { tripId: trip.id }, orderBy: { joinedAt: 'asc' } }),
     days: (trip, _a, ctx) =>
       ctx.db.day.findMany({ where: { tripId: trip.id }, orderBy: { position: 'asc' } }),
+    // Removed plans are kept only for Undo, never listed.
     proposals: (trip, { status }, ctx) =>
-      ctx.db.activity.findMany({
-        where: { tripId: trip.id, status: status ?? 'PROPOSED' },
-        orderBy: { createdAt: 'desc' },
-      }),
+      status === 'REMOVED'
+        ? []
+        : ctx.db.activity.findMany({
+            where: { tripId: trip.id, status: status ?? 'PROPOSED' },
+            orderBy: { createdAt: 'desc' },
+          }),
     proposalCounts: async (trip, _a, ctx) => {
       const rows = await ctx.db.activity.groupBy({
         by: ['status'],

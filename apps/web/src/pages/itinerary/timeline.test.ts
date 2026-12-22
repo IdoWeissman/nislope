@@ -81,16 +81,23 @@ describe('a day in progress', () => {
   ];
 
   it('marks done, in progress and next only on today', () => {
-    expect(entryStates(entries, true, '14:10')).toEqual(['done', 'now', 'next', 'untimed']);
+    expect(entryStates(entries, { isToday: true }, '14:10')).toEqual([
+      'done',
+      'now',
+      'next',
+      'untimed',
+    ]);
     // other days have no "now": nothing is done or next there
-    expect(entryStates(entries, false, '14:10')).toEqual(['ahead', 'ahead', 'ahead', 'untimed']);
+    expect(entryStates(entries, {}, '14:10')).toEqual(['ahead', 'ahead', 'ahead', 'untimed']);
+    // A day gone by is all done, whatever the clock says.
+    expect(new Set(entryStates(entries, { isPast: true }, '00:10'))).toEqual(new Set(['done']));
   });
 
   it("collects today's finished plans, so their warnings can expire", () => {
-    expect(doneActivityIds(entries, entryStates(entries, true, '14:10'))).toEqual(
+    expect(doneActivityIds(entries, entryStates(entries, { isToday: true }, '14:10'))).toEqual(
       new Set(['breakfast']),
     );
-    expect(doneActivityIds(entries, entryStates(entries, false, '14:10')).size).toBe(0);
+    expect(doneActivityIds(entries, entryStates(entries, {}, '14:10')).size).toBe(0);
   });
 });
 

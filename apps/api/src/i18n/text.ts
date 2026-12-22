@@ -47,7 +47,7 @@ const en = {
       `Clashes with ${title} (${from}–${until})`,
     paces: { RELAXED: 'relaxed', BALANCED: 'balanced', PACKED: 'packed' },
     packed: (stops: number, out: string, pace: string) =>
-      `${stops} stops and ${out} out — a lot for a ${pace} pace`,
+      `${stops} activities and ${out} out — a lot for a ${pace} pace`,
     noLunch: 'No time for lunch between 11:30 and 14:30',
     problems: (n: number) => (n === 1 ? 'a timing problem' : `${n} timing problems`),
     nothingToOrder: 'There’s nothing to re-order: it needs two stops with a place.',
@@ -134,7 +134,7 @@ const he: Text<typeof en> = {
     clashes: (title: string, from: string, until: string) => `מתנגש עם ${title} (${from}–${until})`,
     paces: { RELAXED: 'רגוע', BALANCED: 'מאוזן', PACKED: 'עמוס' },
     packed: (stops: number, out: string, pace: string) =>
-      `${stops} עצירות ו-${out} בחוץ, הרבה לקצב ${pace}`,
+      `${stops} פעילויות ו-${out} בחוץ, הרבה לקצב ${pace}`,
     noLunch: 'אין זמן לארוחת צהריים בין 11:30 ל-14:30',
     problems: (n: number) => (n === 1 ? 'בעיית תזמון אחת' : `${n} בעיות תזמון`),
     nothingToOrder: 'אין מה לסדר מחדש: צריך שתי עצירות עם מקום.',
