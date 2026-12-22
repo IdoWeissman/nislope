@@ -57,6 +57,7 @@ Ready-made journeys in `journeys/` (run from the repo root):
 | Add a trip category from the expense form, rename it, delete it | `node .claude/skills/verify-nislope/journeys/trip-categories.mjs mobile` |
 | Import a booking from pasted email text, then delete it | `node .claude/skills/verify-nislope/journeys/import-booking.mjs mobile` |
 | Add, edit, move and remove an itinerary activity, with Undo | `node .claude/skills/verify-nislope/journeys/edit-activity.mjs mobile` |
+| Plan an activity for the morning or evening, then for an exact time | `node .claude/skills/verify-nislope/journeys/part-of-day.mjs mobile` |
 | Say in or out on an activity, and filter with My plans | `node .claude/skills/verify-nislope/journeys/whos-joining.mjs mobile` |
 | Change Your currency in Settings, then put it back | `node .claude/skills/verify-nislope/journeys/settings-currency.mjs mobile` |
 | Switch the language to Hebrew (right to left), then put it back | `node .claude/skills/verify-nislope/journeys/settings-language.mjs mobile` |

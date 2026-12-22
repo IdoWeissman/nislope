@@ -5,8 +5,10 @@
  * Times are minutes after local midnight in the trip's time zone.
  */
 
+import type { PartOfDay } from '../generated/prisma/client.js';
 import type { Locale } from '../i18n/locale.js';
 import { textFor } from '../i18n/text.js';
+import { PART_OF_DAY } from '../itinerary/partOfDay.js';
 
 export type Pace = 'RELAXED' | 'BALANCED' | 'PACKED';
 export type TravelMode = 'WALK' | 'TRANSIT' | 'DRIVE';
@@ -60,6 +62,10 @@ export interface StopInput {
   title: string;
   /** "HH:mm" set by the group, or null ("Any time"). */
   startTime: string | null;
+  /** The group's rough time, in place of `startTime`: it goes wherever it fits in that part. */
+  partOfDay?: PartOfDay | null;
+  /** Set while placing a stop with a part of the day: it doesn't start before this. */
+  notBefore?: number;
   durationMinutes: number | null;
   /** Stands for a booking: its time can't move. */
   fixed: boolean;
@@ -274,11 +280,62 @@ function openingAtOrAfter(periods: Period[], weekday: number, t: number): number
 
 // ---------- the day ----------
 
+const isFlexible = (s: StopInput) => Boolean(s.partOfDay && !s.startTime);
+
+/** "HH:mm" bounds of a part of the day, in minutes. */
+const partMinutes = (part: PartOfDay) => {
+  const { from, sort, until } = PART_OF_DAY[part];
+  return { from: toMinutes(from), sort: toMinutes(sort), until: toMinutes(until) };
+};
+
+/**
+ * Gives every stop with a part of the day the slot that causes the least trouble, so "Morning"
+ * beside a 09:30 tour isn't called a clash when it fits before or after it. `keepOrder` prefers
+ * the place it has in the day already.
+ */
+function placeFlexible(input: DayInput, keepOrder: boolean): DayInput {
+  if (!input.stops.some(isFlexible)) return input;
+  const shownAt = new Map(input.stops.map((s, i) => [s.id, i]));
+  let stops = input.stops.filter((s) => !isFlexible(s));
+  for (const s of input.stops.filter(isFlexible)) {
+    const part = partMinutes(s.partOfDay!);
+    const usual = Math.max(part.sort, input.leaveAt ?? PACE[input.pace].dayStart);
+    const starts = [...new Set([usual, part.sort, part.from])].filter((t) => t < part.until);
+    const home = stops.filter((o) => shownAt.get(o.id)! < shownAt.get(s.id)!).length;
+    let best: { stops: StopInput[]; cost: number } | null = null;
+    for (let i = 0; i <= stops.length; i++)
+      for (const notBefore of starts) {
+        const tried = [...stops.slice(0, i), { ...s, notBefore }, ...stops.slice(i)];
+        const plan = layOut({ ...input, stops: tried });
+        const cost =
+          plan.issues.reduce(
+            (sum, x) =>
+              // between two problems, the one on the stop that can still move says more
+              sum + (HARD.has(x.kind) ? (x.activityId === s.id ? 10_000 : 10_100) : 30),
+            0,
+          ) +
+          plan.travelMinutes +
+          (plan.endsAt ?? 0) / 2 +
+          // the very start of the part (06:00, noon) only when nothing later fits
+          (notBefore === part.from && part.from < part.sort ? 100 : 0) +
+          (keepOrder ? Math.abs(i - home) * 10 : 0);
+        if (!best || cost < best.cost) best = { stops: tried, cost };
+      }
+    stops = best!.stops;
+  }
+  return { ...input, stops };
+}
+
 /**
  * Lays the day out in its order: each stop starts at its set time, or as soon as the group can
- * get there (waiting for opening time). Then checks it.
+ * get there (waiting for opening time); one with a part of the day goes where it fits in that
+ * part. Then checks it.
  */
 export function planDay(input: DayInput): DayPlan {
+  return layOut(placeFlexible(input, true));
+}
+
+function layOut(input: DayInput): DayPlan {
   const pace = PACE[input.pace];
   const locale = input.locale ?? 'en';
   const t = textFor(locale).plan;
@@ -319,6 +376,21 @@ export function planDay(input: DayInput): DayPlan {
           });
         }
       }
+    } else if (s.partOfDay) {
+      const part = partMinutes(s.partOfDay);
+      const ready = (cursor ?? input.from?.at ?? 0) + (travel?.minutes ?? 0);
+      start = Math.max(ready, s.notBefore ?? part.from);
+      if (s.hours) start = openingAtOrAfter(s.hours, input.weekday, start);
+      // It can wait for a booked event to end.
+      for (const b of [...(input.blocks ?? [])].sort((x, y) => x.from - y.from))
+        if (start < b.until && b.from < start + length.minutes && b.until < part.until)
+          start = b.until;
+      if (start >= part.until)
+        issues.push({
+          kind: 'OUTSIDE_WINDOW',
+          activityId: s.id,
+          message: t.noRoom[s.partOfDay],
+        });
     } else {
       const ready =
         cursor === null ? earliest + (travel?.minutes ?? 0) : cursor + (travel?.minutes ?? 0);
@@ -448,16 +520,20 @@ function permutations<T>(items: T[]): T[][] {
 /**
  * Re-orders the day by route, starting and ending at the stay, and gives each stop a time.
  * Stops that stand for a booking keep their time and slot, and so do stops without a place
- * (we can't know where they are). Never returns an arrangement with more travel, a later end or
+ * (we can't know where they are). Stops with a part of the day stay in it, without a time, and go
+ * where they fit around the new order. Never returns an arrangement with more travel, a later end or
  * more hard problems than the day has now.
  */
 export function arrangeDay(input: DayInput): Arrangement {
-  const before = planDay(input);
+  const now = placeFlexible(input, true);
+  const before = layOut(now);
+  const flexible = input.stops.filter(isFlexible);
+  const others = input.stops.filter((s) => !isFlexible(s));
   const locale = input.locale ?? 'en';
   const t = textFor(locale).plan;
   const keep = (s: StopInput) => s.fixed || s.point === null;
-  const slots = input.stops.flatMap((s, i) => (keep(s) ? [] : [i]));
-  const movable = slots.map((i) => input.stops[i]!);
+  const slots = others.flatMap((s, i) => (keep(s) ? [] : [i]));
+  const movable = slots.map((i) => others[i]!);
 
   const same = (reason: string): Arrangement => ({
     order: before.stops.map((p) => ({ id: p.id, startTime: hhmm(p.start) })),
@@ -472,24 +548,25 @@ export function arrangeDay(input: DayInput): Arrangement {
   const leaveAt =
     before.startsAt !== null ? before.startsAt - (before.stops[0]?.travel?.minutes ?? 0) : null;
   const build = (order: StopInput[]): StopInput[] => {
-    const stops = [...input.stops];
+    const stops = [...others];
     slots.forEach((slot, i) => (stops[slot] = order[i]!));
     // Every stop that isn't a booking gets a new time, so the board shows the new order.
-    return stops.map((s) => (s.fixed ? s : { ...s, startTime: null }));
+    return [...stops.map((s) => (s.fixed ? s : { ...s, startTime: null })), ...flexible];
   };
   const score = (plan: DayPlan) =>
     hardIssues(plan) * 10_000 + plan.travelMinutes * 10 + (plan.endsAt ?? 0) / 100;
   const search = (leave: number | null) => {
     const tryOrder = (order: StopInput[]) => {
-      const stops = build(order);
-      return { order, stops, plan: planDay({ ...input, stops, leaveAt: leave }) };
+      const day = placeFlexible({ ...input, stops: build(order), leaveAt: leave }, false);
+      return { order, stops: day.stops, plan: layOut(day) };
     };
     let best = tryOrder(movable);
     const consider = (order: StopInput[]) => {
       const r = tryOrder(order);
       if (score(r.plan) < score(best.plan)) best = r;
     };
-    if (movable.length <= 7) {
+    // Placing flexible stops tries every slot again for each order, so fewer orders are affordable.
+    if (movable.length <= (flexible.length ? 5 : 7)) {
       for (const p of permutations(movable)) consider(p);
     } else {
       // Too many to try every order: improve by reversing stretches (2-opt) until nothing helps.
@@ -517,10 +594,10 @@ export function arrangeDay(input: DayInput): Arrangement {
   }
 
   // The window check uses the real constraint, not the shifted start.
-  const plan = planDay({
+  const plan = layOut({
     ...input,
     stops: best.stops.map((s, i) =>
-      s.fixed ? s : { ...s, startTime: hhmm(best.plan.stops[i]!.start) },
+      s.fixed || isFlexible(s) ? s : { ...s, startTime: hhmm(best.plan.stops[i]!.start) },
     ),
   });
   const saved = before.travelMinutes - plan.travelMinutes;
@@ -528,7 +605,7 @@ export function arrangeDay(input: DayInput): Arrangement {
   const noWorse =
     hardIssues(plan) <= hardIssues(before) &&
     (fewerProblems || (saved >= 3 && (plan.endsAt ?? 0) <= (before.endsAt ?? 0)));
-  const sameOrder = best.stops.every((s, i) => s.id === input.stops[i]!.id);
+  const sameOrder = best.stops.every((s, i) => s.id === now.stops[i]!.id);
   if (!noWorse || (sameOrder && !fewerProblems)) return same(t.alreadyGood);
   return {
     order: plan.stops.map((p) => ({ id: p.id, startTime: hhmm(p.start) })),

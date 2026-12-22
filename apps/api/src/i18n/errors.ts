@@ -48,6 +48,7 @@ const EXACT: Record<string, string> = {
   'Enter your password to confirm.': 'מזינים את הסיסמה כדי לאשר.',
   'Voting is closed for this activity.': 'ההצבעה על הפעילות הזו נסגרה.',
   'Use HH:mm for time.': 'שעה בפורמט HH:mm.',
+  'Choose a time or a part of the day, not both.': 'בוחרים שעה או חלק מהיום, לא את שניהם.',
   'Title is required.': 'צריך כותרת.',
   'This invite link is invalid or has expired.': 'קישור ההזמנה לא תקין או שפג תוקפו.',
   'The payer must be a trip member.': 'מי ששילם צריך להיות משתתף בטיול.',

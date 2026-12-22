@@ -106,6 +106,7 @@ async function main() {
     title: string;
     location?: string;
     time?: string;
+    part?: 'MORNING' | 'AFTERNOON' | 'EVENING';
     cost?: string;
     description?: string;
     link?: string;
@@ -146,6 +147,15 @@ async function main() {
       description: 'Ask for a table outside. Cash only, so stop at the ATM by the station first.',
       link: 'https://www.visitlisboa.com/en',
     },
+    // Plans for a part of the day, between the timed ones. Today's is for the evening, so it's still
+    // ahead (not folded under "done earlier") whenever the screenshots are taken.
+    {
+      day: 2,
+      by: maya,
+      title: 'Petiscos before the show',
+      location: 'Bairro Alto',
+      part: 'EVENING',
+    },
     { day: 2, by: ido, title: 'Fado night', location: 'Bairro Alto', time: '20:00', cost: '30.00' },
     {
       day: 3,
@@ -157,6 +167,7 @@ async function main() {
       description: 'Pastries first, the queue is shorter before noon. Bring the student cards.',
       link: 'https://pasteisdebelem.pt/en/',
     },
+    { day: 3, by: noa, title: 'Riverside walk to the tower', location: 'Belém', part: 'AFTERNOON' },
     {
       day: 1,
       by: maya,
@@ -209,6 +220,7 @@ async function main() {
           link: a.link ?? null,
           location: a.location ?? null,
           startTime: a.time ?? null,
+          partOfDay: a.part ?? null,
           costPerPerson: a.cost ?? null,
           status: a.proposed ? 'PROPOSED' : 'SCHEDULED',
           position: a.proposed ? 0 : pos,
@@ -231,6 +243,7 @@ async function main() {
     ['Tram 28 + Castelo de São Jorge', [ido, noa], [maya]],
     ['Sintra day trip', [noa, ido, maya], [daniel]],
     ['Lunch in Sintra village', [daniel, maya], [ido]],
+    ['Petiscos before the show', [maya, ido], []],
     ['Fado night', [maya, noa, daniel], []],
     ['Pastéis de Belém + Jerónimos', [daniel, noa], []],
   ];

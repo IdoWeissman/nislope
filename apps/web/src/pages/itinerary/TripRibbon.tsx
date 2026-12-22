@@ -81,7 +81,7 @@ export function TripRibbon({ columns, items, byId, active, onPick, mode }: Props
         {columns.map((c, index) => {
           const bookings = c.day ? shownBookings(c.day) : [];
           const ids = items[c.id] ?? [];
-          const entries = dayTimeline(ids, (id) => byId.get(id)?.startTime, bookings);
+          const entries = dayTimeline(ids, (id) => byId.get(id), bookings);
           const on = active.has(c.id);
           const summary = [
             bookings.length && t.ribbon.bookings(bookings.length),

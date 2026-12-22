@@ -254,7 +254,13 @@ function StopRow({
                 : s.activity.place
                   ? t.typicalLength(durationText(s.durationMinutes))
                   : t.noLength}
-              {booked ? t.bookedFixed : !s.activity.startTime ? t.anyTime : ''}
+              {booked
+                ? t.bookedFixed
+                : s.activity.partOfDay
+                  ? t.parts[s.activity.partOfDay]
+                  : !s.activity.startTime
+                    ? t.anyTime
+                    : ''}
             </p>
           </div>
           {canEdit && (

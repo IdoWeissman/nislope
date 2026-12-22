@@ -2,6 +2,7 @@ import type { BookingSource, BookingType } from '../gql/graphql';
 import { getLocale, intlLocale } from './i18n/locale';
 import { messagesFor } from './i18n/messages';
 import { formatMoney } from './format';
+import { PART_OF_DAY, type PartOfDay } from './partOfDay';
 
 const bt = () => messagesFor().bookingText;
 
@@ -611,19 +612,25 @@ export const shownEnd = (end: string | null | undefined): string | null =>
  * the first row not yet started is next. `out` marks the rows the viewer said they're not joining:
  * next is always something they are. It takes the whole day, also when some rows are out of sight
  * (My plans).
+ *
+ * A row with a part of the day (`part`) instead of a time can be next before that part starts and
+ * is done once it's over; in between nobody said when, so it claims neither Now nor Next.
  */
 export function agendaStates(
-  rows: readonly { time?: string | null; end?: string | null }[],
+  rows: readonly { time?: string | null; end?: string | null; part?: PartOfDay | null }[],
   now: string,
   out: readonly boolean[] = [],
 ): AgendaState[] {
-  if (now === 'past') return rows.map((r) => (r.time ? 'done' : 'untimed'));
-  if (!now) return rows.map((r) => (r.time ? 'ahead' : 'untimed'));
-  const nextIdx = rows.findIndex((r, i) => !!r.time && r.time > now && !out[i]);
-  return rows.map(({ time, end }, i) => {
-    if (!time) return 'untimed';
+  const starts = rows.map((r) => r.time ?? (r.part ? PART_OF_DAY[r.part].from : null));
+  if (now === 'past') return starts.map((s) => (s ? 'done' : 'untimed'));
+  if (!now) return starts.map((s) => (s ? 'ahead' : 'untimed'));
+  const nextIdx = starts.findIndex((s, i) => !!s && s > now && !out[i]);
+  return rows.map(({ time, end, part }, i) => {
+    const start = starts[i];
+    if (!start) return 'untimed';
     if (i === nextIdx) return 'next';
-    if (time > now) return 'ahead';
+    if (start > now) return 'ahead';
+    if (!time) return now < PART_OF_DAY[part!].until ? 'untimed' : 'done';
     return now < (end ?? toClock(toMinutes(time) + USUAL_MINUTES)) ? 'now' : 'done';
   });
 }

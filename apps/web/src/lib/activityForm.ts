@@ -3,12 +3,14 @@
  * Activity form): the fields, their checks, and what to send. Plain TypeScript, no React.
  */
 
+import { isPartOfDay } from './partOfDay';
+
 export interface ActivityValues {
   title: string;
   /** Null = Unplanned. */
   dayId: string | null;
-  /** "HH:mm" or "" for any time. */
-  startTime: string;
+  /** "HH:mm", a part of the day, or "" for any time. */
+  when: string;
   durationMinutes: number | null;
   cost: string;
   location: string;
@@ -59,7 +61,9 @@ export function checkActivity(
 export const activityInput = (v: ActivityValues) => ({
   title: v.title.trim(),
   dayId: v.dayId,
-  startTime: v.startTime || null,
+  ...(isPartOfDay(v.when)
+    ? { startTime: null, partOfDay: v.when }
+    : { startTime: v.when || null, partOfDay: null }),
   durationMinutes: v.durationMinutes,
   costPerPerson: costText(v.cost) || null,
   description: v.notes.trim() || null,

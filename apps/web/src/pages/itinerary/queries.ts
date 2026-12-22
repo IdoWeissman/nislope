@@ -88,6 +88,7 @@ export const ItineraryDocument = graphql(`
     link
     location
     startTime
+    partOfDay
     durationMinutes
     costPerPerson
     createdBy {
@@ -202,6 +203,7 @@ export const DayPlansDocument = graphql(`
         id
         title
         startTime
+        partOfDay
         durationMinutes
         booking {
           id

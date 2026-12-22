@@ -13,6 +13,8 @@ export interface SelectOption<T extends string = string> {
   icon?: ReactNode;
   /** An action ("New category…") rather than a choice: always in view, under the choices. */
   action?: boolean;
+  /** Always in view, above the choices that scroll. */
+  pinned?: boolean;
 }
 
 export interface SelectProps<T extends string> {
@@ -90,6 +92,7 @@ export function Select<T extends string>({
       </RadixSelect.ItemIndicator>
     </RadixSelect.Item>
   );
+  const pinned = options.filter((o) => o.pinned);
   const actions = options.filter((o) => o.action);
   const chosenIcon = options.find((o) => o.value === value)?.icon;
   return (
@@ -133,11 +136,18 @@ export function Select<T extends string>({
           onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
           className="z-[60] max-h-[min(380px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] max-w-[var(--radix-select-content-available-width)] flex flex-col overflow-hidden rounded-card border border-border bg-surface text-ink shadow-popover"
         >
-          {/* Actions stay inside the Viewport, or Radix's arrow keys don't reach them. */}
+          {/* Pinned choices and actions stay inside the Viewport, or Radix's arrow keys don't reach them. */}
           <RadixSelect.Viewport
-            className={`min-h-0 p-1 ${actions.length > 0 ? 'scroll-pb-12 pb-0' : ''}`}
+            className={`min-h-0 p-1 ${actions.length > 0 ? 'scroll-pb-12 pb-0' : ''} ${
+              pinned.length > 0 ? 'scroll-pt-44 pt-0' : ''
+            }`}
           >
-            {options.filter((o) => !o.action).map(item)}
+            {pinned.length > 0 && (
+              <div className="sticky top-0 z-10 -mx-1 mb-1 border-b border-border bg-surface p-1">
+                {pinned.map(item)}
+              </div>
+            )}
+            {options.filter((o) => !o.action && !o.pinned).map(item)}
             {actions.length > 0 && (
               <div className="sticky bottom-0 -mx-1 mt-1 border-t border-border bg-surface p-1">
                 {actions.map(item)}

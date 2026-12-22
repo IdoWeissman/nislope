@@ -808,7 +808,7 @@ enum PlanIssueKind {
   OVERLAP
   "A long trip across town for the trip's pace."
   LONG_TRAVEL
-  "Before the group lands, or after it must leave for the airport."
+  "Before the group lands, after it must leave for the airport, or past its part of the day."
   OUTSIDE_WINDOW
   "At the same time as a booked event."
   BOOKING_CLASH
@@ -871,6 +871,13 @@ type DayArrangement {
   plan: DayPlan!
 }
 
+"A plan's rough time: the morning until 12:00, the afternoon until 18:00, then the evening."
+enum PartOfDay {
+  MORNING
+  AFTERNOON
+  EVENING
+}
+
 type Activity {
   id: ID!
   title: String!
@@ -881,6 +888,8 @@ type Activity {
   location: String
   "Local start time, HH:mm."
   startTime: String
+  "Roughly when, for a plan without an exact time. Never set together with startTime."
+  partOfDay: PartOfDay
   "Decimal string, e.g. \"45.00\"."
   costPerPerson: String
   status: ActivityStatus!
@@ -1050,6 +1059,8 @@ input ProposeActivityInput {
   location: String
   dayId: ID
   startTime: String
+  "In place of startTime, never with it."
+  partOfDay: PartOfDay
   costPerPerson: String
   "Add straight to the itinerary instead of proposing (editors and owners)."
   scheduleNow: Boolean
@@ -1069,8 +1080,10 @@ input UpdateActivityInput {
   link: String
   location: String
   dayId: ID
-  "Local HH:mm; null = any time."
+  "Local HH:mm; null = no exact time. Setting one clears partOfDay."
   startTime: String
+  "Setting one clears startTime."
+  partOfDay: PartOfDay
   durationMinutes: Int
   costPerPerson: String
   "A real place (from placeSuggestions); null removes it."
@@ -1366,7 +1379,7 @@ type Mutation {
   resetCalendarLink(tripId: ID!): String!
   "Editors and owners. The trip's pace and how the group gets around."
   updateTripPlanning(tripId: ID!, pace: Pace!, getAround: GetAround!): Trip!
-  "Editors and owners. Sets a scheduled activity's start (HH:mm, null = any time) and length."
+  "Editors and owners. Sets a scheduled activity's start (HH:mm, null = any time) and length. Clears its part of the day."
   setActivityTiming(activityId: ID!, startTime: String, durationMinutes: Int): Activity!
   "Editors and owners. Applies the day's arrangement (order and times); no change if it isn't better."
   arrangeDay(dayId: ID!): Day!

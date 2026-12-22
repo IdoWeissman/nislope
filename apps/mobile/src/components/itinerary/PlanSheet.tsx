@@ -3,7 +3,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import type { MobilePlanFragment } from '../../gql/graphql';
 import { formatMoney, toNumber } from '../../lib/format';
 import { useMessages } from '../../lib/language';
-import { activityDirections, asksWho, linkText } from '../../lib/shared';
+import { activityDirections, asksWho, linkText, whenText } from '../../lib/shared';
 import { useTrip } from '../../lib/trip';
 import { colors, font, space, TOUCH } from '../../theme/tokens';
 import { Button } from '../Button';
@@ -96,7 +96,7 @@ export function PlanSheet({
       )}
       <Row label={t.when}>
         <Text variant="strong">
-          {dayTitle} · {p.startTime ?? it.anyTime}
+          {dayTitle} · {whenText(p) ?? it.anyTime}
         </Text>
       </Row>
       {minutes ? (

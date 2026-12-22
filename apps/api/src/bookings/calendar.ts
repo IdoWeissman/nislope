@@ -16,6 +16,8 @@ const LABEL: Record<string, string> = {
   OTHER: 'Booking',
 };
 
+const PART = { MORNING: 'Morning', AFTERNOON: 'Afternoon', EVENING: 'Evening' };
+
 /**
  * Read-only iCalendar feed: GET /cal/:token.ics?include=bookings,activities,proposals
  * The token is a per-trip secret that owners can reset.
@@ -91,7 +93,8 @@ export function calendarRouter(env: Env, db: Db) {
         a.status === 'SCHEDULED' ? include.has('activities') : include.has('proposals');
       if (!wanted || !a.day) continue;
       const date = dateKey(a.day.date);
-      const summary = a.status === 'PROPOSED' ? `Idea: ${a.title}` : a.title;
+      const named = a.partOfDay ? `${PART[a.partOfDay]}: ${a.title}` : a.title;
+      const summary = a.status === 'PROPOSED' ? `Idea: ${named}` : named;
       const description = [a.description, a.link, `${tripLink}/itinerary`]
         .filter(Boolean)
         .join('\n');

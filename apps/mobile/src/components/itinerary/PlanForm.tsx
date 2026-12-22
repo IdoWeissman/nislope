@@ -6,7 +6,13 @@ import type { MobilePlanFragment } from '../../gql/graphql';
 import { currencySymbol } from '../../lib/format';
 import { messageFromError } from '../../lib/errors';
 import { useMessages } from '../../lib/language';
-import { activityInput, checkActivity, durationsWith, type ActivityValues } from '../../lib/shared';
+import {
+  activityInput,
+  checkActivity,
+  durationsWith,
+  partOptions,
+  type ActivityValues,
+} from '../../lib/shared';
 import { useTrip } from '../../lib/trip';
 import { colors, font, space, TOUCH } from '../../theme/tokens';
 import { Button } from '../Button';
@@ -34,7 +40,7 @@ export const UpdatePlanDocument = graphql(`
   }
 `);
 
-/** "Any time" plus the day in 15-minute steps (the web's Time field). */
+/** The day in 15-minute steps, under Any time and the parts of the day (the web's Time field). */
 const STEPS = Array.from({ length: 96 }, (_, i) => {
   const v = `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`;
   return { value: v, label: v };
@@ -68,7 +74,7 @@ export function PlanForm({
   const [initial] = useState<ActivityValues>({
     title: plan?.title ?? '',
     dayId: dayId === UNPLANNED ? null : dayId,
-    startTime: plan?.startTime ?? '',
+    when: plan?.startTime ?? plan?.partOfDay ?? '',
     durationMinutes: plan?.durationMinutes ?? null,
     cost: plan?.costPerPerson ?? '',
     location: plan?.location ?? '',
@@ -104,7 +110,7 @@ export function PlanForm({
       if (problems.link) setMore(true);
       return;
     }
-    const { dayId: day, startTime, ...rest } = activityInput(values);
+    const { dayId: day, startTime, partOfDay, ...rest } = activityInput(values);
     const where = {
       // A picked place brings its own address; otherwise the typed location stands.
       location: place ? place.address || place.name : values.location.trim() || null,
@@ -115,7 +121,12 @@ export function PlanForm({
       if (id)
         await update({
           variables: {
-            input: { activityId: id, ...rest, ...where, ...(!booked && { dayId: day, startTime }) },
+            input: {
+              activityId: id,
+              ...rest,
+              ...where,
+              ...(!booked && { dayId: day, startTime, partOfDay }),
+            },
           },
         });
       else {
@@ -126,6 +137,7 @@ export function PlanForm({
               ...rest,
               dayId: day,
               startTime,
+              partOfDay,
               ...where,
               scheduleNow: true,
             },
@@ -186,10 +198,16 @@ export function PlanForm({
           <View style={styles.half}>
             <PickerField
               label={t.time}
-              value={values.startTime}
-              options={[{ value: '', label: it.anyTime }, ...STEPS]}
-              openAt={values.startTime ? undefined : nearFor(values.dayId ?? UNPLANNED)}
-              onChange={(v) => set('startTime', v)}
+              value={values.when}
+              options={[
+                ...[{ value: '', label: it.anyTime }, ...partOptions()].map((o) => ({
+                  ...o,
+                  pinned: true,
+                })),
+                ...STEPS,
+              ]}
+              openAt={values.when ? undefined : nearFor(values.dayId ?? UNPLANNED)}
+              onChange={(v) => set('when', v)}
             />
           </View>
         )}

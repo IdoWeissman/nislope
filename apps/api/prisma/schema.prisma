@@ -158,6 +158,12 @@ model Day {
   @@unique([tripId, position])
 }
 
+enum PartOfDay {
+  MORNING
+  AFTERNOON
+  EVENING
+}
+
 model Activity {
   id              String         @id @default(uuid()) @db.Uuid
   tripId          String         @db.Uuid
@@ -170,6 +176,8 @@ model Activity {
   link            String?
   location        String?
   startTime       String? // "HH:mm" local to the trip
+  /// Roughly when, in place of a start time: never set together with startTime.
+  partOfDay       PartOfDay?
   /// How long it takes; null = estimated from the kind of place.
   durationMinutes Int?
   costPerPerson   Decimal?       @db.Decimal(12, 2)

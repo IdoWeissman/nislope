@@ -110,13 +110,13 @@ export function ItineraryPage() {
     const serverItems: Items = {};
     const columns: Column[] = [];
     if (!tr) return { columns, serverItems, byId };
-    const timeOf = (id: string) => byId.get(id)?.startTime;
+    const planOf = (id: string) => byId.get(id);
     if (tr.unplannedActivities.length) {
       columns.push({ id: UNPLANNED, label: t.unplanned, sublabel: t.noDayYet });
       tr.unplannedActivities.forEach((a) => byId.set(a.id, a));
       serverItems[UNPLANNED] = orderedActivities(
         tr.unplannedActivities.map((a) => a.id),
-        timeOf,
+        planOf,
       );
     }
     for (const d of tr.days) {
@@ -132,7 +132,7 @@ export function ItineraryPage() {
       // Kept in the order the day shows them (time first), so drag positions line up.
       serverItems[d.id] = orderedActivities(
         d.activities.map((a) => a.id),
-        timeOf,
+        planOf,
       );
     }
     return { columns, serverItems, byId };
@@ -173,7 +173,7 @@ export function ItineraryPage() {
       const entries = withEnds(
         dayTimeline(
           items[col.id] ?? [],
-          (id) => byId.get(id)?.startTime,
+          (id) => byId.get(id),
           col.day ? shownBookings(col.day) : [],
         ),
         col.day,
@@ -700,7 +700,7 @@ function MobileDayList({
   const hiddenCount = all.length - ids.length;
   const rows = dayRows(
     withEnds(
-      dayTimeline(all, (id) => byId.get(id)?.startTime, bookings),
+      dayTimeline(all, (id) => byId.get(id), bookings),
       column.day,
       byId,
     ),

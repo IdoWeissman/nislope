@@ -239,3 +239,85 @@ describe('arrangeDay start time', () => {
     expect(r.plan.issues).toEqual([]);
   });
 });
+
+describe('parts of the day', () => {
+  const at = (h: number, m = 0) => h * 60 + m;
+  const starts = (input: DayInput) => planDay(input).stops.map((s) => [s.id, s.start]);
+
+  it('fits a morning plan around a timed one instead of calling it a clash', () => {
+    const breakfast = stop('breakfast', { partOfDay: 'MORNING' });
+    const input = day({ stops: [breakfast, stop('palace', { startTime: '09:30' })] });
+    expect(starts(input)).toEqual([
+      ['breakfast', at(8)],
+      ['palace', at(9, 30)],
+    ]);
+    expect(planDay(input).issues).toEqual([]);
+    // No room before it: after it, still in the morning.
+    const early = day({ stops: [breakfast, stop('tour', { startTime: '08:00' })] });
+    expect(starts(early)).toEqual([
+      ['tour', at(8)],
+      ['breakfast', at(9)],
+    ]);
+  });
+
+  it('goes after lunch, before a show, or earlier when that is what fits', () => {
+    const walk = stop('walk', { partOfDay: 'AFTERNOON' });
+    const lunch = stop('lunch', { startTime: '13:00', kind: 'FOOD' });
+    const fado = stop('fado', { partOfDay: 'EVENING' });
+    expect(starts(day({ stops: [lunch, walk, fado] }))).toEqual([
+      ['lunch', at(13)],
+      ['walk', at(14)],
+      ['fado', at(18)],
+    ]);
+    const long = { ...walk, durationMinutes: 180 };
+    const show = stop('show', { startTime: '15:30', durationMinutes: 180 });
+    const plan = planDay(day({ stops: [long, show] }));
+    expect(plan.stops.map((s) => s.start)).toEqual([at(12), at(15, 30)]);
+    expect(plan.issues.filter((i) => i.kind === 'OVERLAP')).toEqual([]);
+  });
+
+  it('waits for a booked event to end', () => {
+    const input = day({
+      stops: [stop('drinks', { partOfDay: 'EVENING' })],
+      blocks: [{ title: 'Sail', from: at(18, 30), until: at(20, 30) }],
+    });
+    expect(starts(input)).toEqual([['drinks', at(20, 30)]]);
+    expect(planDay(input).issues).toEqual([]);
+  });
+
+  it('says so when that part of the day is full, once', () => {
+    const tour = stop('tour', { startTime: '06:00', durationMinutes: 420 });
+    const plan = planDay(day({ stops: [stop('breakfast', { partOfDay: 'MORNING' }), tour] }));
+    expect(plan.issues.filter((i) => i.activityId)).toEqual([
+      {
+        kind: 'OUTSIDE_WINDOW',
+        activityId: 'breakfast',
+        message: 'No room left for it in the morning',
+      },
+    ]);
+    const landing = day({
+      stops: [stop('walk', { partOfDay: 'MORNING' })],
+      from: { at: at(15), reason: 'the flight lands at 13:30' },
+    });
+    expect(planDay(landing).issues.map((i) => i.activityId)).toContain('walk');
+  });
+
+  it('is kept when the day is arranged by route', () => {
+    const input = day({
+      anchor: 0,
+      travel: line([0, 1, 2, 3, 0.5]),
+      stops: [
+        stop('c', { point: 3 }),
+        stop('a', { point: 1 }),
+        stop('b', { point: 2 }),
+        stop('dinner', { point: 4, partOfDay: 'EVENING' }),
+      ],
+    });
+    const r = arrangeDay(input);
+    expect(r.better).toBe(true);
+    expect(r.order.at(-1)!.id).toBe('dinner');
+    expect(r.plan.stops.at(-1)!.start).toBeGreaterThanOrEqual(at(18));
+    expect(r.plan.endsAt).toBeLessThan(at(20));
+    expect(r.plan.issues.filter((i) => i.activityId)).toEqual([]);
+  });
+});

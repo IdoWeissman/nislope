@@ -42,6 +42,7 @@ import { intlLocale } from '../lib/i18n/locale';
 import { messagesFor, type Messages } from '../lib/i18n/messages';
 import { asksWho } from '../lib/joining';
 import { useMessages } from '../lib/language';
+import { whenText } from '../lib/partOfDay';
 import { useTrip } from '../lib/trip';
 import { loadSnapshot, saveSnapshot } from '../lib/overviewSnapshot';
 import { useNow } from '../lib/useNow';
@@ -71,6 +72,7 @@ const DayAgendaDocument = graphql(`
           id
           viewerJoining
           durationMinutes
+          partOfDay
         }
       }
     }
@@ -79,6 +81,10 @@ const DayAgendaDocument = graphql(`
 
 type Overview = NonNullable<TripOverviewQuery['trip']>;
 type Agenda = NonNullable<DayAgendaQuery['trip']>['agenda'];
+
+/** A row's time, or its plan's part of the day; null when it can be any time. */
+const rowWhen = (a: Agenda[number]) =>
+  whenText({ startTime: a.time, partOfDay: a.activity?.partOfDay });
 
 function greeting(timeZone: string, nowMs: number, o: Messages['overview']) {
   let hour = new Date(nowMs).getHours();
@@ -255,7 +261,11 @@ export function OverviewPage() {
     (a) => asksWho(a, trip.members.length) && a.activity?.viewerJoining === false,
   );
   const states = agendaStates(
-    agenda.map((a) => ({ time: a.time, end: endsAt(a, dayDate ?? '') })),
+    agenda.map((a) => ({
+      time: a.time,
+      end: endsAt(a, dayDate ?? ''),
+      part: a.activity?.partOfDay,
+    })),
     now,
     // what the viewer isn't joining is never their next thing
     out,
@@ -269,7 +279,11 @@ export function OverviewPage() {
   const board: BoardContent = nextToday
     ? nextToday.booking && upNext && nextToday.booking.id === upNext.booking.id
       ? { kind: 'booking', upNext, label: o.upNext, later: false }
-      : { kind: 'plan', item: nextToday, until: untilTime(now, nextToday.time!) }
+      : {
+          kind: 'plan',
+          item: nextToday,
+          until: nextToday.time ? untilTime(now, nextToday.time) : null,
+        }
     : upNext
       ? {
           kind: 'booking',
@@ -563,7 +577,7 @@ type BoardContent =
       /** On another day than today: a compact board without the yellow time. */
       later: boolean;
     }
-  | { kind: 'plan'; item: AgendaItem; until: string }
+  | { kind: 'plan'; item: AgendaItem; until: string | null }
   | { kind: 'none'; todayDone: boolean }
   | { kind: 'ended'; balance: number };
 
@@ -697,7 +711,8 @@ function PlanBoard({
   reminder,
 }: {
   item: AgendaItem;
-  until: string;
+  /** Null for a part of the day: nobody said when it starts. */
+  until: string | null;
   reminder?: BoardReminder;
 }) {
   const type = a.booking ? BOOKING_TYPES[a.booking.type] : null;
@@ -711,14 +726,19 @@ function PlanBoard({
         <h2 id="ov-next" className="text-sign-ink-soft">
           {o.upNext} · {type?.label ?? o.plan}
         </h2>
-        <span className="text-signal">{o.startsIn(until)}</span>
+        {until && <span className="text-signal">{o.startsIn(until)}</span>}
       </div>
       <div
         key={`${a.kind}-${a.booking?.id ?? a.activity?.id ?? a.title}`}
         className="grid origin-top grid-cols-[auto_minmax(0,1fr)] items-center gap-x-5 px-5 py-5 motion-safe:animate-flap-in md:px-6"
       >
-        <span className="figures text-board-sm leading-none font-extrabold text-signal md:text-board">
-          {a.time}
+        <span
+          className={`figures leading-none font-extrabold text-signal ${
+            // a word is wider than a time: it steps down so the title keeps its room
+            a.time ? 'text-board-sm md:text-board' : 'text-headline-sm md:text-headline'
+          }`}
+        >
+          {rowWhen(a)}
         </span>
         <span className="flex min-w-0 flex-col gap-1">
           <span
@@ -1023,7 +1043,9 @@ function Timetable({
               : type
                 ? type.chip
                 : 'border-[1.5px] border-dashed border-ink-muted text-ink-secondary';
-            const sr = [stateSr(state, o), a.time ?? o.anyTime, label].filter(Boolean).join(', ');
+            const sr = [stateSr(state, o), rowWhen(a) ?? o.anyTime, label]
+              .filter(Boolean)
+              .join(', ');
             const inner = (
               <>
                 <span
@@ -1032,7 +1054,13 @@ function Timetable({
                     done ? 'text-ink-muted' : state === 'next' ? 'text-accent-strong' : 'text-ink'
                   }`}
                 >
-                  {a.time ?? <span className="text-xs font-bold text-ink-muted">{o.anyTime}</span>}
+                  {a.time ?? (
+                    <span
+                      className={`block font-bold ${rowWhen(a) ? 'text-sm leading-tight' : 'text-xs text-ink-muted'}`}
+                    >
+                      {rowWhen(a) ?? o.anyTime}
+                    </span>
+                  )}
                 </span>
                 <span
                   aria-hidden="true"

@@ -1,3 +1,4 @@
+import type { PartOfDay } from '../../lib/partOfDay';
 import { describe, expect, it } from 'vitest';
 import order from '../../../../api/test/fixtures/itinerary-order.fixture.json';
 import {
@@ -46,12 +47,12 @@ describe('shownBookings', () => {
 
 describe('dayTimeline', () => {
   const times: Record<string, string | null> = { tram: '10:00', dinner: '19:30', walk: null };
-  const timeOf = (id: string) => times[id];
+  const planOf = (id: string) => ({ startTime: times[id] });
   const sail = { time: '18:30' };
   const noTime = { time: null };
 
   it('interleaves bookings and plans by time, untimed plans then untimed bookings last', () => {
-    const order = dayTimeline(['walk', 'dinner', 'tram'], timeOf, [noTime, sail]);
+    const order = dayTimeline(['walk', 'dinner', 'tram'], planOf, [noTime, sail]);
     expect(order.map((e) => (e.kind === 'booking' ? (e.time ?? 'booking?') : e.id))).toEqual([
       'tram',
       '18:30',
@@ -63,18 +64,43 @@ describe('dayTimeline', () => {
 
   it('puts the booking first at the same minute and keeps saved order for untimed plans', () => {
     const t = { a: '18:30', b: null, c: null } as Record<string, string | null>;
-    const order = dayTimeline(['c', 'a', 'b'], (id) => t[id], [sail]);
+    const order = dayTimeline(['c', 'a', 'b'], (id) => ({ startTime: t[id] }), [sail]);
     expect(order.map((e) => (e.kind === 'booking' ? 'sail' : e.id))).toEqual([
       'sail',
       'a',
       'c',
       'b',
     ]);
-    expect(orderedActivities(['c', 'a', 'b'], (id) => t[id])).toEqual(['a', 'c', 'b']);
+    expect(orderedActivities(['c', 'a', 'b'], (id) => ({ startTime: t[id] }))).toEqual([
+      'a',
+      'c',
+      'b',
+    ]);
   });
 });
 
 describe('a day in progress', () => {
+  it('knows a part of the day only by its end', () => {
+    const list = dayTimeline(
+      ['breakfast', 'lunch', 'walk', 'fado'],
+      (id) =>
+        ({
+          breakfast: { partOfDay: 'MORNING' as const },
+          lunch: { startTime: '13:00' },
+          walk: { partOfDay: 'AFTERNOON' as const },
+          fado: { partOfDay: 'EVENING' as const },
+        })[id],
+      [],
+    );
+    const at = (now: string) => entryStates(list, { isToday: true }, now);
+    // During its part nobody said when: no Now, no Next, and what has a time leads.
+    expect(at('10:00')).toEqual(['untimed', 'next', 'ahead', 'ahead']);
+    expect(at('12:00')).toEqual(['done', 'next', 'untimed', 'ahead']);
+    expect(at('15:30')).toEqual(['done', 'done', 'untimed', 'next']);
+    expect(at('23:59')).toEqual(['done', 'done', 'done', 'untimed']);
+    expect(entryStates(list, { isPast: true }, '10:00')).toEqual(Array(4).fill('done'));
+  });
+
   const entries = [
     { kind: 'activity' as const, id: 'breakfast', time: '09:00' },
     { kind: 'activity' as const, id: 'palace', time: '12:30' },
@@ -127,7 +153,9 @@ describe('a day in progress', () => {
       booking: { type: 'TOUR', endLocal: '2027-05-14T21:00' },
     } as never;
     const list = withEnds(
-      dayTimeline(['trip', 'fado'], (id) => (id === 'trip' ? '09:00' : '20:00'), [sail]),
+      dayTimeline(['trip', 'fado'], (id) => ({ startTime: id === 'trip' ? '09:00' : '20:00' }), [
+        sail,
+      ]),
       day,
       byId,
     );
@@ -153,10 +181,14 @@ describe('dayTimeline: shared itinerary order fixture', () => {
         .filter((i) => i.kind === 'booking')
         .map((i) => ({ id: i.id, time: i.time }));
       const plans = c.items.filter((i) => i.kind === 'plan');
-      const timeOf = (id: string) => plans.find((p) => p.id === id)?.time ?? null;
+      const planOf = (id: string) => {
+        const p = plans.find((x) => x.id === id) as
+          { time: string | null; part?: PartOfDay } | undefined;
+        return { startTime: p?.time, partOfDay: p?.part };
+      };
       const got = dayTimeline(
         plans.map((p) => p.id),
-        timeOf,
+        planOf,
         bookings,
       ).map((e) => (e.kind === 'booking' ? e.entry.id : e.id));
       expect(got).toEqual(c.expected);

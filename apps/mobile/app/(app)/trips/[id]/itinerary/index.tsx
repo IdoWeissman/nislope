@@ -43,6 +43,7 @@ import { mapStops } from '../../../../../src/lib/mapStops';
 import {
   activityDirections,
   agendaStates,
+  PART_OF_DAY,
   endsAt,
   asksWho,
   directions,
@@ -111,6 +112,7 @@ export const ItineraryDaysDocument = graphql(`
     link
     location
     startTime
+    partOfDay
     durationMinutes
     costPerPerson
     createdBy {
@@ -167,6 +169,7 @@ export const ItineraryAgendaDocument = graphql(`
         activity {
           id
           durationMinutes
+          partOfDay
           place {
             ...MobilePlace
           }
@@ -336,11 +339,16 @@ export default function ItineraryScreen() {
               (e) =>
                 (e.kind === 'BOOKING' || e.kind === 'PICK_UP' || e.kind === 'DROP_OFF') && !e.plan,
             )
-            .map((e) => ({ kind: 'booking' as const, time: e.time ?? '99:99' })),
+            .map((e) => ({ kind: 'booking' as const, time: e.time ?? '99:99', tie: 1 })),
           ...d.activities
             .filter((a) => !hidden.has(a.id))
-            .map((a) => ({ kind: 'plan' as const, time: a.startTime ?? '99:99' })),
-        ].sort((a, b) => a.time.localeCompare(b.time));
+            .map((a) => ({
+              kind: 'plan' as const,
+              time: a.startTime ?? (a.partOfDay ? PART_OF_DAY[a.partOfDay].sort : null) ?? '99:99',
+              // the order the day itself shows (the server's inOrder)
+              tie: !a.startTime && a.partOfDay ? 0 : 2,
+            })),
+        ].sort((a, b) => a.time.localeCompare(b.time) || a.tie - b.tie);
         return { id: d.id, date: d.date, position: d.position, marks: entries.map((e) => e.kind) };
       }),
     [days, hidden],
@@ -419,7 +427,11 @@ export default function ItineraryScreen() {
     dayDate && dayDate < today
       ? fullAgenda.map(() => 'done' as const)
       : agendaStates(
-          fullAgenda.map((a) => ({ time: a.time, end: endsAt(a, dayDate ?? '') })),
+          fullAgenda.map((a) => ({
+            time: a.time,
+            end: endsAt(a, dayDate ?? ''),
+            part: a.activity?.partOfDay,
+          })),
           dayDate === today ? nowHHMM(trip.timeZone, new Date(nowMs)) : '',
           fullAgenda.map((a) => !!a.activity && outIds.has(a.activity.id)),
         );
@@ -746,7 +758,12 @@ export default function ItineraryScreen() {
                     {unplannedShown.map((p, i) => (
                       <AgendaRow
                         key={p.id}
-                        item={{ time: p.startTime, title: p.title, subtitle: p.location }}
+                        item={{
+                          time: p.startTime,
+                          title: p.title,
+                          subtitle: p.location,
+                          activity: p,
+                        }}
                         first={i === 0}
                         note={p.description}
                         joining={joiningOf(p)}

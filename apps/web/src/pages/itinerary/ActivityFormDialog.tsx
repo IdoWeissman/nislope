@@ -56,7 +56,7 @@ export function ActivityFormDialog({
   const [initial] = useState<ActivityValues>({
     title: a?.title ?? '',
     dayId: dayId === UNPLANNED ? null : dayId,
-    startTime: a?.startTime ?? '',
+    when: a?.startTime ?? a?.partOfDay ?? '',
     durationMinutes: a?.durationMinutes ?? null,
     cost: a?.costPerPerson ?? '',
     location: a?.location ?? '',
@@ -109,7 +109,7 @@ export function ActivityFormDialog({
       );
       return;
     }
-    const { dayId: day, startTime, ...rest } = activityInput(values);
+    const { dayId: day, startTime, partOfDay, ...rest } = activityInput(values);
     const where = {
       // A picked place brings its own address; otherwise the typed location stands.
       location: place ? place.address || place.name : values.location.trim() || null,
@@ -121,13 +121,26 @@ export function ActivityFormDialog({
       if (id)
         await update({
           variables: {
-            input: { activityId: id, ...rest, ...where, ...(!booked && { dayId: day, startTime }) },
+            input: {
+              activityId: id,
+              ...rest,
+              ...where,
+              ...(!booked && { dayId: day, startTime, partOfDay }),
+            },
           },
         });
       else {
         const { data } = await add({
           variables: {
-            input: { tripId, ...rest, dayId: day, startTime, ...where, scheduleNow: true },
+            input: {
+              tripId,
+              ...rest,
+              dayId: day,
+              startTime,
+              partOfDay,
+              ...where,
+              scheduleNow: true,
+            },
           },
         });
         id = data!.proposeActivity.id;
@@ -189,8 +202,9 @@ export function ActivityFormDialog({
           {!booked && (
             <TimeInputField
               label={t.time}
-              value={values.startTime}
-              onChange={(v) => set('startTime', v)}
+              value={values.when}
+              onChange={(v) => set('when', v)}
+              parts
               near={nearFor(values.dayId ?? UNPLANNED)}
             />
           )}

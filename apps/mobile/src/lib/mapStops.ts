@@ -1,5 +1,5 @@
 import { messagesFor } from '../../../web/src/lib/i18n/messages';
-import { BOOKING_TYPES } from './shared';
+import { BOOKING_TYPES, whenText, type PartOfDay } from './shared';
 
 /** A place as the API sends it. */
 export interface MapPlace {
@@ -38,6 +38,7 @@ export interface MapAgendaItem {
   booking?: { id: string; type: BookingType; place?: MapPlace | null } | null;
   activity?: {
     id: string;
+    partOfDay?: PartOfDay | null;
     place?: MapPlace | null;
     booking?: { place?: MapPlace | null } | null;
   } | null;
@@ -47,6 +48,7 @@ export interface MapIdea {
   id: string;
   title: string;
   startTime?: string | null;
+  partOfDay?: PartOfDay | null;
   place?: MapPlace | null;
 }
 
@@ -118,7 +120,7 @@ export function mapStops({
       title: a.title,
       mark: String(day.length + 1),
       code: a.booking ? BOOKING_TYPES[a.booking.type].code : undefined,
-      time: a.time ?? null,
+      time: whenText({ startTime: a.time, partOfDay: plan.partOfDay }),
       place,
     });
   }
@@ -138,7 +140,7 @@ export function mapStops({
       kind: 'idea',
       title: i.title,
       mark: 'IDEA',
-      time: i.startTime ?? null,
+      time: whenText(i),
       place: i.place,
     });
   }

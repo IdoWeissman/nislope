@@ -57,7 +57,7 @@ const BOOKING_FULL = `${BOOKING_SUMMARY} confirmationCode bookingUrl address tra
   segments { carrier number fromCode fromName toCode toName departLocal arriveLocal departTz arriveTz }
   attachments { fileName mimeType }
   createdBy { name }`;
-const ACTIVITY = `id title description location startTime costPerPerson status voteCount viewerHasVoted createdBy { name }`;
+const ACTIVITY = `id title description location startTime partOfDay costPerPerson status voteCount viewerHasVoted createdBy { name }`;
 
 interface Member {
   role: string;
@@ -427,6 +427,10 @@ export function defineTools(gql: RunGraphQL, viewerId: string): NislopeTool[] {
           .regex(/^\d{2}:\d{2}$/)
           .optional()
           .describe('Local "HH:mm"'),
+        partOfDay: z
+          .enum(['MORNING', 'AFTERNOON', 'EVENING'])
+          .optional()
+          .describe('Roughly when, in place of startTime (never both)'),
         costPerPerson: money.optional(),
       },
       annotations: WRITE,

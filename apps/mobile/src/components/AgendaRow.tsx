@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { BookingType } from '../gql/graphql';
-import { BOOKING_TYPES, shownEnd, type AgendaState } from '../lib/shared';
+import { BOOKING_TYPES, shownEnd, whenText, type AgendaState, type PartOfDay } from '../lib/shared';
 import { useMessages } from '../lib/language';
 import { isLargeText, scaledWidth } from '../lib/textScale';
 import { colors, font, radius, space, TOUCH } from '../theme/tokens';
@@ -15,6 +15,7 @@ export interface AgendaRowItem {
   title: string;
   subtitle?: string | null;
   booking?: { type: BookingType; confirmationCode?: string | null } | null;
+  activity?: { partOfDay?: PartOfDay | null } | null;
 }
 
 /**
@@ -75,14 +76,16 @@ export function AgendaRow({
   const asks = !!joining?.unanswered && !done;
   const here = state === 'now';
   const outlined = state === 'next' && !leads;
+  const when = whenText({ startTime: item.time, partOfDay: item.activity?.partOfDay });
   const time = (
     <Text
-      variant="timetable"
+      // a word doesn't fit the column at a time's size; it may take two lines
+      variant={item.time || !when ? 'timetable' : large ? 'strong' : 'label'}
       color={done ? colors.inkMuted : state === 'next' ? colors.accentStrong : colors.ink}
-      numberOfLines={1}
-      style={large ? undefined : { width: scaledWidth(64, fontScale) }}
+      numberOfLines={item.time || !when ? 1 : 2}
+      style={[!item.time && styles.part, !large && { width: scaledWidth(64, fontScale) }]}
     >
-      {item.time ?? '—'}
+      {when ?? '—'}
     </Text>
   );
   const title = (
@@ -90,7 +93,7 @@ export function AgendaRow({
       {item.title}
     </Text>
   );
-  const label = `${stateSr}${item.time ?? o.anyTime}, ${type ? type.label : o.plan}: ${item.title}${item.subtitle ? `, ${item.subtitle}` : ''}`;
+  const label = `${stateSr}${when ?? o.anyTime}, ${type ? type.label : o.plan}: ${item.title}${item.subtitle ? `, ${item.subtitle}` : ''}`;
   const { place, code } = splitCode(item.subtitle, item.booking?.confirmationCode);
   const Main = onOpen ? Pressable : View;
   // On now without them: one line, so what's next for them comes first on a small phone.
@@ -315,6 +318,7 @@ const styles = StyleSheet.create({
   main: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'flex-start', gap: space.m },
   hairline: { borderTopWidth: 1, borderTopColor: colors.border },
   nowRow: { backgroundColor: colors.signalTint },
+  part: { letterSpacing: 0 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, alignItems: 'center' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   metaLarge: { alignItems: 'flex-start', gap: space.xs },

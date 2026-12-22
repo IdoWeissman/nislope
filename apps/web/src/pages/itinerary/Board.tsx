@@ -269,7 +269,6 @@ export function Board({
   };
 
   const active = activeId ? byId.get(activeId) : undefined;
-  const timeOf = (id: string) => byId.get(id)?.startTime;
 
   return (
     <DndContext
@@ -316,7 +315,11 @@ export function Board({
             const all = items[c.id] ?? [];
             const shown = all.filter((id) => !hidden.has(id));
             const rows = dayRows(
-              withEnds(dayTimeline(all, timeOf, bookings), c.day, byId),
+              withEnds(
+                dayTimeline(all, (id) => byId.get(id), bookings),
+                c.day,
+                byId,
+              ),
               c,
               nowTime,
               out,

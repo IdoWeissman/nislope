@@ -13,7 +13,7 @@ import {
 const values = (v: Partial<ActivityValues> = {}): ActivityValues => ({
   title: 'Museum',
   dayId: 'd1',
-  startTime: '',
+  when: '',
   durationMinutes: null,
   cost: '',
   location: '',
@@ -52,10 +52,22 @@ it('sends empty fields as cleared', () => {
     title: 'Museum',
     dayId: 'd1',
     startTime: null,
+    partOfDay: null,
     durationMinutes: null,
     costPerPerson: '12.5',
     description: null,
     link: null,
+  });
+});
+
+it('sends a part of the day in place of a time', () => {
+  expect(activityInput(values({ when: 'EVENING' }))).toMatchObject({
+    startTime: null,
+    partOfDay: 'EVENING',
+  });
+  expect(activityInput(values({ when: '20:00' }))).toMatchObject({
+    startTime: '20:00',
+    partOfDay: null,
   });
 });
 

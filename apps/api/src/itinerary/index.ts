@@ -8,11 +8,12 @@ import { timedParts } from '../bookings/service.js';
 import type { BookingModel, CarRentalDayModel, StayNightModel } from '../graphql/models.js';
 import { daysBetween, localDate, localTime } from '../lib/time.js';
 import { matchBooking } from './match.js';
+import { placedAt } from './partOfDay.js';
 
 /** The fields of a plan (activity) the itinerary reads. */
 export type PlanLike = Pick<
   Activity,
-  'id' | 'dayId' | 'status' | 'position' | 'startTime' | 'title' | 'location'
+  'id' | 'dayId' | 'status' | 'position' | 'startTime' | 'partOfDay' | 'title' | 'location'
 >;
 
 export interface ItineraryInput<P extends PlanLike = Activity> {
@@ -47,7 +48,7 @@ export interface ItineraryDay<P extends PlanLike = Activity> {
   stay: StayNightModel | null;
   /** The rental car the group has that day, pick-up and return days included. */
   carRental: CarRentalDayModel | null;
-  /** In the one itinerary order (timed by time, booking first; untimed plans; untimed bookings). */
+  /** In the one itinerary order (timed by time, booking first, parts of the day among them; untimed plans; untimed bookings). */
   entries: Entry<P>[];
 }
 
@@ -136,18 +137,22 @@ function stayOn(bookings: BookingModel[], date: string, tripZone: string): StayN
   return null;
 }
 
-/** Timed by time (booking before plan at the same minute), then untimed plans, then untimed bookings. */
+/** Where an entry sits in the day: its time, else its plan's part of the day. */
+const at = (e: Entry<PlanLike>) => e.time ?? placedAt(e.plan?.partOfDay);
+
+/**
+ * Timed by time (at the same minute: a part of the day, a booking, a plan), then untimed plans,
+ * then untimed bookings.
+ */
 function rank(e: Entry<PlanLike>) {
-  if (e.time) return 0;
+  if (at(e)) return 0;
   return e.kind === 'PLAN' ? 1 : 2;
 }
+const tie = (e: Entry<PlanLike>) => (!e.time && at(e) ? 0 : e.kind === 'PLAN' ? 2 : 1);
 function inOrder<P extends PlanLike>(entries: Entry<P>[]): Entry<P>[] {
   // Array.prototype.sort is stable: bookings keep load order, plans keep saved order.
   return entries.sort(
-    (x, y) =>
-      rank(x) - rank(y) ||
-      (x.time ?? '').localeCompare(y.time ?? '') ||
-      (x.kind === 'PLAN' ? 1 : 0) - (y.kind === 'PLAN' ? 1 : 0),
+    (x, y) => rank(x) - rank(y) || (at(x) ?? '').localeCompare(at(y) ?? '') || tie(x) - tie(y),
   );
 }
 

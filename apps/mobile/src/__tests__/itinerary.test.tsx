@@ -1,5 +1,5 @@
 import { describe, expect, jest, test } from '@jest/globals';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import * as ExpoRouter from 'expo-router';
 import { AgendaRow, splitCode } from '../components/AgendaRow';
 import ItineraryScreen, {
@@ -155,6 +155,7 @@ const museum = {
   link: 'https://museum.example.com/tickets',
   location: 'Rua da Madre de Deus',
   startTime: '11:00',
+  partOfDay: null,
   durationMinutes: 90,
   costPerPerson: '0.00',
   createdBy: { __typename: 'User' as const, id: 'user-1', name: 'Maya Cohen' },
@@ -200,6 +201,7 @@ const planned = [
                 __typename: 'Activity' as const,
                 id: museum.id,
                 durationMinutes: museum.durationMinutes,
+                partOfDay: null,
                 place: null,
                 booking: null,
               },
@@ -437,6 +439,19 @@ describe('Itinerary', () => {
     linkParams.mockReturnValue({ id: trip.id });
   });
 
+  test('Edit offers the parts of the day above the times', async () => {
+    await renderScreen(<ItineraryScreen />, { inTrip: true, mocks: planned });
+    await fireEvent.press(await screen.findByText('Tile museum'));
+    await fireEvent.press(await screen.findByText('Edit'));
+    await fireEvent.press(await screen.findByLabelText(/^Time.*11:00/));
+    const choices = screen
+      .getAllByRole('radio')
+      .map((r) => within(r).getByText(/./).props.children);
+    expect(choices.slice(0, 5)).toEqual(['Any time', 'Morning', 'Afternoon', 'Evening', '00:00']);
+    await fireEvent.press(screen.getByText('Evening'));
+    expect(await screen.findByLabelText(/^Time.*Evening/)).toBeTruthy();
+  });
+
   test('Add says what is missing or wrong next to the field', async () => {
     await renderScreen(<ItineraryScreen />, {
       inTrip: true,
@@ -464,6 +479,13 @@ describe('AgendaRow', () => {
     expect(onOpen).toHaveBeenCalled();
     expect(screen.queryByText('Sintra')).toBeNull();
     expect(screen.getByLabelText(/Lunch in Sintra village, Sintra\. You're out$/)).toBeTruthy();
+  });
+
+  test('a plan for the evening says so in place of a time', async () => {
+    const fado = { title: 'Fado night', activity: { partOfDay: 'EVENING' as const } };
+    await renderScreen(<AgendaRow item={fado} onOpen={jest.fn()} />, { inTrip: true });
+    expect(await screen.findByText('Evening')).toBeTruthy();
+    expect(screen.getByLabelText('Evening, Plan: Fado night')).toBeTruthy();
   });
 
   test('keeps a booking code apart from its place, so it never breaks', () => {

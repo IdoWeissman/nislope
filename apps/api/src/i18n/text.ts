@@ -45,6 +45,11 @@ const en = {
     tooLate: (reason: string) => `Too late: ${reason}`,
     clashes: (title: string, from: string, until: string) =>
       `Clashes with ${title} (${from}–${until})`,
+    noRoom: {
+      MORNING: 'No room left for it in the morning',
+      AFTERNOON: 'No room left for it in the afternoon',
+      EVENING: 'No room left for it in the evening',
+    },
     paces: { RELAXED: 'relaxed', BALANCED: 'balanced', PACKED: 'packed' },
     packed: (stops: number, out: string, pace: string) =>
       `${stops} activities and ${out} out — a lot for a ${pace} pace`,
@@ -132,6 +137,11 @@ const he: Text<typeof en> = {
     beforeFree: (reason: string) => `לפני שמתפנים: ${reason}`,
     tooLate: (reason: string) => `מאוחר מדי: ${reason}`,
     clashes: (title: string, from: string, until: string) => `מתנגש עם ${title} (${from}–${until})`,
+    noRoom: {
+      MORNING: 'לא נשאר לזה זמן בבוקר',
+      AFTERNOON: 'לא נשאר לזה זמן אחר הצהריים',
+      EVENING: 'לא נשאר לזה זמן בערב',
+    },
     paces: { RELAXED: 'רגוע', BALANCED: 'מאוזן', PACKED: 'עמוס' },
     packed: (stops: number, out: string, pace: string) =>
       `${stops} פעילויות ו-${out} בחוץ, הרבה לקצב ${pace}`,

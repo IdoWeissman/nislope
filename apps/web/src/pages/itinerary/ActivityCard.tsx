@@ -8,6 +8,7 @@ import { activityDirections } from '../../lib/activityForm';
 import { BOOKING_TYPES } from '../../lib/bookings';
 import { useMessages } from '../../lib/language';
 import { formatMoney, toNumber } from '../../lib/format';
+import { whenText } from '../../lib/partOfDay';
 import { asksWho, nameList } from '../../lib/joining';
 import { useMemberIndexOf, useTrip } from '../../lib/trip';
 import { DirectionsLink } from './DirectionsLink';
@@ -53,6 +54,7 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
   ref,
 ) {
   const t = useMessages().itinerary;
+  const when = whenText(a);
   const booked = a.booking ? BOOKING_TYPES[a.booking.type] : null;
   const { trip, viewerId } = useTrip();
   const indexOf = useMemberIndexOf();
@@ -84,13 +86,13 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
     >
       <div className="flex min-h-7 items-center justify-between gap-2">
         <span id={stateId} className="flex min-w-0 items-center gap-2">
-          {/* the time leads the card, a step above its title (rules §1.2 figures) */}
-          {a.startTime ? (
+          {/* the time, or the part of the day, leads the card, a step above its title (rules §1.2 figures) */}
+          {when ? (
             <span
               className={`flex items-center gap-1.5 text-base font-extrabold figures ${done ? 'text-ink-muted' : 'text-accent-strong'}`}
             >
               <ClockIcon size={14} />
-              {a.startTime}
+              {when}
             </span>
           ) : (
             <span className="text-xs text-ink-muted">{t.anyTime}</span>

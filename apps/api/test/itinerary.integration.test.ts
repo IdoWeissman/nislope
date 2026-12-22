@@ -286,6 +286,38 @@ describe.runIf(run)('Itinerary', () => {
     }
   });
 
+  it('gives a plan a part of the day in place of a time', async () => {
+    const send = async (i: Record<string, unknown>) =>
+      (
+        await owner
+          .post('/graphql')
+          .set('Accept-Language', 'he')
+          .send({
+            query:
+              'mutation($i: UpdateActivityInput!) { updateActivity(input: $i) { startTime partOfDay } }',
+            variables: { i: { activityId: ids.parted, ...i } },
+          })
+      ).body;
+    await plan('parted', 3, 'Stroll', '10:00');
+    const at = async (i: Record<string, unknown>) => (await send(i)).data.updateActivity;
+    const evening = { startTime: null, partOfDay: 'EVENING' };
+    expect(await at({ partOfDay: 'EVENING' })).toEqual(evening);
+    // An app from before parts of the day saves "no time" with every edit: the part stays.
+    expect(await at({ title: 'Evening stroll', startTime: null })).toEqual(evening);
+    expect(await at({ startTime: '19:00' })).toEqual({ startTime: '19:00', partOfDay: null });
+    expect(await at({ startTime: null, partOfDay: 'MORNING' })).toEqual({
+      startTime: null,
+      partOfDay: 'MORNING',
+    });
+    const both = await send({ startTime: '09:00', partOfDay: 'EVENING' });
+    expect(both.errors[0].message).toBe('בוחרים שעה או חלק מהיום, לא את שניהם.');
+    expect(await at({ startTime: null, partOfDay: null })).toEqual({
+      startTime: null,
+      partOfDay: null,
+    });
+    await gql('mutation($id: ID!) { removeActivity(activityId: $id) }', { id: ids.parted });
+  });
+
   it('removes a plan everywhere and brings it back where it was', async () => {
     await plan('gone', 3, 'Changed our minds', '11:00');
     const state = async () => {

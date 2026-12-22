@@ -38,6 +38,8 @@ import {
   reminderWhen,
   splitReminders,
   untilTime,
+  whenText,
+  type PartOfDay,
   type AgendaState,
 } from '../../../../src/lib/shared';
 import { isLargeText } from '../../../../src/lib/textScale';
@@ -136,6 +138,7 @@ export const DayAgendaDocument = graphql(`
           id
           viewerJoining
           durationMinutes
+          partOfDay
         }
       }
     }
@@ -253,7 +256,11 @@ export default function OverviewScreen() {
       (a) => asksWho(a, trip.members.length) && a.activity?.viewerJoining === false,
     );
     const states = agendaStates(
-      agenda.map((a) => ({ time: a.time, end: endsAt(a, dayDate ?? '') })),
+      agenda.map((a) => ({
+        time: a.time,
+        end: endsAt(a, dayDate ?? ''),
+        part: a.activity?.partOfDay,
+      })),
       now,
       // what the viewer isn't joining is never their next thing
       out,
@@ -277,10 +284,11 @@ export default function OverviewScreen() {
     const board =
       nextToday && !boardBooking ? (
         <PlanBoard
-          time={nextToday.time!}
+          time={nextToday.time}
+          part={nextToday.activity?.partOfDay}
           title={nextToday.title}
           subtitle={nextToday.subtitle}
-          until={untilTime(now, nextToday.time!)}
+          until={nextToday.time ? untilTime(now, nextToday.time) : null}
         />
       ) : boardBooking ? (
         <BookingBoard
@@ -402,14 +410,17 @@ function SignPanel({ title, body }: { title: string; body: string }) {
 
 function PlanBoard({
   time,
+  part,
   title,
   subtitle,
   until,
 }: {
-  time: string;
+  time?: string | null;
+  part?: PartOfDay | null;
   title: string;
   subtitle?: string | null;
-  until: string;
+  /** Null for a part of the day: nobody said when it starts. */
+  until: string | null;
 }) {
   const row = useBoardRow();
   const o = useMessages().overview;
@@ -419,13 +430,16 @@ function PlanBoard({
         <Text variant="meta" color={colors.signInkSoft} style={{ fontFamily: font.bold }}>
           {o.app.upNextPlan}
         </Text>
-        <Text variant="meta" color={colors.signal} style={{ fontFamily: font.bold }}>
-          {o.startsIn(until)}
-        </Text>
+        {until && (
+          <Text variant="meta" color={colors.signal} style={{ fontFamily: font.bold }}>
+            {o.startsIn(until)}
+          </Text>
+        )}
       </View>
       <View style={[styles.pad, ...row]}>
-        <Text variant="board" color={colors.signal} numberOfLines={1}>
-          {time}
+        {/* a word is wider than a time: it steps down so the title keeps its room */}
+        <Text variant={time ? 'board' : 'headline'} color={colors.signal} numberOfLines={1}>
+          {whenText({ startTime: time, partOfDay: part })}
         </Text>
         <View style={{ flex: 1, gap: 4 }}>
           <Text variant="timetable" color={colors.surface} style={{ fontFamily: font.extrabold }}>
