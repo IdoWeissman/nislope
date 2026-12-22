@@ -12,7 +12,8 @@ import type {
   ItineraryDaysQuery,
   ItineraryIssuesQuery,
 } from '../gql/graphql';
-import { failing, renderScreen, trip, tripDatesFit } from './render';
+import { SetJoiningDocument } from '../components/itinerary/WhosJoining';
+import { failing, renderScreen, trip, tripContext, tripDatesFit } from './render';
 
 const day = {
   __typename: 'Day' as const,
@@ -153,6 +154,9 @@ const museum = {
   durationMinutes: 90,
   costPerPerson: '0.00',
   createdBy: { __typename: 'User' as const, id: 'user-1', name: 'Maya Cohen' },
+  joining: [],
+  notJoining: [],
+  viewerJoining: null,
   place: null,
   booking: null,
 };
@@ -342,6 +346,76 @@ describe('Itinerary', () => {
     await fireEvent.press(await screen.findByText('Remove'));
     expect(await screen.findByText('Tile museum removed.')).toBeTruthy();
     expect(screen.getByText('Undo')).toBeTruthy();
+  });
+
+  test("Who's joining: an answer shows at once, and My day leaves out what the viewer is out of", async () => {
+    const user = (id: string, name: string) => ({ __typename: 'User' as const, id, name });
+    const maya = user('user-1', 'Maya Cohen');
+    const noa = user('user-2', 'Noa');
+    const context = {
+      ...tripContext,
+      trip: {
+        ...trip,
+        members: [
+          ...trip.members,
+          {
+            __typename: 'TripMember' as const,
+            role: 'EDITOR' as const,
+            user: { ...noa, email: 'noa@example.com' },
+          },
+        ],
+      },
+    };
+    const [daysMock, ...rest] = planned;
+    const withNoa = {
+      ...daysMock!,
+      result: {
+        data: {
+          __typename: 'Query',
+          trip: {
+            __typename: 'Trip',
+            id: trip.id,
+            days: [{ ...day, activities: [{ ...museum, joining: [noa] }] }],
+            unplannedActivities: [],
+          },
+        } satisfies ItineraryDaysQuery,
+      },
+    };
+    const saysOut = {
+      request: { query: SetJoiningDocument, variables: { activityId: museum.id, joining: false } },
+      result: {
+        data: {
+          __typename: 'Mutation' as const,
+          setJoining: {
+            __typename: 'Activity' as const,
+            id: museum.id,
+            joining: [noa],
+            notJoining: [maya],
+            viewerJoining: false,
+          },
+        },
+      },
+    };
+    await renderScreen(<ItineraryScreen />, {
+      inTrip: true,
+      context,
+      mocks: [withNoa, ...rest, saysOut],
+    });
+    expect(await screen.findByLabelText(/Tile museum.*Joining: Noa/)).toBeTruthy();
+    // nothing to leave out yet
+    expect(screen.queryByText('My day')).toBeNull();
+
+    await fireEvent.press(screen.getByText('Tile museum'));
+    expect(await screen.findByText('No answer yet · 1')).toBeTruthy();
+    await fireEvent.press(screen.getByText("I'm out"));
+    expect(await screen.findByText('Not joining · 1')).toBeTruthy();
+    expect(screen.queryByText('No answer yet · 1')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Close'));
+
+    expect(await screen.findByText("You're out")).toBeTruthy();
+    await fireEvent.press(screen.getByText('My day'));
+    expect(await screen.findByText("1 hidden: you're not joining")).toBeTruthy();
+    expect(screen.queryByText('Tile museum')).toBeNull();
   });
 
   test('Add says what is missing or wrong next to the field', async () => {

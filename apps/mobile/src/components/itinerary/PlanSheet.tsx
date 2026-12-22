@@ -13,6 +13,7 @@ import { Sheet } from '../Sheet';
 import { Text } from '../Text';
 import { IssueNotes, type PlanIssue } from './IssueNotes';
 import { dayOptions, UNPLANNED, type PlanDay } from './planDays';
+import { WhosJoining } from './WhosJoining';
 
 /** An opened plan (rules M1–M4 · App Itinerary): everything about it, Edit, Move and Remove. */
 export function PlanSheet({
@@ -79,6 +80,7 @@ export function PlanSheet({
       }
     >
       <IssueNotes issues={issues} />
+      {trip.members.length > 1 && <WhosJoining plan={p} />}
       <Row label={t.when}>
         <Text variant="strong">
           {dayTitle} · {p.startTime ?? it.anyTime}

@@ -31,6 +31,7 @@ import {
   agendaStates,
   directions,
   localTime,
+  nameList,
   nextFreeTime,
 } from '../../../../../src/lib/shared';
 import { useTrip } from '../../../../../src/lib/trip';
@@ -100,6 +101,7 @@ export const ItineraryDaysDocument = graphql(`
       id
       name
     }
+    ...MobilePlanJoining
     place {
       ...MobilePlace
     }
@@ -200,6 +202,7 @@ const RestorePlanDocument = graphql(`
 
 type Days = NonNullable<ItineraryDaysQuery['trip']>['days'];
 type Plan = Days[number]['activities'][number];
+const NONE: ReadonlySet<string> = new Set();
 /** What's on top of the day: an opened plan, its edit form, or a new plan. */
 type Open = { kind: 'plan' | 'edit'; id: string } | { kind: 'add' } | null;
 
@@ -209,7 +212,7 @@ type Open = { kind: 'plan' | 'edit'; id: string } | { kind: 'add' } | null;
  * Remove (no dragging on a phone).
  */
 export default function ItineraryScreen() {
-  const { trip, canEdit } = useTrip();
+  const { trip, canEdit, viewerId } = useTrip();
   const it = useMessages().itinerary;
   const t = it.app;
   const toast = useToast();
@@ -239,7 +242,10 @@ export default function ItineraryScreen() {
   });
   const [restore] = useMutation(RestorePlanDocument, { refetchQueries: 'active' });
   // A link can open a plan over the day (?activity=…).
-  const { activity: linkedPlan } = useLocalSearchParams<{ activity?: string }>();
+  const { activity: linkedPlan, mine } = useLocalSearchParams<{
+    activity?: string;
+    mine?: string;
+  }>();
   const [open, setOpen] = useState<Open>(linkedPlan ? { kind: 'plan', id: linkedPlan } : null);
   const [lastLink, setLastLink] = useState(linkedPlan);
   if (linkedPlan !== lastLink) {
@@ -251,6 +257,22 @@ export default function ItineraryScreen() {
   const [showDone, setShowDone] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [view, setView] = useState<'day' | 'map'>('day');
+  // My day leaves out what the viewer said they're out of. It shows once there is something to
+  // leave out, and only where there's a group to split up.
+  const [mineOn, setMineOn] = useState(mine === '1');
+  const isGroup = trip.members.length > 1;
+  const myDay = isGroup && mineOn;
+
+  const plansById = useMemo(
+    () => new Map([...days.flatMap((d) => d.activities), ...unplanned].map((a) => [a.id, a])),
+    [days, unplanned],
+  );
+  const outIds = useMemo(
+    () =>
+      new Set([...plansById.values()].filter((a) => a.viewerJoining === false).map((a) => a.id)),
+    [plansById],
+  );
+  const hidden = myDay ? outIds : NONE;
 
   const ribbon: RibbonDay[] = useMemo(
     () =>
@@ -264,16 +286,13 @@ export default function ItineraryScreen() {
                 (e.kind === 'BOOKING' || e.kind === 'PICK_UP' || e.kind === 'DROP_OFF') && !e.plan,
             )
             .map((e) => ({ kind: 'booking' as const, time: e.time ?? '99:99' })),
-          ...d.activities.map((a) => ({ kind: 'plan' as const, time: a.startTime ?? '99:99' })),
+          ...d.activities
+            .filter((a) => !hidden.has(a.id))
+            .map((a) => ({ kind: 'plan' as const, time: a.startTime ?? '99:99' })),
         ].sort((a, b) => a.time.localeCompare(b.time));
         return { id: d.id, date: d.date, position: d.position, marks: entries.map((e) => e.kind) };
       }),
-    [days],
-  );
-
-  const plansById = useMemo(
-    () => new Map([...days.flatMap((d) => d.activities), ...unplanned].map((a) => [a.id, a])),
-    [days, unplanned],
+    [days, hidden],
   );
 
   const dayOf = (planId: string) => days.find((d) => d.activities.some((a) => a.id === planId));
@@ -338,16 +357,20 @@ export default function ItineraryScreen() {
     setRefreshing(false);
   };
 
-  const agenda = useMemo(() => agendaQuery.data?.trip?.agenda ?? [], [agendaQuery.data]);
+  const fullAgenda = useMemo(() => agendaQuery.data?.trip?.agenda ?? [], [agendaQuery.data]);
+  const agenda = fullAgenda.filter((a) => !a.activity || !hidden.has(a.activity.id));
+  const hiddenCount = fullAgenda.length - agenda.length;
+  const unplannedShown = unplanned.filter((a) => !hidden.has(a.id));
   const dayDate = day?.date.slice(0, 10);
   // A day gone by is all done, plans without a time included (the web's entryStates).
-  const states =
+  const statesOf = (list: typeof agenda) =>
     dayDate && dayDate < today
-      ? agenda.map(() => 'done' as const)
+      ? list.map(() => 'done' as const)
       : agendaStates(
-          agenda.map((a) => a.time),
+          list.map((a) => a.time),
           dayDate === today ? nowHHMM(trip.timeZone, new Date(nowMs)) : '',
         );
+  const states = statesOf(agenda);
   const dayLabel = day ? t.dayLabel(day.position + 1, formatDay(day.date)) : t.noDaysYet;
 
   // The React Compiler memoizes this; a manual useMemo can't keep the day label's dependencies.
@@ -359,7 +382,7 @@ export default function ItineraryScreen() {
       (day?.stay?.booking.place ? day.stay.booking : null) ??
       days.map((d) => d.stay?.booking).find((b) => b?.place) ??
       null,
-    ideas: unplanned,
+    ideas: unplannedShown,
   });
 
   // A row at a real place opens its details (App place details), over the day.
@@ -383,7 +406,7 @@ export default function ItineraryScreen() {
     // The open day also knows when its bookings end.
     const booked =
       id === dayId
-        ? agenda.flatMap((a) =>
+        ? fullAgenda.flatMap((a) =>
             a.kind === 'BOOKING' && a.booking
               ? [
                   {
@@ -410,7 +433,11 @@ export default function ItineraryScreen() {
     dayDate && dayDate < today
       ? []
       : (issuesQuery.data?.trip?.day?.plan.issues ?? []).filter(
-          (i) => !i.activityId || !doneIds.has(i.activityId),
+          // My day: what's said about the whole day doesn't fit a day with plans left out
+          (i) =>
+            i.activityId
+              ? !doneIds.has(i.activityId) && !hidden.has(i.activityId)
+              : hiddenCount === 0,
         );
   const problems = issues.filter((i) => i.blocking);
   // Problems first and named; advice only speaks when nothing is wrong.
@@ -428,6 +455,15 @@ export default function ItineraryScreen() {
       pathname: '/trips/[id]/bookings/[bookingId]',
       params: { id: trip.id, bookingId },
     });
+  /** Who's in, for a plan's row; a trip of one has nobody to ask. */
+  const joiningOf = (p: Plan) =>
+    isGroup
+      ? {
+          people: p.joining,
+          names: nameList(p.joining, viewerId, it.joining.you),
+          out: p.viewerJoining === false,
+        }
+      : undefined;
   const agendaRow = (a: (typeof agenda)[number], i: number, first: boolean) => {
     // A booked plan reads as its booking's row, and still opens like any plan.
     const plan = a.activity ? plansById.get(a.activity.id) : undefined;
@@ -446,6 +482,7 @@ export default function ItineraryScreen() {
         state={states[i]}
         first={first}
         note={plan?.description}
+        joining={plan && joiningOf(plan)}
         issues={plan && problems.filter((p) => p.activityId === plan.id)}
         onOpen={
           plan
@@ -466,9 +503,10 @@ export default function ItineraryScreen() {
 
   const opened = open && open.kind !== 'add' ? plansById.get(open.id) : undefined;
   const openedDay = opened && dayOf(opened.id);
-  const openedAt = opened ? agenda.findIndex((a) => a.activity?.id === opened.id) : -1;
+  const openedAt = opened ? fullAgenda.findIndex((a) => a.activity?.id === opened.id) : -1;
   const openedDone =
-    (!!openedDay && openedDay.date.slice(0, 10) < today) || states[openedAt] === 'done';
+    (!!openedDay && openedDay.date.slice(0, 10) < today) ||
+    statesOf(fullAgenda)[openedAt] === 'done';
   const openedPlace = opened?.place ?? opened?.booking?.place;
 
   return (
@@ -494,15 +532,35 @@ export default function ItineraryScreen() {
         ) : (
           <>
             <NearMissNotice />
-            <Segmented
-              label={t.showAs}
-              value={view}
-              onChange={setView}
-              options={[
-                { value: 'day', label: t.day },
-                { value: 'map', label: it.map },
-              ]}
-            />
+            <View style={styles.viewRow}>
+              <View style={{ flex: 1 }}>
+                <Segmented
+                  label={t.showAs}
+                  value={view}
+                  onChange={setView}
+                  options={[
+                    { value: 'day', label: t.day },
+                    { value: 'map', label: it.map },
+                  ]}
+                />
+              </View>
+              {isGroup && (myDay || outIds.size > 0) && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: myDay }}
+                  onPress={() => setMineOn(!myDay)}
+                  style={[styles.myDay, myDay && styles.myDayOn]}
+                >
+                  <Text
+                    variant="ui"
+                    color={myDay ? colors.surface : colors.ink}
+                    style={{ fontFamily: font.bold }}
+                  >
+                    {it.joining.myDay}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
             <TripRibbon days={ribbon} selected={dayId} today={today} onPick={setPicked} />
             {view === 'map' ? (
               agendaQuery.loading && !agendaQuery.data ? (
@@ -533,7 +591,7 @@ export default function ItineraryScreen() {
                         onRetry={() => void agendaQuery.refetch()}
                       />
                     </View>
-                  ) : agenda.length === 0 ? (
+                  ) : fullAgenda.length === 0 ? (
                     <View style={{ padding: space.m }}>
                       <EmptyBlock
                         message={t.nothingForDay}
@@ -567,6 +625,13 @@ export default function ItineraryScreen() {
                           {showDone && over.map(({ a, i }) => agendaRow(a, i, false))}
                         </View>
                       )}
+                      {hiddenCount > 0 && (
+                        <View style={agenda.length > 0 && styles.hairline}>
+                          <Text variant="meta" color={colors.inkMuted} style={styles.hiddenLine}>
+                            {it.joining.hidden(hiddenCount)}
+                          </Text>
+                        </View>
+                      )}
                     </>
                   )}
                   {isToday && (
@@ -577,22 +642,23 @@ export default function ItineraryScreen() {
                   )}
                 </View>
 
-                {unplanned.length > 0 && (
+                {unplannedShown.length > 0 && (
                   <View style={styles.panel}>
                     <View style={styles.panelHead}>
                       <Text variant="title" accessibilityRole="header">
-                        {t.unplannedCount(unplanned.length)}
+                        {t.unplannedCount(unplannedShown.length)}
                       </Text>
                       <Text variant="meta" color={colors.inkMuted}>
                         {t.unplannedBody}
                       </Text>
                     </View>
-                    {unplanned.map((p, i) => (
+                    {unplannedShown.map((p, i) => (
                       <AgendaRow
                         key={p.id}
                         item={{ time: p.startTime, title: p.title, subtitle: p.location }}
                         first={i === 0}
                         note={p.description}
+                        joining={joiningOf(p)}
                         onOpen={() => setOpen({ kind: 'plan', id: p.id })}
                       />
                     ))}
@@ -715,5 +781,17 @@ const styles = StyleSheet.create({
     borderRadius: radius.control,
   },
   checkBad: { backgroundColor: colors.tintOrange },
+  viewRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  myDay: {
+    minHeight: TOUCH,
+    justifyContent: 'center',
+    paddingHorizontal: space.m,
+    borderWidth: 1,
+    borderColor: colors.borderInput,
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+  },
+  myDayOn: { backgroundColor: colors.sign, borderColor: colors.sign },
+  hiddenLine: { paddingHorizontal: space.m, paddingVertical: space.m - 4 },
   stripsBelow: { paddingTop: space.s },
 });

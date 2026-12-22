@@ -379,6 +379,23 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: (?!Directions).*Lunch in Sintra village.*
     timeout: 30000
+# My day leaves that lunch out: the seed has the demo account say it isn't joining.
+- scrollUntilVisible:
+    element: Add plan
+    direction: UP
+    timeout: 30000
+- tapOn: My day
+- scrollUntilVisible:
+    element: ".* hidden: you're not joining"
+    direction: DOWN
+    timeout: 30000
+- assertNotVisible: (?!Directions).*Lunch in Sintra village.*
+- takeScreenshot: itinerary-my-day-${FONT}
+- scrollUntilVisible:
+    element: Add plan
+    direction: UP
+    timeout: 30000
+- tapOn: My day
 
 # Bookings
 - tapOn:

@@ -5,6 +5,7 @@ import { useMessages } from '../lib/language';
 import { scaledWidth } from '../lib/textScale';
 import { colors, font, radius, space, TOUCH } from '../theme/tokens';
 import { ChevronRightIcon, ExternalIcon, PinIcon } from './Icons';
+import { Faces } from './itinerary/Faces';
 import { IssueNotes, type PlanIssue } from './itinerary/IssueNotes';
 import { Skeleton } from './States';
 import { Text } from './Text';
@@ -28,6 +29,7 @@ export function AgendaRow({
   first = false,
   note,
   issues,
+  joining,
   onOpen,
   onOpenPlace,
   onDirections,
@@ -39,12 +41,16 @@ export function AgendaRow({
   note?: string | null;
   /** What doesn't work about it (closed, a clash). */
   issues?: readonly PlanIssue[];
+  /** A plan's answers, on a trip with others: who's in, and whether the viewer said they're out. */
+  joining?: { people: { id: string; name: string }[]; names: string; out: boolean };
   onOpen?: () => void;
   onOpenPlace?: () => void;
   onDirections?: () => void;
 }) {
   const { fontScale } = useWindowDimensions();
-  const o = useMessages().overview;
+  const msgs = useMessages();
+  const o = msgs.overview;
+  const j = msgs.itinerary.joining;
   const stateSr =
     state === 'done'
       ? `${o.stateDone}, `
@@ -64,7 +70,12 @@ export function AgendaRow({
         {...(onOpen
           ? {
               accessibilityRole: 'button' as const,
-              accessibilityLabel: [label, ...(issues ?? []).map((i) => i.message)].join('. '),
+              accessibilityLabel: [
+                label,
+                ...(joining?.out ? [j.youreOut] : []),
+                ...(joining?.names ? [j.joiningSr(joining.names)] : []),
+                ...(issues ?? []).map((i) => i.message),
+              ].join('. '),
               onPress: onOpen,
               android_ripple: { color: colors.surfaceMuted },
             }
@@ -103,14 +114,34 @@ export function AgendaRow({
                 </Text>
               </View>
             )}
+            {joining?.out && (
+              <View style={[styles.pill, styles.pillOut]}>
+                <Text variant="label" color={colors.inkSecondary} style={{ letterSpacing: 0 }}>
+                  {j.youreOut}
+                </Text>
+              </View>
+            )}
           </View>
           <Text variant="strong" color={done ? colors.inkMuted : colors.ink}>
             {item.title}
           </Text>
-          {item.subtitle ? (
-            <Text variant="meta" color={colors.inkMuted}>
-              {item.subtitle}
-            </Text>
+          {item.subtitle || joining ? (
+            <View style={styles.meta}>
+              <Text variant="meta" color={colors.inkMuted} style={{ flex: 1 }}>
+                {item.subtitle}
+              </Text>
+              {joining && joining.people.length > 0 && (
+                <Faces
+                  people={joining.people}
+                  ring={state === 'now' ? colors.signalTint : colors.surface}
+                />
+              )}
+              {joining && joining.people.length === 0 && !done && (
+                <Text variant="meta" color={colors.inkSecondary}>
+                  {j.ask}
+                </Text>
+              )}
+            </View>
           ) : null}
           {note ? (
             <Text variant="meta" color={colors.inkSecondary} numberOfLines={1}>
@@ -199,11 +230,13 @@ const styles = StyleSheet.create({
   main: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'flex-start', gap: space.m },
   hairline: { borderTopWidth: 1, borderTopColor: colors.border },
   nowRow: { backgroundColor: colors.signalTint },
-  chips: { flexDirection: 'row', gap: space.s, alignItems: 'center' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, alignItems: 'center' },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   chip: { borderRadius: radius.chip, paddingHorizontal: 6, paddingVertical: 2 },
   chipBooked: { backgroundColor: colors.accentTint },
   chipPlan: { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.accentStrong },
   pill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  pillOut: { backgroundColor: colors.surfaceMuted },
   pillNow: { backgroundColor: colors.signal },
   pillNext: { borderWidth: 1, borderColor: colors.accentStrong },
 });

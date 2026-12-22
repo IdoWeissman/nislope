@@ -116,3 +116,6 @@ export {
   nextFreeTime,
   type ActivityValues,
 } from '../../../web/src/lib/activityForm';
+
+/** Who's joining a plan: the answers after a change, who hasn't said, and names in order. */
+export { nameList, notAnswered, withAnswer } from '../../../web/src/lib/joining';
