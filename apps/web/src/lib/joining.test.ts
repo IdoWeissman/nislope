@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nameList, notAnswered, withAnswer } from './joining';
+import { asksWho, nameList, notAnswered, withAnswer } from './joining';
 
 const ido = { id: 'ido', name: 'Ido' };
 const maya = { id: 'maya', name: 'Maya' };
@@ -7,6 +7,13 @@ const noa = { id: 'noa', name: 'Noa' };
 const plan = { joining: [maya], notJoining: [ido], viewerJoining: false };
 
 describe('who is joining', () => {
+  it('asks on a group trip, but not about where the group sleeps', () => {
+    expect(asksWho({ booking: null }, 2)).toBe(true);
+    expect(asksWho({ booking: { type: 'EVENT' } }, 2)).toBe(true);
+    expect(asksWho({ booking: { type: 'STAY' } }, 2)).toBe(false);
+    expect(asksWho({ booking: null }, 1)).toBe(false);
+  });
+
   it('moves the viewer between in, out and no answer, never listing them twice', () => {
     expect(withAnswer(plan, ido, true)).toEqual({
       joining: [maya, ido],

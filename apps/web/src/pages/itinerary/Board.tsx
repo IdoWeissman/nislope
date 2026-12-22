@@ -32,6 +32,7 @@ import { ActivityCard } from './ActivityCard';
 import { BookingCard, CarStrip, StayStrip } from './DayBookings';
 import { DayCheck } from './DayCheck';
 import type { Day, DayPlan, ItineraryActivity, PlanIssue } from './queries';
+import { DoneFold, HiddenLine } from './DayParts';
 import { dayRows, dayTimeline, entryKey, shownBookings, visibleItems } from './timeline';
 import { TripRibbon } from './TripRibbon';
 
@@ -51,10 +52,12 @@ type Items = Record<string, string[]>;
 interface BoardProps {
   columns: Column[];
   items: Items;
-  /** My day: activities left out of sight. They stay in `items`, so drag positions stay true. */
+  /** My plans: activities left out of sight. They stay in `items`, so drag positions stay true. */
   hidden: Set<string>;
   /** Activities the viewer said they're out of. */
   out: Set<string>;
+  /** Turns My plans off. */
+  onShowHidden: () => void;
   byId: Map<string, ItineraryActivity>;
   currency: string;
   avatarIndex: (userId: string) => number;
@@ -106,6 +109,7 @@ export function Board({
   items,
   hidden,
   out,
+  onShowHidden,
   byId,
   currency,
   avatarIndex,
@@ -312,7 +316,46 @@ export function Board({
             const all = items[c.id] ?? [];
             const shown = all.filter((id) => !hidden.has(id));
             const rows = dayRows(dayTimeline(all, timeOf, bookings), c, nowTime, out, hidden);
-            const ids = rows.flatMap(({ entry: e }) => (e.kind === 'activity' ? [e.id] : []));
+            const folds = (r: (typeof rows)[number]) => !!c.isToday && r.state === 'done';
+            const over = rows.filter(folds);
+            const rest = rows.filter((r) => !folds(r));
+            const ids = rest.flatMap(({ entry: e }) => (e.kind === 'activity' ? [e.id] : []));
+            const card = ({ entry: e, state }: (typeof rows)[number]) => {
+              const pill = state === 'now' || state === 'next' ? state : undefined;
+              const done = state === 'done';
+              if (e.kind === 'booking')
+                return (
+                  <BookingCard key={entryKey(e.entry)} entry={e.entry} state={pill} done={done} />
+                );
+              const a = byId.get(e.id);
+              if (!a) return null;
+              // folded away, so nothing can be dropped on it
+              if (c.isToday && done)
+                return (
+                  <ActivityCard
+                    key={e.id}
+                    activity={a}
+                    currency={currency}
+                    avatarIndex={avatarIndex(a.createdBy.id)}
+                    done
+                    onOpen={() => onOpen(a.id)}
+                  />
+                );
+              return (
+                <SortableCard
+                  key={e.id}
+                  activity={a}
+                  currency={currency}
+                  avatarIndex={avatarIndex(a.createdBy.id)}
+                  // A booked plan moves with its booking; a finished one stays where it happened.
+                  disabled={!canEdit || !!a.booking || done}
+                  done={done}
+                  onOpen={() => onOpen(a.id)}
+                  issues={issuesById.get(a.id)}
+                  state={pill}
+                />
+              );
+            };
             return (
               <DayColumn
                 key={c.id}
@@ -320,6 +363,7 @@ export function Board({
                 ids={ids}
                 empty={all.length === 0 && bookings.length === 0}
                 hiddenCount={all.length - shown.length}
+                onShowHidden={onShowHidden}
                 canEdit={canEdit}
                 onAdd={() => onAdd(c)}
                 check={
@@ -335,34 +379,8 @@ export function Board({
                   )
                 }
               >
-                {rows.map(({ entry: e, state }) => {
-                  const pill = state === 'now' || state === 'next' ? state : undefined;
-                  const done = state === 'done';
-                  if (e.kind === 'booking')
-                    return (
-                      <BookingCard
-                        key={entryKey(e.entry)}
-                        entry={e.entry}
-                        state={pill}
-                        done={done}
-                      />
-                    );
-                  const a = byId.get(e.id);
-                  return a ? (
-                    <SortableCard
-                      key={e.id}
-                      activity={a}
-                      currency={currency}
-                      avatarIndex={avatarIndex(a.createdBy.id)}
-                      // A booked plan moves with its booking; a finished one stays where it happened.
-                      disabled={!canEdit || !!a.booking || done}
-                      done={done}
-                      onOpen={() => onOpen(a.id)}
-                      issues={issuesById.get(a.id)}
-                      state={pill}
-                    />
-                  ) : null;
-                })}
+                {rest.map(card)}
+                <DoneFold count={over.length}>{over.map(card)}</DoneFold>
               </DayColumn>
             );
           })}
@@ -388,6 +406,7 @@ function DayColumn({
   ids,
   empty,
   hiddenCount,
+  onShowHidden,
   canEdit,
   onAdd,
   check,
@@ -397,6 +416,7 @@ function DayColumn({
   ids: string[];
   empty: boolean;
   hiddenCount: number;
+  onShowHidden: () => void;
   canEdit: boolean;
   onAdd: () => void;
   check: React.ReactNode;
@@ -453,9 +473,7 @@ function DayColumn({
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         {children}
       </SortableContext>
-      {hiddenCount > 0 && (
-        <p className="px-1 text-meta text-ink-muted">{t.joining.hidden(hiddenCount)}</p>
-      )}
+      <HiddenLine count={hiddenCount} onShow={onShowHidden} />
       {empty && (
         // an empty day points at the group's ideas, where its plans usually come from
         <div className="flex flex-col items-center gap-1 rounded-card border-[1.5px] border-dashed border-border-input px-3 py-4 text-center text-meta text-ink-muted">

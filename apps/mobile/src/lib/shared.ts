@@ -135,5 +135,5 @@ export {
   type ActivityValues,
 } from '../../../web/src/lib/activityForm';
 
-/** Who's joining a plan: the answers after a change, who hasn't said, and names in order. */
-export { nameList, notAnswered, withAnswer } from '../../../web/src/lib/joining';
+/** Who's joining a plan: whether it asks, the answers after a change, who hasn't said, and names in order. */
+export { asksWho, nameList, notAnswered, withAnswer } from '../../../web/src/lib/joining';

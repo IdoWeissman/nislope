@@ -569,7 +569,7 @@ const LAST_ITEM_MINUTES = 180;
  * day that is over, '' for one still ahead. A started row is **in progress** until the next one
  * starts, and only then done; the first row not yet started is next. `out` marks the rows the
  * viewer said they're not joining: next is always something they are. It takes the whole day, also
- * when some rows are out of sight (My day), so hiding a row never changes another one's state.
+ * when some rows are out of sight (My plans), so hiding a row never changes another one's state.
  */
 export function agendaStates(
   times: readonly (string | null | undefined)[],

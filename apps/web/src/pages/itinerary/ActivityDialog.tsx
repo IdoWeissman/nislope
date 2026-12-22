@@ -5,6 +5,7 @@ import { Dialog } from '../../components/Dialog';
 import { SelectField } from '../../components/Fields';
 import { ExternalIcon, PencilIcon, TrashIcon } from '../../components/Icons';
 import { PlaceSheet } from '../../components/PlaceSheet';
+import { asksWho } from '../../lib/joining';
 import { activityDirections, linkText } from '../../lib/activityForm';
 import { BOOKING_TYPES } from '../../lib/bookings';
 import { formatMoney, toNumber } from '../../lib/format';
@@ -15,7 +16,7 @@ import { dayOptions, dayTitle } from './days';
 import { IssueNotes } from './IssueNotes';
 import { durationText } from './planText';
 import type { ItineraryActivity, PlanIssue } from './queries';
-import { WhosJoining } from './WhosJoining';
+import { AnswerButtons, WhosJoining } from './WhosJoining';
 
 interface Props {
   activity: ItineraryActivity;
@@ -25,6 +26,8 @@ interface Props {
   canEdit: boolean;
   /** A booked plan moves with its booking, and a finished one stays where it happened. */
   movable: boolean;
+  /** Already over: who joined is a record now. */
+  over: boolean;
   onEdit: () => void;
   onMove: (columnId: string) => void;
   onRemove: () => void;
@@ -32,6 +35,8 @@ interface Props {
   /** Why Remove didn't work. */
   failed?: string | null;
   onClose: () => void;
+  /** Where focus goes when the card it opened from is gone, or there was none (a link). */
+  returnFocus: () => HTMLElement | null;
 }
 
 const LINK =
@@ -45,12 +50,14 @@ export function ActivityDialog({
   issues,
   canEdit,
   movable,
+  over,
   onEdit,
   onMove,
   onRemove,
   removing,
   failed,
   onClose,
+  returnFocus,
 }: Props) {
   const msgs = useMessages();
   const m = msgs.itinerary;
@@ -59,34 +66,37 @@ export function ActivityDialog({
   const [placeOpen, setPlaceOpen] = useState(false);
   const directions = activityDirections(a);
   const booked = a.booking ? BOOKING_TYPES[a.booking.type] : null;
+  const group = asksWho(a, trip.members.length);
+  const asks = group && !over;
+  const manage = canEdit && (
+    <>
+      <Button
+        variant="destructive"
+        className="-ms-3 me-auto px-3"
+        disabled={removing}
+        onClick={onRemove}
+      >
+        <TrashIcon size={16} />
+        {t.remove}
+      </Button>
+      <Button variant={asks ? 'secondary' : 'primary'} onClick={onEdit}>
+        <PencilIcon size={16} />
+        {t.edit}
+      </Button>
+    </>
+  );
   return (
     <Dialog
       open
       onClose={onClose}
       title={a.title}
-      footer={
-        canEdit && (
-          <>
-            <Button
-              variant="destructive"
-              className="-ms-3 me-auto px-3"
-              disabled={removing}
-              onClick={onRemove}
-            >
-              <TrashIcon size={16} />
-              {t.remove}
-            </Button>
-            <Button onClick={onEdit}>
-              <PencilIcon size={16} />
-              {t.edit}
-            </Button>
-          </>
-        )
-      }
+      // the common answer sits within thumb's reach; managing the activity comes after it
+      footer={asks ? <AnswerButtons activity={a} /> : manage}
+      returnFocus={returnFocus}
     >
       <div className="flex flex-col gap-4">
         <IssueNotes issues={issues} />
-        {trip.members.length > 1 && <WhosJoining activity={a} />}
+        {group && <WhosJoining activity={a} over={over} />}
         <dl className="flex flex-col gap-3">
           <Row label={t.when}>
             {dayTitle(column)}
@@ -167,6 +177,11 @@ export function ActivityDialog({
             onValueChange={onMove}
             options={dayOptions(columns, '').filter((o) => o.value !== column.id)}
           />
+        )}
+        {asks && canEdit && (
+          <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+            {manage}
+          </div>
         )}
         {failed && (
           <p role="alert" className="text-sm text-negative-ink">

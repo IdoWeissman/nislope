@@ -94,7 +94,7 @@ describe('a day in progress', () => {
     expect(new Set(entryStates(entries, { isPast: true }, '00:10'))).toEqual(new Set(['done']));
   });
 
-  it('keeps every state when My day hides a plan', () => {
+  it('keeps every state when My plans hides a plan', () => {
     const palace = new Set(['palace']);
     const none = new Set<string>();
     const states = (hidden: Set<string>) =>

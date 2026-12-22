@@ -225,7 +225,7 @@ async function main() {
   });
 
   // Who's joining: today splits up (Ido sits lunch out), so the cards show faces, one says
-  // "You're out" and My day has a plan to hide. Ido hasn't said about tonight: "You in?".
+  // "You're out" and My plans has a plan to hide. Ido hasn't said about tonight: "You in?".
   const answers: [string, { id: string }[], { id: string }[]][] = [
     ['Dinner at Taberna da Rua', [ido, maya, noa, daniel], []],
     ['Tram 28 + Castelo de São Jorge', [ido, noa], [maya]],

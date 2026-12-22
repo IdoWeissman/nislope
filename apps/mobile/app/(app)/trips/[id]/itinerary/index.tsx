@@ -3,9 +3,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { AgendaRow, AgendaSkeleton } from '../../../../../src/components/AgendaRow';
-import { Button } from '../../../../../src/components/Button';
 import { Segmented } from '../../../../../src/components/Segmented';
-import { ChevronDownIcon, ChevronUpIcon } from '../../../../../src/components/Icons';
+import { ChevronDownIcon, ChevronUpIcon, PlusIcon } from '../../../../../src/components/Icons';
 import { PlanForm } from '../../../../../src/components/itinerary/PlanForm';
 import { dayTitle, UNPLANNED } from '../../../../../src/components/itinerary/planDays';
 import { IssueNotes } from '../../../../../src/components/itinerary/IssueNotes';
@@ -29,6 +28,7 @@ import { mapStops } from '../../../../../src/lib/mapStops';
 import {
   activityDirections,
   agendaStates,
+  asksWho,
   directions,
   localTime,
   nameList,
@@ -107,6 +107,7 @@ export const ItineraryDaysDocument = graphql(`
     }
     booking {
       id
+      type
       place {
         ...MobilePlace
       }
@@ -257,8 +258,8 @@ export default function ItineraryScreen() {
   const [showDone, setShowDone] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [view, setView] = useState<'day' | 'map'>('day');
-  // My day leaves out what the viewer said they're out of. It shows once there is something to
-  // leave out, and only where there's a group to split up.
+  // My plans leaves out what the viewer said they're out of. It's there wherever
+  // there's a group to split up, so it can be found before anyone says no.
   const [mineOn, setMineOn] = useState(mine === '1');
   const [lastMine, setLastMine] = useState(mine);
   if (mine !== lastMine) {
@@ -267,7 +268,7 @@ export default function ItineraryScreen() {
     if (mine === '1') setMineOn(true);
   }
   const isGroup = trip.members.length > 1;
-  const myDay = isGroup && mineOn;
+  const mineShown = isGroup && mineOn;
 
   const plansById = useMemo(
     () => new Map([...days.flatMap((d) => d.activities), ...unplanned].map((a) => [a.id, a])),
@@ -277,12 +278,12 @@ export default function ItineraryScreen() {
     () =>
       new Set(
         [...plansById.values()]
-          .filter((a) => isGroup && a.viewerJoining === false)
+          .filter((a) => asksWho(a, trip.members.length) && a.viewerJoining === false)
           .map((a) => a.id),
       ),
-    [plansById, isGroup],
+    [plansById, trip.members.length],
   );
-  const hidden = myDay ? outIds : NONE;
+  const hidden = mineShown ? outIds : NONE;
 
   const ribbon: RibbonDay[] = useMemo(
     () =>
@@ -445,7 +446,7 @@ export default function ItineraryScreen() {
     dayDate && dayDate < today
       ? []
       : (issuesQuery.data?.trip?.day?.plan.issues ?? []).filter(
-          // My day: what's said about the whole day doesn't fit a day with plans left out
+          // My plans: what's said about the whole day doesn't fit a day with plans left out
           (i) =>
             i.activityId
               ? !doneIds.has(i.activityId) && !hidden.has(i.activityId)
@@ -467,9 +468,9 @@ export default function ItineraryScreen() {
       pathname: '/trips/[id]/bookings/[bookingId]',
       params: { id: trip.id, bookingId },
     });
-  /** Who's in, for a plan's row; a trip of one has nobody to ask. */
+  /** Who's in, for a plan's row; nobody is asked on a trip of one, or about where the group sleeps. */
   const joiningOf = (p: Plan) =>
-    isGroup
+    asksWho(p, trip.members.length)
       ? {
           people: p.joining,
           names: nameList(p.joining, viewerId, it.joining.you),
@@ -510,6 +511,21 @@ export default function ItineraryScreen() {
       />
     );
   };
+  /** What My plans left out, and the way to see it. */
+  const hiddenLine = (count: number) => (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => setMineOn(false)}
+      style={({ pressed }) => [styles.hiddenLine, pressed && { opacity: 0.7 }]}
+    >
+      <Text variant="meta" color={colors.inkSecondary} style={{ flex: 1 }}>
+        {it.joining.hidden(count)}
+      </Text>
+      <Text variant="ui" color={colors.accentStrong} style={{ fontFamily: font.bold }}>
+        {it.joining.show}
+      </Text>
+    </Pressable>
+  );
   // Today leads with what's on now and next: what's already over folds into one row under it.
   const rows = agenda.map((a, i) => ({ a, i }));
   const over = isToday ? rows.filter(({ i }) => states[i] === 'done') : [];
@@ -532,7 +548,19 @@ export default function ItineraryScreen() {
           <Text variant="headline" accessibilityRole="header" style={styles.heading}>
             {it.title}
           </Text>
-          {canEdit && day && <Button label={t.addPlan} onPress={() => setOpen({ kind: 'add' })} />}
+          {canEdit && day && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t.addPlan}
+              onPress={() => setOpen({ kind: 'add' })}
+              style={({ pressed }) => [
+                styles.add,
+                pressed && { backgroundColor: colors.signRaised },
+              ]}
+            >
+              <PlusIcon size={20} color={colors.surface} />
+            </Pressable>
+          )}
         </View>
 
         {loading && !data ? (
@@ -557,19 +585,19 @@ export default function ItineraryScreen() {
                   ]}
                 />
               </View>
-              {isGroup && (myDay || outIds.size > 0) && (
+              {isGroup && (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityState={{ selected: myDay }}
-                  onPress={() => setMineOn(!myDay)}
-                  style={[styles.myDay, myDay && styles.myDayOn]}
+                  accessibilityState={{ selected: mineShown }}
+                  onPress={() => setMineOn(!mineShown)}
+                  style={[styles.minePill, mineShown && styles.mineOn]}
                 >
                   <Text
                     variant="ui"
-                    color={myDay ? colors.surface : colors.ink}
+                    color={mineShown ? colors.surface : colors.ink}
                     style={{ fontFamily: font.bold }}
                   >
-                    {it.joining.myDay}
+                    {it.joining.mine}
                   </Text>
                 </Pressable>
               )}
@@ -640,9 +668,7 @@ export default function ItineraryScreen() {
                       )}
                       {hiddenCount > 0 && (
                         <View style={agenda.length > 0 && styles.hairline}>
-                          <Text variant="meta" color={colors.inkMuted} style={styles.hiddenLine}>
-                            {it.joining.hidden(hiddenCount)}
-                          </Text>
+                          {hiddenLine(hiddenCount)}
                         </View>
                       )}
                     </>
@@ -655,7 +681,7 @@ export default function ItineraryScreen() {
                   )}
                 </View>
 
-                {unplannedShown.length > 0 && (
+                {unplanned.length > 0 && (
                   <View style={styles.panel}>
                     <View style={styles.panelHead}>
                       <Text variant="title" accessibilityRole="header">
@@ -676,6 +702,8 @@ export default function ItineraryScreen() {
                         onOpen={() => setOpen({ kind: 'plan', id: p.id })}
                       />
                     ))}
+                    {unplannedShown.length < unplanned.length &&
+                      hiddenLine(unplanned.length - unplannedShown.length)}
                   </View>
                 )}
               </>
@@ -694,6 +722,7 @@ export default function ItineraryScreen() {
           dayTitle={openedDay ? dayTitle(openedDay, today) : it.unplanned}
           canEdit={canEdit}
           movable={canEdit && !opened.booking && !openedDone}
+          over={openedDone}
           removing={removing}
           failed={removeFailed}
           issues={issues.filter((i) => i.activityId === opened.id)}
@@ -722,6 +751,7 @@ export default function ItineraryScreen() {
           onClose={() => {
             setOpen(null);
             setRemoveFailed(null);
+            if (hidden.has(opened.id)) toast(it.joining.leftOut(opened.title));
           }}
         />
       )}
@@ -765,7 +795,16 @@ export default function ItineraryScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: space.m, paddingTop: space.l, paddingBottom: space.xl, gap: space.l },
+  // tight at the top: Now and Next must fit a small phone's first screen
+  content: { padding: space.m, paddingBottom: space.xl, gap: space.m - 4 },
+  add: {
+    width: TOUCH,
+    height: TOUCH,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.control,
+    backgroundColor: colors.sign,
+  },
   headRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -796,7 +835,7 @@ const styles = StyleSheet.create({
   },
   checkBad: { backgroundColor: colors.tintOrange },
   viewRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
-  myDay: {
+  minePill: {
     minHeight: TOUCH,
     justifyContent: 'center',
     paddingHorizontal: space.m,
@@ -805,7 +844,14 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: colors.surface,
   },
-  myDayOn: { backgroundColor: colors.sign, borderColor: colors.sign },
-  hiddenLine: { paddingHorizontal: space.m, paddingVertical: space.m - 4 },
+  mineOn: { backgroundColor: colors.sign, borderColor: colors.sign },
+  hiddenLine: {
+    minHeight: TOUCH,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m,
+    paddingHorizontal: space.m,
+    paddingVertical: space.s,
+  },
   stripsBelow: { paddingTop: space.s },
 });

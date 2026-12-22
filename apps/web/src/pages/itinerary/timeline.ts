@@ -87,7 +87,7 @@ export function entryStates(
 
 /**
  * The rows a day shows, each with its state. States come from the whole day, then the hidden
- * activities (My day) leave: what's over stays over when the plan after it is out of sight.
+ * activities (My plans) leave: what's over stays over when the plan after it is out of sight.
  */
 export function dayRows<B extends { time: string | null }>(
   entries: readonly Entry<B>[],
@@ -116,7 +116,7 @@ export function doneActivityIds(
   );
 }
 
-/** Each day's activities without the hidden ones (My day leaves out what the viewer isn't joining). */
+/** Each day's activities without the hidden ones (My plans leaves out what the viewer isn't joining). */
 export function visibleItems(
   items: Record<string, string[]>,
   hidden: ReadonlySet<string>,

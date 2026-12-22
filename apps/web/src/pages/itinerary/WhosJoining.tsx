@@ -8,14 +8,10 @@ import { useMessages } from '../../lib/language';
 import { useMemberIndexOf, useTrip } from '../../lib/trip';
 import { SetJoiningDocument, type ItineraryActivity } from './queries';
 
-/**
- * Who's joining, on an opened activity (rules §2 · 03): the viewer's own in or out, then everyone's
- * answers. Pressing the chosen answer again takes it back.
- */
-export function WhosJoining({ activity: a }: { activity: ItineraryActivity }) {
+/** The viewer's own answer, in the sheet's footer. Pressing the chosen one again takes it back. */
+export function AnswerButtons({ activity: a }: { activity: ItineraryActivity }) {
   const t = useMessages().itinerary.joining;
   const { trip, viewerId } = useTrip();
-  const indexOf = useMemberIndexOf();
   const [failed, setFailed] = useState<string | null>(null);
   const [setJoining] = useMutation(SetJoiningDocument);
   const me = trip.members.find((m) => m.user.id === viewerId)?.user;
@@ -41,17 +37,8 @@ export function WhosJoining({ activity: a }: { activity: ItineraryActivity }) {
     }
   };
 
-  const groups = [
-    { label: t.joining, people: a.joining },
-    { label: t.notJoining, people: a.notJoining },
-    { label: t.noAnswer, people: notAnswered(a, trip.members) },
-  ].filter((g) => g.people.length > 0);
-
   return (
-    <section aria-labelledby="whos-joining" className="flex flex-col gap-3">
-      <h3 id="whos-joining" className="text-meta text-ink-muted">
-        {t.title}
-      </h3>
+    <div className="flex w-full flex-col gap-2">
       <div role="group" aria-labelledby="whos-joining" className="grid grid-cols-2 gap-2">
         {[true, false].map((choice) => {
           const on = a.viewerJoining === choice;
@@ -78,6 +65,36 @@ export function WhosJoining({ activity: a }: { activity: ItineraryActivity }) {
           {failed}
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * Everyone's answers on an opened activity (rules §2 · 03): faces and names by answer. Once it's
+ * `over` this is a record of who joined, and says nothing when nobody answered.
+ */
+export function WhosJoining({
+  activity: a,
+  over = false,
+}: {
+  activity: ItineraryActivity;
+  over?: boolean;
+}) {
+  const t = useMessages().itinerary.joining;
+  const { trip, viewerId } = useTrip();
+  const indexOf = useMemberIndexOf();
+  if (over && a.joining.length + a.notJoining.length === 0) return null;
+  const groups = [
+    { label: over ? t.joined : t.joining, people: a.joining },
+    { label: over ? t.didntJoin : t.notJoining, people: a.notJoining },
+    { label: over ? t.neverSaid : t.noAnswer, people: notAnswered(a, trip.members) },
+  ].filter((g) => g.people.length > 0);
+
+  return (
+    <section aria-labelledby="whos-joining" className="flex flex-col gap-3">
+      <h3 id="whos-joining" className="text-meta text-ink-muted">
+        {over ? t.titleOver : t.title}
+      </h3>
       <ul aria-live="polite" className="flex flex-col gap-2">
         {groups.map((g) => (
           <li key={g.label} className="flex items-center gap-3">

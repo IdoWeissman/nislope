@@ -24,6 +24,7 @@ import { budgetLine, myBudgetLine } from '../../../../src/lib/shared';
 import {
   BOOKING_TYPES,
   agendaStates,
+  asksWho,
   countdown,
   dayShift,
   daysFrom,
@@ -239,7 +240,9 @@ export default function OverviewScreen() {
       : dayDate && dayDate < today
         ? 'past'
         : '';
-    const out = agenda.map((a) => trip.members.length > 1 && a.activity?.viewerJoining === false);
+    const out = agenda.map(
+      (a) => asksWho(a, trip.members.length) && a.activity?.viewerJoining === false,
+    );
     const states = agendaStates(
       agenda.map((a) => a.time),
       now,

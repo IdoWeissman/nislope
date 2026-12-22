@@ -8,7 +8,7 @@ import { activityDirections } from '../../lib/activityForm';
 import { BOOKING_TYPES } from '../../lib/bookings';
 import { useMessages } from '../../lib/language';
 import { formatMoney, toNumber } from '../../lib/format';
-import { nameList } from '../../lib/joining';
+import { asksWho, nameList } from '../../lib/joining';
 import { useMemberIndexOf, useTrip } from '../../lib/trip';
 import { DirectionsLink } from './DirectionsLink';
 import { IssueNotes } from './IssueNotes';
@@ -58,8 +58,9 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
   const indexOf = useMemberIndexOf();
   const [placeOpen, setPlaceOpen] = useState(false);
   const isGroup = trip.members.length > 1;
-  const out = isGroup && a.viewerJoining === false;
-  const unanswered = isGroup && a.viewerJoining === null && !done;
+  const asks = asksWho(a, trip.members.length);
+  const out = asks && a.viewerJoining === false;
+  const unanswered = asks && a.viewerJoining === null && !done;
   const directions = state && !lifted && !out ? activityDirections(a) : null;
   const cost = a.costPerPerson
     ? toNumber(a.costPerPerson) === 0
@@ -139,7 +140,10 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
                 className="relative z-10 -my-3 flex min-h-11 min-w-0 items-center gap-1.5 font-semibold text-accent-strong"
               >
                 <PinIcon size={14} className="shrink-0" />
-                <span className="truncate">{a.location ?? t.placeDetails}</span>
+                {/* its own direction, so a long name is cut at its end */}
+                <span dir="auto" className="truncate">
+                  {a.location ?? t.placeDetails}
+                </span>
                 <span className="sr-only">{t.placeDetailsFor(a.title)}</span>
               </button>
               {cost && <span aria-hidden="true">·</span>}
@@ -148,7 +152,9 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
             a.location && (
               <>
                 <PinIcon size={14} className="shrink-0" />
-                <span className="truncate">{a.location}</span>
+                <span dir="auto" className="truncate">
+                  {a.location}
+                </span>
                 {cost && <span aria-hidden="true">·</span>}
               </>
             )
@@ -179,6 +185,7 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
           </span>
         ) : (
           // "You in?" beside the time already asks
+          asks &&
           !done &&
           !unanswered && (
             <span className="flex h-6 shrink-0 items-center text-xs font-semibold text-ink-muted">

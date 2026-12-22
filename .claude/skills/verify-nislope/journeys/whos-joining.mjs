@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Who's joining end to end: say in on a plan, change to out, turn on My day and see the plan leave
+// Who's joining end to end: say in on a plan, change to out, turn on My plans and see the plan leave
 // the day, turn it off, take the answer back, and see what a failed save says. A look in Hebrew
 // closes it. Leaves the demo account's answers as they were.
 // Usage: node .claude/skills/verify-nislope/journeys/whos-joining.mjs [mobile|desktop]
@@ -9,8 +9,9 @@ const viewport = process.argv[2] ?? 'mobile';
 const s = await openSession({ run: 'whos-joining', viewport });
 const { page } = s;
 page.setDefaultTimeout(8000);
-// Each viewport answers on a plan of its own, so the two can run at the same time.
-const TITLE = viewport === 'mobile' ? 'Sintra day trip' : 'Pastéis de Belém + Jerónimos';
+// Each viewport answers on a plan of its own, so the two can run at the same time. Fado night is
+// today at 20:00: run mobile before 23:00 in Lisbon, when it counts as over.
+const TITLE = viewport === 'mobile' ? 'Fado night' : 'Pastéis de Belém + Jerónimos';
 let verdict = 'fail';
 let trip;
 let before;
@@ -41,7 +42,7 @@ const setAnswer = (joining) =>
   });
 const dialog = page.locator('dialog').last();
 const card = () => page.getByRole('button', { name: TITLE, exact: true }).filter({ visible: true });
-const myDay = page.getByRole('button', { name: 'My day', exact: true });
+const myPlans = page.getByRole('button', { name: 'My plans', exact: true });
 // Today folds what is already over (phones).
 const unfold = async () => {
   if (await card().count()) return;
@@ -56,16 +57,14 @@ try {
   await setAnswer(null);
   await page.goto(`${s.base}/trips/${trip}/itinerary?day=${before.date}`);
   await page.getByRole('heading', { name: 'Itinerary', exact: true }).waitFor();
-  await page.getByText('My day', { exact: true }).first().waitFor();
+  await page.getByText('My plans', { exact: true }).first().waitFor();
   await unfold();
   await card().waitFor();
-  // A plan still ahead asks for the missing answer; Sintra (mobile) may already be over.
-  if (viewport === 'desktop')
-    await page
-      .locator('article', { hasText: TITLE })
-      .filter({ visible: true })
-      .getByText('You in?')
-      .waitFor();
+  await page
+    .locator('article', { hasText: TITLE })
+    .filter({ visible: true })
+    .getByText('You in?')
+    .waitFor();
   await s.shot('01-faces-on-cards');
 
   await card().click();
@@ -80,13 +79,19 @@ try {
   await s.shot('03-out');
   await close();
 
-  await myDay.click();
+  await myPlans.click();
   await page.getByText(/hidden: you're not joining$/).first().waitFor();
-  if (await card().count()) throw new Error(`${TITLE} still shows in My day`);
-  if (!page.url().includes('mine=1')) throw new Error('My day is not in the address');
+  if (await card().count()) throw new Error(`${TITLE} still shows in My plans`);
+  if (!page.url().includes('mine=1')) throw new Error('My plans is not in the address');
   await page.getByText(/hidden: you're not joining$/).first().scrollIntoViewIfNeeded();
-  await s.shot('04-my-day');
-  await myDay.click();
+  await s.shot('04-my-plans');
+  // Show brings it back, and focus goes to the filter it turned off.
+  await page
+    .getByRole('button', { name: /hidden: you're not joining/ })
+    .first()
+    .click();
+  if (!(await myPlans.evaluate((el) => el === document.activeElement)))
+    throw new Error('focus is not on My plans after Show');
   // the group's day is back once nothing says it is hidden
   await page.getByText(/hidden: you're not joining$/).first().waitFor({ state: 'detached' });
   await unfold();
@@ -113,7 +118,19 @@ try {
   await s.shot('06-hebrew');
   await page.goto(`${s.base}/trips/${trip}/itinerary?mine=1&lang=he`);
   await page.getByText(/לא אצטרף/).first().waitFor();
-  await s.shot('07-my-day-hebrew');
+  await s.shot('07-my-plans-hebrew');
+
+  // Out while My plans is on: the card leaves, focus lands on its day, and a toast says why.
+  await page.goto(`${s.base}/trips/${trip}/itinerary?mine=1&day=${before.date}`);
+  await card().click();
+  await dialog.getByRole('button', { name: "I'm out" }).click();
+  await expectAnswer('out in My plans', false);
+  await close();
+  await page.getByText(`${TITLE} is hidden from My plans.`).waitFor();
+  await page.waitForTimeout(200);
+  if ((await page.evaluate(() => document.activeElement?.tagName)) !== 'H2')
+    throw new Error('focus is lost after the card left');
+  await s.shot('08-left-my-plans');
   verdict = 'pass';
 } catch (e) {
   await s.shot('error').catch(() => undefined);

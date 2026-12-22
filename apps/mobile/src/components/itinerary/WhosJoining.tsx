@@ -33,11 +33,8 @@ export const SetJoiningDocument = graphql(`
   }
 `);
 
-/**
- * Who's joining, on an opened plan (rules M1–M4 · App Itinerary): the same choice, answers and
- * words as the web's. Pressing the chosen answer again takes it back.
- */
-export function WhosJoining({ plan: p }: { plan: MobilePlanFragment }) {
+/** The viewer's own answer, in the sheet's footer. Pressing the chosen one again takes it back. */
+export function AnswerButtons({ plan: p }: { plan: MobilePlanFragment }) {
   const t = useMessages().itinerary.joining;
   const { trip, viewerId } = useTrip();
   const [failed, setFailed] = useState<string | null>(null);
@@ -65,17 +62,8 @@ export function WhosJoining({ plan: p }: { plan: MobilePlanFragment }) {
     }
   };
 
-  const groups = [
-    { label: t.joining, people: p.joining },
-    { label: t.notJoining, people: p.notJoining },
-    { label: t.noAnswer, people: notAnswered(p, trip.members) },
-  ].filter((g) => g.people.length > 0);
-
   return (
     <View style={{ gap: space.s }}>
-      <Text variant="meta" color={colors.inkMuted} accessibilityRole="header">
-        {t.title}
-      </Text>
       <View style={styles.choices}>
         {[true, false].map((choice) => {
           const on = p.viewerJoining === choice;
@@ -108,6 +96,34 @@ export function WhosJoining({ plan: p }: { plan: MobilePlanFragment }) {
           {failed}
         </Text>
       )}
+    </View>
+  );
+}
+
+/**
+ * Everyone's answers on an opened plan (rules M1–M4 · App Itinerary), in the web's words. Once
+ * it's `over` this is a record of who joined, and says nothing when nobody answered.
+ */
+export function WhosJoining({
+  plan: p,
+  over = false,
+}: {
+  plan: MobilePlanFragment;
+  over?: boolean;
+}) {
+  const t = useMessages().itinerary.joining;
+  const { trip, viewerId } = useTrip();
+  if (over && p.joining.length + p.notJoining.length === 0) return null;
+  const groups = [
+    { label: over ? t.joined : t.joining, people: p.joining },
+    { label: over ? t.didntJoin : t.notJoining, people: p.notJoining },
+    { label: over ? t.neverSaid : t.noAnswer, people: notAnswered(p, trip.members) },
+  ].filter((g) => g.people.length > 0);
+  return (
+    <View style={{ gap: space.s }}>
+      <Text variant="meta" color={colors.inkMuted} accessibilityRole="header">
+        {over ? t.titleOver : t.title}
+      </Text>
       {groups.map((g) => (
         <View key={g.label} accessible style={styles.group}>
           <Faces people={g.people} size={32} />

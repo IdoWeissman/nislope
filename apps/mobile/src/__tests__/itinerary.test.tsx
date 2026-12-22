@@ -349,7 +349,7 @@ describe('Itinerary', () => {
     expect(screen.getByText('Undo')).toBeTruthy();
   });
 
-  test("Who's joining: an answer shows at once, and My day leaves out what the viewer is out of", async () => {
+  test("Who's joining: an answer shows at once, and My plans leaves out what the viewer is out of", async () => {
     const user = (id: string, name: string) => ({ __typename: 'User' as const, id, name });
     const maya = user('user-1', 'Maya Cohen');
     const noa = user('user-2', 'Noa');
@@ -403,8 +403,8 @@ describe('Itinerary', () => {
       mocks: [withNoa, ...rest, saysOut],
     });
     expect(await screen.findByLabelText(/Tile museum.*You in\?.*Joining: Noa/)).toBeTruthy();
-    // nothing to leave out yet
-    expect(screen.queryByText('My day')).toBeNull();
+    // the filter is there before anyone says no
+    expect(screen.getByText('My plans')).toBeTruthy();
 
     await fireEvent.press(screen.getByText('Tile museum'));
     expect(await screen.findByText('No answer yet · 1')).toBeTruthy();
@@ -415,12 +415,12 @@ describe('Itinerary', () => {
 
     expect(await screen.findByText("You're out")).toBeTruthy();
     expect(screen.queryByText('You in?')).toBeNull();
-    await fireEvent.press(screen.getByText('My day'));
+    await fireEvent.press(screen.getByText('My plans'));
     expect(await screen.findByText("1 hidden: you're not joining")).toBeTruthy();
     expect(screen.queryByText('Tile museum')).toBeNull();
 
     // A ?mine=1 link turns it on, also when the screen is already open.
-    await fireEvent.press(screen.getByText('My day'));
+    await fireEvent.press(screen.getByText('My plans'));
     expect(await screen.findByText('Tile museum')).toBeTruthy();
     const linkParams = jest.mocked(ExpoRouter.useLocalSearchParams);
     linkParams.mockReturnValue({ id: trip.id, mine: '1' });

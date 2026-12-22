@@ -120,6 +120,11 @@ const en = {
     joining: 'Joining',
     notJoining: 'Not joining',
     noAnswer: 'No answer yet',
+    /** Once the plan is over: a record, nothing left to answer. */
+    titleOver: 'Who joined',
+    joined: 'Joined',
+    didntJoin: "Didn't join",
+    neverSaid: "Didn't say",
     you: 'You',
     /** On a plan's card or row. */
     youreOut: "You're out",
@@ -129,8 +134,11 @@ const en = {
     joiningSr: (names: string) => `Joining: ${names}`,
     failed: "Couldn't save your answer. Please try again.",
     /** The filter that hides the plans the viewer is out of. */
-    myDay: 'My day',
+    mine: 'My plans',
     hidden: (n: number) => `${n} hidden: you're not joining`,
+    show: 'Show',
+    /** A plan just answered "out" while the filter is on. */
+    leftOut: (title: string) => `${title} is hidden from My plans.`,
   },
   /** An opened plan: everything about it, and what can be done with it. */
   sheet: {
@@ -399,14 +407,20 @@ const he: Translation<typeof en> = {
     joining: 'מצטרפים',
     notJoining: 'לא מצטרפים',
     noAnswer: 'עדיין לא ענו',
+    titleOver: 'מי הצטרפו',
+    joined: 'הצטרפו',
+    didntJoin: 'לא הצטרפו',
+    neverSaid: 'לא ענו',
     you: 'אני',
     youreOut: 'לא אצטרף',
     ask: 'מי מצטרפים?',
     askYou: 'אצטרף?',
     joiningSr: (names: string) => `מצטרפים: ${names}`,
     failed: 'התשובה לא נשמרה. אפשר לנסות שוב.',
-    myDay: 'היום שלי',
+    mine: 'התוכניות שלי',
     hidden: (n: number) => (n === 1 ? 'אחת מוסתרת: לא אצטרף' : `${n} מוסתרות: לא אצטרף`),
+    show: 'הצגה',
+    leftOut: (title: string) => `${title} לא מופיע בתוכניות שלי.`,
   },
   sheet: {
     when: 'מתי',

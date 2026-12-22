@@ -39,6 +39,7 @@ import { budgetLine, myBudgetLine } from '../lib/budget';
 import { formatMoney, nowHHMM, todayIn, toNumber } from '../lib/format';
 import { intlLocale } from '../lib/i18n/locale';
 import { messagesFor, type Messages } from '../lib/i18n/messages';
+import { asksWho } from '../lib/joining';
 import { useMessages } from '../lib/language';
 import { useTrip } from '../lib/trip';
 import { loadSnapshot, saveSnapshot } from '../lib/overviewSnapshot';
@@ -242,7 +243,9 @@ export function OverviewPage() {
     : dayDate && dayDate < today
       ? 'past'
       : '';
-  const out = agenda.map((a) => trip.members.length > 1 && a.activity?.viewerJoining === false);
+  const out = agenda.map(
+    (a) => asksWho(a, trip.members.length) && a.activity?.viewerJoining === false,
+  );
   const states = agendaStates(
     agenda.map((a) => a.time),
     now,
