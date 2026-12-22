@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Categories: add one from the expense form and use it, see its icon in the list, filters and
-// stats, rename it (its expense follows), delete it (its expense moves to Other), then clean up.
+// stats, rename it (its expense follows), delete it (its expense moves to the category chosen), then clean up. Along the way: the
+// keyboard opens New category, and focus comes back to where it was.
 // Usage: node .claude/skills/verify-nislope/journeys/trip-categories.mjs [mobile|desktop]
 import { openSession } from '../scripts/session.mjs';
 
@@ -32,19 +33,42 @@ try {
       throw new Error(`${what}: ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
   };
 
+  const focused = (what, name) =>
+    page
+      .waitForFunction((n) => {
+        const el = document.activeElement;
+        const label = el?.getAttribute('aria-label') ?? el?.labels?.[0]?.textContent ?? el?.textContent;
+        return label?.trim().startsWith(n);
+      }, name, { timeout: 5000 })
+      .then(() => s.note(what, name))
+      .catch(async () => {
+        const got = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 200));
+        throw new Error(`${what}: focus should be on ${name}, is on ${got}`);
+      });
+
   await page.goto(`${s.base}/trips/${tripId}/expenses?add`);
+  await focused('new expense starts on', 'Amount');
   await page.getByLabel(/^Amount/).fill('45');
   await page.getByLabel(/Description/).fill(description);
   await page.getByRole('combobox', { name: 'Category' }).click();
   await s.shot('01-category-field');
-  await page.getByRole('option', { name: 'New category…' }).click();
+  // By keyboard: Enter opens it and must not press the button that gets the focus.
+  await page.keyboard.press('End');
+  await focused('End reaches', 'New category…');
+  await page.keyboard.press('Enter');
   const form = page.getByRole('dialog', { name: 'New category' });
+  await form.waitFor();
+  await page.waitForTimeout(300);
+  await focused('new category starts on', 'Name');
+  await form.getByLabel('Name').fill('Ferry');
+  check('icon suggested', await form.getByRole('radio', { name: 'Sailing boat' }).isChecked(), true);
   await form.getByLabel('Name').fill(first);
   await form.getByRole('radio', { name: 'Blue-green' }).check();
   await form.getByRole('radio', { name: 'Beach umbrella' }).check();
   await s.shot('02-new-category');
   await form.getByRole('button', { name: 'Add category' }).click();
   await form.waitFor({ state: 'detached' });
+  await focused('back on the category field', 'Category');
   await page.getByRole('combobox', { name: 'Category' }).getByText(first).waitFor();
   await s.shot('03-chosen');
   await page.getByRole('button', { name: 'Save expense' }).click();
@@ -60,35 +84,46 @@ try {
   const all = page.getByRole('dialog', { name: 'Categories' });
   await all.getByText(first, { exact: true }).waitFor();
   await s.shot('05-categories');
-  await all.getByRole('button', { name: `Edit ${first}` }).click();
+  await all.getByRole('button', { name: `Edit category ${first}` }).click();
   const edit = page.getByRole('dialog', { name: 'Edit category' });
   // A name another category has is refused, and nothing typed is lost.
   await edit.getByLabel('Name').fill('groceries');
-  await edit.getByRole('button', { name: 'Save' }).click();
-  await edit.getByRole('alert').waitFor();
+  await edit.getByText('This trip already has “Groceries”.').waitFor();
+  check('can save a taken name', await edit.getByRole('button', { name: 'Save' }).isEnabled(), false);
   await s.shot('06-name-taken');
   await edit.getByLabel('Name').fill(second);
   await edit.getByRole('button', { name: 'Save' }).click();
   await all.getByText(second).waitFor();
+  await edit.waitFor({ state: 'detached' });
+  await focused('back on the pencil', `Edit category ${second}`);
+  // The toast shows in the dialog, not dimmed behind it.
+  await all.getByText('Category updated.').waitFor();
+  await s.shot('07-renamed');
   const renamed = await stored();
   check('renamed to', renamed.own.map((c) => [c.name, c.icon, c.color]), [[second, 'BEACH', 'CYAN']]);
   check('its expense followed', renamed.expense.category, second);
 
-  await all.getByRole('button', { name: `Delete ${second}` }).click();
-  await s.shot('07-confirm-delete');
+  await all.getByRole('button', { name: `Delete category ${second}` }).click();
+  await page.getByText('1 expense moves to Other, for everyone').waitFor();
+  await page.getByRole('combobox', { name: 'Move its expenses to' }).click();
+  await page.getByRole('option', { name: 'Transport' }).click();
+  await page.getByText('1 expense moves to Transport, for everyone').waitFor();
+  await s.shot('08-confirm-delete');
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await all.getByText(second, { exact: true }).waitFor({ state: 'detached' });
   const after = await stored();
   check('left after deleting', after.own, []);
-  check('its expense moved to', after.expense.category, 'Other');
+  check('its expense moved to', after.expense.category, 'Transport');
+  await focused('after deleting', 'New category');
   await all.getByRole('button', { name: 'Close' }).click();
-  // The list was filtered by it, so the filter moved to Other too.
-  await list.getByRole('button', { name: /^Other/, pressed: true }).waitFor();
-  await s.shot('08-in-other');
+  await focused('closing it goes back to', 'Categories');
+  // The list was filtered by it: it shows everything again.
+  await list.getByRole('button', { name: /^All/, pressed: true }).waitFor();
+  await s.shot('09-all');
 
   await page.goto(`${s.base}/trips/${tripId}/expenses?stats=open`);
   await page.getByRole('heading', { name: 'By category' }).scrollIntoViewIfNeeded();
-  await s.shot('09-stats');
+  await s.shot('10-stats');
   verdict = 'pass';
 } catch (e) {
   await s.shot('error').catch(() => undefined);

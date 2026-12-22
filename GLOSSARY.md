@@ -99,7 +99,7 @@ What an expense was for, one per expense: one of the usual five on every trip (F
 _Avoid_: Tag, label, type
 
 **Trip category**:
-A category an editor added to one trip, with a name, an icon and a colour. Everyone on that trip sees and can use it, on personal expenses too. Renaming it renames it on its expenses; deleting it moves them to Other.
+A category an editor added to one trip, with a name, an icon and a colour. Everyone on that trip sees and can use it, on personal expenses too. Renaming it renames it on its expenses; deleting it moves them to Other or to another category the editor picks.
 _Avoid_: Custom category, my category
 
 **Spending stats**:
