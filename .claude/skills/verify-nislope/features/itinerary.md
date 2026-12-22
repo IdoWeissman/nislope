@@ -3,6 +3,7 @@
 ## Sub-features
 - Board (from 768px, day columns) or one day at a time (phones, `?day=YYYY-MM-DD`): bookings and activities in time order, Now / Next on today, day check and day plan.
 - Activities: add, open, edit (day, time, length, cost, notes, link, place), move, remove. Adding, moving to another day and removing toast with **Undo**.
+- Who's joining: I'm in / I'm out on an opened activity, faces on the cards, **My day** (`?mine=1`) hides what you're out of.
 - Map view (needs a Maps key, so it can't be proved in the cloud container).
 
 ## How to get to it (user POV)
@@ -10,6 +11,7 @@ Open a trip, then **Itinerary**. Press a card to open the activity; **Edit** and
 
 ## Driving it with Playwright
 - `node .claude/skills/verify-nislope/journeys/edit-activity.mjs mobile` (or `desktop`) adds an activity on Day 5, checks the inline errors, edits notes, link and length, sees the discard question, moves it and undoes, removes it and undoes, and cleans up. Desktop also moves the card with the keyboard. The two can run at the same time.
+- `node .claude/skills/verify-nislope/journeys/whos-joining.mjs mobile` (or `desktop`) says in, out and nothing, filters with My day, forces a failed save, and looks at both in Hebrew. The seed has Ido out of "Lunch in Sintra village".
 - A card: `getByRole('button', { name: '<title>', exact: true })`. The drag handle is a separate button, "Drag to move <title>".
 - Phones: pick a day with `getByRole('tab', { name: /^Day 5/ })`.
 - Proof: `trip(id) { days { position activities { id title description link durationMinutes startTime } } }`; clean up with `removeActivity(activityId)`.
