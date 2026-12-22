@@ -85,11 +85,12 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
       {...rest}
     >
       <div className="flex min-h-7 items-center justify-between gap-2">
-        <span id={stateId} className="flex min-w-0 items-center gap-2">
-          {/* the time, or the part of the day, leads the card, a step above its title (rules §1.2 figures) */}
+        <span id={stateId} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          {/* the time, or the part of the day, leads the card, a step above its title (rules §1.2 figures);
+              it stays on one line, and the pills move below when a long one ("אחר הצהריים") fills the row */}
           {when ? (
             <span
-              className={`flex items-center gap-1.5 text-base font-extrabold figures ${done ? 'text-ink-muted' : 'text-accent-strong'}`}
+              className={`flex items-center gap-1.5 text-base font-extrabold whitespace-nowrap figures ${done ? 'text-ink-muted' : 'text-accent-strong'}`}
             >
               <ClockIcon size={14} />
               {when}
