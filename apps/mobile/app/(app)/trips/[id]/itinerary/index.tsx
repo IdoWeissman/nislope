@@ -260,6 +260,12 @@ export default function ItineraryScreen() {
   // My day leaves out what the viewer said they're out of. It shows once there is something to
   // leave out, and only where there's a group to split up.
   const [mineOn, setMineOn] = useState(mine === '1');
+  const [lastMine, setLastMine] = useState(mine);
+  if (mine !== lastMine) {
+    // the screen was already open when the link came
+    setLastMine(mine);
+    if (mine === '1') setMineOn(true);
+  }
   const isGroup = trip.members.length > 1;
   const myDay = isGroup && mineOn;
 

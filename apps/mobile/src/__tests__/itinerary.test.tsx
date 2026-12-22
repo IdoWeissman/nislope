@@ -1,5 +1,6 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import { fireEvent, screen } from '@testing-library/react-native';
+import * as ExpoRouter from 'expo-router';
 import ItineraryScreen, {
   ItineraryAgendaDocument,
   ItineraryDaysDocument,
@@ -396,7 +397,7 @@ describe('Itinerary', () => {
         },
       },
     };
-    await renderScreen(<ItineraryScreen />, {
+    const view = await renderScreen(<ItineraryScreen />, {
       inTrip: true,
       context,
       mocks: [withNoa, ...rest, saysOut],
@@ -416,6 +417,15 @@ describe('Itinerary', () => {
     await fireEvent.press(screen.getByText('My day'));
     expect(await screen.findByText("1 hidden: you're not joining")).toBeTruthy();
     expect(screen.queryByText('Tile museum')).toBeNull();
+
+    // A ?mine=1 link turns it on, also when the screen is already open.
+    await fireEvent.press(screen.getByText('My day'));
+    expect(await screen.findByText('Tile museum')).toBeTruthy();
+    const linkParams = jest.mocked(ExpoRouter.useLocalSearchParams);
+    linkParams.mockReturnValue({ id: trip.id, mine: '1' });
+    await view.rerender(<ItineraryScreen />);
+    expect(await screen.findByText("1 hidden: you're not joining")).toBeTruthy();
+    linkParams.mockReturnValue({ id: trip.id });
   });
 
   test('Add says what is missing or wrong next to the field', async () => {
