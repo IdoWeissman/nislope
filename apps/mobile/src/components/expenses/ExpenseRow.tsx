@@ -1,9 +1,9 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { TripExpenseRowFragment } from '../../gql/graphql';
 import { formatMoney, toNumber } from '../../lib/format';
-import { shareInHome, type HomeRate } from '../../lib/shared';
+import { shareInHome, type HomeRate, type TripCategory } from '../../lib/shared';
 import { colors, font, radius, space, TOUCH } from '../../theme/tokens';
-import { Avatar } from '../Avatar';
+import { CategoryTile, expenseLook } from '../CategoryIcon';
 import { TrashIcon } from '../Icons';
 import { Text } from '../Text';
 import { useMessages } from '../../lib/language';
@@ -18,8 +18,8 @@ const shortDate = (iso: string) =>
   }).format(new Date(iso));
 
 /**
- * One expense in the Group or Mine list (rules §2 · 05, M1–M4 · Expenses): who paid, the title, the
- * date and category, and the amount. On Mine a shared expense shows what it cost the viewer first
+ * One expense in the Group or Mine list (rules §2 · 05, M1–M4 · Expenses): its category's icon, the
+ * title, who paid, the date and category, and the amount. On Mine a shared expense shows what it cost the viewer first
  * and the full amount under it. Tapping opens the edit form when the viewer may change it.
  */
 export function ExpenseRow({
@@ -28,7 +28,7 @@ export function ExpenseRow({
   tripCurrency,
   home,
   viewerId,
-  avatarIndex,
+  categories,
   stacked,
   canChange,
   canDelete,
@@ -41,7 +41,8 @@ export function ExpenseRow({
   tripCurrency: string;
   home: HomeRate | null;
   viewerId: string;
-  avatarIndex: (userId: string) => number;
+  /** The trip's own categories, for their icons and colours. */
+  categories: readonly TripCategory[];
   /** Large text (`isLargeText`): the amounts go under the title. */
   stacked: boolean;
   canChange: boolean;
@@ -76,7 +77,7 @@ export function ExpenseRow({
             {money(e.viewerShare, e.currency)}
           </Text>
           <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
-            of {money(e.amount, e.currency)}
+            {m.ofAmount(money(e.amount, e.currency))}
           </Text>
           {share && (
             <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
@@ -89,7 +90,7 @@ export function ExpenseRow({
           {money(e.amount, e.currency)}
         </Text>
       )}
-      {(!mine || e.personal) && secondLine && (
+      {(!mine || e.personal) && secondLine !== '' && (
         // What it counts as in the trip's totals, and in your own currency.
         <Text variant="meta" color={colors.inkMuted} numberOfLines={1}>
           ≈ {secondLine}
@@ -109,7 +110,7 @@ export function ExpenseRow({
         onPress={onEdit}
         style={({ pressed }) => [styles.rowMain, pressed && styles.rowPressed]}
       >
-        <Avatar name={e.paidBy.name} index={avatarIndex(e.paidBy.id)} size={32} />
+        <CategoryTile look={expenseLook(e.category, categories)} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text
             variant="ui"

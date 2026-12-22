@@ -34,6 +34,7 @@ const expenses = {
         id: trip.id,
         currency: 'EUR',
         budget: null,
+        categories: [],
         homeRate: null,
         expenseSummary: {
           __typename: 'ExpenseSummary',

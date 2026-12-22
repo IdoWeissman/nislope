@@ -12,6 +12,8 @@ import {
 } from 'react-native';
 import { Avatar } from './Avatar';
 import { Button } from './Button';
+import { CategoryTile } from './CategoryIcon';
+import { CategorySheet } from './expenses/CategorySheet';
 import { CheckIcon } from './Icons';
 import { PickerField } from './PickerField';
 import { Segmented } from './Segmented';
@@ -27,6 +29,8 @@ import { splitPreview, splitsFor, type SplitMethod } from '../lib/expenses';
 import { currencySymbol, formatDay, formatMoney, todayIn } from '../lib/format';
 import { dateOptions } from '../lib/pickers';
 import {
+  categoryChoices,
+  categoryLook,
   centsToDecimal,
   convertCents,
   currencyOptions,
@@ -38,6 +42,7 @@ import {
 } from '../lib/shared';
 import type { Suggestion } from '../lib/capture';
 import { useTrip } from '../lib/trip';
+import { useTripCategories } from '../lib/tripCategories';
 import { colors, font, radius, space, text, TOUCH } from '../theme/tokens';
 import { useMessages } from '../lib/language';
 import { categoryLabel } from '../../../web/src/lib/expenseFilters';
@@ -60,7 +65,6 @@ export const ExpenseRateDocument = graphql(`
   }
 `);
 
-const CATEGORIES = ['Food', 'Stay', 'Transport', 'Activities', 'Other'];
 const KINDS: { value: 'shared' | 'personal'; label: string }[] = [
   { value: 'shared', label: 'Shared' },
   { value: 'personal', label: 'Personal' },
@@ -160,10 +164,14 @@ export function ExpenseForm({
   const [add, addState] = useMutation(NewExpenseDocument);
   const [update, updateState] = useMutation(ChangeExpenseDocument);
   const loading = (expense ? updateState : addState).loading;
-  /** A category outside the usual five (an older expense's) stays choosable. */
-  const categories = (CATEGORIES.includes(category) ? CATEGORIES : [...CATEGORIES, category]).map(
-    (c) => ({ value: c, label: categoryLabel(c) }),
-  );
+  // Until the trip's own categories arrive (or if they can't), the usual five are there to choose.
+  const own = useTripCategories(trip.id).categories ?? [];
+  const [addingCategory, setAddingCategory] = useState(false);
+  const categories = categoryChoices(own, category).map((c) => ({
+    value: c,
+    label: categoryLabel(c),
+    icon: <CategoryTile look={categoryLook(c, own)} size="sm" />,
+  }));
 
   const foreign = currency !== trip.currency;
   const rateQuery = useQuery(ExpenseRateDocument, {
@@ -419,6 +427,11 @@ export function ExpenseForm({
               value={category}
               options={categories}
               onChange={setCategory}
+              action={
+                canEdit
+                  ? { label: all.categories.addOption, onPress: () => setAddingCategory(true) }
+                  : undefined
+              }
             />
           </View>
         </View>
@@ -552,6 +565,17 @@ export function ExpenseForm({
           onPress={submit}
         />
       </View>
+      {addingCategory && (
+        <CategorySheet
+          tripId={trip.id}
+          categories={own}
+          onClose={() => setAddingCategory(false)}
+          onSaved={(name) => {
+            setAddingCategory(false);
+            setCategory(name);
+          }}
+        />
+      )}
       {confirming && (
         <ConfirmSheet
           title={t.makePersonalTitle}

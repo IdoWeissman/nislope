@@ -7,8 +7,10 @@ import {
   whoseOptions,
   type ExpenseFilter,
   type FilterableExpense,
+  type TripCategory,
 } from '../lib/shared';
 import { colors, font, radius, space, text, TOUCH } from '../theme/tokens';
+import { CATEGORY_COLOR, CategoryIcon, expenseLook } from './CategoryIcon';
 import { CloseIcon, SearchIcon } from './Icons';
 import { PickerField } from './PickerField';
 import { Text } from './Text';
@@ -29,6 +31,7 @@ export function ExpenseFilters({
   viewerId,
   currency,
   mine = false,
+  categories: own,
 }: {
   expenses: readonly FilterableExpense[];
   shown: readonly FilterableExpense[];
@@ -38,6 +41,8 @@ export function ExpenseFilters({
   currency: string;
   /** The Mine tab: no "Whose expenses", and the summary only counts. */
   mine?: boolean;
+  /** The trip's own categories, for their icons and colours. */
+  categories: readonly TripCategory[];
 }) {
   const m = useMessages().expenses;
   const set = (patch: Partial<ExpenseFilter>) => onChange({ ...filter, ...patch });
@@ -91,6 +96,7 @@ export function ExpenseFilters({
           {categories.map((c) => {
             const on = c.value === filter.category;
             if (c.value && c.count === 0 && !on) return null;
+            const look = c.value ? expenseLook(c.value, own) : null;
             return (
               <Pressable
                 key={c.value || 'all'}
@@ -100,6 +106,13 @@ export function ExpenseFilters({
                 onPress={() => set({ category: c.value })}
                 style={[styles.pill, on && styles.pillOn]}
               >
+                {look && (
+                  <CategoryIcon
+                    icon={look.icon}
+                    size={16}
+                    color={on ? colors.surface : CATEGORY_COLOR[look.color].ink}
+                  />
+                )}
                 <Text variant="ui" color={on ? colors.surface : colors.ink} style={styles.bold}>
                   {c.label}
                 </Text>

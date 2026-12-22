@@ -102,16 +102,35 @@ export function OptionSheet<T extends string>({
   options,
   onPick,
   onClose,
+  action,
 }: {
   title: string;
   value: T | null;
-  options: { value: T; label: string; detail?: string }[];
+  options: { value: T; label: string; detail?: string; icon?: ReactNode }[];
   onPick: (value: T) => void;
   onClose: () => void;
+  /** Under the choices: something other than choosing one ("New category…"). */
+  action?: { label: string; onPress: () => void };
 }) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   return (
-    <Sheet title={title} onClose={onClose} scrollRef={scroll}>
+    <Sheet
+      title={title}
+      onClose={onClose}
+      scrollRef={scroll}
+      footer={
+        action && (
+          <Button
+            variant="secondary"
+            label={action.label}
+            onPress={() => {
+              onClose();
+              action.onPress();
+            }}
+          />
+        )
+      }
+    >
       <View accessibilityRole="radiogroup" style={{ gap: 2 }}>
         {options.map((o) => {
           const on = o.value === value;
@@ -138,6 +157,7 @@ export function OptionSheet<T extends string>({
                 pressed && { backgroundColor: colors.surfaceMuted },
               ]}
             >
+              {o.icon}
               <View style={{ flex: 1 }}>
                 <Text
                   variant={on ? 'strong' : 'body'}

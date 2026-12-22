@@ -52,6 +52,7 @@ const expenses = (overrides: Partial<Expenses> = {}, homeCurrency: string | null
         id: trip.id,
         currency: 'EUR',
         budget: null,
+        categories: [],
         homeRate: null,
         expenseSummary: {
           __typename: 'ExpenseSummary',

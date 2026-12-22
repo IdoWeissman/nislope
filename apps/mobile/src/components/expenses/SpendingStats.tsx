@@ -5,13 +5,16 @@ import {
   averageNote,
   budgetPerDayLine,
   categoryLabel,
+  categoryLook,
   leftOutNote,
   statsSummary,
   type NotInAverage,
+  type TripCategory,
 } from '../../lib/shared';
 import { useStatsOpen } from '../../lib/statsSection';
 import { useReduceMotion } from '../../lib/useReduceMotion';
 import { colors, font, motion, radius, space, TOUCH } from '../../theme/tokens';
+import { CATEGORY_COLOR, CategoryTile } from '../CategoryIcon';
 import { ChevronDownIcon } from '../Icons';
 import { DayChart, type DaysFigures } from './DayChart';
 import { Text } from '../Text';
@@ -51,12 +54,15 @@ export function SpendingStats({
   leftToday = null,
   todayShare = null,
   listFiltered = false,
+  categories = [],
   startOpen = false,
 }: {
   stats: StatsFigures;
   currency: string;
   /** The list's category filter ('' for all). */
   category: string;
+  /** The trip's own categories, for their icons and colours. */
+  categories?: readonly TripCategory[];
   onCategory: (category: string) => void;
   /** How many expenses the list shows for the chosen category. */
   matching?: number;
@@ -168,6 +174,7 @@ export function SpendingStats({
             {stats.byCategory.map((c) => {
               const active = category === c.category;
               const label = categoryLabel(c.category);
+              const look = categoryLook(c.category, categories);
               return (
                 <Pressable
                   key={c.category}
@@ -180,6 +187,7 @@ export function SpendingStats({
                   style={[styles.row, active && { backgroundColor: colors.accentTint }]}
                 >
                   <View style={styles.rowText}>
+                    <CategoryTile look={look} size="sm" />
                     <Text
                       variant="ui"
                       numberOfLines={1}
@@ -203,8 +211,10 @@ export function SpendingStats({
                     <View
                       style={[
                         styles.fill,
-                        active && { backgroundColor: colors.accent },
-                        { width: `${(toNumber(c.amount) / largest) * 100}%` as const },
+                        {
+                          width: `${(toNumber(c.amount) / largest) * 100}%` as const,
+                          backgroundColor: CATEGORY_COLOR[look.color].ink,
+                        },
                       ]}
                     />
                   </View>
@@ -338,7 +348,7 @@ const styles = StyleSheet.create({
     marginHorizontal: -space.s,
     borderRadius: radius.control,
   },
-  rowText: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
+  rowText: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   percent: { minWidth: 36, textAlign: 'right' },
   track: {
     height: 6,
@@ -346,8 +356,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: colors.surfaceMuted,
   },
-  // Neutral: in the day chart solid green means "in the budget", and a category mixes both.
-  fill: { height: 6, borderRadius: 999, backgroundColor: colors.inkMuted },
+  fill: { height: 6, borderRadius: 999 },
   result: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.s },
   show: { minHeight: TOUCH, justifyContent: 'center' },
 });

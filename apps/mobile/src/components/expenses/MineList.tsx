@@ -9,6 +9,7 @@ import {
   NO_FILTER,
   type ExpenseFilter,
   type HomeRate,
+  type TripCategory,
 } from '../../lib/shared';
 import { colors, font, radius, space } from '../../theme/tokens';
 import { Button } from '../Button';
@@ -32,6 +33,8 @@ export function MineList({
   viewerId,
   currency,
   home,
+  categories,
+  headAction,
   row,
   onAdd,
   onSetBudget,
@@ -49,6 +52,10 @@ export function MineList({
   currency: string;
   /** Today's rate into the viewer's home currency, if they chose one. */
   home: HomeRate | null;
+  /** The trip's own categories, for the filter pills' icons and colours. */
+  categories: readonly TripCategory[];
+  /** Beside the list's count (Categories, for editors). */
+  headAction?: ReactNode;
   row: (e: TripExpenseRowFragment) => ReactNode;
   onAdd: () => void;
   onSetBudget: () => void;
@@ -135,9 +142,12 @@ export function MineList({
           <Text ref={listHeadRef} variant="title" accessibilityRole="header">
             {m.myExpenses}
           </Text>
-          <Text variant="meta" color={colors.inkMuted}>
-            {m.countTotal(expenses.length)}
-          </Text>
+          <View style={styles.listHeadEnd}>
+            {headAction}
+            <Text variant="meta" color={colors.inkMuted}>
+              {m.countTotal(expenses.length)}
+            </Text>
+          </View>
         </View>
         {expenses.length === 0 ? (
           <View style={{ padding: space.m }}>
@@ -156,6 +166,7 @@ export function MineList({
               viewerId={viewerId}
               currency={currency}
               mine
+              categories={categories}
             />
             {shown.length === 0 && (
               <View style={{ padding: space.m, paddingTop: 0 }}>
@@ -201,6 +212,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
+  listHeadEnd: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   listHead: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -20,6 +20,7 @@ export function PickerField({
   invalid = false,
   hint,
   sheetTitle,
+  action,
 }: {
   label: string;
   value: string;
@@ -29,10 +30,13 @@ export function PickerField({
   invalid?: boolean;
   hint?: string;
   sheetTitle?: string;
+  /** Under the sheet's choices, e.g. "New category…". */
+  action?: { label: string; onPress: () => void };
 }) {
   const [open, setOpen] = useState(false);
   const sh = useMessages().shell;
-  const shown = options.find((o) => o.value === value)?.label ?? (value || sh.notSet);
+  const chosen = options.find((o) => o.value === value);
+  const shown = chosen?.label ?? (value || sh.notSet);
   return (
     <View style={styles.wrap}>
       <View style={styles.labelRow}>
@@ -50,6 +54,7 @@ export function PickerField({
           pressed && { borderColor: colors.accent },
         ]}
       >
+        {chosen?.icon}
         <Text numberOfLines={1} style={{ flex: 1 }}>
           {shown}
         </Text>
@@ -66,6 +71,7 @@ export function PickerField({
           value={value}
           options={options}
           onPick={onChange}
+          action={action}
           onClose={() => setOpen(false)}
         />
       )}

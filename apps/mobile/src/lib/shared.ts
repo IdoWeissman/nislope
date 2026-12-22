@@ -63,6 +63,20 @@ export {
   type FilterableExpense,
 } from '../../../web/src/lib/expenseFilters';
 
+/** Expense categories: the usual five, the trip's own and how each looks, the same as the web's. */
+export {
+  CATEGORY_COLORS,
+  CATEGORY_ICONS,
+  categoryChoices,
+  categoryLook,
+  followCategory,
+  MAX_CATEGORY_NAME,
+  nextColor,
+  USUAL_CATEGORIES,
+  type CategoryLook,
+  type TripCategory,
+} from '../../../web/src/lib/categories';
+
 /** Cents math for live expense previews, the same as the web's (the server re-validates). */
 export {
   centsToDecimal,
