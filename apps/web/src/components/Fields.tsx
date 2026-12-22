@@ -22,7 +22,7 @@ function FieldShell({ label, error, hint, children }: FieldShellProps) {
   const id = useId();
   const msgId = `${id}-msg`;
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <label id={`${id}-label`} htmlFor={id} className="text-sm font-semibold">
         {label}
       </label>

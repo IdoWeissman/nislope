@@ -187,13 +187,15 @@ describe.runIf(run)('Trip categories', () => {
   });
 
   it("counts shared expenses and the viewer's own personal ones, never another member's", async () => {
-    const COUNTS = `query($id: ID!) { trip(id: $id) { categories { name expenseCount } } }`;
-    const count = async (who: string) =>
-      (await as(who, COUNTS, { id: tripId })).data.trip.categories.find(
-        (c: { name: string }) => c.name === 'SOUVENIRS',
-      ).expenseCount;
-    expect(await count('viewer')).toBe(2); // the shared gift and their own secret one
-    expect(await count('editor')).toBe(1);
+    const COUNTS = `query($id: ID!) { trip(id: $id) { categories { name expenseCount personalCount } } }`;
+    const count = async (who: string) => {
+      const { expenseCount, personalCount } = (
+        await as(who, COUNTS, { id: tripId })
+      ).data.trip.categories.find((c: { name: string }) => c.name === 'SOUVENIRS');
+      return [expenseCount, personalCount];
+    };
+    expect(await count('viewer')).toEqual([2, 1]); // the shared gift and their own secret one
+    expect(await count('editor')).toEqual([1, 0]);
   });
 
   it('moves its expenses to the category chosen when deleted, and refuses others', async () => {

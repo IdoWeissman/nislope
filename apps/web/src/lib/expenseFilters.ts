@@ -83,7 +83,7 @@ export interface CategoryOption {
 
 /**
  * The category pills: "All" first, then the categories the trip has, the usual ones in form order,
- * others alphabetically, payments last. Counts follow the rest of the filter (who and search), so
+ * others alphabetically, "Other" after them as in the form, payments last. Counts follow the rest of the filter (who and search), so
  * a pill says what tapping it would show. The chosen category always stays, even at 0.
  */
 export function categoryOptions(
@@ -97,7 +97,8 @@ export function categoryOptions(
   for (const e of expenses)
     if (matchesFilter(e, rest, viewerId)) counts.set(e.category, (counts.get(e.category) ?? 0) + 1);
   if (f.category && !counts.has(f.category)) counts.set(f.category, 0);
-  const rank = (c: string) => (c === SETTLEMENT ? 2 : USUAL.includes(c) ? 0 : 1);
+  const rank = (c: string) =>
+    c === SETTLEMENT ? 3 : c === 'Other' ? 2 : USUAL.includes(c) ? 0 : 1;
   const ordered = [...counts.keys()].sort(
     (a, b) =>
       rank(a) - rank(b) ||

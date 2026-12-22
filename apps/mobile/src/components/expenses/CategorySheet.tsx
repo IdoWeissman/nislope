@@ -7,8 +7,10 @@ import { useMessages } from '../../lib/language';
 import {
   CATEGORY_COLORS,
   CATEGORY_ICONS,
+  categoryLabel,
   MAX_CATEGORY_NAME,
   nextColor,
+  sameLook,
   suggestIcon,
   takenName,
   type TripCategory,
@@ -28,6 +30,7 @@ export const NewCategoryDocument = graphql(`
       icon
       color
       expenseCount
+      personalCount
     }
   }
 `);
@@ -40,6 +43,7 @@ export const ChangeCategoryDocument = graphql(`
       icon
       color
       expenseCount
+      personalCount
     }
   }
 `);
@@ -72,7 +76,9 @@ export function CategorySheet({
   const [chosenColor, setColor] = useState(category?.color ?? null);
   // Not kept in state: a link can open this before the trip's categories have loaded.
   const color = chosenColor ?? nextColor(categories);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [unnamed, setUnnamed] = useState(false);
+  // Said above the button: the name is not what went wrong.
+  const [failed, setFailed] = useState<string | null>(null);
   const [add, addState] = useMutation(NewCategoryDocument);
   const [update, updateState] = useMutation(ChangeCategoryDocument);
   const [refreshing, setRefreshing] = useState(false);
@@ -89,13 +95,15 @@ export function CategorySheet({
   const busy = addState.loading || updateState.loading || refreshing;
   // Not while saving: the new one is in the trip's list before this closes, and isn't its own clash.
   const taken = busy ? null : takenName(name, categories, category?.id);
+  const alike = busy ? null : sameLook({ icon, color }, categories, category?.id);
 
   async function save() {
     if (!name.trim()) {
-      setProblem(t.nameEmpty);
+      setUnnamed(true);
       return;
     }
     if (taken) return;
+    setFailed(null);
     setColor(color); // the default moves on once this one is in the list
     const fields = { name, icon, color };
     let saved: string | undefined;
@@ -105,7 +113,7 @@ export function CategorySheet({
             ?.updateTripCategory.name
         : (await add({ variables: { input: { tripId, ...fields } } })).data?.addTripCategory.name;
     } catch (err) {
-      setProblem(messageFromError(err));
+      setFailed(messageFromError(err));
       return;
     }
     // Every list, stat and picker shows categories, so they catch up before the sheet closes.
@@ -120,12 +128,20 @@ export function CategorySheet({
       onClose={onClose}
       dirty={dirty}
       footer={
-        <Button
-          testID="category-save"
-          label={busy ? all.common.saving : category ? all.common.save : t.saveNew}
-          busy={busy}
-          onPress={() => void save()}
-        />
+        <View style={{ gap: space.s }}>
+          {failed && (
+            <Text accessibilityRole="alert" color={colors.negativeInk}>
+              {failed}
+            </Text>
+          )}
+          <Button
+            testID="category-save"
+            label={busy ? all.common.saving : category ? all.common.save : t.saveNew}
+            busy={busy}
+            disabled={!!taken}
+            onPress={() => void save()}
+          />
+        </View>
       }
     >
       <View style={styles.nameRow}>
@@ -140,19 +156,23 @@ export function CategorySheet({
             value={name}
             onChangeText={(v) => {
               setName(v);
-              setProblem(null);
+              setUnnamed(false);
             }}
             maxLength={MAX_CATEGORY_NAME}
             placeholder={t.namePlaceholder}
             error={
-              taken ? (taken.usual ? t.takenUsual(taken.name) : t.takenOwn(taken.name)) : problem
+              taken
+                ? taken.usual
+                  ? t.takenUsual(taken.name)
+                  : t.takenOwn(taken.name)
+                : unnamed
+                  ? t.nameEmpty
+                  : null
             }
+            hint={category ? t.renames : t.everyoneSees}
           />
         </View>
       </View>
-      <Text variant="meta" color={colors.inkMuted}>
-        {category ? t.renames : t.everyoneSees}
-      </Text>
       <View style={{ gap: space.xs }}>
         <Text variant="strong">{t.color}</Text>
         <View accessibilityRole="radiogroup" accessibilityLabel={t.color} style={styles.grid}>
@@ -202,6 +222,11 @@ export function CategorySheet({
             );
           })}
         </View>
+        {alike && (
+          <Text variant="meta" color={colors.inkSecondary} accessibilityLiveRegion="polite">
+            {t.looksLike(categoryLabel(alike))}
+          </Text>
+        )}
       </View>
     </Sheet>
   );

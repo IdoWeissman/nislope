@@ -581,6 +581,7 @@ export function ExpenseForm({
           onSaved={(name) => {
             setAddingCategory(false);
             setCategory(name);
+            toast(all.categories.added(name));
           }}
         />
       )}

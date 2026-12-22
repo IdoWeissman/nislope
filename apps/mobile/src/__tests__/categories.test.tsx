@@ -1,6 +1,7 @@
 import { describe, expect, test } from '@jest/globals';
 import type { MockLink } from '@apollo/client/testing';
 import { fireEvent, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import CategoriesScreen, {
   RemoveCategoryDocument,
 } from '../../app/(app)/trips/[id]/expenses/categories';
@@ -16,6 +17,7 @@ const category = (id: string, name: string) => ({
   icon: 'GIFT' as const,
   color: 'PLUM' as const,
   expenseCount: 2,
+  personalCount: 0,
 });
 const souvenirs = category('c1', 'Souvenirs');
 
@@ -71,6 +73,24 @@ describe('Categories', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
     await fireEvent.press(screen.getByText('Delete'));
     expect(await screen.findByText(/^None yet/)).toBeTruthy();
+    expect(screen.getByText('Souvenirs deleted. 2 expenses moved to Food.')).toBeTruthy();
+  });
+
+  test('its count opens the list on it: on Mine when only you can see them', async () => {
+    const secret = { ...category('c2', 'Taxis'), personalCount: 2 };
+    await renderScreen(<CategoriesScreen />, {
+      inTrip: true,
+      mocks: [listed([souvenirs, secret])],
+    });
+    const opens = (tab: string, name: string) =>
+      expect(router.dismissTo).toHaveBeenLastCalledWith({
+        pathname: '/trips/[id]/expenses',
+        params: { id: trip.id, tab, category: name },
+      });
+    await fireEvent.press(await screen.findByText('2 expenses'));
+    opens('group', 'Souvenirs');
+    await fireEvent.press(screen.getByText('2 expenses, only yours'));
+    opens('mine', 'Taxis');
   });
 
   test('viewers see them and change nothing', async () => {
@@ -96,8 +116,24 @@ describe('New category', () => {
     expect(screen.getByText('“Food” is already on every trip.')).toBeTruthy();
     await fireEvent.changeText(name, 'SOUVENIRS');
     expect(screen.getByText('This trip already has “Souvenirs”.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add category', disabled: true })).toBeTruthy();
+    // The hint made room for it.
+    expect(screen.queryByText('Everyone on the trip sees this name.')).toBeNull();
+  });
+
+  test('says a lost connection above the button, not as a problem with the name', async () => {
+    const input = { tripId: trip.id, name: 'Taxi', icon: 'CAR' as const, color: 'CYAN' as const };
+    await renderScreen(<CategoriesScreen />, {
+      inTrip: true,
+      mocks: [listed([souvenirs]), failing(NewCategoryDocument, { input })],
+    });
+    await fireEvent.press(await screen.findByTestId('category-new'));
+    await fireEvent.changeText(screen.getByTestId('category-name'), 'Taxi');
+    await fireEvent.press(screen.getByRole('radio', { name: 'Blue-green' }));
+    expect(screen.getByText('Looks the same as Transport.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('category-save'));
-    expect(screen.getByTestId('category-name')).toBeTruthy();
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByText('Everyone on the trip sees this name.')).toBeTruthy();
   });
 });
 
@@ -125,6 +161,7 @@ describe('The expense form’s category', () => {
     await fireEvent.press(screen.getByRole('radio', { name: 'Gift' }));
     await fireEvent.press(screen.getByTestId('category-save'));
     expect(await screen.findByLabelText(/^Category: Souvenirs/)).toBeTruthy();
+    expect(screen.getByText('Souvenirs added.')).toBeTruthy();
   });
 
   test('a viewer can use the trip’s categories but not add one', async () => {

@@ -571,6 +571,8 @@ type TripCategory {
   members' personal expenses are never counted, so nobody learns of them.
   """
   expenseCount: Int!
+  "How many of `expenseCount` are the viewer's own personal expenses, which only they see."
+  personalCount: Int!
 }
 
 type Expense {

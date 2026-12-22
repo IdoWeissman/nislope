@@ -26,6 +26,8 @@ export interface TripCategory extends CategoryLook {
   icon: CategoryIcon;
   /** The expenses in it this viewer can see; only where it was asked for. */
   expenseCount?: number;
+  /** How many of those are the viewer's own personal ones, which only they see. */
+  personalCount?: number;
 }
 
 const USUAL_LOOK: Record<string, CategoryLook> = {
@@ -109,9 +111,27 @@ export function nextColor(own: readonly TripCategory[]): CategoryColor {
   return NEW_COLORS.reduce((best, c) => (uses(c) < uses(best) ? c : best));
 }
 
+/**
+ * Another category with the same icon and colour, a usual one or the trip's own, so the form can
+ * say the two will be hard to tell apart. Null when the look is its own.
+ */
+export function sameLook(
+  look: CategoryLook,
+  own: readonly TripCategory[],
+  except?: string,
+): string | null {
+  const same = (l: CategoryLook) => l.icon === look.icon && l.color === look.color;
+  return (
+    USUAL_CATEGORIES.find((c) => same(USUAL_LOOK[c]!)) ??
+    own.find((c) => c.id !== except && same(c))?.name ??
+    null
+  );
+}
+
 /** Words that suggest an icon, by how they start; a trailing "$" is the whole word. */
 const ICON_WORDS: Partial<Record<CategoryIcon, string>> = {
-  HEALTH: 'health doctor medic pharma insurance בריאות רופא תרופ בית-מרקחת ביטוח סופר-פארם',
+  HEALTH:
+    'health doctor medic pharma insurance spa$ massage wellness ספא$ עיסוי מסאז בריאות רופא תרופ בית-מרקחת ביטוח סופר-פארם',
   COFFEE: 'coffee caf espresso tea$ breakfast קפה תה$ בית-קפה ארוחת-בוקר',
   DRINKS:
     'drink bar$ bars$ beer wine cocktail alcohol pub$ pubs$ nightlife שתי משקאות בר$ ברים$ בירה יין$ אלכוהול',
@@ -119,7 +139,7 @@ const ICON_WORDS: Partial<Record<CategoryIcon, string>> = {
   SHOPPING: 'shop cloth fashion קניות בגדים אופנה',
   GIFT: 'gift souvenir present מתנ מזכר',
   BED: 'hotel hostel airbnb room camping מלון הוסטל קמפינג',
-  CAR: 'car$ cars$ taxi uber rental parking toll רכב מונית מוניות השכרה חניה כביש',
+  CAR: 'car$ cars$ taxi uber scooter moped tuk-tuk tuktuk parking toll רכב מונית מוניות קטנוע טוק-טוק טוקטוק חניה כביש',
   BUS: 'bus$ buses$ coach shuttle אוטובוס שאטל',
   TRAIN: 'train rail metro subway tram רכבת מטרו חשמלית',
   PLANE: 'flight plane airport luggage baggage טיס מטוס שדה-תעופה מזווד',
@@ -127,14 +147,14 @@ const ICON_WORDS: Partial<Record<CategoryIcon, string>> = {
   FUEL: 'fuel gas$ petrol diesel דלק תדלוק',
   MUSEUM: 'museum gallery monument temple church castle palace מוזיאון גלריה מקדש כנסי טירה ארמון',
   TICKET: 'ticket event attraction tour$ tours$ show$ shows$ כרטיס אטרקצ אירוע סיור הצג',
-  MUSIC: 'music concert festival club מוזיקה הופע פסטיבל מועדון',
+  MUSIC: 'music concert festival club nightclub מוזיקה הופע פסטיבל מועדון',
   CAMERA: 'photo camera צילום מצלמה תמונ',
   BEACH:
     'beach pool$ pools$ dive diving snorkel surf swim חוף$ חופים$ ים$ בריכ צליל שנורק גליש שחי',
   MOUNTAIN: 'hik trek mountain ski climb nature park$ parks$ טרק הר$ הרים סקי טיפוס טבע מסלול',
   LAUNDRY: 'laundr wash$ washing$ dry-clean כביס מכבס ניקוי',
   PHONE: 'phone sim$ esim data$ internet wifi roaming טלפון סים$ אינטרנט גלישה-בחול',
-  FOOD: 'food meal lunch dinner restaurant snack pizza ice-cream אוכל ארוח מסעד חטיף חטיפים פיצה גליד',
+  FOOD: 'food meal lunch dinner restaurant snack pizza ice-cream gelato baker pastr אוכל ארוח מסעד חטיף חטיפים פיצה גליד גלטו ג-לטו מאפי',
 };
 
 /** The icon a category's name suggests, in English or Hebrew; null when it suggests none. */

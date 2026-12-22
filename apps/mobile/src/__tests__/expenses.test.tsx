@@ -134,6 +134,23 @@ describe('Expenses · Group | Mine', () => {
     linkParams.mockImplementation(() => ({ id: trip.id }));
   });
 
+  test('a link with a category opens the list on it, once', async () => {
+    const linkParams = jest.mocked(ExpoRouter.useLocalSearchParams);
+    linkParams.mockImplementation(() => ({ id: trip.id, tab: 'mine', category: 'Food' }));
+    try {
+      const food = { ...nata, category: 'Food' };
+      await renderScreen(<ExpensesScreen />, {
+        inTrip: true,
+        mocks: [expenses({ expenses: [shared], myExpenses: [food, shared] })],
+      });
+      expect(await screen.findByText('Pastéis de nata')).toBeTruthy();
+      expect(screen.queryByText('Dinner at Taberna')).toBeNull();
+      expect(router.setParams).toHaveBeenCalledWith({ category: undefined });
+    } finally {
+      linkParams.mockImplementation(() => ({ id: trip.id }));
+    }
+  });
+
   test('Mine lists my personal expenses and my share of shared ones, full amount under it', async () => {
     await renderScreen(<ExpensesScreen />, {
       inTrip: true,

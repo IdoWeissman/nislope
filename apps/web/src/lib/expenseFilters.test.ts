@@ -71,6 +71,12 @@ describe('expense filters', () => {
       ['Kitesurfing', 0],
       ['Payments', 1],
     ]);
+    // "Other" comes after the trip's own, as in the form, and only payments after it
+    expect(
+      categoryOptions([...list, e('Tip', 'Other', me, '2.00')], NO_FILTER, me.id).map(
+        (o) => o.label,
+      ),
+    ).toEqual(['All', 'Food', 'Transport', 'Kitesurfing', 'Other', 'Payments']);
     // the chosen category stays even when nothing has it
     expect(
       categoryOptions([], { ...NO_FILTER, category: 'Stay' }, me.id).map((o) => o.value),

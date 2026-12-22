@@ -7,6 +7,7 @@ import { DateField } from '../../components/DateField';
 import { Dialog } from '../../components/Dialog';
 import { SelectField, TextField } from '../../components/Fields';
 import { Segmented } from '../../components/Segmented';
+import { useToast } from '../../components/Toast';
 import type { SplitMethod } from '../../gql/graphql';
 import { currencyOptions } from '../../lib/currencies';
 import { messageFromError } from '../../lib/errors';
@@ -34,6 +35,7 @@ import { formFromExpense, type EditableExpense } from './editing';
 import { OutOfBudgetSwitch } from './OutOfBudget';
 import { AddExpenseDocument, ExchangeRateDocument, UpdateExpenseDocument } from './queries';
 import { useMessages } from '../../lib/language';
+import { useLayer } from '../../lib/layer';
 
 /** One array for every render, as a new one would read as changed categories. */
 const NO_CATEGORIES: readonly TripCategory[] = [];
@@ -68,6 +70,7 @@ export function AddExpenseDialog({
   const { trip, viewerId, canEdit } = useTrip();
   const all = useMessages();
   const t = all.expenses;
+  const toast = useToast();
   /** Viewers add personal expenses only, so they get a note instead of the control. */
   const kindFixed = !expense && !canEdit;
   /** Why an edited expense can't switch kind, if it can't. */
@@ -136,7 +139,8 @@ export function AddExpenseDialog({
   const [add, addState] = useMutation(AddExpenseDocument);
   const [update, updateState] = useMutation(UpdateExpenseDocument);
   const { loading, error } = expense ? updateState : addState;
-  const [addingCategory, setAddingCategory] = useState(false);
+  // In the address, so Back closes New category and keeps the expense.
+  const newCategory = useLayer('category');
   const entered = JSON.stringify([
     personal,
     amount,
@@ -334,7 +338,7 @@ export function AddExpenseDialog({
           onChange={(e) => setDescription(e.target.value)}
           placeholder={t.descriptionPlaceholder}
         />
-        <div ref={selects} className={`grid gap-3 ${personal ? '' : 'sm:grid-cols-2'}`}>
+        <div ref={selects} className={`grid grid-cols-1 gap-3 ${personal ? '' : 'sm:grid-cols-2'}`}>
           {!personal && (
             <SelectField
               label={t.colPaidBy}
@@ -349,7 +353,7 @@ export function AddExpenseDialog({
           <SelectField
             label={t.category}
             value={category}
-            onValueChange={(c) => (c === NEW_CATEGORY ? setAddingCategory(true) : setCategory(c))}
+            onValueChange={(c) => (c === NEW_CATEGORY ? newCategory.open('new') : setCategory(c))}
             options={[
               ...categoryChoices(categories, category).map((c) => ({
                 value: c,
@@ -497,16 +501,17 @@ export function AddExpenseDialog({
           </Button>
         </div>
       </form>
-      {addingCategory && (
+      {newCategory.value !== null && canEdit && (
         <CategoryDialog
           tripId={trip.id}
           categories={categories}
           // The menu item that opened it is gone by then: back to the field.
           returnFocus={() => selects.current?.querySelector<HTMLElement>('div:last-child > button')}
-          onClose={() => setAddingCategory(false)}
+          onClose={newCategory.close}
           onSaved={(name) => {
-            setAddingCategory(false);
+            newCategory.close();
             setCategory(name);
+            toast(all.categories.added(name));
           }}
         />
       )}

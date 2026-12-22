@@ -13,6 +13,13 @@ const en = {
   edit: (name: string) => `Edit category ${name}`,
   delete: (name: string) => `Delete category ${name}`,
   unused: 'Not used yet',
+  /** `personal`: how many of the `count` expenses are the viewer's own personal ones. */
+  used: (count: number, personal: number) => {
+    const expenses = `${count} ${count === 1 ? 'expense' : 'expenses'}`;
+    if (personal === 0) return expenses;
+    return personal === count ? `${expenses}, only yours` : `${expenses}, ${personal} only yours`;
+  },
+  showUsed: 'Show in the list',
   name: 'Name',
   namePlaceholder: 'e.g. Souvenirs',
   everyoneSees: 'Everyone on the trip sees this name.',
@@ -22,19 +29,27 @@ const en = {
   saveNew: 'Add category',
   added: (name: string) => `${name} added.`,
   updated: 'Category updated.',
-  deleted: (name: string) => `${name} deleted.`,
+  /** `count`: how many expenses moved `to` another category, as far as the viewer can see. */
+  deleted: (name: string, count: number, to: string) =>
+    count === 0
+      ? `${name} deleted.`
+      : `${name} deleted. ${count} ${count === 1 ? 'expense' : 'expenses'} moved to ${to}.`,
   deleteTitle: (name: string) => `Delete “${name}”?`,
-  /** `count`: the expenses the viewer can see; other people's personal ones are only mentioned. */
-  deleteBody: (count: number, to: string) =>
+  /**
+   * `count`: the expenses the viewer can see, `personal` of them only theirs; other people's
+   * personal ones are only mentioned.
+   */
+  deleteBody: (count: number, personal: number, to: string) =>
     count === 0
       ? 'No expenses you can see use it. This can’t be undone.'
-      : `${count} ${count === 1 ? 'expense moves' : 'expenses move'} to ${to}, for everyone on the trip. This can’t be undone.`,
+      : `${personal === count ? 'Your ' : ''}${count} ${count === 1 ? 'expense moves' : 'expenses move'} to ${to}${personal === count ? '' : ', for everyone on the trip'}. This can’t be undone.`,
   deletePersonal: (to: string) => `Personal expenses other people keep in it move to ${to} too.`,
   moveTo: 'Move its expenses to',
   deleteConfirm: 'Delete',
   nameEmpty: 'Give the category a name.',
   takenUsual: (name: string) => `“${name}” is already on every trip.`,
   takenOwn: (name: string) => `This trip already has “${name}”.`,
+  looksLike: (name: string) => `Looks the same as ${name}.`,
   loadFailed: "We couldn't load the categories.",
   colors: {
     ORANGE: 'Orange',
@@ -85,6 +100,12 @@ const he: Translation<typeof en> = {
   edit: (name: string) => `עריכת הקטגוריה ${name}`,
   delete: (name: string) => `מחיקת הקטגוריה ${name}`,
   unused: 'עדיין לא בשימוש',
+  used: (count: number, personal: number) => {
+    const expenses = count === 1 ? 'הוצאה אחת' : `${count} הוצאות`;
+    if (personal === 0) return expenses;
+    return personal === count ? `${expenses}, רק שלי` : `${expenses}, ${personal} מהן רק שלי`;
+  },
+  showUsed: 'הצגה ברשימה',
   name: 'שם',
   namePlaceholder: 'למשל מזכרות',
   everyoneSees: 'כולם בטיול רואים את השם הזה.',
@@ -94,18 +115,22 @@ const he: Translation<typeof en> = {
   saveNew: 'הוספת קטגוריה',
   added: (name: string) => `הקטגוריה ${name} נוספה.`,
   updated: 'הקטגוריה עודכנה.',
-  deleted: (name: string) => `הקטגוריה ${name} נמחקה.`,
+  deleted: (name: string, count: number, to: string) =>
+    count === 0
+      ? `הקטגוריה ${name} נמחקה.`
+      : `הקטגוריה ${name} נמחקה. ${count === 1 ? 'הוצאה אחת עברה' : `${count} הוצאות עברו`} אל „${to}”.`,
   deleteTitle: (name: string) => `למחוק את „${name}”?`,
-  deleteBody: (count: number, to: string) =>
+  deleteBody: (count: number, personal: number, to: string) =>
     count === 0
       ? 'אין הוצאות גלויות לך בקטגוריה. אי אפשר לבטל את המחיקה.'
-      : `${count === 1 ? 'הוצאה אחת תעבור' : `${count} הוצאות יעברו`} אל „${to}”, אצל כולם בטיול. אי אפשר לבטל את המחיקה.`,
+      : `${count === 1 ? 'הוצאה אחת' : `${count} הוצאות`}${personal === count ? ' (רק שלי)' : ''} ${count === 1 ? 'תעבור' : 'יעברו'} אל „${to}”${personal === count ? '' : ', אצל כולם בטיול'}. אי אפשר לבטל את המחיקה.`,
   deletePersonal: (to: string) => `גם הוצאות אישיות של אחרים בקטגוריה יעברו אל „${to}”.`,
   moveTo: 'לאן להעביר את ההוצאות',
   deleteConfirm: 'מחיקה',
   nameEmpty: 'צריך לתת לקטגוריה שם.',
   takenUsual: (name: string) => `„${name}” כבר קיימת בכל טיול.`,
   takenOwn: (name: string) => `כבר יש בטיול „${name}”.`,
+  looksLike: (name: string) => `נראית בדיוק כמו „${name}”.`,
   loadFailed: 'לא הצלחנו לטעון את הקטגוריות.',
   colors: {
     ORANGE: 'כתום',

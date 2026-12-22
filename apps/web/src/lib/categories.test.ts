@@ -7,6 +7,7 @@ import {
   firstFew,
   followCategory,
   nextColor,
+  sameLook,
   suggestIcon,
   takenName,
   type TripCategory,
@@ -71,12 +72,29 @@ describe('categories', () => {
     ['סופר-פארם', 'HEALTH'],
     ['חופשה', null],
     ['Dry cleaning', 'LAUNDRY'],
+    ['Scooter rental', 'CAR'],
+    ['Tuk tuk', 'CAR'],
+    ['Bike rental', null],
+    ['Gelato', 'FOOD'],
+    ['Bakery', 'FOOD'],
+    ['Spa day', 'HEALTH'],
+    ['Spanish class', null],
+    ['Nightclub', 'MUSIC'],
+    ['טוק טוק', 'CAR'],
+    ['ג׳לטו', 'FOOD'],
     ['כביסה', 'LAUNDRY'],
     ['מזכרות', 'GIFT'],
     ['בית קפה', 'COFFEE'],
     ['', null],
   ])('suggests an icon for “%s”: %s', (name, icon) => {
     expect(suggestIcon(name)).toBe(icon);
+  });
+
+  it('says which category has the same icon and colour', () => {
+    expect(sameLook({ icon: 'CAR', color: 'CYAN' }, own)).toBe('Transport');
+    expect(sameLook({ icon: 'BEACH', color: 'PLUM' }, own)).toBe('Diving');
+    expect(sameLook({ icon: 'BEACH', color: 'PLUM' }, own, 'c1')).toBeNull();
+    expect(sameLook({ icon: 'CAR', color: 'PLUM' }, own)).toBeNull();
   });
 
   it('says what a name clashes with, whatever its case, spacing or language', () => {

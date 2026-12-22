@@ -17,6 +17,7 @@ export const ExpensesDocument = graphql(`
         icon
         color
         expenseCount
+        personalCount
       }
       homeRate {
         currency
@@ -168,6 +169,7 @@ export const AddTripCategoryDocument = graphql(`
       icon
       color
       expenseCount
+      personalCount
     }
   }
 `);
@@ -180,6 +182,7 @@ export const UpdateTripCategoryDocument = graphql(`
       icon
       color
       expenseCount
+      personalCount
     }
   }
 `);

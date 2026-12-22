@@ -73,7 +73,10 @@ export const categoryResolvers: Resolvers = {
 
   TripCategory: {
     expenseCount: async (category, _a, ctx) =>
-      (await ctx.loaders.categoryCountsByTrip.load(category.tripId)).get(category.name) ?? 0,
+      (await ctx.loaders.categoryCountsByTrip.load(category.tripId)).get(category.name)?.all ?? 0,
+    personalCount: async (category, _a, ctx) =>
+      (await ctx.loaders.categoryCountsByTrip.load(category.tripId)).get(category.name)?.personal ??
+      0,
   },
 
   Mutation: {

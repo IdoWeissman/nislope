@@ -1,5 +1,5 @@
 import { useApolloClient, useMutation } from '@apollo/client/react';
-import { useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { Button } from '../../components/Button';
 import { categoryColor } from '../../components/categoryColor';
 import { CategoryIcon, CategoryTile } from '../../components/CategoryIcon';
@@ -16,6 +16,7 @@ import {
   followCategory,
   MAX_CATEGORY_NAME,
   nextColor,
+  sameLook,
   suggestIcon,
   takenName,
   USUAL_CATEGORIES,
@@ -24,6 +25,7 @@ import {
 import { messageFromError } from '../../lib/errors';
 import { categoryLabel } from '../../lib/expenseFilters';
 import { useMessages } from '../../lib/language';
+import { useLayer } from '../../lib/layer';
 import {
   AddTripCategoryDocument,
   DeleteTripCategoryDocument,
@@ -42,22 +44,33 @@ function useRefresh() {
 
 /**
  * §2 · 05 · Categories: the trip's own categories, which editors add, change and delete, and the
- * usual five every trip has. Adding, editing and deleting open over it and come back to it.
+ * usual five every trip has. Adding, editing and deleting open over it (`&category=new`, `=<id>`,
+ * `&delete=<id>`) and come back to it.
  */
 export function CategoriesDialog({
   tripId,
   categories,
+  onShow,
   onClose,
 }: {
   tripId: string;
   categories: readonly TripCategory[];
+  /** Its expense count was pressed: show those expenses. */
+  onShow: (category: TripCategory) => void;
   onClose: () => void;
 }) {
   const all = useMessages();
   const t = all.categories;
   const toast = useToast();
-  const [editing, setEditing] = useState<TripCategory | 'new' | null>(null);
-  const [deleting, setDeleting] = useState<TripCategory | null>(null);
+  const form = useLayer('category');
+  const confirm = useLayer('delete');
+  // As it was when it opened: someone else may delete it while its form is up.
+  const [opened, setOpened] = useState<TripCategory | null>(null);
+  const named = (id: string | null) =>
+    id === null ? null : opened?.id === id ? opened : (categories.find((c) => c.id === id) ?? null);
+  const adding = form.value === 'new';
+  const editing = named(form.value);
+  const deleting = named(confirm.value);
   const addButton = useRef<HTMLButtonElement>(null);
 
   return (
@@ -70,7 +83,7 @@ export function CategoriesDialog({
             <Button
               ref={addButton}
               variant={categories.length > 0 ? 'secondary' : 'primary'}
-              onClick={() => setEditing('new')}
+              onClick={() => form.open('new')}
             >
               <PlusIcon />
               {t.add}
@@ -88,17 +101,32 @@ export function CategoriesDialog({
                   className="flex min-h-14 items-center gap-3 border-b border-surface-muted"
                 >
                   <CategoryTile look={c} />
-                  <span className="flex min-w-0 flex-1 flex-col py-2">
-                    <span className="text-sm font-semibold wrap-anywhere">{c.name}</span>
-                    <span className="text-meta text-ink-muted">
-                      {c.expenseCount ? all.expenses.expensesCount(c.expenseCount) : t.unused}
+                  {c.expenseCount ? (
+                    <button
+                      type="button"
+                      onClick={() => onShow(c)}
+                      className="group relative flex min-h-11 min-w-0 flex-1 flex-col items-start rounded-control py-2 text-start"
+                    >
+                      <span className="text-sm font-semibold wrap-anywhere">{c.name}</span>{' '}
+                      <span className="text-meta font-semibold text-accent-strong underline-offset-2 group-hover:underline">
+                        {t.used(c.expenseCount, c.personalCount ?? 0)}
+                      </span>{' '}
+                      <span className="sr-only">{t.showUsed}</span>
+                    </button>
+                  ) : (
+                    <span className="flex min-w-0 flex-1 flex-col py-2">
+                      <span className="text-sm font-semibold wrap-anywhere">{c.name}</span>
+                      <span className="text-meta text-ink-muted">{t.unused}</span>
                     </span>
-                  </span>
+                  )}
                   <span className="-me-2 flex">
                     <button
                       type="button"
                       aria-label={t.edit(c.name)}
-                      onClick={() => setEditing(c)}
+                      onClick={() => {
+                        setOpened(c);
+                        form.open(c.id);
+                      }}
                       className="flex size-11 items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted hover:text-ink"
                     >
                       <PencilIcon size={16} />
@@ -106,7 +134,10 @@ export function CategoriesDialog({
                     <button
                       type="button"
                       aria-label={t.delete(c.name)}
-                      onClick={() => setDeleting(c)}
+                      onClick={() => {
+                        setOpened(c);
+                        confirm.open(c.id);
+                      }}
                       className="flex size-11 items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted hover:text-negative-ink"
                     >
                       <TrashIcon size={16} />
@@ -129,15 +160,15 @@ export function CategoriesDialog({
           </ul>
         </section>
       </div>
-      {editing && (
+      {(adding || editing) && (
         <CategoryDialog
           tripId={tripId}
           categories={categories}
-          category={editing === 'new' ? null : editing}
-          onClose={() => setEditing(null)}
+          category={editing}
+          onClose={form.close}
           onSaved={(name) => {
-            setEditing(null);
-            toast(editing === 'new' ? t.added(name) : t.updated);
+            form.close();
+            toast(editing ? t.updated : t.added(name));
           }}
         />
       )}
@@ -146,7 +177,8 @@ export function CategoriesDialog({
           category={deleting}
           categories={categories}
           returnFocus={() => addButton.current}
-          onClose={() => setDeleting(null)}
+          onClose={confirm.close}
+          onDeleted={() => setOpened(null)}
         />
       )}
     </Dialog>
@@ -159,11 +191,13 @@ function DeleteCategory({
   categories,
   returnFocus,
   onClose,
+  onDeleted,
 }: {
   category: TripCategory;
   categories: readonly TripCategory[];
   returnFocus: () => HTMLElement | null | undefined;
   onClose: () => void;
+  onDeleted: () => void;
 }) {
   const t = useMessages().categories;
   const toast = useToast();
@@ -187,7 +221,7 @@ function DeleteCategory({
       title={t.deleteTitle(category.name)}
       body={
         <div className="flex flex-col gap-4">
-          <p>{t.deleteBody(count, to)}</p>
+          <p>{t.deleteBody(count, category.personalCount ?? 0, to)}</p>
           {count > 0 && (
             <SelectField
               label={t.moveTo}
@@ -217,7 +251,8 @@ function DeleteCategory({
         setRefreshing(true);
         await refresh();
         onClose();
-        toast(t.deleted(category.name));
+        onDeleted();
+        toast(t.deleted(category.name, count, to));
       }}
     />
   );
@@ -256,10 +291,12 @@ export function CategoryDialog({
   const loading = saving || refreshing;
   // Not while saving: the new one is in the trip's list before this closes, and isn't its own clash.
   const taken = loading ? null : takenName(name, categories, category?.id);
+  const alike = loading ? null : sameLook({ icon, color }, categories, category?.id);
+  const formId = useId();
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (taken) return;
+    if (loading || taken || !name.trim()) return;
     const fields = { name, icon, color };
     try {
       const saved = category
@@ -282,8 +319,28 @@ export function CategoryDialog({
       title={category ? t.editTitle : t.add}
       dirty={dirty}
       returnFocus={returnFocus}
+      footer={
+        <>
+          {error && (
+            <p role="alert" className="w-full text-sm text-negative-ink">
+              {messageFromError(error)}
+            </p>
+          )}
+          <Button variant="secondary" onClick={onClose}>
+            {all.common.cancel}
+          </Button>
+          <Button type="submit" form={formId} disabled={loading || !name.trim() || !!taken}>
+            {loading ? all.common.saving : category ? all.common.save : t.saveNew}
+          </Button>
+        </>
+      }
     >
-      <form onSubmit={submit} onChange={() => setDirty(true)} className="flex flex-col gap-5">
+      <form
+        id={formId}
+        onSubmit={submit}
+        onChange={() => setDirty(true)}
+        className="flex flex-col gap-5"
+      >
         <div className="flex items-start gap-3">
           {/* level with the field, under its label */}
           <span className="pt-[26px]">
@@ -353,20 +410,10 @@ export function CategoryDialog({
               </label>
             ))}
           </div>
-        </fieldset>
-        {error && (
-          <p role="alert" className="text-sm text-negative-ink">
-            {messageFromError(error)}
+          <p role="status" className="mt-1 text-meta wrap-anywhere text-ink-secondary">
+            {alike && t.looksLike(categoryLabel(alike))}
           </p>
-        )}
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
-          <Button variant="secondary" onClick={onClose}>
-            {all.common.cancel}
-          </Button>
-          <Button type="submit" disabled={loading || !name.trim() || !!taken}>
-            {loading ? all.common.saving : category ? all.common.save : t.saveNew}
-          </Button>
-        </div>
+        </fieldset>
       </form>
     </Dialog>
   );

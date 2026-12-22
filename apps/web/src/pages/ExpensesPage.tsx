@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@apollo/client/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Avatar } from '../components/Avatar';
 import { PageHeader, StatTile } from '../components/Bits';
@@ -33,10 +33,16 @@ import {
 import { useMessages } from '../lib/language';
 import { intlLocale } from '../lib/i18n/locale';
 import { categoryLabel } from '../lib/expenseFilters';
-import { followCategory } from '../lib/categories';
+import { followCategory, type TripCategory } from '../lib/categories';
 
 const shortDate = (iso: string) =>
   new Intl.DateTimeFormat(intlLocale(), { month: 'short', day: 'numeric' }).format(new Date(iso));
+/** Brings the expense list into view and keyboard focus with it. */
+const showList = () => {
+  const list = document.getElementById('expense-list');
+  list?.scrollIntoView?.({ block: 'start' });
+  list?.focus({ preventScroll: true });
+};
 type Tab = 'group' | 'mine';
 const TABS: Tab[] = ['group', 'mine'];
 
@@ -92,6 +98,20 @@ export function ExpensesPage() {
     });
     setFilters({ group: follow(filters.group), mine: follow(filters.mine) });
   }
+  // A category's count in Categories shows those expenses: on Group, unless only Mine has them.
+  const listWanted = useRef(false);
+  const showCategory = ({ name: category, expenseCount = 0, personalCount = 0 }: TripCategory) => {
+    const to: Tab = personalCount === expenseCount ? 'mine' : 'group';
+    setFilters({ ...filters, [to]: { ...NO_FILTER, category } });
+    listWanted.current = true;
+    setParams(to === 'mine' ? { tab: 'mine' } : {}, { replace: true });
+  };
+  useEffect(() => {
+    if (managingCategories || !listWanted.current) return;
+    listWanted.current = false;
+    // After the closing dialog has given the focus back to the Categories button.
+    setTimeout(showList);
+  }, [managingCategories]);
   const [record, { loading: recording }] = useMutation(AddExpenseDocument);
   const [remove, { loading: removing }] = useMutation(DeleteExpenseDocument);
 
@@ -179,12 +199,6 @@ export function ExpensesPage() {
 
   const t = data.trip;
   const shown = filterExpenses(t.expenses, filter, viewerId);
-  // "Show them" under the stats: bring the list into view and keyboard focus with it.
-  const showList = () => {
-    const list = document.getElementById('expense-list');
-    list?.scrollIntoView?.({ block: 'start' });
-    list?.focus({ preventScroll: true });
-  };
   const balance = toNumber(t.expenseSummary.viewerBalance);
   const maxAbs = Math.max(1, ...t.balances.map((b) => Math.abs(toNumber(b.amount))));
   const who = { viewerId, canEdit, isOwner };
@@ -278,7 +292,12 @@ export function ExpensesPage() {
         />
       )}
       {managingCategories && canEdit && (
-        <CategoriesDialog tripId={trip.id} categories={t.categories} onClose={closeDialog} />
+        <CategoriesDialog
+          tripId={trip.id}
+          categories={t.categories}
+          onShow={showCategory}
+          onClose={closeDialog}
+        />
       )}
       {choosingHome && (
         <HomeCurrencyDialog
@@ -539,11 +558,11 @@ export function ExpensesPage() {
                     <ExpenseTile expense={e} categories={t.categories} />
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span
-                        className={`text-sm font-semibold ${e.isSettlement ? 'text-ink-secondary' : ''}`}
+                        className={`text-sm font-semibold wrap-anywhere ${e.isSettlement ? 'text-ink-secondary' : ''}`}
                       >
                         {e.description}
                       </span>
-                      <span className="text-xs text-ink-muted">
+                      <span className="text-xs wrap-anywhere text-ink-muted">
                         {m.paidOn(name(e.paidBy), shortDate(e.spentAt), e.paidBy.id === viewerId)}
                         {!e.isSettlement && ` · ${categoryLabel(e.category)}`}
                       </span>
@@ -557,7 +576,7 @@ export function ExpensesPage() {
                       {money(e.amount, false, e.currency)}
                       {converted(e)}
                     </span>
-                    <span className="-me-2 flex">
+                    <span className="-me-2 flex max-[379px]:flex-col">
                       {editButton(e, '')}
                       {canDelete(e) && (
                         <button
@@ -602,11 +621,11 @@ export function ExpensesPage() {
                             <ExpenseTile expense={e} categories={t.categories} />
                             <span className="flex min-w-0 flex-col gap-0.5">
                               <span
-                                className={`font-semibold ${e.isSettlement ? 'text-ink-secondary' : ''}`}
+                                className={`font-semibold wrap-anywhere ${e.isSettlement ? 'text-ink-secondary' : ''}`}
                               >
                                 {e.description}
                               </span>
-                              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-muted">
+                              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] wrap-anywhere text-ink-muted">
                                 {shortDate(e.spentAt)} · {categoryLabel(e.category)}
                                 {e.excludeFromBudget && <NotInBudget />}
                               </span>

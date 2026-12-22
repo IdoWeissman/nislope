@@ -73,6 +73,7 @@ export {
   followCategory,
   MAX_CATEGORY_NAME,
   nextColor,
+  sameLook,
   suggestIcon,
   takenName,
   USUAL_CATEGORIES,

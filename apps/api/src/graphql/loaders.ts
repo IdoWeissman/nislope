@@ -156,20 +156,27 @@ export function createLoaders(db: Db, viewerId: string | null) {
     }),
 
     /** Expenses per category name on each trip: shared ones and the viewer's own personal ones. */
-    categoryCountsByTrip: new DataLoader<string, Map<string, number>>(async (tripIds) => {
-      const rows = await db.expense.groupBy({
-        by: ['tripId', 'category'],
-        where: {
-          tripId: { in: [...tripIds] },
-          OR: [{ personal: false }, ...(viewerId ? [{ paidById: viewerId }] : [])],
-        },
-        _count: { _all: true },
-      });
-      return tripIds.map(
-        (id) =>
-          new Map(rows.filter((r) => r.tripId === id).map((r) => [r.category, r._count._all])),
-      );
-    }),
+    categoryCountsByTrip: new DataLoader<string, Map<string, { all: number; personal: number }>>(
+      async (tripIds) => {
+        const rows = await db.expense.groupBy({
+          by: ['tripId', 'category', 'personal'],
+          where: {
+            tripId: { in: [...tripIds] },
+            OR: [{ personal: false }, ...(viewerId ? [{ paidById: viewerId }] : [])],
+          },
+          _count: { _all: true },
+        });
+        return tripIds.map((id) => {
+          const counts = new Map<string, { all: number; personal: number }>();
+          for (const r of rows.filter((row) => row.tripId === id)) {
+            const { all, personal } = counts.get(r.category) ?? { all: 0, personal: 0 };
+            const n = r._count._all;
+            counts.set(r.category, { all: all + n, personal: personal + (r.personal ? n : 0) });
+          }
+          return counts;
+        });
+      },
+    ),
 
     /** The viewer's personal budget on each trip (in its currency); null when they have none. */
     myBudgetByTrip: new DataLoader<string, Prisma.Decimal | null>(async (tripIds) => {

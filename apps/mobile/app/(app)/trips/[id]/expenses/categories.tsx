@@ -51,6 +51,13 @@ export default function CategoriesScreen() {
   const back = () =>
     router.dismissTo({ pathname: '/trips/[id]/expenses', params: { id: trip.id } });
 
+  // On Group, unless only Mine has them.
+  const show = ({ name: category, expenseCount = 0, personalCount = 0 }: TripCategory) =>
+    router.dismissTo({
+      pathname: '/trips/[id]/expenses',
+      params: { id: trip.id, tab: personalCount === expenseCount ? 'mine' : 'group', category },
+    });
+
   const own = categories ?? [];
   return (
     <View style={{ flex: 1 }}>
@@ -94,14 +101,30 @@ export default function CategoriesScreen() {
               {own.map((c) => (
                 <View key={c.id} style={styles.row}>
                   <CategoryTile look={c} />
-                  <View style={{ flex: 1, minWidth: 0, paddingVertical: space.s }}>
-                    <Text variant="ui" style={styles.semibold}>
-                      {c.name}
-                    </Text>
-                    <Text variant="meta" color={colors.inkMuted}>
-                      {c.expenseCount ? all.expenses.expensesCount(c.expenseCount) : t.unused}
-                    </Text>
-                  </View>
+                  {c.expenseCount ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityHint={t.showUsed}
+                      onPress={() => show(c)}
+                      style={styles.name}
+                    >
+                      <Text variant="ui" style={styles.semibold}>
+                        {c.name}
+                      </Text>
+                      <Text variant="meta" color={colors.accentStrong} style={styles.semibold}>
+                        {t.used(c.expenseCount, c.personalCount ?? 0)}
+                      </Text>
+                    </Pressable>
+                  ) : (
+                    <View style={styles.name}>
+                      <Text variant="ui" style={styles.semibold}>
+                        {c.name}
+                      </Text>
+                      <Text variant="meta" color={colors.inkMuted}>
+                        {t.unused}
+                      </Text>
+                    </View>
+                  )}
                   {canEdit && (
                     <View style={{ flexDirection: 'row' }}>
                       <Pressable
@@ -196,13 +219,13 @@ function DeleteCategory({
     setRefreshing(true);
     await client.refetchQueries({ include: 'active' }).catch(() => undefined);
     onClose();
-    toast(t.deleted(category.name));
+    toast(t.deleted(category.name, count, to));
   }
 
   return (
     <ConfirmSheet
       title={t.deleteTitle(category.name)}
-      body={t.deleteBody(count, to)}
+      body={t.deleteBody(count, category.personalCount ?? 0, to)}
       error={error && messageFromError(error)}
       confirmLabel={t.deleteConfirm}
       busy={loading || refreshing}
@@ -229,6 +252,13 @@ function DeleteCategory({
 const styles = StyleSheet.create({
   content: { padding: space.m, paddingBottom: space.xl, gap: space.m },
   bold: { fontFamily: font.bold },
+  name: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: TOUCH,
+    justifyContent: 'center',
+    paddingVertical: space.s,
+  },
   semibold: { fontFamily: font.semibold },
   back: {
     minHeight: TOUCH,

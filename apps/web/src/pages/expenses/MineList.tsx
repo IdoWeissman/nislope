@@ -120,8 +120,8 @@ export function MineList({
               >
                 <ExpenseTile expense={e} categories={categories} />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-sm font-semibold">{e.description}</span>
-                  <span className="text-xs text-ink-muted">
+                  <span className="text-sm font-semibold wrap-anywhere">{e.description}</span>
+                  <span className="text-xs wrap-anywhere text-ink-muted">
                     {e.personal ? (
                       <span className="font-semibold text-ink-secondary">{t.personal}</span>
                     ) : (
@@ -159,7 +159,7 @@ export function MineList({
                     </>
                   )}
                 </span>
-                <span className="-me-2 flex">{actions(e)}</span>
+                <span className="-me-2 flex max-[379px]:flex-col">{actions(e)}</span>
               </li>
             ))}
           </ul>

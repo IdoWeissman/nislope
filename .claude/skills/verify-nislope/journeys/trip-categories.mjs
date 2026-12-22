@@ -58,17 +58,27 @@ try {
   await page.keyboard.press('Enter');
   const form = page.getByRole('dialog', { name: 'New category' });
   await form.waitFor();
+  // Back closes only this one: the expense under it keeps what was typed.
+  await page.goBack();
+  await form.waitFor({ state: 'detached' });
+  check('kept after Back', await page.getByLabel(/Description/).inputValue(), description);
+  await page.getByRole('combobox', { name: 'Category' }).click();
+  await page.getByRole('option', { name: 'New category…' }).click();
+  await form.waitFor();
   await page.waitForTimeout(300);
   await focused('new category starts on', 'Name');
   await form.getByLabel('Name').fill('Ferry');
   check('icon suggested', await form.getByRole('radio', { name: 'Sailing boat' }).isChecked(), true);
   await form.getByLabel('Name').fill(first);
   await form.getByRole('radio', { name: 'Blue-green' }).check();
+  await form.getByRole('radio', { name: 'Car', exact: true }).check();
+  await form.getByText('Looks the same as Transport.').waitFor();
   await form.getByRole('radio', { name: 'Beach umbrella' }).check();
   await s.shot('02-new-category');
   await form.getByRole('button', { name: 'Add category' }).click();
   await form.waitFor({ state: 'detached' });
   await focused('back on the category field', 'Category');
+  await page.getByText(`${first} added.`).filter({ visible: true }).first().waitFor();
   await page.getByRole('combobox', { name: 'Category' }).getByText(first).waitFor();
   await s.shot('03-chosen');
   await page.getByRole('button', { name: 'Save expense' }).click();
@@ -78,12 +88,18 @@ try {
   await row.scrollIntoViewIfNeeded();
   await s.shot('04-listed');
   check('saved in', (await stored()).expense.category, first);
-  await list.getByRole('button', { name: new RegExp(`^${first}`) }).click();
 
   await list.getByRole('button', { name: 'Categories' }).click();
   const all = page.getByRole('dialog', { name: 'Categories' });
   await all.getByText(first, { exact: true }).waitFor();
   await s.shot('05-categories');
+  // Its count shows its expenses in the list.
+  await all.getByRole('button', { name: `${first} 1 expense` }).click();
+  await all.waitFor({ state: 'detached' });
+  await list.getByRole('button', { name: new RegExp(`^${first}`), pressed: true }).waitFor();
+  await page.waitForFunction(() => document.activeElement?.id === 'expense-list');
+  await row.waitFor();
+  await list.getByRole('button', { name: 'Categories' }).click();
   await all.getByRole('button', { name: `Edit category ${first}` }).click();
   const edit = page.getByRole('dialog', { name: 'Edit category' });
   // A name another category has is refused, and nothing typed is lost.
@@ -114,6 +130,7 @@ try {
   const after = await stored();
   check('left after deleting', after.own, []);
   check('its expense moved to', after.expense.category, 'Transport');
+  await all.getByText(`${second} deleted. 1 expense moved to Transport.`).waitFor();
   await focused('after deleting', 'New category');
   await all.getByRole('button', { name: 'Close' }).click();
   await focused('closing it goes back to', 'Categories');
