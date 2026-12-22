@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { PlainLayout } from '../components/PlainLayout';
 
-export const PRIVACY_UPDATED = 'December 1, 2026';
+export const PRIVACY_UPDATED = 'December 22, 2026';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -51,6 +51,14 @@ export function PrivacyPage() {
             picture or file you pick is uploaded.
           </li>
           <li>
+            <strong className="text-ink">Google Wallet payments, only if you turn it on:</strong>{' '}
+            the Android app can read Google Wallet&apos;s payment notifications (the amount, the
+            shop, the card name and the time) to suggest expenses. It skips every other app&apos;s
+            notifications. Payments stay on your phone, and nothing is sent to us until you add one
+            as an expense or let Nislope add them without asking. You can turn this off in Settings
+            at any time.
+          </li>
+          <li>
             <strong className="text-ink">Technical data:</strong> a sign-in token kept on your
             device, and the server logs our hosting provider keeps (such as IP addresses) to run and
             protect the service.
@@ -86,9 +94,10 @@ export function PrivacyPage() {
 
       <Section title="Who can see it">
         <p>
-          Everything in a trip is visible to the people on that trip. Your name and email are shown
-          to the people you share trips with. Besides the services above, your data is stored with
-          our hosting, database and file storage providers, and reminder emails go through an email
+          What you add to a trip is visible to the people on that trip, except your personal
+          expenses and personal budget, which only you can see. Your name and email are shown to the
+          people you share trips with. Besides the services above, your data is stored with our
+          hosting, database and file storage providers, and reminder emails go through an email
           provider.
         </p>
       </Section>
@@ -96,7 +105,9 @@ export function PrivacyPage() {
       <Section title="How long we keep it">
         <p>
           Your data stays until you delete it. Deleting a trip removes everything in it, its files
-          included, for everyone. Copies in backups are removed within a limited time.
+          included, for everyone. Copies in backups are removed within a limited time. Google Wallet
+          payments you haven&apos;t added are deleted from your phone 7 days after the trip ends, or
+          when you sign out.
         </p>
       </Section>
 
