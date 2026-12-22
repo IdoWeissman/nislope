@@ -61,6 +61,13 @@ test('picks the screens a change shows', () => {
     '/trips/:trip/expenses?stats=open',
     '/trips/:trip/expenses?tab=mine&stats=open',
   ]);
+  assert.deepEqual(webScreens(['apps/web/src/pages/itinerary/ActivityDialog.tsx'], ''), [
+    '/trips/:trip/itinerary',
+    '/trips/:trip/itinerary?activity=:activity',
+    '/trips/:trip/itinerary?edit=:activity',
+    '/trips/:trip/itinerary?add',
+  ]);
+  assert.equal(screenName('/trips/:trip/itinerary?activity=:activity'), 'itinerary-activity');
   assert.deepEqual(webScreens(['apps/web/src/pages/bookings/CalendarDialog.tsx'], ''), [
     '/trips/:trip/bookings',
     '/trips/:trip/bookings?calendar',

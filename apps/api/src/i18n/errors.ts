@@ -66,6 +66,12 @@ const EXACT: Record<string, string> = {
   'Send either a Google code or an ID token.': 'צריך לשלוח קוד Google או ID token.',
   'Please continue with Google again to confirm.': 'צריך להמשיך עם Google שוב כדי לאשר.',
   'Place search isn’t set up on this server.': 'חיפוש מקומות לא מוגדר בשרת הזה.',
+  'At least 5 minutes.': 'לפחות 5 דקות.',
+  'At most 16 hours.': 'עד 16 שעות.',
+  'Only plans on the itinerary can be changed.': 'אפשר לשנות רק תוכניות שנמצאות במסלול.',
+  'That plan can no longer be brought back.': 'אי אפשר להחזיר את התוכנית הזו יותר.',
+  'Links must be a web address, like https://example.com.':
+    'קישור צריך להיות כתובת אתר, למשל https://example.com.',
   'Only scheduled activities can be moved.': 'אפשר להזיז רק פעילויות שיש להן יום.',
   'Only open proposals can be declined.': 'אפשר לדחות רק הצעות פתוחות.',
   'Invites can grant Editor or Viewer access.': 'הזמנה יכולה לתת גישת עורך או צופה.',

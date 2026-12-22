@@ -2,8 +2,6 @@ import { useLazyQuery, useMutation } from '@apollo/client/react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
-import { SelectField, TimeInputField } from '../../components/Fields';
-import { AlertIcon } from '../../components/Icons';
 import { useToast } from '../../components/Toast';
 import { BOOKING_TYPES, localTime } from '../../lib/bookings';
 import { messageFromError } from '../../lib/errors';
@@ -11,19 +9,15 @@ import { useMessages } from '../../lib/language';
 import type { GetAround, Pace } from '../../gql/graphql';
 import {
   canArrange,
-  DURATIONS,
   durationText,
   getAroundLabel,
   legText,
   paceLabel,
+  timeRange,
 } from './planText';
+import { IssueNotes } from './IssueNotes';
 import { entryKey, type DayBookingEntry } from './timeline';
-import {
-  ArrangeDayDocument,
-  DayArrangementDocument,
-  SetActivityTimingDocument,
-  type DayPlan,
-} from './queries';
+import { ArrangeDayDocument, DayArrangementDocument, type DayPlan } from './queries';
 
 type Stop = DayPlan['stops'][number];
 type Issue = DayPlan['issues'][number];
@@ -40,6 +34,8 @@ interface Props {
   getAround: GetAround;
   canEdit: boolean;
   onClose: () => void;
+  /** Opens the edit form for a stop, over this plan. */
+  onEdit: (activityId: string) => void;
   /** Called after a change, so the board and plans refetch. */
   onChanged: () => Promise<unknown>;
 }
@@ -57,13 +53,13 @@ export function DayPlanDialog({
   pace,
   getAround,
   canEdit,
+  onEdit,
   onClose,
   onChanged,
 }: Props) {
   const msgs = useMessages();
   const t = msgs.itinerary.dayPlan;
   const toast = useToast();
-  const [editing, setEditing] = useState<string | null>(null);
   const [loadArrangement, arrangement] = useLazyQuery(DayArrangementDocument, {
     fetchPolicy: 'network-only',
   });
@@ -91,7 +87,8 @@ export function DayPlanDialog({
         key: entryKey(entry),
         booking: b,
         start: time,
-        end: localTime(leg?.arriveLocal ?? b.endLocal),
+        // a car's return is a moment, not a range from itself to itself
+        end: entry.kind === 'BOOKING' ? localTime(leg?.arriveLocal ?? b.endLocal) : null,
         title: leg?.fromCode && leg.toCode ? `${leg.fromCode} → ${leg.toCode}` : b.title,
       };
     })
@@ -104,7 +101,7 @@ export function DayPlanDialog({
       .filter((x) => !shown.has(x.key) && shown.add(x.key))
       .map(({ key, ...x }) => <BookingRow key={key} {...x} />);
   const hasTravel = plan.stops.some((s) => s.travel) || Boolean(plan.backToStay);
-  const hasTypical = plan.stops.some((s) => s.durationEstimated);
+  const hasTypical = plan.stops.some((s) => s.durationEstimated && s.activity.place);
 
   const apply = async () => {
     try {
@@ -150,12 +147,7 @@ export function DayPlanDialog({
                   first={i === 0}
                   issues={plan.issues.filter((x) => x.activityId === s.activity.id)}
                   canEdit={canEdit}
-                  editing={editing === s.activity.id}
-                  onEdit={() => setEditing(s.activity.id)}
-                  onDone={async (changed) => {
-                    setEditing(null);
-                    if (changed) await onChanged();
-                  }}
+                  onEdit={() => onEdit(s.activity.id)}
                 />
               </Fragment>
             ))}
@@ -174,11 +166,11 @@ export function DayPlanDialog({
           </p>
         )}
 
-        {canEdit && !preview && !editing && (
+        {canEdit && !preview && arrangeable && (
           <div className="flex flex-col gap-1.5">
             <Button
               ref={arrangeRef}
-              disabled={arrangement.loading || !arrangeable}
+              disabled={arrangement.loading}
               aria-describedby="arrange-why"
               onClick={() => {
                 setPreviewing(true);
@@ -189,7 +181,7 @@ export function DayPlanDialog({
               {arrangement.loading ? t.working : t.arrange}
             </Button>
             <p id="arrange-why" className="text-meta text-ink-muted">
-              {arrangeable ? t.arrangeWhy : t.arrangeWhyNot}
+              {t.arrangeWhy}
             </p>
           </div>
         )}
@@ -207,14 +199,15 @@ export function DayPlanDialog({
 
 function IssueList({ issues }: { issues: Issue[] }) {
   return (
-    <ul className="flex flex-col gap-1.5 rounded-card border border-attention bg-tint-orange px-4 py-3">
-      {issues.map((i, n) => (
-        <li key={n} className="flex items-start gap-2 text-sm text-attention-ink">
-          <AlertIcon size={16} className="mt-0.5 shrink-0" />
-          {i.message}
-        </li>
-      ))}
-    </ul>
+    <div
+      className={`rounded-card border px-4 py-3 ${
+        issues.some((i) => i.blocking)
+          ? 'border-attention bg-tint-orange'
+          : 'border-border bg-surface-column'
+      }`}
+    >
+      <IssueNotes issues={issues} />
+    </div>
   );
 }
 
@@ -223,17 +216,13 @@ function StopRow({
   first,
   issues,
   canEdit,
-  editing,
   onEdit,
-  onDone,
 }: {
   stop: Stop;
   first: boolean;
   issues: Issue[];
   canEdit: boolean;
-  editing: boolean;
   onEdit: () => void;
-  onDone: (changed: boolean) => Promise<void>;
 }) {
   const t = useMessages().itinerary.dayPlan;
   const booked = Boolean(s.activity.booking);
@@ -246,102 +235,42 @@ function StopRow({
         </li>
       )}
       <li
-        className={`flex flex-col gap-1 rounded-card border bg-surface px-4 py-3 ${
-          issues.length ? 'border-attention' : 'border-border'
+        className={`my-1 flex flex-col gap-1 rounded-card border bg-surface px-4 py-3 ${
+          issues.some((i) => i.blocking) ? 'border-attention' : 'border-border'
         }`}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-body font-extrabold text-accent-strong figures">
-              {s.start}–{s.end}
+              {/* a guessed length isn't an end time */}
+              {s.durationEstimated ? s.start : timeRange(s.start, s.end)}
             </p>
-            <p className="text-sm font-semibold text-balance">
+            <p className="text-sm font-semibold text-balance wrap-anywhere">
               <bdi dir="auto">{s.activity.title}</bdi>
             </p>
             <p className="text-meta text-ink-muted">
-              {durationText(s.durationMinutes)}
-              {s.durationEstimated ? t.typical : ''}
+              {!s.durationEstimated
+                ? durationText(s.durationMinutes)
+                : s.activity.place
+                  ? t.typicalLength(durationText(s.durationMinutes))
+                  : t.noLength}
               {booked ? t.bookedFixed : !s.activity.startTime ? t.anyTime : ''}
             </p>
           </div>
-          {canEdit && !booked && !editing && (
-            <Button variant="ghost" className="-me-2 shrink-0 px-3 text-sm" onClick={onEdit}>
-              {t.editTime}
-              <span className="sr-only">{t.editTimeFor(s.activity.title)}</span>
+          {canEdit && (
+            <Button
+              variant="ghost"
+              className="-me-2 shrink-0 px-3 text-sm text-accent-strong!"
+              onClick={onEdit}
+            >
+              {s.durationEstimated && !s.activity.place ? t.setLength : t.edit}
+              <span className="sr-only">{t.editFor(s.activity.title)}</span>
             </Button>
           )}
         </div>
-        {issues.map((i, n) => (
-          <p key={n} className="flex items-start gap-2 text-meta text-attention-ink">
-            <AlertIcon size={16} className="mt-px shrink-0" />
-            {i.message}
-          </p>
-        ))}
-        {editing && <TimingEditor stop={s} onDone={onDone} />}
+        <IssueNotes issues={issues} />
       </li>
     </>
-  );
-}
-
-function TimingEditor({
-  stop,
-  onDone,
-}: {
-  stop: Stop;
-  onDone: (changed: boolean) => Promise<void>;
-}) {
-  const msgs = useMessages();
-  const t = msgs.itinerary.dayPlan;
-  const toast = useToast();
-  const [startTime, setStartTime] = useState(stop.activity.startTime ?? '');
-  const [length, setLength] = useState(String(stop.activity.durationMinutes ?? 'typical'));
-  const [save, { loading }] = useMutation(SetActivityTimingDocument);
-  const options = [
-    { value: 'typical', label: t.typicalOption(durationText(stop.durationMinutes)) },
-    ...DURATIONS.map((m) => ({ value: String(m), label: durationText(m) })),
-  ];
-  if (stop.activity.durationMinutes && !DURATIONS.includes(stop.activity.durationMinutes))
-    options.push({
-      value: String(stop.activity.durationMinutes),
-      label: durationText(stop.activity.durationMinutes),
-    });
-
-  const submit = async () => {
-    try {
-      await save({
-        variables: {
-          activityId: stop.activity.id,
-          startTime: startTime || null,
-          durationMinutes: length === 'typical' ? null : Number(length),
-        },
-      });
-      await onDone(true);
-    } catch (err) {
-      toast(messageFromError(err, t.saveTimeFailed), 'error');
-    }
-  };
-
-  return (
-    <form
-      className="mt-2 flex flex-col gap-3 border-t border-border pt-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void submit();
-      }}
-    >
-      <div className="grid gap-3 sm:grid-cols-2">
-        <TimeInputField label={t.starts} value={startTime} onChange={setStartTime} />
-        <SelectField label={t.takes} value={length} onValueChange={setLength} options={options} />
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={loading}>
-          {loading ? msgs.common.saving : t.saveTime}
-        </Button>
-        <Button variant="secondary" onClick={() => void onDone(false)}>
-          {msgs.common.cancel}
-        </Button>
-      </div>
-    </form>
   );
 }
 
@@ -438,7 +367,7 @@ function BookingRow({
   return (
     <li className="my-1 flex flex-col gap-1 rounded-card border border-border bg-surface px-4 py-3">
       <p className="text-body font-extrabold text-accent-strong figures">
-        {start ? (end ? `${start}–${end}` : start) : m.timeMissing}
+        {start ? (end && end !== start ? timeRange(start, end) : start) : m.timeMissing}
       </p>
       <p className="flex items-center gap-2 text-sm font-semibold">
         <span
@@ -447,7 +376,7 @@ function BookingRow({
           <span className="sr-only">{m.bookingSr(t.label)}</span>
           {t.code}
         </span>
-        <bdi dir="auto" className="min-w-0 text-balance">
+        <bdi dir="auto" className="min-w-0 text-balance wrap-anywhere">
           {title}
         </bdi>
       </p>

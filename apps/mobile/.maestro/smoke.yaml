@@ -306,10 +306,31 @@ appId: ${APP_ID}
 
 # Place details, from today's row at a real place (Pena Palace: CI serves demo places,
 # PLACES_DRIVER=demo, and the seed puts them on the trip), then back to the day.
+# Once over, that row is folded under "done earlier", after the day's rows; while it's on, it leads
+# the day even when something else is already folded.
 - scrollUntilVisible:
-    element: Place details
+    element: .*done earlier
     direction: DOWN
-    timeout: 30000
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      visible: .*done earlier
+    commands:
+      - tapOn: .*done earlier
+      - scrollUntilVisible:
+          element: Place details
+          direction: DOWN
+          timeout: 10000
+          optional: true
+- runFlow:
+    when:
+      notVisible: Place details
+    commands:
+      - scrollUntilVisible:
+          element: Place details
+          direction: UP
+          timeout: 30000
 - tapOn: Place details
 # The hours toggle sits near the top; at 1.6x the buttons under the card are below the fold.
 - extendedWaitUntil:
@@ -325,6 +346,38 @@ appId: ${APP_ID}
 - back
 - extendedWaitUntil:
     visible: Place details
+    timeout: 30000
+
+# A plan opens to its notes and link (the seed gives this one both), then its edit form. From the
+# top it's always further down (its Directions button names it too), on its own row or in the "done earlier" opened above.
+- scrollUntilVisible:
+    element: Add plan
+    direction: UP
+    timeout: 30000
+- scrollUntilVisible:
+    element: (?!Directions).*Lunch in Sintra village.*
+    direction: DOWN
+    timeout: 30000
+- tapOn: (?!Directions).*Lunch in Sintra village.*
+- extendedWaitUntil:
+    visible: Edit
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: itinerary-plan-${FONT}
+- tapOn: Edit
+- extendedWaitUntil:
+    visible: Save changes
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: itinerary-plan-edit-${FONT}
+# Nothing was typed, so Close goes back to the plan without asking; the second closes that.
+- tapOn: Close
+- extendedWaitUntil:
+    visible: Edit
+    timeout: 30000
+- tapOn: Close
+- extendedWaitUntil:
+    visible: (?!Directions).*Lunch in Sintra village.*
     timeout: 30000
 
 # Bookings

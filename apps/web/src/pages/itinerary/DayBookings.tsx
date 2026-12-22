@@ -1,11 +1,13 @@
 import { Link } from 'react-router';
-import { BOOKING_TYPES, dayShift, localDay, localTime } from '../../lib/bookings';
+import { BOOKING_TYPES, dayShift, directions, localDay, localTime } from '../../lib/bookings';
 import type { Day } from './queries';
-import { isPast } from '../../lib/format';
 import { useMessages } from '../../lib/language';
-import { useTrip } from '../../lib/trip';
+import { DirectionsLink } from './DirectionsLink';
 import { StatePill } from './StatePill';
 import type { DayBookingEntry } from './timeline';
+
+/** A name inside a sentence keeps its own direction (plain text can't carry a <bdi>). */
+const isolate = (name: string) => `\u2068${name}\u2069`;
 
 /** Plan-blue stay strip pinned at the top of a day — rules §2 · 03. Links to the stay. */
 export function StayStrip({ day }: { day: Day }) {
@@ -23,18 +25,18 @@ export function StayStrip({ day }: { day: Day }) {
       to={`../bookings/${stay.booking.id}`}
       relative="path"
       title={stay.booking.title}
-      className="flex min-h-11 items-center gap-2 rounded-control bg-accent-tint px-2.5 py-1.5 text-xs font-semibold text-accent-strong no-underline hover:text-accent-strong"
+      className="flex min-h-11 items-start gap-2 rounded-control bg-accent-tint px-2.5 py-3 text-xs font-semibold text-accent-strong no-underline hover:text-accent-strong"
     >
       <span aria-hidden="true" className="font-bold tracking-[0.04em]">
         STAY
       </span>
       <span className="sr-only">{t.stay}</span>
-      <span className="min-w-0 truncate">
+      <span className="min-w-0 break-words">
         {stay.isCheckIn && !checkInPlanned
-          ? t.checkIn(localTime(stay.booking.startLocal) ?? '', stay.booking.title)
+          ? t.checkIn(localTime(stay.booking.startLocal) ?? '', isolate(stay.booking.title))
           : stay.isCheckOut
-            ? t.checkOut(localTime(stay.booking.endLocal) ?? '', stay.booking.title)
-            : t.night(Math.max(stay.night, 1), stay.nights, stay.booking.title)}
+            ? t.checkOut(localTime(stay.booking.endLocal) ?? '', isolate(stay.booking.title))
+            : t.night(Math.max(stay.night, 1), stay.nights, isolate(stay.booking.title))}
       </span>
     </Link>
   );
@@ -54,14 +56,14 @@ export function CarStrip({ day }: { day: Day }) {
       to={`../bookings/${car.booking.id}`}
       relative="path"
       title={car.booking.title}
-      className="flex min-h-11 items-center gap-2 rounded-control bg-accent-tint px-2.5 py-1.5 text-xs font-semibold text-accent-strong no-underline hover:text-accent-strong"
+      className="flex min-h-11 items-start gap-2 rounded-control bg-accent-tint px-2.5 py-3 text-xs font-semibold text-accent-strong no-underline hover:text-accent-strong"
     >
       <span aria-hidden="true" className="font-bold tracking-[0.04em]">
         CAR
       </span>
       <span className="sr-only">{t.car}</span>
-      <span className="min-w-0 truncate">
-        {t.carDay(car.day, car.days, car.booking.title, returns)}
+      <span className="min-w-0 break-words">
+        {t.carDay(car.day, car.days, isolate(car.booking.title), returns)}
       </span>
     </Link>
   );
@@ -70,13 +72,14 @@ export function CarStrip({ day }: { day: Day }) {
 /** Compact, read-only booking card for one day (edit on the booking). Shows the entry's own leg. */
 export function BookingCard({
   entry,
-  date,
   state,
+  done = false,
 }: {
   entry: DayBookingEntry;
-  date: string;
   /** Today: the booking in progress, or the next thing ahead. */
   state?: 'now' | 'next';
+  /** Already over (the timeline decides: entryStates). */
+  done?: boolean;
 }) {
   const { booking: b, segment: leg, time: start } = entry;
   const t = BOOKING_TYPES[b.type];
@@ -90,20 +93,16 @@ export function BookingCard({
     localTime(endLocal) &&
     `${localTime(endLocal)}${dayShift(leg?.departLocal ?? b.startLocal, endLocal)}`;
   const needs = b.missingFields.length > 0;
-  const { trip } = useTrip();
-  // Done once it has ended (or started, when it has no end) on this day — same rule as Bookings.
-  const doneAt =
-    entry.kind === 'DROP_OFF'
-      ? b.endLocal
-      : endLocal?.slice(0, 10) === date
-        ? endLocal
-        : (leg?.departLocal ?? b.startLocal);
-  const done = isPast(date, localTime(doneAt), trip.timeZone);
+  const way = state && entry.kind !== 'DROP_OFF' ? directions(b, leg) : null;
+  const title =
+    leg?.fromCode && leg.toCode
+      ? `${leg.fromCode} → ${leg.toCode}`
+      : carEnd
+        ? `${carEnd} · ${b.title}`
+        : b.title;
   return (
-    <Link
-      to={`../bookings/${b.id}`}
-      relative="path"
-      className={`flex flex-col gap-1 rounded-card border bg-surface px-3 py-2.5 text-ink no-underline hover:text-ink ${needs ? 'border-[1.5px] border-dashed border-attention-ink' : 'border-border'} ${done ? 'bg-surface/60' : ''}`}
+    <article
+      className={`relative flex flex-col gap-1 rounded-card border bg-surface px-3 py-2.5 hover:border-border-input ${needs ? 'border-[1.5px] border-dashed border-attention-ink' : 'border-border'} ${done ? 'bg-surface/60' : ''}`}
     >
       <span className="flex min-h-7 items-center justify-between gap-2">
         <span
@@ -121,22 +120,24 @@ export function BookingCard({
         </span>
       </span>
       <span
-        className={`text-sm leading-snug font-semibold text-balance ${done ? 'text-ink-muted' : ''}`}
+        className={`text-sm leading-snug font-semibold text-balance wrap-anywhere ${done ? 'text-ink-muted' : ''}`}
       >
         {done && <span className="sr-only">{m.doneSr}</span>}
         {state === 'now' && <span className="sr-only">{m.nowSr}</span>}
         {state === 'next' && <span className="sr-only">{m.nextSr}</span>}
-        <bdi dir="auto">
-          {leg?.fromCode && leg.toCode
-            ? `${leg.fromCode} → ${leg.toCode}`
-            : carEnd
-              ? `${carEnd} · ${b.title}`
-              : b.title}
-        </bdi>
+        {/* the whole card opens the booking */}
+        <Link
+          to={`../bookings/${b.id}`}
+          relative="path"
+          className="text-inherit no-underline after:absolute after:inset-0 after:rounded-card focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent"
+        >
+          <bdi dir="auto">{title}</bdi>
+        </Link>
       </span>
       <span className="truncate text-xs text-ink-muted">
         {[leg?.number ?? b.provider, b.confirmationCode].filter(Boolean).join(' · ')}
       </span>
-    </Link>
+      {way && <DirectionsLink href={way.url} title={title} />}
+    </article>
   );
 }

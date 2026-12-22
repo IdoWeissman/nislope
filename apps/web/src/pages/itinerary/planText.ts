@@ -21,20 +21,26 @@ export function durationText(minutes: number) {
 export const legText = (leg: { minutes: number; mode: TravelMode; estimated: boolean }) =>
   pt().leg(durationText(leg.minutes), pt().modes[leg.mode], leg.estimated);
 
-/** "3 stops · 40 min travel · 09:30–17:10". */
+/** "23:00–01:45 +1": the +1 says it ends after midnight, as on bookings. */
+export const timeRange = (start: string, end: string) =>
+  `${start}–${end}${end < start ? ' +1' : ''}`;
+
+/** "3 activities · 40 min travel · 09:30–17:10", counted like the day's own header. */
 export const planSummary = (plan: DayPlan) => planSummaryParts(plan).join(' · ');
 
 export function planSummaryParts(plan: DayPlan): string[] {
   const t = pt();
   return [
-    t.stops(plan.stops.length),
+    messagesFor().itinerary.activities(plan.stops.length),
     plan.travelMinutes ? t.travel(durationText(plan.travelMinutes)) : null,
-    plan.startTime && plan.endTime ? `${plan.startTime}–${plan.endTime}` : null,
+    plan.startTime &&
+      plan.endTime &&
+      // A guessed length is not an end time: say when the day starts and leave it there.
+      (plan.stops.at(-1)?.durationEstimated
+        ? t.from(plan.startTime)
+        : timeRange(plan.startTime, plan.endTime)),
   ].filter((x): x is string => Boolean(x));
 }
-
-/** Lengths offered when setting how long a stop takes. */
-export const DURATIONS = [15, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360];
 
 /**
  * Whether "Arrange this day" can change anything: the server moves only stops with a place that

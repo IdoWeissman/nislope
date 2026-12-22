@@ -28,23 +28,22 @@ export function PlanningSettings({
   getAround: GetAround;
   canEdit: boolean;
   onChanged: () => Promise<unknown>;
-  /** Phones: just the pace, so the toolbar stays one row; the full setting is read out. */
+  /** Phones: just the icon, beside the page's title; the full setting is read out. */
   compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const t = useMessages().itinerary;
-  const paceText = t.plan.pace(paceLabel(pace));
-  const full = `${paceText} · ${getAroundLabel(getAround)}`;
+  const full = `${t.plan.pace(paceLabel(pace))} · ${getAroundLabel(getAround)}`;
   return (
     <>
       <Button
         variant="secondary"
-        className={`min-w-0 text-sm ${compact ? 'px-3!' : 'px-4'}`}
+        className={compact ? 'size-11 shrink-0 px-0!' : 'min-w-0 px-4 text-sm'}
         onClick={() => setOpen(true)}
         aria-label={t.settings.button(full, canEdit)}
       >
         <SlidersIcon size={16} className="shrink-0" />
-        <span className="truncate">{compact ? paceText : full}</span>
+        {!compact && <span className="truncate">{full}</span>}
       </Button>
       {open && (
         <SettingsDialog
