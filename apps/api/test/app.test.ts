@@ -169,6 +169,37 @@ describe('app versions', () => {
     }
   });
 
+  it('gives an app that only heard from Google Play the notes of the release after its own', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'release-notes-'));
+    for (const version of ['0.9.0', '0.10.0', '0.11.0'])
+      writeFileSync(
+        join(dir, `${version}.txt`),
+        `<en-US>\n• New in ${version}.\n</en-US>\n<iw-IL>\n• חדש ב-${version}.\n</iw-IL>\n`,
+      );
+    const env = loadEnv({ ...RAW_ENV, RELEASE_NOTES_DIR: dir });
+    const app = await createApp(env, createDb(env.DATABASE_URL));
+    const after = async (version: string, language = 'en') => {
+      const res = await request(app.app)
+        .post('/graphql')
+        .set('Accept-Language', language)
+        .send({
+          query: 'query ($v: String!) { appVersions { latest whatsNewAfter(version: $v) } }',
+          variables: { v: version },
+        });
+      return res.body.data.appVersions;
+    };
+    try {
+      expect(await after('0.8.0')).toEqual({ latest: null, whatsNewAfter: ['New in 0.9.0.'] });
+      expect((await after('0.9.0')).whatsNewAfter).toEqual(['New in 0.10.0.']);
+      expect((await after('0.9.0', 'he')).whatsNewAfter).toEqual(['חדש ב-0.10.0.']);
+      expect((await after('0.11.0')).whatsNewAfter).toEqual([]);
+      expect((await after('../0.8.0')).whatsNewAfter).toEqual([]);
+    } finally {
+      await app.stop();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("finds the repository's release notes by default", async () => {
     const env = loadEnv({ ...RAW_ENV, APP_LATEST_VERSION: '0.4.0' });
     const app = await createApp(env, createDb(env.DATABASE_URL));

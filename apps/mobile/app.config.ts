@@ -142,6 +142,9 @@ const config: ExpoConfig = {
     // "Simulate a payment" on Settings (src/lib/devTools.ts): Nislope Dev and the CI smoke-test
     // build only, never the Play app.
     simulatePayments: DEV || E2E,
+    // The CI emulator has no Google Play: its build acts as if Play had a newer one
+    // (src/lib/playUpdates.ts), so the smoke test sees the update dialog.
+    ...(E2E ? { simulatedPlayBuild: 9999 } : {}),
     // The EAS project @ido2809/nislope (from `eas init`); public, not a secret.
     eas: { projectId: '293ab315-ad67-40bc-98dd-e8333378beb6' },
   },

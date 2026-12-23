@@ -26,6 +26,12 @@ describe('updateState', () => {
     expect(updateState('0.4.0', { latest: '0.4.1', minimum: null })).toBe('available');
   });
 
+  it('offers what Google Play has, even when the server announces nothing', () => {
+    expect(updateState('0.7.0', { latest: null, minimum: null }, 24)).toBe('available');
+    expect(updateState('0.7.0', undefined, 24)).toBe('available');
+    expect(updateState('0.7.0', { latest: null, minimum: '0.8.0' }, 24)).toBe('required');
+  });
+
   it('says nothing when up to date, ahead, or when nothing is announced', () => {
     expect(updateState('0.5.0', { latest: '0.5.0', minimum: '0.5.0' })).toBe('current');
     expect(updateState('0.6.0', { latest: '0.5.0', minimum: null })).toBe('current');

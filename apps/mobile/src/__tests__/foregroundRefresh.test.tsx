@@ -65,10 +65,16 @@ describe('Coming back to the app', () => {
     await renderScreen(<UpdateDialog />, {
       mocks: [
         {
-          request: { query: AppVersionsDocument },
+          request: { query: AppVersionsDocument, variables: () => true },
           result: {
             data: {
-              appVersions: { __typename: 'AppVersions', latest: null, minimum: null, whatsNew: [] },
+              appVersions: {
+                __typename: 'AppVersions',
+                latest: null,
+                minimum: null,
+                whatsNew: [],
+                whatsNewAfter: [],
+              },
             },
           },
         },

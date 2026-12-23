@@ -134,3 +134,10 @@ export interface DayArrangementModel {
   reason: string;
   plan: DayPlanModel;
 }
+
+/** `whatsNewAfter` takes the app's version, so its own resolver answers it. */
+export type AppVersionsModel = {
+  latest: string | null;
+  minimum: string | null;
+  whatsNew: string[];
+};
