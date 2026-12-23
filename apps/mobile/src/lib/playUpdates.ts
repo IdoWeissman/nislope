@@ -4,9 +4,9 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 /**
- * Google Play's own answer to "is there a newer Nislope for this phone?" (modules/play-updates,
+ * Google Play's own answer to "is there a newer Ogdan for this phone?" (modules/play-updates,
  * Android only). Play knows only the newer build's number, not its version name. Builds that Play
- * didn't install (Nislope Dev, a sideloaded APK) get no answer.
+ * didn't install (Ogdan Dev, a sideloaded APK) get no answer.
  */
 interface PlayUpdatesModule {
   availableBuild(): Promise<number | null>;

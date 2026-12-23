@@ -63,7 +63,7 @@ export const ACTION_ROWS = {
 
 export type ActionRow = keyof typeof ACTION_ROWS;
 
-/** A notification about a captured payment, as Nislope posts it. */
+/** A notification about a captured payment, as Ogdan posts it. */
 export interface ConfirmationNotice {
   /** One per captured payment (confirmationId): a later notice replaces the earlier one. */
   identifier: string;

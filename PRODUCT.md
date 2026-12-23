@@ -8,7 +8,7 @@ web
 
 ## Users
 
-**Primary: groups of friends or family planning and taking a trip together.** Several people share one trip: someone owns it, others edit or just view. They use Nislope twice over:
+**Primary: groups of friends or family planning and taking a trip together.** Several people share one trip: someone owns it, others edit or just view. They use Ogdan twice over:
 
 - **Before the trip**, mostly on desktop: collecting bookings, proposing and voting on ideas, shaping the day-by-day plan.
 - **During the trip**, on a phone, often one-handed and in a hurry: checking what's next, finding a booking code or address, adding an expense right after paying, seeing who owes whom.
@@ -17,7 +17,7 @@ web
 
 ## Product Purpose
 
-Nislope replaces the mix of group chat, shared docs, spreadsheets and a separate expense app with one shared trip that everyone sees update live. It holds the itinerary, the group's ideas and votes, the bookings, and the shared money.
+Ogdan replaces the mix of group chat, shared docs, spreadsheets and a separate expense app with one shared trip that everyone sees update live. It holds the itinerary, the group's ideas and votes, the bookings, and the shared money.
 
 Success means a group decides together without endless chat threads, everyone finds trip details without asking, and nobody argues about money at the end.
 
@@ -45,7 +45,7 @@ Success means a group decides together without endless chat threads, everyone fi
 
 ## Brand Commitments
 
-- Name: **Nislope**, with an existing logo component (`apps/web/src/components/Logo.tsx`).
+- Name: **Ogdan** in English and **אוגדן** in Hebrew (the word for a binder), with the tagline "Your trip binder" / "כל הטיול בתיק אחד". Called Nislope until December 2026; a few internal names (`app.nislope`, storage keys, the demo account) keep the old one. It has an existing logo component (`apps/web/src/components/Logo.tsx`).
 - Copy is sentence case; buttons are verbs ("Add expense", "Submit for a vote").
 - The visual world is **Platform** (rail wayfinding: sign blue, rationed signal yellow, timetable rows), specified in `docs/design-rules.md` §1 and DESIGN.md. It replaced the earlier teal design canvas in Nov 2026.
 

@@ -68,7 +68,7 @@ type Field = 'name' | 'email' | 'password';
 
 /**
  * Sign in and Create account (rules §2 · 01 on a phone), one screen like the web's: the form first
- * on phones, the sign panel under it says what Nislope is. Create account adds Name first and
+ * on phones, the sign panel under it says what Ogdan is. Create account adds Name first and
  * creates the account here (createMobileAccount); each mode links to the other, keeping the email.
  * Continue with Google (Android builds, when the API has Google on) signs in or creates the
  * account; when an account with that email has a password, the screen asks for it once to link.
@@ -218,7 +218,12 @@ export function AuthScreen({ mode }: { mode: 'signIn' | 'signUp' }) {
         {/* The form sits on white, not the sign: a dark status bar, or the clock disappears. */}
         <StatusBar style="dark" />
         <View style={[styles.form, { paddingTop: insets.top + space.l }]}>
-          <Logo onSign={false} />
+          <View style={{ gap: space.xs }}>
+            <Logo onSign={false} />
+            <Text variant="strong" color={colors.inkSecondary}>
+              {t.common.tagline}
+            </Text>
+          </View>
           <View style={{ gap: space.xs }}>
             <Text variant="headline" accessibilityRole="header">
               {linking ? a.linkGoogleTitle : isSignUp ? a.createTitle : a.signIn}

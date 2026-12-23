@@ -1,6 +1,6 @@
 /**
  * Bookings outside the trip's dates, and changing the dates. Run with:
- *   pnpm db:seed && pnpm --filter @nislope/api test:integration
+ *   pnpm db:seed && pnpm --filter @ogdan/api test:integration
  */
 import 'dotenv/config';
 import request from 'supertest';

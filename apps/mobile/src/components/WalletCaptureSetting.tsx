@@ -33,7 +33,7 @@ type State =
 /**
  * This phone's Google Wallet capture, for Settings · Payments and the Mine tab's offer to turn it
  * on (one way to turn it on, so both explain the same): on only while this phone wants capture and
- * Android grants notification access, checked afresh whenever the screen is focused or Nislope
+ * Android grants notification access, checked afresh whenever the screen is focused or Ogdan
  * comes back to the front (e.g. from Android's access page). `disclose` opens the disclosure sheet
  * (`WalletDisclosure`), whose Continue saves the choice, asks to show notifications and opens
  * Android's access page when access is missing. Nothing is checked where capture can't work.

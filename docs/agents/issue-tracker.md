@@ -2,7 +2,7 @@
 
 Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all operations.
 
-## Nislope notes
+## Ogdan notes
 
 - **Never add the `agent` label yourself.** Labelling an issue `agent` starts the autonomous agent workflow (`.github/workflows/agent-issue.yml`), which opens its own PR. Only Ido adds it. Tickets get `ready-for-agent` (see `triage-labels.md`), which starts nothing.
 - **Cloud sessions:** `gh issue …` and GraphQL are blocked there. Use the REST form for the same operations, e.g. `gh api repos/IdoWeissman/nislope/issues -f title=… -F body=@file.md -f 'labels[]=ready-for-agent'`, and the `dependencies/blocked_by` call below for blocking edges.

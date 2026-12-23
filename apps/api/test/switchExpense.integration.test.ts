@@ -2,7 +2,7 @@
  * Switching an expense between shared and personal, end to end with several signed-in members of
  * the seeded demo trip: only its payer may switch it, and the rest of the group sees the expense
  * leave or join their balances, totals and Mine tab. Run with:
- *   pnpm db:seed && pnpm --filter @nislope/api test:integration
+ *   pnpm db:seed && pnpm --filter @ogdan/api test:integration
  */
 import 'dotenv/config';
 import type { AddressInfo } from 'node:net';

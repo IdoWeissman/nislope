@@ -43,7 +43,7 @@ function post(url: string, body: FormData, token: string | null) {
  * POST /api/trips/:tripId/attachments with the phone's session token. The server stores the file
  * privately and returns any bookings it read from it (the web's uploadBookingFile, with a bearer
  * token instead of the cookie). In development every failure is logged to the Expo terminal as
- * `[nislope] Upload … failed · API <url>`, like a failed GraphQL request.
+ * `[ogdan] Upload … failed · API <url>`, like a failed GraphQL request.
  */
 export async function uploadBookingFile(tripId: string, f: PickedFile): Promise<UploadResult> {
   if (f.size && f.size > MAX_UPLOAD_BYTES) throw new Error(messagesFor().bookingText.tooBig);

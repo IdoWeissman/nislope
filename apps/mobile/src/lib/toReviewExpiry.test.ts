@@ -249,7 +249,7 @@ describe('tidyToReview: a payment from overlapping trips (Which trip?)', () => {
 describe('tidyToReview: payments of a trip no longer on the phone (deleted, or I left it)', () => {
   const now = new Date('2030-05-03T00:00:00.000Z');
 
-  it('deletes them once the trips were loaded from Nislope since sign-in', async () => {
+  it('deletes them once the trips were loaded from Ogdan since sign-in', async () => {
     const store = await storeWith([trip('kept', '2030-05-05'), trip('gone', '2030-05-05')], {
       kept: 1,
       gone: 2,

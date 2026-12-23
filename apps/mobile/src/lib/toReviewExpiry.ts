@@ -116,7 +116,7 @@ export interface TidyOptions {
  * runs. Returns the deleted payments' ids (their notifications can go too). A payment from
  * overlapping trips (not yet chosen) counts in each of their reminders and is deleted once every
  * one of them is 7 days past its end. Payments of a trip missing from the trips (deleted, or I left
- * it) are deleted too, but only once the trips were loaded from Nislope since sign-in (`refreshed`),
+ * it) are deleted too, but only once the trips were loaded from Ogdan since sign-in (`refreshed`),
  * never on an old or empty copy.
  */
 export async function tidyToReview(

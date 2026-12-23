@@ -102,7 +102,7 @@ const en = {
   offerMineTitle: 'Add Google Wallet payments here automatically',
   offerMineLine: 'Each one waits here for one tap. Only you see them.',
   accessOffTitle: "Google Wallet payments aren't being added",
-  accessOffLine: 'Notification access is off for Nislope.',
+  accessOffLine: 'Notification access is off for Ogdan.',
   allowAccess: 'Allow access',
   turnOn: 'Turn on',
   notNow: 'Not now',
@@ -113,9 +113,9 @@ const en = {
   paymentsLine: 'On this phone only. Changes apply straight away.',
   captureTitle: 'Add payments from Google Wallet',
   disclosure:
-    "Nislope reads only Google Wallet's payment notifications, keeps them on this phone, and sends nothing until you file one.",
+    "Ogdan reads only Google Wallet's payment notifications, keeps them on this phone, and sends nothing until you file one.",
   disclosureNext:
-    'Next, Android asks you to let Nislope read notifications. You can turn this off in Settings at any time.',
+    'Next, Android asks you to let Ogdan read notifications. You can turn this off in Settings at any time.',
   continue: 'Continue',
   saveFailed: "Couldn't change this on the phone. Please try again.",
   settingsReadFailed: "We couldn't read this phone's payment settings.",
@@ -241,7 +241,7 @@ const he: Translation<typeof en> = {
   offerMineTitle: 'הוספה אוטומטית של תשלומי Google Wallet לכאן',
   offerMineLine: 'כל תשלום ממתין כאן להקשה אחת. רק לך הם מוצגים.',
   accessOffTitle: 'תשלומי Google Wallet לא נוספים',
-  accessOffLine: 'הגישה להתראות כבויה עבור Nislope.',
+  accessOffLine: 'הגישה להתראות כבויה עבור אוגדן.',
   allowAccess: 'מתן גישה',
   turnOn: 'הפעלה',
   notNow: 'לא עכשיו',
@@ -251,9 +251,9 @@ const he: Translation<typeof en> = {
   paymentsLine: 'בטלפון הזה בלבד. השינויים חלים מיד.',
   captureTitle: 'הוספת תשלומים מ-Google Wallet',
   disclosure:
-    'Nislope קוראת רק את התראות התשלום של Google Wallet, שומרת אותן בטלפון הזה ולא שולחת דבר עד שמוסיפים תשלום.',
+    'אוגדן קורא רק את התראות התשלום של Google Wallet, שומר אותן בטלפון הזה ולא שולח דבר עד שמוסיפים תשלום.',
   disclosureNext:
-    'בשלב הבא Android תבקש לאשר ל-Nislope לקרוא התראות. אפשר לכבות את זה בהגדרות בכל עת.',
+    'בשלב הבא Android תבקש לאשר לאוגדן לקרוא התראות. אפשר לכבות את זה בהגדרות בכל עת.',
   continue: 'המשך',
   saveFailed: 'לא הצלחנו לשנות את זה בטלפון. אפשר לנסות שוב.',
   settingsReadFailed: 'לא הצלחנו לקרוא את הגדרות התשלומים בטלפון הזה.',

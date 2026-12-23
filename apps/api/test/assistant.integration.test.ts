@@ -2,7 +2,7 @@
  * The trip assistant end to end against the seeded database: indexing into pgvector, hybrid
  * search, the agent loop over Claude's streaming API, suggestion cards, confirm, and daily caps.
  * Claude and Voyage are replaced by scripted fakes that speak their real wire formats.
- * Run with:  pnpm db:seed && pnpm --filter @nislope/api test:integration
+ * Run with:  pnpm db:seed && pnpm --filter @ogdan/api test:integration
  */
 import 'dotenv/config';
 import { createHash } from 'node:crypto';

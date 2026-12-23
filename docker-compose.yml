@@ -1,18 +1,18 @@
 services:
   db:
     image: pgvector/pgvector:pg17
-    container_name: nislope-db
+    container_name: ogdan-db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: nislope
-      POSTGRES_PASSWORD: nislope
-      POSTGRES_DB: nislope
+      POSTGRES_USER: ogdan
+      POSTGRES_PASSWORD: ogdan
+      POSTGRES_DB: ogdan
     ports:
       - '5432:5432'
     volumes:
-      - nislope-db:/var/lib/postgresql/data
+      - ogdan-db:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U nislope -d nislope']
+      test: ['CMD-SHELL', 'pg_isready -U ogdan -d ogdan']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -22,27 +22,27 @@ services:
   # Any S3-compatible server works — only the S3_* settings in apps/api/.env matter.
   storage:
     image: cgr.dev/chainguard/minio:latest
-    container_name: nislope-storage
+    container_name: ogdan-storage
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: nislope
-      MINIO_ROOT_PASSWORD: nislope-secret
+      MINIO_ROOT_USER: ogdan
+      MINIO_ROOT_PASSWORD: ogdan-secret
     ports:
       - '9000:9000'
       - '9001:9001'
     volumes:
-      - nislope-storage:/data
+      - ogdan-storage:/data
 
   # Catches reminder emails locally. Inbox: http://localhost:8025
   mail:
     image: axllent/mailpit:latest
-    container_name: nislope-mail
+    container_name: ogdan-mail
     restart: unless-stopped
     ports:
       - '1025:1025'
       - '8025:8025'
 
 volumes:
-  nislope-db:
-  nislope-storage:
+  ogdan-db:
+  ogdan-storage:

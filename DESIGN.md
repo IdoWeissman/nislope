@@ -1,5 +1,5 @@
 ---
-name: Nislope
+name: Ogdan
 description: A shared trip run like a well-run station: signs you trust at a glance, every plan a timetable line.
 colors:
   sign: "#0b2a6f"
@@ -193,7 +193,7 @@ components:
     backgroundColor: "{colors.negative-ink}"
 ---
 
-# Design System: Nislope
+# Design System: Ogdan
 
 ## Overview
 

@@ -310,7 +310,7 @@ const en = {
     readText: 'Read text',
     remove: (name: string) => `Remove ${name}`,
     privacy:
-      "Files are private to this trip. Nislope reads the booking details airlines and hotels include in their emails and PDFs; you check everything before it's saved.",
+      "Files are private to this trip. Ogdan reads the booking details airlines and hotels include in their emails and PDFs; you check everything before it's saved.",
     review: (n: number) =>
       n === 0 ? 'Review bookings' : `Review ${n} booking${n === 1 ? '' : 's'}`,
     checkFirst: "Check what we read before it's added to the trip.",
@@ -339,7 +339,7 @@ const en = {
       choosePhotosDetail: 'Screenshots and photos from your gallery',
       enterByHand: 'Enter by hand',
       privacy:
-        'Files are private to this trip. Nislope reads the booking details airlines and hotels include in their emails and PDFs.',
+        'Files are private to this trip. Ogdan reads the booking details airlines and hotels include in their emails and PDFs.',
       removeThis: (title: string) => `Remove ${title || 'this booking'}`,
     },
   },
@@ -651,7 +651,7 @@ const he: Translation<typeof en> = {
     readText: 'קריאת הטקסט',
     remove: (name: string) => `הסרת ${name}`,
     privacy:
-      'הקבצים פרטיים לטיול הזה. Nislope קוראת את פרטי ההזמנה שחברות תעופה ומלונות כותבים במיילים ובקובצי PDF, ואפשר לבדוק הכול לפני השמירה.',
+      'הקבצים פרטיים לטיול הזה. אוגדן קורא את פרטי ההזמנה שחברות תעופה ומלונות כותבים במיילים ובקובצי PDF, ואפשר לבדוק הכול לפני השמירה.',
     review: (n: number) =>
       n === 0 ? 'בדיקת ההזמנות' : n === 1 ? 'בדיקת ההזמנה' : `בדיקת ${n} הזמנות`,
     checkFirst: 'כדאי לבדוק מה קראנו לפני שזה נוסף לטיול.',
@@ -680,7 +680,7 @@ const he: Translation<typeof en> = {
       choosePhotosDetail: 'צילומי מסך ותמונות מהגלריה',
       enterByHand: 'הזנה ידנית',
       privacy:
-        'הקבצים פרטיים לטיול הזה. Nislope קוראת את פרטי ההזמנה שחברות תעופה ומלונות כותבים במיילים ובקובצי PDF.',
+        'הקבצים פרטיים לטיול הזה. אוגדן קורא את פרטי ההזמנה שחברות תעופה ומלונות כותבים במיילים ובקובצי PDF.',
       removeThis: (title: string) => `הסרת ${title || 'ההזמנה הזו'}`,
     },
   },
