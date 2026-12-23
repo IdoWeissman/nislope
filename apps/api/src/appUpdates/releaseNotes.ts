@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Locale } from '../i18n/locale.js';
 
@@ -36,4 +36,21 @@ export async function releaseNotes(
   }
   const text = await file;
   return text === null ? [] : parseReleaseNotes(text, locale);
+}
+
+const byVersion = new Intl.Collator('en', { numeric: true }).compare;
+
+/** The notes of the first release after `version` that has any (see `whatsNewAfter` in the schema). */
+export async function releaseNotesAfter(
+  dir: string,
+  version: string,
+  locale: Locale,
+): Promise<string[]> {
+  if (!/^\d+\.\d+\.\d+$/.test(version)) return [];
+  const files = await readdir(dir).catch(() => []);
+  const next = files
+    .flatMap((file) => /^(\d+\.\d+\.\d+)\.txt$/.exec(file)?.[1] ?? [])
+    .filter((release) => byVersion(release, version) > 0)
+    .sort(byVersion)[0];
+  return next ? releaseNotes(dir, next, locale) : [];
 }

@@ -16,6 +16,7 @@ const config: CodegenConfig = {
         scalars: { DateTime: 'Date', Date: 'Date' },
         mappers: {
           User: `${prisma}#User as UserModel`,
+          AppVersions: `${models}#AppVersionsModel`,
           ApiToken: `${prisma}#ApiToken as ApiTokenModel`,
           Place: `${prisma}#Place as PlaceModel`,
           PlaceDetails: '../../places/google.js#PlaceDetails as PlaceDetailsModel',

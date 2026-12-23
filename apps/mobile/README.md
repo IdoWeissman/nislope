@@ -96,12 +96,16 @@ When no production build has the new fingerprint, the workflow skips, and phones
 
 To undo a bad update, run `eas update:rollback`, or `eas update:republish` with the previous group. Phones go back on their next launch. Expo rolls back an update that crashes at launch on that phone by itself. Builds made before expo-updates was added, 0.4.0 and earlier, never receive updates.
 
-**From the store, for new versions.** The API tells the app which versions it wants through `appVersions` in the schema, which reads the server's `APP_LATEST_VERSION` and `APP_MIN_VERSION` (`src/lib/appUpdate.ts`).
+**From the store, for new versions.** Apps after 0.6.0 ask Google Play on the phone, at launch and each time the app comes back to the foreground, whether it has a newer build for them (`modules/play-updates`, `src/lib/playUpdates.ts`). There is nothing to set after a release. During a staged rollout, only phones that can already get the release are told. Play can take a while to notice a new release.
 
-- Once a release is live on Google Play, set `APP_LATEST_VERSION` on Render to it, for example `0.5.0`. Older apps open with a dialog, "A new version of Nislope is available", with **Update** (opens Google Play) and **Not now**. Not now hides it until a newer version is announced. The dialog lists the first three lines of `store/release-notes/<version>.txt` under What's new, in the app's language: the API reads that file from the deployed repository, so write the release notes before you set the version.
+- When there is one, the app opens with a dialog, "A new version of Nislope is available", with **Update** (opens Google Play) and **Not now**. Not now hides it until there is a newer build still.
+- The dialog lists three lines of `store/release-notes/<version>.txt` under What's new, in the app's language, which the API reads from the deployed repository. Play gives a build number and no version name, so the app shows the notes of the first release after its own. Write the release notes before you release.
+- Builds that Google Play didn't install (Nislope Dev, a sideloaded APK) get no answer from Play, so only the server's announcement below reaches them.
+- Apps up to 0.6.0 don't ask Play. They read the API's `appVersions` (`src/lib/appUpdate.ts`): once a release is live, set `APP_LATEST_VERSION` on Render to it, for example `0.7.0`, and they show the same dialog. Later apps follow it too, so it still works as a manual announcement. You can stop setting it once few phones run 0.6.0 or older.
+- To check it for real, put a build with a higher version code on the internal testing track, and open the app on a phone that installed the previous one from Play.
 - Raise `APP_MIN_VERSION` only when the API removes or changes something older apps use. Keep schema changes additive, with new fields and arguments and the old ones still working, so that stays rare. Apps below the minimum show **Update Nislope to continue** with **Update on Google Play** instead of the app.
 - The prompt is Android only for now, because there is no App Store listing. iPhones show no dialog, and their blocking screen offers only **Check again**.
-- Leave both variables empty and no app is asked to update. Play's auto-update still updates many phones without them.
+- With both variables empty, apps up to 0.6.0 are never asked to update. Play's auto-update still updates many phones without them.
 
 ## Dev build
 
