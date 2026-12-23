@@ -481,7 +481,7 @@ export function AddExpenseDialog({
         )}
 
         {/* Sticky footer (M4): Save stays in reach however long the split list is. */}
-        <div className="sticky bottom-0 -mx-5 -mb-5 flex flex-col gap-2 border-t border-border bg-surface px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+        <div className="sticky -bottom-5 -mx-5 -mb-5 flex flex-col gap-2 border-t border-border bg-surface px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
           {error && (
             <p role="alert" className="text-sm text-negative-ink">
               {messageFromError(error)}

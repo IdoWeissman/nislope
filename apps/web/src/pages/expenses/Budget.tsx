@@ -1,5 +1,5 @@
 import { useMutation } from '@apollo/client/react';
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { TextField } from '../../components/Fields';
@@ -160,7 +160,9 @@ export function BudgetDialog({
   const all = useMessages();
   const b = all.expenses.budget;
   const copy = b[personal ? 'personal' : 'group'];
-  const [value, setValue] = useState(() => (current ? current.replace(/\.00$/, '') : ''));
+  const [saved] = useState(() => (current ? current.replace(/\.00$/, '') : ''));
+  const [value, setValue] = useState(saved);
+  const formId = useId();
   const [tried, setTried] = useState(false);
   const group = useMutation(SetTripBudgetDocument);
   const mine = useMutation(SetMyBudgetDocument);
@@ -183,8 +185,33 @@ export function BudgetDialog({
   };
 
   return (
-    <Dialog open onClose={onClose} title={current ? copy.change : copy.set}>
-      <form onSubmit={submit} className="flex flex-col gap-5">
+    <Dialog
+      open
+      onClose={onClose}
+      title={current ? copy.change : copy.set}
+      dirty={value !== saved && !loading}
+      footer={
+        <>
+          {current && (
+            <Button
+              variant="ghost"
+              className="me-auto text-negative-ink max-sm:w-full"
+              disabled={loading}
+              onClick={() => void run(null, copy.savedRemoved)}
+            >
+              {copy.remove}
+            </Button>
+          )}
+          <Button variant="secondary" onClick={onClose}>
+            {all.common.cancel}
+          </Button>
+          <Button type="submit" form={formId} disabled={loading}>
+            {loading ? all.common.saving : b.save}
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={submit} className="flex flex-col gap-5">
         <TextField
           label={b.amountLabel(currency)}
           inputMode="decimal"
@@ -200,24 +227,6 @@ export function BudgetDialog({
             {messageFromError(error)}
           </p>
         )}
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
-          {current && (
-            <Button
-              variant="ghost"
-              className="text-negative-ink sm:me-auto"
-              disabled={loading}
-              onClick={() => void run(null, copy.savedRemoved)}
-            >
-              {copy.remove}
-            </Button>
-          )}
-          <Button variant="secondary" onClick={onClose}>
-            {all.common.cancel}
-          </Button>
-          <Button type="submit" disabled={loading}>
-            {loading ? all.common.saving : b.save}
-          </Button>
-        </div>
       </form>
     </Dialog>
   );

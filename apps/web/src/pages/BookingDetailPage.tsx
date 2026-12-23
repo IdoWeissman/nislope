@@ -129,6 +129,7 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
   const [leg, setLeg] = useState(0);
   const [copied, setCopied] = useState(false);
   const [editing, setEditing] = useState<BookingFormState | null>(null);
+  const [editingFrom, setEditingFrom] = useState<BookingFormState | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [moving, setMoving] = useState(false);
   const [removingDoc, setRemovingDoc] = useState<BookingFull['attachments'][number] | null>(null);
@@ -191,14 +192,15 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
     }
   }
 
-  const startEditing = () =>
-    setEditing(
-      formStateFrom(
-        { ...(b as unknown as Partial<BookingDraft>), type: b.type, title: b.title },
-        trip.currency,
-        trip.members.map((m) => m.user),
-      ),
+  const startEditing = () => {
+    const saved = formStateFrom(
+      { ...(b as unknown as Partial<BookingDraft>), type: b.type, title: b.title },
+      trip.currency,
+      trip.members.map((m) => m.user),
     );
+    setEditingFrom(saved);
+    setEditing(saved);
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -553,17 +555,16 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
         </div>
       </div>
 
-      <Dialog open={editing !== null} onClose={() => setEditing(null)} title={t.editTitle} wide>
-        {editing && (
-          <div className="flex flex-col">
-            <BookingForm
-              value={editing}
-              onChange={setEditing}
-              tripTimeZone={trip.timeZone}
-              people={trip.members.map((m) => m.user)}
-            />
-            <div className="sticky -bottom-5 -mx-5 -mb-5 mt-6 flex justify-end gap-2 border-t border-border bg-surface px-5 py-4">
-              <Button variant="ghost" onClick={() => setEditing(null)}>
+      <Dialog
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={t.editTitle}
+        wide
+        dirty={editing !== editingFrom && !saving}
+        footer={
+          editing && (
+            <>
+              <Button variant="secondary" onClick={() => setEditing(null)}>
                 {c.cancel}
               </Button>
               <Button
@@ -572,8 +573,17 @@ function BookingDetail({ booking: b, reminders, canEdit, back }: DetailProps) {
               >
                 {saving ? c.saving : t.saveChanges}
               </Button>
-            </div>
-          </div>
+            </>
+          )
+        }
+      >
+        {editing && (
+          <BookingForm
+            value={editing}
+            onChange={setEditing}
+            tripTimeZone={trip.timeZone}
+            people={trip.members.map((m) => m.user)}
+          />
         )}
       </Dialog>
 
