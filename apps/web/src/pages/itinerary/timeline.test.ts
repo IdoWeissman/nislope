@@ -94,10 +94,10 @@ describe('a day in progress', () => {
     );
     const at = (now: string) => entryStates(list, { isToday: true }, now);
     // During its part nobody said when: no Now, no Next, and what has a time leads.
-    expect(at('10:00')).toEqual(['untimed', 'next', 'ahead', 'ahead']);
-    expect(at('12:00')).toEqual(['done', 'next', 'untimed', 'ahead']);
-    expect(at('15:30')).toEqual(['done', 'done', 'untimed', 'next']);
-    expect(at('23:59')).toEqual(['done', 'done', 'done', 'untimed']);
+    expect(at('10:00')).toEqual(['during', 'next', 'ahead', 'ahead']);
+    expect(at('12:00')).toEqual(['done', 'next', 'during', 'ahead']);
+    expect(at('15:30')).toEqual(['done', 'done', 'during', 'next']);
+    expect(at('23:59')).toEqual(['done', 'done', 'done', 'during']);
     expect(entryStates(list, { isPast: true }, '10:00')).toEqual(Array(4).fill('done'));
   });
 

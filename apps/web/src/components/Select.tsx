@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import * as RadixSelect from '@radix-ui/react-select';
 import { CheckIcon, ChevronDownIcon } from './Icons';
 import { usePortalContainer } from './PortalContainer';
@@ -8,6 +8,8 @@ import { isRtl } from '../lib/i18n/locale';
 export interface SelectOption<T extends string = string> {
   value: T;
   label: string;
+  /** Muted, at the end of its row in the list ("Until 18:00"). */
+  detail?: string;
   disabled?: boolean;
   /** Decorative, before the label (in the list and on the field when chosen). */
   icon?: ReactNode;
@@ -30,7 +32,10 @@ export interface SelectProps<T extends string> {
   /** `md` = form field (44px), `sm` = inline control in rows/cards (40px tall, 44px touch area). */
   size?: 'md' | 'sm';
   className?: string;
-  /** Opens the list at this option (highlighted, not chosen) instead of the chosen one. */
+  /**
+   * Opens the list at this option instead of the chosen one: highlighted, not chosen. With pinned
+   * choices the highlight stays on the chosen one, and the arrow down from the last goes here.
+   */
   openAt?: T;
   /**
    * Choosing acts at once (a move, not a form field): typing a letter on the closed select must
@@ -63,12 +68,15 @@ export function Select<T extends string>({
   const container = usePortalContainer();
   const t = useMessages();
   const openAtRef = useRef<HTMLDivElement>(null);
+  const lastPinnedRef = useRef<HTMLDivElement>(null);
+  const detailId = useId();
+  const pinned = options.filter((o) => o.pinned);
   /** After Radix has placed the list and focused the chosen option. */
   const goToOpenAt = (open: boolean) => {
     if (!open || !openAt) return;
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
-        openAtRef.current?.focus();
+        if (!pinned.some((o) => o.value === value)) openAtRef.current?.focus();
         openAtRef.current?.scrollIntoView?.({ block: 'center' });
       }),
     );
@@ -76,7 +84,10 @@ export function Select<T extends string>({
   const item = (o: SelectOption<T>) => (
     <RadixSelect.Item
       key={o.value}
-      ref={o.value === openAt ? openAtRef : undefined}
+      ref={
+        o.value === openAt ? openAtRef : o.pinned && o === pinned.at(-1) ? lastPinnedRef : undefined
+      }
+      aria-describedby={o.detail && `${detailId}-${o.value}`}
       value={o.value}
       disabled={o.disabled}
       className={`relative flex min-h-10 cursor-pointer items-center gap-2 rounded-control pe-9 ps-3 text-sm outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-muted data-[highlighted]:bg-surface-muted data-[state=checked]:font-semibold data-[state=checked]:text-accent-strong ${
@@ -87,12 +98,19 @@ export function Select<T extends string>({
       <span className="min-w-0 py-1 wrap-anywhere">
         <RadixSelect.ItemText>{o.label}</RadixSelect.ItemText>
       </span>
+      {o.detail && (
+        <span
+          id={`${detailId}-${o.value}`}
+          className="ms-auto text-meta font-medium whitespace-nowrap text-ink-muted"
+        >
+          {o.detail}
+        </span>
+      )}
       <RadixSelect.ItemIndicator className="absolute end-3 flex text-accent">
         <CheckIcon size={16} />
       </RadixSelect.ItemIndicator>
     </RadixSelect.Item>
   );
-  const pinned = options.filter((o) => o.pinned);
   const actions = options.filter((o) => o.action);
   const chosenIcon = options.find((o) => o.value === value)?.icon;
   return (
@@ -133,7 +151,19 @@ export function Select<T extends string>({
           aria-labelledby={labelledBy}
           // Radix chooses on Enter's keydown but lets the key press go on, to whatever took focus
           // (a dialog an action opened: its Close button).
-          onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.preventDefault();
+            // past the pinned choices to where the list stands, not to its first row (00:00)
+            if (
+              e.key === 'ArrowDown' &&
+              openAtRef.current &&
+              lastPinnedRef.current === document.activeElement
+            ) {
+              e.preventDefault();
+              openAtRef.current.focus();
+              openAtRef.current.scrollIntoView?.({ block: 'center' });
+            }
+          }}
           className="z-[60] max-h-[min(380px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] max-w-[var(--radix-select-content-available-width)] flex flex-col overflow-hidden rounded-card border border-border bg-surface text-ink shadow-popover"
         >
           {/* Pinned choices and actions stay inside the Viewport, or Radix's arrow keys don't reach them. */}

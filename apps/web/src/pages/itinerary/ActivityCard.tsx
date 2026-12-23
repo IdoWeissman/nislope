@@ -5,7 +5,7 @@ import { AvatarStack } from '../../components/Bits';
 import { PlaceSheet } from '../../components/PlaceSheet';
 import { ClockIcon, PinIcon } from '../../components/Icons';
 import { activityDirections } from '../../lib/activityForm';
-import { BOOKING_TYPES } from '../../lib/bookings';
+import { BOOKING_TYPES, type LiveState } from '../../lib/bookings';
 import { useMessages } from '../../lib/language';
 import { formatMoney, toNumber } from '../../lib/format';
 import { whenText } from '../../lib/partOfDay';
@@ -30,7 +30,7 @@ interface ActivityCardProps extends HTMLAttributes<HTMLElement> {
   /** Opens the activity: details, Edit, Remove. */
   onOpen?: () => void;
   /** Today: the stop in progress, or the next one ahead. */
-  state?: 'now' | 'next';
+  state?: LiveState;
 }
 
 /**
@@ -98,7 +98,7 @@ export const ActivityCard = forwardRef<HTMLElement, ActivityCardProps>(function 
           ) : (
             <span className="text-xs text-ink-muted">{t.anyTime}</span>
           )}
-          {state && !done && <StatePill state={state} away={out} />}
+          {state && !done && <StatePill state={state} part={a.partOfDay} away={out} />}
           {out && (
             <span className="shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-xs font-bold text-ink-secondary">
               {t.joining.youreOut}

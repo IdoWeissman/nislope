@@ -136,7 +136,7 @@ async function main() {
       time: '10:00',
       cost: '15.00',
     },
-    // Today has a morning and an evening plan, so one of them is near the top at any hour.
+    // Today has a plan for each part of the day, so at any hour one says "Until …" near the top.
     { day: 2, by: ido, title: 'Coffee at the corner café', location: 'Alfama', part: 'MORNING' },
     { day: 2, by: noa, title: 'Sintra day trip', location: 'Sintra', time: '09:00', cost: '22.00' },
     {
@@ -149,8 +149,14 @@ async function main() {
       description: 'Ask for a table outside. Cash only, so stop at the ATM by the station first.',
       link: 'https://www.visitlisboa.com/en',
     },
-    // Plans for a part of the day, between the timed ones. Today's is for the evening, so it's still
-    // ahead (not folded under "done earlier") whenever the screenshots are taken.
+    {
+      day: 2,
+      by: noa,
+      title: 'Presents at Ribeira market',
+      location: 'Cais do Sodré',
+      part: 'AFTERNOON',
+    },
+    // The evening's is never folded under "done earlier", whenever the screenshots are taken.
     {
       day: 2,
       by: maya,
@@ -246,6 +252,7 @@ async function main() {
     ['Sintra day trip', [noa, ido, maya], [daniel]],
     ['Lunch in Sintra village', [daniel, maya], [ido]],
     ['Coffee at the corner café', [ido, daniel], []],
+    ['Presents at Ribeira market', [noa, ido], []],
     ['Petiscos before the show', [maya, ido], []],
     ['Fado night', [maya, noa, daniel], []],
     ['Pastéis de Belém + Jerónimos', [daniel, noa], []],

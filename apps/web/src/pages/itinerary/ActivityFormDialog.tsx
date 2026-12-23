@@ -15,6 +15,7 @@ import { messageFromError } from '../../lib/errors';
 import { currencySymbol } from '../../lib/format';
 import { useMessages } from '../../lib/language';
 import { useMaps } from '../../lib/maps';
+import type { PlanTime } from '../../lib/partOfDay';
 import { useTrip } from '../../lib/trip';
 import type { Column } from './Board';
 import { dayOptions } from './days';
@@ -35,7 +36,9 @@ interface Props {
   /** Where each day's time list opens. */
   nearFor: (columnId: string) => string;
   onClose: () => void;
-  onSaved: (saved: { id: string; dayId: string }) => Promise<unknown>;
+  onSaved: (
+    saved: { id: string; dayId: string; durationMinutes: number | null } & PlanTime,
+  ) => Promise<unknown>;
 }
 
 const NOT_SET = 'none';
@@ -145,7 +148,13 @@ export function ActivityFormDialog({
         });
         id = data!.proposeActivity.id;
       }
-      await onSaved({ id, dayId: day ?? UNPLANNED });
+      await onSaved({
+        id,
+        dayId: day ?? UNPLANNED,
+        startTime,
+        partOfDay,
+        durationMinutes: values.durationMinutes,
+      });
     } catch (err) {
       setFailed(messageFromError(err, a ? t.saveFailed : undefined));
       setSaving(false);

@@ -17,7 +17,7 @@ One thing on an itinerary day: a booking leg, a check-in, a check-out, a car pic
 _Avoid_: Item, row, stop
 
 **Part of the day**:
-Morning (until 12:00), afternoon (until 18:00) or evening: a planned activity's rough time, in place of an exact one. It sits among the timed entries. A plan with neither can be any time.
+Morning (until 12:00), afternoon (until 18:00) or evening: a planned activity's rough time, in place of an exact one. It sits among the timed entries. While its part is on it is neither now nor next; it says until when. A plan with neither can be any time.
 _Avoid_: Time slot, period, time of day
 
 **Joining**:

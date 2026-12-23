@@ -47,9 +47,12 @@ import {
   endsAt,
   asksWho,
   directions,
+  isOver,
+  liveState,
   localTime,
   nameList,
   nextFreeTime,
+  type PlanTime,
 } from '../../../../../src/lib/shared';
 import { useTrip } from '../../../../../src/lib/trip';
 import { useMessages } from '../../../../../src/lib/language';
@@ -380,6 +383,13 @@ export default function ItineraryScreen() {
     }
   };
   // Undo is pressed after the refetch, so it must see the days as they are then.
+  /** Saved on today at a time that has passed: it goes straight into the folded "done earlier". */
+  const foldsAway = (saved: { dayId: string; durationMinutes: number | null } & PlanTime) =>
+    days.find((d) => d.id === saved.dayId)?.date.slice(0, 10) === today &&
+    isOver(saved, nowHHMM(trip.timeZone, new Date(nowMs)));
+  const showPlan = (id: string) => ({
+    action: { label: it.joining.show, onPress: () => setOpen({ kind: 'plan', id }) },
+  });
   const undoMove = useRef(moveTo);
   useEffect(() => {
     undoMove.current = moveTo;
@@ -532,7 +542,7 @@ export default function ItineraryScreen() {
   const agendaRow = (a: (typeof agenda)[number], i: number, first: boolean) => {
     // A booked plan reads as its booking's row, and still opens like any plan.
     const plan = a.activity ? plansById.get(a.activity.id) : undefined;
-    const soon = states[i] === 'now' || states[i] === 'next';
+    const soon = !!liveState(states[i]);
     const way =
       !soon || (plan && outIds.has(plan.id))
         ? null
@@ -835,9 +845,11 @@ export default function ItineraryScreen() {
           dayId={openedDay?.id ?? UNPLANNED}
           nearFor={nearFor}
           onClose={() => setOpen({ kind: 'plan', id: opened.id })}
-          onSaved={() => {
+          onSaved={(saved) => {
             setOpen(null);
-            toast(it.form.saved);
+            if (!opened.booking && !openedDone && foldsAway(saved))
+              toast(it.form.savedOver, showPlan(saved.id));
+            else toast(it.form.saved);
           }}
         />
       )}
@@ -848,9 +860,14 @@ export default function ItineraryScreen() {
           dayId={day.id}
           nearFor={nearFor}
           onClose={() => setOpen(null)}
-          onSaved={({ id, dayId: to }) => {
+          onSaved={(saved) => {
             setOpen(null);
-            const on = days.find((d) => d.id === to);
+            const { id } = saved;
+            const on = days.find((d) => d.id === saved.dayId);
+            if (on && foldsAway(saved)) {
+              toast(it.form.addedOver(dayTitle(on, today)), showPlan(id));
+              return;
+            }
             toast(
               it.form.added(on ? dayTitle(on, today) : it.unplanned),
               undo(() => {

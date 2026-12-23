@@ -124,8 +124,11 @@ export interface DayPlan {
   backToStay: Leg | null;
   issues: Issue[];
   travelMinutes: number;
+  /** The day's hours, from the stops somebody timed: a part of the day isn't one. */
   startsAt: number | null;
   endsAt: number | null;
+  /** Where every stop was laid out, a part of the day's guessed slot included; never shown. */
+  span: { from: number; until: number } | null;
   travelEstimated: boolean;
 }
 
@@ -315,7 +318,7 @@ function placeFlexible(input: DayInput, keepOrder: boolean): DayInput {
             0,
           ) +
           plan.travelMinutes +
-          (plan.endsAt ?? 0) / 2 +
+          (plan.span?.until ?? 0) / 2 +
           // the very start of the part (06:00, noon) only when nothing later fits
           (notBefore === part.from && part.from < part.sort ? 100 : 0) +
           (keepOrder ? Math.abs(i - home) * 10 : 0);
@@ -409,7 +412,7 @@ function layOut(input: DayInput): DayPlan {
         issues.push({
           kind: 'CLOSED',
           activityId: s.id,
-          message: t.closed(why, hhmm(start), hhmm(end)),
+          message: isFlexible(s) ? why : t.closed(why, hhmm(start), hhmm(end)),
         });
     }
     if (input.from && start < input.from.at)
@@ -452,25 +455,37 @@ function layOut(input: DayInput): DayPlan {
       : null;
   if (backToStay) estimated ||= backToStay.estimated;
 
-  const startsAt = stops.length ? Math.min(...stops.map((s) => s.start)) : null;
-  const endsAt = stops.length ? Math.max(...stops.map((s) => s.end)) : null;
+  const span = stops.length
+    ? { from: Math.min(...stops.map((s) => s.start)), until: Math.max(...stops.map((s) => s.end)) }
+    : null;
+  // Nobody said when a part of the day starts, so the hours below are only from the other stops.
+  const timed = stops.filter((_, i) => !isFlexible(input.stops[i]!));
+  const startsAt = timed.length ? Math.min(...timed.map((s) => s.start)) : null;
+  const endsAt = timed.length ? Math.max(...timed.map((s) => s.end)) : null;
 
   // The whole day.
+  const out =
+    startsAt !== null && endsAt !== null
+      ? endsAt - startsAt + (timed[0]!.travel?.minutes ?? 0) + (backToStay?.minutes ?? 0)
+      : null;
+  if (stops.length > pace.maxStops || (out ?? 0) > pace.budget)
+    issues.push({
+      kind: 'PACKED',
+      activityId: null,
+      message: t.packed(
+        stops.length,
+        out === null ? null : duration(out, locale),
+        t.paces[input.pace],
+      ),
+    });
   if (startsAt !== null && endsAt !== null) {
-    const out = endsAt - startsAt + (stops[0]?.travel?.minutes ?? 0) + (backToStay?.minutes ?? 0);
-    if (stops.length > pace.maxStops || out > pace.budget)
-      issues.push({
-        kind: 'PACKED',
-        activityId: null,
-        message: t.packed(stops.length, duration(out, locale), t.paces[input.pace]),
-      });
     const lunch = [11 * 60 + 30, 14 * 60 + 30];
     if (startsAt <= 12 * 60 && endsAt >= 14 * 60 + 30) {
       const eats = input.stops.some((s, i) => {
         const p = stops[i]!;
         return (s.kind === 'FOOD' || s.kind === 'CAFE') && p.start < lunch[1]! && p.end > lunch[0]!;
       });
-      const sorted = [...stops].sort((a, b) => a.start - b.start);
+      const sorted = [...timed].sort((a, b) => a.start - b.start);
       const gap = sorted.some((p, i) => {
         const next = sorted[i + 1];
         if (!next) return false;
@@ -493,6 +508,7 @@ function layOut(input: DayInput): DayPlan {
     travelMinutes: travelMinutes + (backToStay?.minutes ?? 0),
     startsAt,
     endsAt,
+    span,
     travelEstimated: estimated,
   };
 }
@@ -546,7 +562,7 @@ export function arrangeDay(input: DayInput): Arrangement {
 
   // Keep the day's start: leave the stay when the group does now.
   const leaveAt =
-    before.startsAt !== null ? before.startsAt - (before.stops[0]?.travel?.minutes ?? 0) : null;
+    before.span !== null ? before.span.from - (before.stops[0]?.travel?.minutes ?? 0) : null;
   const build = (order: StopInput[]): StopInput[] => {
     const stops = [...others];
     slots.forEach((slot, i) => (stops[slot] = order[i]!));
@@ -554,7 +570,7 @@ export function arrangeDay(input: DayInput): Arrangement {
     return [...stops.map((s) => (s.fixed ? s : { ...s, startTime: null })), ...flexible];
   };
   const score = (plan: DayPlan) =>
-    hardIssues(plan) * 10_000 + plan.travelMinutes * 10 + (plan.endsAt ?? 0) / 100;
+    hardIssues(plan) * 10_000 + plan.travelMinutes * 10 + (plan.span?.until ?? 0) / 100;
   const search = (leave: number | null) => {
     const tryOrder = (order: StopInput[]) => {
       const day = placeFlexible({ ...input, stops: build(order), leaveAt: leave }, false);
@@ -604,7 +620,7 @@ export function arrangeDay(input: DayInput): Arrangement {
   const fewerProblems = hardIssues(plan) < hardIssues(before);
   const noWorse =
     hardIssues(plan) <= hardIssues(before) &&
-    (fewerProblems || (saved >= 3 && (plan.endsAt ?? 0) <= (before.endsAt ?? 0)));
+    (fewerProblems || (saved >= 3 && (plan.span?.until ?? 0) <= (before.span?.until ?? 0)));
   const sameOrder = best.stops.every((s, i) => s.id === now.stops[i]!.id);
   if (!noWorse || (sameOrder && !fewerProblems)) return same(t.alreadyGood);
   return {

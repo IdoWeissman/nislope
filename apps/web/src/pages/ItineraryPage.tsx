@@ -9,7 +9,8 @@ import { useMaps } from '../lib/maps';
 import { EmptyState, ErrorState, Skeleton } from '../components/States';
 import { useToast } from '../components/Toast';
 import { nextFreeTime } from '../lib/activityForm';
-import { localTime } from '../lib/bookings';
+import { isOver, liveState, localTime } from '../lib/bookings';
+import type { PlanTime } from '../lib/partOfDay';
 import { messageFromError } from '../lib/errors';
 import { formatDay, nowHHMM, todayIn } from '../lib/format';
 import { messagesFor } from '../lib/i18n/messages';
@@ -219,6 +220,18 @@ export function ItineraryPage() {
     await refetch().catch(() => undefined);
     keepFocus();
   };
+
+  /** Saved on today at a time that has passed: it goes straight into the folded "done earlier". */
+  const foldsAway = (saved: { dayId: string; durationMinutes: number | null } & PlanTime) =>
+    !!columns.find((c) => c.id === saved.dayId)?.isToday && isOver(saved, nowTime);
+  // Show runs after the form has left the address, so it must change the address as it is then.
+  const showRef = useRef(show);
+  useEffect(() => {
+    showRef.current = show;
+  });
+  const showPlan = (id: string) => ({
+    action: { label: t.joining.show, onAction: () => showRef.current('activity', id) },
+  });
 
   const columnOf = (activityId: string) =>
     columns.find((c) => serverItems[c.id]?.includes(activityId));
@@ -604,10 +617,12 @@ export function ItineraryPage() {
           dayId={columnOf(edited.id)?.id ?? UNPLANNED}
           nearFor={nearFor}
           onClose={() => hide('edit')}
-          onSaved={async () => {
+          onSaved={async (saved) => {
             await refreshBoard();
             hide('edit');
-            toast(t.form.saved);
+            if (!edited.booking && !doneIds.has(edited.id) && foldsAway(saved))
+              toast(t.form.savedOver, showPlan(saved.id));
+            else toast(t.form.saved);
           }}
         />
       )}
@@ -618,13 +633,15 @@ export function ItineraryPage() {
           dayId={adding.id}
           nearFor={nearFor}
           onClose={() => hide('add')}
-          onSaved={async ({ id, dayId }) => {
+          onSaved={async (saved) => {
             await refreshBoard();
             hide('add');
-            const col = columns.find((c) => c.id === dayId);
-            toast(t.form.added(col ? dayTitle(col) : t.unplanned), {
-              action: { label: t.sheet.undo, onAction: () => void takeBack(id) },
-            });
+            const col = columns.find((c) => c.id === saved.dayId);
+            if (col && foldsAway(saved)) toast(t.form.addedOver(dayTitle(col)), showPlan(saved.id));
+            else
+              toast(t.form.added(col ? dayTitle(col) : t.unplanned), {
+                action: { label: t.sheet.undo, onAction: () => void takeBack(saved.id) },
+              });
           }}
         />
       )}
@@ -715,7 +732,7 @@ function MobileDayList({
   const rest = rows.filter((r) => !folds(r));
 
   const card = ({ entry: e, state: st }: (typeof rows)[number]) => {
-    const state = st === 'now' || st === 'next' ? st : undefined;
+    const state = liveState(st);
     if (e.kind === 'booking')
       return (
         <BookingCard key={entryKey(e.entry)} entry={e.entry} state={state} done={st === 'done'} />

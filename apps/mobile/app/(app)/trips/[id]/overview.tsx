@@ -31,6 +31,7 @@ import {
   daysFrom,
   directions,
   duration,
+  duringPart,
   inDays,
   leaveBy,
   localDay,
@@ -267,6 +268,8 @@ export default function OverviewScreen() {
     );
     const nextIdx = isToday ? states.indexOf('next') : -1;
     const nextToday = nextIdx >= 0 ? agenda[nextIdx]! : null;
+    const during = isToday ? duringPart(agenda, states, out) : null;
+    const also = during && o.alsoUntil(during.end, during.titles);
     const upNext = t.upNext && Date.parse(t.upNext.startsAt) > nowMs ? t.upNext : null;
     const upNextDay = upNext
       ? (upNext.segment?.departLocal ?? upNext.booking.startLocal ?? '').slice(0, 10)
@@ -289,6 +292,7 @@ export default function OverviewScreen() {
           title={nextToday.title}
           subtitle={nextToday.subtitle}
           until={nextToday.time ? untilTime(now, nextToday.time) : null}
+          also={also}
         />
       ) : boardBooking ? (
         <BookingBoard
@@ -296,6 +300,7 @@ export default function OverviewScreen() {
           label={later ? o.nextBooking(localDay(upNextDay) ?? '') : o.upNext}
           later={later}
           nowMs={nowMs}
+          also={later ? null : also}
           reminder={
             split.board && {
               title: split.board.title,
@@ -316,8 +321,14 @@ export default function OverviewScreen() {
         />
       ) : (
         <SignPanel
-          title={isToday && agenda.length > 0 ? o.todayDone : o.noDepartures}
-          body={isToday && agenda.length > 0 ? o.app.todayDoneBody : o.app.noDeparturesBody}
+          title={during?.titles ?? (isToday && agenda.length > 0 ? o.todayDone : o.noDepartures)}
+          body={
+            during
+              ? o.anyTimeUntil(during.end)
+              : isToday && agenda.length > 0
+                ? o.app.todayDoneBody
+                : o.app.noDeparturesBody
+          }
         />
       );
 
@@ -414,6 +425,7 @@ function PlanBoard({
   title,
   subtitle,
   until,
+  also,
 }: {
   time?: string | null;
   part?: PartOfDay | null;
@@ -421,6 +433,8 @@ function PlanBoard({
   subtitle?: string | null;
   /** Null for a part of the day: nobody said when it starts. */
   until: string | null;
+  /** Today's plans for the part of the day that's on. */
+  also: string | null;
 }) {
   const row = useBoardRow();
   const o = useMessages().overview;
@@ -450,6 +464,11 @@ function PlanBoard({
               {subtitle}
             </Text>
           ) : null}
+          {also && (
+            <Text variant="ui" color={colors.signInkSoft}>
+              {also}
+            </Text>
+          )}
         </View>
       </View>
     </View>
@@ -462,12 +481,14 @@ function BookingBoard({
   later,
   nowMs,
   reminder,
+  also,
 }: {
   upNext: UpNext;
   label: string;
   later: boolean;
   nowMs: number;
   reminder?: { title: string; when: string } | undefined;
+  also: string | null;
 }) {
   const row = useBoardRow();
   const o = useMessages().overview;
@@ -531,6 +552,11 @@ function BookingBoard({
             {reminder && (
               <Text variant="ui" color={colors.surface}>
                 {reminder.title} · {reminder.when}
+              </Text>
+            )}
+            {also && (
+              <Text variant="ui" color={colors.signInkSoft}>
+                {also}
               </Text>
             )}
           </View>

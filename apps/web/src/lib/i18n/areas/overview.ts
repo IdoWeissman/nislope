@@ -16,6 +16,9 @@ const en = {
   loadingToday: 'Loading today…',
   loadFailed: "We couldn't load the trip overview.",
   upNext: 'Up next',
+  /** Plans for a part of the day that's on now: any time until it ends. */
+  alsoUntil: (end: string, titles: string) => `Also until ${end}: ${titles}`,
+  anyTimeUntil: (end: string) => `Any time until ${end}.`,
   nextBooking: (day: string) => `Next booking · ${day}`,
   today: 'Today',
   dayHeading: (n: number, day: string) => `Day ${n} · ${day}`,
@@ -194,6 +197,8 @@ const he: Translation<typeof en> = {
   loadingToday: 'טוענים את היום…',
   loadFailed: 'לא הצלחנו לטעון את סקירת הטיול.',
   upNext: 'הבא בתור',
+  alsoUntil: (end: string, titles: string) => `גם עד ${end}: ${titles}`,
+  anyTimeUntil: (end: string) => `בכל שעה עד ${end}.`,
   nextBooking: (day: string) => `ההזמנה הבאה · ${day}`,
   today: 'היום',
   dayHeading: (n: number, day: string) => `יום ${n} · ${day}`,

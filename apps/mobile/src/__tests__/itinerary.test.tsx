@@ -446,8 +446,9 @@ describe('Itinerary', () => {
     await fireEvent.press(await screen.findByLabelText(/^Time.*11:00/));
     const choices = screen
       .getAllByRole('radio')
-      .map((r) => within(r).getByText(/./).props.children);
+      .map((r) => within(r).getAllByText(/./)[0]!.props.children);
     expect(choices.slice(0, 5)).toEqual(['Any time', 'Morning', 'Afternoon', 'Evening', '00:00']);
+    expect(screen.getByText('Until 18:00')).toBeTruthy();
     await fireEvent.press(screen.getByText('Evening'));
     expect(await screen.findByLabelText(/^Time.*Evening/)).toBeTruthy();
   });
@@ -467,6 +468,14 @@ describe('Itinerary', () => {
 
 describe('AgendaRow', () => {
   const lunch = { time: '13:00', title: 'Lunch in Sintra village', subtitle: 'Sintra' };
+
+  test('a plan for the part of the day that is on says until when, not Now', async () => {
+    const item = { title: 'Ribeira market', activity: { partOfDay: 'AFTERNOON' as const } };
+    await renderScreen(<AgendaRow item={item} state="during" />, { inTrip: true });
+    expect(screen.getByText('Until 18:00')).toBeTruthy();
+    expect(screen.queryByText('Now')).toBeNull();
+    expect(screen.getByLabelText(/^Afternoon, Until 18:00, Plan: Ribeira market/)).toBeTruthy();
+  });
 
   test("what's on now without the viewer is one line that still opens", async () => {
     const onOpen = jest.fn();

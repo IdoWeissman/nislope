@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { canArrange } from './planText';
+import { canArrange, planSummaryParts } from './planText';
+import type { DayPlan } from './queries';
 
 const stop = (opts: { place?: boolean; booked?: boolean; part?: boolean }) => ({
   activity: {
@@ -19,4 +20,18 @@ describe('Arrange this day', () => {
     expect(canArrange([stop({ place: true }), stop({ place: true, part: true })])).toBe(false);
     expect(canArrange([])).toBe(false);
   });
+});
+
+it('ends the day with its last timed stop, not with a part of the day after it', () => {
+  const plan = {
+    stops: [
+      { durationEstimated: false, activity: { partOfDay: null } },
+      { durationEstimated: true, activity: { partOfDay: 'EVENING' } },
+    ],
+    travelMinutes: 0,
+    startTime: '10:00',
+    endTime: '11:00',
+  } as unknown as DayPlan;
+  expect(planSummaryParts(plan)).toEqual(['2 activities', '10:00–11:00']);
+  expect(planSummaryParts({ ...plan, startTime: null, endTime: null })).toEqual(['2 activities']);
 });

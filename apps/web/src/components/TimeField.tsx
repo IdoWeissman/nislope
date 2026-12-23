@@ -1,5 +1,5 @@
 import { Select } from './Select';
-import { partOptions } from '../lib/partOfDay';
+import { partOptions, timeListOpensAt } from '../lib/partOfDay';
 import { useMessages } from '../lib/language';
 
 const NONE = 'none';
@@ -15,6 +15,8 @@ export interface TimeFieldProps {
   value: string;
   onChange: (value: string) => void;
   id?: string;
+  /** The id of the label that names it; names the open list too. */
+  labelledBy?: string;
   'aria-describedby'?: string;
   /** With no time set yet, the list opens around here ("HH:mm") instead of at midnight. */
   near?: string;
@@ -38,7 +40,7 @@ export function TimeField({ value, onChange, id, near, parts = false, ...aria }:
       {...aria}
       options={options}
       value={value || NONE}
-      openAt={value ? undefined : near}
+      openAt={timeListOpensAt(value, near)}
       onValueChange={(v) => onChange(v === NONE ? '' : v)}
     />
   );

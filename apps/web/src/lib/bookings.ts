@@ -2,7 +2,7 @@ import type { BookingSource, BookingType } from '../gql/graphql';
 import { getLocale, intlLocale } from './i18n/locale';
 import { messagesFor } from './i18n/messages';
 import { formatMoney } from './format';
-import { PART_OF_DAY, type PartOfDay } from './partOfDay';
+import { PART_OF_DAY, partEnd, type PartOfDay, type PlanTime } from './partOfDay';
 
 const bt = () => messagesFor().bookingText;
 
@@ -559,7 +559,13 @@ export function directions(
 
 // --- the shape of a day: what is done, what is happening now, what is next ---
 
-export type AgendaState = 'done' | 'now' | 'next' | 'ahead' | 'untimed';
+/** `during`: a plan for a part of the day while that part is on, so any time until it ends. */
+export type AgendaState = 'done' | 'now' | 'next' | 'during' | 'ahead' | 'untimed';
+/** The states a card says with a pill. */
+export type LiveState = 'now' | 'next' | 'during';
+
+export const liveState = (state: AgendaState | undefined): LiveState | undefined =>
+  state === 'now' || state === 'next' || state === 'during' ? state : undefined;
 
 const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const toClock = (minutes: number) =>
@@ -614,7 +620,7 @@ export const shownEnd = (end: string | null | undefined): string | null =>
  * (My plans).
  *
  * A row with a part of the day (`part`) instead of a time can be next before that part starts and
- * is done once it's over; in between nobody said when, so it claims neither Now nor Next.
+ * is done once it's over; in between nobody said when, so it is `during`: neither Now nor Next.
  */
 export function agendaStates(
   rows: readonly { time?: string | null; end?: string | null; part?: PartOfDay | null }[],
@@ -630,10 +636,30 @@ export function agendaStates(
     if (!start) return 'untimed';
     if (i === nextIdx) return 'next';
     if (start > now) return 'ahead';
-    if (!time) return now < PART_OF_DAY[part!].until ? 'untimed' : 'done';
+    if (!time) return now < PART_OF_DAY[part!].until ? 'during' : 'done';
     return now < (end ?? toClock(toMinutes(time) + USUAL_MINUTES)) ? 'now' : 'done';
   });
 }
+
+/**
+ * Today's plans for the part of the day that's on, said once under the board: when that part ends
+ * and their titles. Null when there are none the viewer is in on.
+ */
+export function duringPart(
+  rows: readonly { title: string; activity?: { partOfDay?: PartOfDay | null } | null }[],
+  states: readonly AgendaState[],
+  out: readonly boolean[],
+): { end: string; titles: string } | null {
+  const on = rows.filter((_, i) => states[i] === 'during' && !out[i]);
+  const part = on[0]?.activity?.partOfDay;
+  return part ? { end: partEnd(part), titles: on.map((r) => r.title).join(', ') } : null;
+}
+
+/** Whether a plan on today is already over by `now` ("HH:MM"), so it goes under what's done earlier. */
+export const isOver = (plan: PlanTime & { durationMinutes?: number | null }, now: string) => {
+  const end = endsAt({ time: plan.startTime, activity: plan }, '');
+  return agendaStates([{ time: plan.startTime, end, part: plan.partOfDay }], now)[0] === 'done';
+};
 
 /** "in 45 min" / "in 3 h 20 min" between two "HH:MM" times on the same day. */
 export function untilTime(now: string, time: string): string {

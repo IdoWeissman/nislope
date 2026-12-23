@@ -27,6 +27,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { GripIcon, PlusIcon } from '../../components/Icons';
 import { intlLocale } from '../../lib/i18n/locale';
+import { liveState, type LiveState } from '../../lib/bookings';
 import { useMessages } from '../../lib/language';
 import { ActivityCard } from './ActivityCard';
 import { BookingCard, CarStrip, StayStrip } from './DayBookings';
@@ -335,7 +336,7 @@ export function Board({
             );
             const card = (r: (typeof rows)[number]) => {
               const { entry: e, state } = r;
-              const pill = state === 'now' || state === 'next' ? state : undefined;
+              const pill = liveState(state);
               const done = state === 'done';
               if (e.kind === 'booking')
                 return (
@@ -539,7 +540,7 @@ function SortableCard({
   issues?: PlanIssue[];
   done: boolean;
   onOpen: () => void;
-  state?: 'now' | 'next';
+  state?: LiveState;
 }) {
   const {
     attributes,

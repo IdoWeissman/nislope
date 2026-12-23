@@ -835,7 +835,7 @@ type TravelLeg {
 
 type PlanStop {
   activity: Activity!
-  "Local HH:mm."
+  "Local HH:mm. Only where it fits when the activity has a partOfDay: nobody chose that time."
   start: String!
   end: String!
   durationMinutes: Int!
@@ -859,6 +859,7 @@ type DayPlan {
   issues: [PlanIssue!]!
   "Total travel, back to the stay included."
   travelMinutes: Int!
+  "From the stops with a time; null when every stop only has a part of the day."
   startTime: String
   endTime: String
   backToStay: TravelLeg

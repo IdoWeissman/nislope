@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // A plan for a part of the day end to end: add one for the evening (the parts stay in view above
 // the times), see it on its card between the timed plans, switch it to an exact time and back to
-// the morning, read it in the day plan, then in Hebrew. Leaves the demo trip as it was.
+// the morning, read it in the day plan, then in Hebrew; then add one whose time has passed. Leaves the demo trip as it was.
 // Usage: node .claude/skills/verify-ogdan/journeys/part-of-day.mjs [mobile|desktop]
 import { openSession } from '../scripts/session.mjs';
 
@@ -10,6 +10,7 @@ const s = await openSession({ run: 'part-of-day', viewport });
 const { page } = s;
 page.setDefaultTimeout(8000);
 const TITLE = `QA river walk (${viewport})`;
+const LATE = `QA night ferry (${viewport})`;
 let verdict = 'fail';
 let trip;
 
@@ -63,6 +64,17 @@ try {
     if (!(await option(name).isVisible())) throw new Error(`${name} is out of view`);
   await s.shot('02-time-list');
   await option('Evening').click();
+  // opened again it stands at the evening, with the choice highlighted and the times one arrow away
+  await openTimes();
+  await page.waitForTimeout(400);
+  const focused = () => page.evaluate(() => document.activeElement?.textContent ?? '');
+  if (!(await focused()).startsWith('Evening')) throw new Error(`highlighted: ${await focused()}`);
+  if (!(await option('18:00').isVisible())) throw new Error('18:00 is out of view');
+  await s.shot('02b-time-list-evening');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(100);
+  if ((await focused()) !== '18:00') throw new Error(`after the parts: ${await focused()}`);
+  await page.keyboard.press('Escape');
   await dialog.getByRole('button', { name: 'Add to itinerary' }).click();
   await card().waitFor();
   await expectWhen('added for the evening', null, 'EVENING');
@@ -97,7 +109,8 @@ try {
   await dialog.getByRole('button', { name: 'Close' }).click();
 
   await page.getByRole('button', { name: /^Day plan for Day 4/ }).filter({ visible: true }).first().click();
-  await dialog.getByText(/in the morning/).first().waitFor();
+  // the part of the day, never the slot the planner tried it in
+  await dialog.getByText(/^Morning/).first().waitFor();
   await s.shot('05-day-plan');
 
   await page.goto(`${s.base}/trips/${trip}/itinerary?day=${date}&lang=he`);
@@ -107,14 +120,31 @@ try {
   await page.getByText('Petiscos before the show').filter({ visible: true }).first().waitFor();
   await page.getByText('Petiscos before the show').filter({ visible: true }).last().scrollIntoViewIfNeeded();
   await s.shot('07-overview-hebrew');
+
+  // a plan for a time that has passed goes under "done earlier": the toast says so and shows it
+  const { trip: t } = await s.gql(`query($id: ID!) { trip(id: $id) { days { id date } } }`, { id: trip });
+  const today = t.days[2].date.slice(0, 10);
+  await page.goto(`${s.base}/trips/${trip}/itinerary?day=${today}&add=${today}&lang=en`);
+  await dialog.getByLabel('What').first().fill(LATE);
+  await openTimes();
+  await option('00:00').click();
+  await dialog.getByRole('button', { name: 'Add to itinerary' }).click();
+  await page.getByText(/with the plans done earlier/).first().waitFor();
+  await s.shot('08-added-over');
+  await page.getByRole('button', { name: 'Show', exact: true }).click();
+  await dialog.getByText(LATE).first().waitFor();
   verdict = 'pass';
 } catch (e) {
   await s.shot('error').catch(() => undefined);
   s.note('error', String(e));
   console.error(e);
 } finally {
-  const left = trip && (await stored().catch(() => null));
-  if (left) await s.gql(`mutation($id: ID!) { removeActivity(activityId: $id) }`, { id: left.id });
+  const { trip: t } = await s
+    .gql(`query($id: ID!) { trip(id: $id) { days { activities { id title } } } }`, { id: trip })
+    .catch(() => ({ trip: null }));
+  for (const { id, title } of t?.days.flatMap((d) => d.activities) ?? [])
+    if (title === TITLE || title === LATE)
+      await s.gql(`mutation($id: ID!) { removeActivity(activityId: $id) }`, { id });
 }
 const { dir, problems } = await s.close(verdict);
 console.log(`${verdict === 'pass' && !problems.length ? 'PASS' : 'FAIL'} ${dir}`);

@@ -117,7 +117,9 @@ interface TimeInputFieldProps extends Omit<TimeFieldProps, 'id'> {
 export function TimeInputField({ label, ...rest }: TimeInputFieldProps) {
   return (
     <FieldShell label={label}>
-      {(id, describedBy) => <TimeField id={id} aria-describedby={describedBy} {...rest} />}
+      {(id, describedBy) => (
+        <TimeField id={id} labelledBy={`${id}-label`} aria-describedby={describedBy} {...rest} />
+      )}
     </FieldShell>
   );
 }

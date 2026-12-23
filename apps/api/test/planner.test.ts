@@ -302,6 +302,32 @@ describe('parts of the day', () => {
     expect(planDay(landing).issues.map((i) => i.activityId)).toContain('walk');
   });
 
+  it('never counts its guessed slot as the hours of the day', () => {
+    const tour = stop('tour', { startTime: '10:00', durationMinutes: 60 });
+    const show = stop('show', { startTime: '19:00', durationMinutes: 90 });
+    const morning = stop('coffee', { partOfDay: 'MORNING' });
+    const evening = stop('drinks', { partOfDay: 'EVENING', durationMinutes: 180 });
+    const plan = planDay(day({ stops: [morning, tour, show, evening] }));
+    expect([plan.startsAt, plan.endsAt]).toEqual([at(10), at(20, 30)]);
+    // Only parts: the count can still be a lot, the hours aren't known.
+    const parts = Array.from({ length: 6 }, (_, i) => stop(`p${i}`, { partOfDay: 'AFTERNOON' }));
+    const loose = planDay(day({ stops: parts }));
+    expect([loose.startsAt, loose.endsAt]).toEqual([null, null]);
+    expect(loose.issues.find((i) => i.kind === 'PACKED')?.message).toBe(
+      '6 activities — a lot for a balanced pace',
+    );
+  });
+
+  it('says a place is closed without a time nobody chose', () => {
+    const shut = stop('museum', {
+      partOfDay: 'MORNING',
+      hours: [{ open: { day: 6, hour: 10, minute: 0 }, close: { day: 6, hour: 17, minute: 0 } }],
+    });
+    const issue = planDay(day({ stops: [shut] })).issues.find((i) => i.kind === 'CLOSED');
+    expect(issue?.message).toMatch(/^Closed/);
+    expect(issue?.message).not.toMatch(/planned/);
+  });
+
   it('is kept when the day is arranged by route', () => {
     const input = day({
       anchor: 0,

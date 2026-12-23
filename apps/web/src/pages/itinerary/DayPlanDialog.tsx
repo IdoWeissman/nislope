@@ -6,6 +6,7 @@ import { useToast } from '../../components/Toast';
 import { BOOKING_TYPES, localTime } from '../../lib/bookings';
 import { messageFromError } from '../../lib/errors';
 import { useMessages } from '../../lib/language';
+import { PART_OF_DAY, partLabel } from '../../lib/partOfDay';
 import type { GetAround, Pace } from '../../gql/graphql';
 import {
   canArrange,
@@ -226,6 +227,13 @@ function StopRow({
 }) {
   const t = useMessages().itinerary.dayPlan;
   const booked = Boolean(s.activity.booking);
+  const part = s.activity.partOfDay;
+  // Nobody chose its time: say where it fits only when that means something.
+  const fits =
+    part &&
+    s.start >= PART_OF_DAY[part].sort &&
+    s.start < PART_OF_DAY[part].until &&
+    !issues.some((i) => i.blocking);
   return (
     <>
       {s.travel && (
@@ -243,7 +251,13 @@ function StopRow({
           <div className="min-w-0">
             <p className="text-body font-extrabold text-accent-strong figures">
               {/* a guessed length isn't an end time */}
-              {s.durationEstimated ? s.start : timeRange(s.start, s.end)}
+              {part ? partLabel(part) : s.durationEstimated ? s.start : timeRange(s.start, s.end)}
+              {fits && (
+                <span className="text-meta font-medium text-ink-muted">
+                  {' '}
+                  · {t.fitsAround(s.start)}
+                </span>
+              )}
             </p>
             <p className="text-sm font-semibold text-balance wrap-anywhere">
               <bdi dir="auto">{s.activity.title}</bdi>
@@ -254,13 +268,7 @@ function StopRow({
                 : s.activity.place
                   ? t.typicalLength(durationText(s.durationMinutes))
                   : t.noLength}
-              {booked
-                ? t.bookedFixed
-                : s.activity.partOfDay
-                  ? t.parts[s.activity.partOfDay]
-                  : !s.activity.startTime
-                    ? t.anyTime
-                    : ''}
+              {booked ? t.bookedFixed : !part && !s.activity.startTime ? t.anyTime : ''}
             </p>
           </div>
           {canEdit && (
@@ -298,6 +306,7 @@ function ArrangementPreview({
   onDismiss: () => void;
 }) {
   const t = useMessages().itinerary.dayPlan;
+  const hasParts = plan.stops.some((s) => s.activity.partOfDay);
   if (!better)
     return (
       <section
@@ -323,7 +332,11 @@ function ArrangementPreview({
       <ol className="flex flex-col gap-1.5">
         {plan.stops.map((s, i) => (
           <li key={s.activity.id} className="flex items-baseline gap-3 text-sm">
-            <span className="w-12 shrink-0 font-bold text-accent-strong figures">{s.start}</span>
+            <span
+              className={`shrink-0 font-bold text-accent-strong figures ${hasParts ? 'w-20' : 'w-12'}`}
+            >
+              {s.activity.partOfDay ? partLabel(s.activity.partOfDay) : s.start}
+            </span>
             <span className="min-w-0">
               <bdi dir="auto" className="font-semibold">
                 {s.activity.title}

@@ -36,7 +36,7 @@ export function planSummaryParts(plan: DayPlan): string[] {
     plan.startTime &&
       plan.endTime &&
       // A guessed length is not an end time: say when the day starts and leave it there.
-      (plan.stops.at(-1)?.durationEstimated
+      (plan.stops.findLast((s) => !s.activity.partOfDay)?.durationEstimated
         ? t.from(plan.startTime)
         : timeRange(plan.startTime, plan.endTime)),
   ].filter((x): x is string => Boolean(x));

@@ -26,6 +26,7 @@ import {
   daysFrom,
   directions,
   duration,
+  duringPart,
   inDays,
   leaveBy,
   localDay,
@@ -42,7 +43,7 @@ import { intlLocale } from '../lib/i18n/locale';
 import { messagesFor, type Messages } from '../lib/i18n/messages';
 import { asksWho } from '../lib/joining';
 import { useMessages } from '../lib/language';
-import { whenText } from '../lib/partOfDay';
+import { partUntil, whenText } from '../lib/partOfDay';
 import { useTrip } from '../lib/trip';
 import { loadSnapshot, saveSnapshot } from '../lib/overviewSnapshot';
 import { useNow } from '../lib/useNow';
@@ -272,6 +273,7 @@ export function OverviewPage() {
   );
   const nextIdx = isToday ? states.indexOf('next') : -1;
   const nextToday = nextIdx >= 0 ? agenda[nextIdx]! : null;
+  const during = isToday ? duringPart(agenda, states, out) : null;
   const upNext = t.upNext && Date.parse(t.upNext.startsAt) > nowMs ? t.upNext : null;
   const upNextDay = upNext
     ? (upNext.segment?.departLocal ?? upNext.booking.startLocal ?? '').slice(0, 10)
@@ -338,6 +340,7 @@ export function OverviewPage() {
       tripDays={tripDays}
       destination={trip.destination}
       reminder={boardReminder}
+      during={during}
     />
   );
   const timetable = ended ? (
@@ -627,6 +630,7 @@ function DepartureBoard({
   tripDays,
   destination,
   reminder,
+  during,
 }: {
   board: BoardContent;
   canEdit: boolean;
@@ -636,8 +640,11 @@ function DepartureBoard({
   destination: string;
   /** The board's own booking's next reminder, folded in as one line. */
   reminder?: BoardReminder;
+  /** Today's plans for the part of the day that's on. */
+  during: ReturnType<typeof duringPart>;
 }) {
   const o = useMessages().overview;
+  const also = during && o.alsoUntil(during.end, during.titles);
   if (board.kind === 'ended') {
     const { balance } = board;
     const amount = formatMoney(Math.abs(balance), currency);
@@ -665,10 +672,20 @@ function DepartureBoard({
         className="flex flex-col items-start gap-2 rounded-card bg-sign px-6 py-5 text-white"
       >
         <h2 id="ov-next" className="text-timetable font-extrabold">
-          {board.todayDone ? o.todayDone : o.noDepartures}
+          {during ? (
+            <bdi dir="auto">{during.titles}</bdi>
+          ) : board.todayDone ? (
+            o.todayDone
+          ) : (
+            o.noDepartures
+          )}
         </h2>
         <p className="text-sm text-sign-ink-soft">
-          {board.todayDone ? o.todayDoneBody : o.noDeparturesBody}
+          {during
+            ? o.anyTimeUntil(during.end)
+            : board.todayDone
+              ? o.todayDoneBody
+              : o.noDeparturesBody}
         </p>
         {canEdit && (
           <Link to="../bookings?add" relative="path" className={SIGN_ACTION}>
@@ -680,7 +697,7 @@ function DepartureBoard({
     );
   }
   if (board.kind === 'plan')
-    return <PlanBoard item={board.item} until={board.until} reminder={reminder} />;
+    return <PlanBoard item={board.item} until={board.until} reminder={reminder} also={also} />;
   return (
     <BookingBoard
       upNext={board.upNext}
@@ -688,6 +705,7 @@ function DepartureBoard({
       later={board.later}
       nowMs={nowMs}
       reminder={reminder}
+      also={board.later ? null : also}
     />
   );
 }
@@ -709,11 +727,13 @@ function PlanBoard({
   item: a,
   until,
   reminder,
+  also,
 }: {
   item: AgendaItem;
   /** Null for a part of the day: nobody said when it starts. */
   until: string | null;
   reminder?: BoardReminder;
+  also: string | null;
 }) {
   const type = a.booking ? BOOKING_TYPES[a.booking.type] : null;
   const o = useMessages().overview;
@@ -754,6 +774,7 @@ function PlanBoard({
             </span>
           )}
           {reminder && <ReminderLine reminder={reminder} />}
+          {also && <span className="text-sm text-sign-ink-soft">{also}</span>}
         </span>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-x-4 border-t border-white/15 px-5 py-1.5 md:px-6">
@@ -775,12 +796,14 @@ function BookingBoard({
   later,
   nowMs,
   reminder,
+  also,
 }: {
   upNext: NonNullable<Overview['upNext']>;
   label: string;
   later: boolean;
   nowMs: number;
   reminder?: BoardReminder;
+  also: string | null;
 }) {
   const toast = useToast();
   const o = useMessages().overview;
@@ -859,6 +882,7 @@ function BookingBoard({
               .join(' · ')}
           </span>
           {reminder && <ReminderLine reminder={reminder} />}
+          {also && <span className="text-sm text-sign-ink-soft">{also}</span>}
         </span>
         <span className="col-span-2 flex items-center justify-between gap-4 md:contents">
           {b.confirmationCode && (
@@ -1094,6 +1118,11 @@ function Timetable({
                         className="shrink-0 rounded-full border-[1.5px] border-sign px-2 py-px text-xs font-extrabold text-sign"
                       >
                         {o.next}
+                      </span>
+                    )}
+                    {state === 'during' && a.activity?.partOfDay && (
+                      <span className="shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-xs font-extrabold text-ink-secondary">
+                        {partUntil(a.activity.partOfDay)}
                       </span>
                     )}
                     {away && (

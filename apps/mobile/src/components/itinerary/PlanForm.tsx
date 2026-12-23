@@ -11,6 +11,8 @@ import {
   checkActivity,
   durationsWith,
   partOptions,
+  timeListOpensAt,
+  type PlanTime,
   type ActivityValues,
 } from '../../lib/shared';
 import { useTrip } from '../../lib/trip';
@@ -65,7 +67,9 @@ export function PlanForm({
   /** Where a day's time list opens. */
   nearFor: (dayId: string) => string;
   onClose: () => void;
-  onSaved: (saved: { id: string; dayId: string }) => void;
+  onSaved: (
+    saved: { id: string; dayId: string; durationMinutes: number | null } & PlanTime,
+  ) => void;
 }) {
   const msgs = useMessages();
   const it = msgs.itinerary;
@@ -145,7 +149,13 @@ export function PlanForm({
         });
         id = data!.proposeActivity.id;
       }
-      onSaved({ id, dayId: day ?? UNPLANNED });
+      onSaved({
+        id,
+        dayId: day ?? UNPLANNED,
+        startTime,
+        partOfDay,
+        durationMinutes: values.durationMinutes,
+      });
     } catch (err) {
       setFailed(messageFromError(err, t.saveFailed));
     }
@@ -206,7 +216,7 @@ export function PlanForm({
                 })),
                 ...STEPS,
               ]}
-              openAt={values.when ? undefined : nearFor(values.dayId ?? UNPLANNED)}
+              openAt={timeListOpensAt(values.when, nearFor(values.dayId ?? UNPLANNED))}
               onChange={(v) => set('when', v)}
             />
           </View>

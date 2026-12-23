@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { Select } from './Select';
 
@@ -20,4 +20,32 @@ it('chooses by typing on a closed form field, but never on one that acts at once
   expect(field).toHaveBeenCalledWith('d4');
   fireEvent.keyDown(screen.getByRole('combobox', { name: 'Move' }), { key: 'd' });
   expect(act).not.toHaveBeenCalled();
+});
+
+it('keeps the highlight on a chosen pinned option, and arrows from the last to where it opens', async () => {
+  // jsdom has none, and Radix scrolls to the chosen option
+  Element.prototype.scrollIntoView ??= () => undefined;
+  render(
+    <Select
+      aria-label="Time"
+      value="EVENING"
+      onValueChange={vi.fn()}
+      openAt="18:00"
+      options={[
+        { value: 'MORNING', label: 'Morning', pinned: true, detail: 'Until 12:00' },
+        { value: 'EVENING', label: 'Evening', pinned: true, detail: 'Until midnight' },
+        { value: '00:00', label: '00:00' },
+        { value: '18:00', label: '18:00' },
+      ]}
+    />,
+  );
+  fireEvent.keyDown(screen.getByRole('combobox', { name: 'Time' }), { key: 'Enter' });
+  const evening = await screen.findByRole('option', { name: 'Evening' });
+  expect(evening).toHaveAccessibleDescription('Until midnight');
+  await waitFor(() => expect(evening).toHaveFocus());
+  // its two animation frames are over: still there
+  await new Promise((r) => setTimeout(r, 60));
+  expect(evening).toHaveFocus();
+  fireEvent.keyDown(evening, { key: 'ArrowDown' });
+  expect(screen.getByRole('option', { name: '18:00' })).toHaveFocus();
 });

@@ -20,8 +20,20 @@ export const isPartOfDay = (value: string): value is PartOfDay => value in PART_
 
 export const partLabel = (part: PartOfDay): string => messagesFor().itinerary.parts[part];
 
-/** The parts as choices of a time list, in the current language. */
-export const partOptions = () => PARTS_OF_DAY.map((value) => ({ value, label: partLabel(value) }));
+/** "18:00", or "midnight": when a part of the day is over. */
+export const partEnd = (part: PartOfDay): string => messagesFor().itinerary.partEnds[part];
+
+/** "Until 18:00". */
+export const partUntil = (part: PartOfDay): string =>
+  messagesFor().itinerary.untilEnd(partEnd(part));
+
+/** The parts as choices of a time list, in the current language, each with when it ends. */
+export const partOptions = () =>
+  PARTS_OF_DAY.map((value) => ({ value, label: partLabel(value), detail: partUntil(value) }));
+
+/** Where a time list opens: around the chosen part of the day, else `near` while no time is set. */
+export const timeListOpensAt = (value: string, near?: string): string | undefined =>
+  isPartOfDay(value) ? PART_OF_DAY[value].sort : value ? undefined : near;
 
 /** When a plan is, as fields of the API. */
 export interface PlanTime {

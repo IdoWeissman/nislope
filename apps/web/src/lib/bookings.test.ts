@@ -10,6 +10,8 @@ import {
   dayShift,
   endsAt,
   duration,
+  duringPart,
+  isOver,
   fileExt,
   groupByDay,
   groupRowsByDay,
@@ -19,6 +21,33 @@ import {
   splitReminders,
   inDays,
 } from './bookings';
+
+describe('plans for a part of the day', () => {
+  it('says the ones that are on now once, without what the viewer is out of', () => {
+    const row = (title: string, partOfDay: 'MORNING' | 'AFTERNOON') => ({
+      title,
+      activity: { partOfDay },
+    });
+    const rows = [row('Coffee', 'MORNING'), row('Market', 'AFTERNOON'), row('Walk', 'AFTERNOON')];
+    const states = agendaStates(
+      rows.map((r) => ({ part: r.activity.partOfDay })),
+      '15:00',
+    );
+    expect(states).toEqual(['done', 'during', 'during']);
+    expect(duringPart(rows, states, [])).toEqual({ end: '18:00', titles: 'Market, Walk' });
+    expect(duringPart(rows, states, [false, true, false])?.titles).toBe('Walk');
+    expect(duringPart(rows, states, [false, true, true])).toBeNull();
+  });
+
+  it('knows a plan saved for earlier today', () => {
+    expect(isOver({ partOfDay: 'MORNING' }, '12:00')).toBe(true);
+    expect(isOver({ partOfDay: 'EVENING' }, '23:59')).toBe(false);
+    expect(isOver({ startTime: '10:00', durationMinutes: 30 }, '10:30')).toBe(true);
+    // no length: two hours
+    expect(isOver({ startTime: '10:00' }, '11:59')).toBe(false);
+    expect(isOver({}, '23:59')).toBe(false);
+  });
+});
 
 describe('booking formatting', () => {
   it('formats wall-clock strings without time-zone math', () => {
