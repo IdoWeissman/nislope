@@ -34,8 +34,10 @@ describe('plans for a part of the day', () => {
       '15:00',
     );
     expect(states).toEqual(['done', 'during', 'during']);
-    expect(duringPart(rows, states, [])).toEqual({ end: '18:00', titles: 'Market, Walk' });
-    expect(duringPart(rows, states, [false, true, false])?.titles).toBe('Walk');
+    expect(duringPart(rows, states, [])).toEqual({ end: '18:00', plans: rows.slice(1), more: 0 });
+    expect(duringPart(rows, states, [false, true, false])?.plans).toEqual([rows[2]]);
+    const many = [...rows, row('Swim', 'AFTERNOON')];
+    expect(duringPart(many, [...states, 'during'], [])).toMatchObject({ more: 1 });
     expect(duringPart(rows, states, [false, true, true])).toBeNull();
   });
 

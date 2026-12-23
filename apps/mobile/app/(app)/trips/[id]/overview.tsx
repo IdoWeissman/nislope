@@ -23,6 +23,7 @@ import type { Messages } from '../../../../../web/src/lib/i18n/messages';
 import { budgetLine, myBudgetLine } from '../../../../src/lib/shared';
 import {
   BOOKING_TYPES,
+  activityDirections,
   agendaStates,
   endsAt,
   asksWho,
@@ -140,6 +141,12 @@ export const DayAgendaDocument = graphql(`
           viewerJoining
           durationMinutes
           partOfDay
+          location
+          place {
+            id
+            lat
+            lng
+          }
         }
       }
     }
@@ -269,7 +276,6 @@ export default function OverviewScreen() {
     const nextIdx = isToday ? states.indexOf('next') : -1;
     const nextToday = nextIdx >= 0 ? agenda[nextIdx]! : null;
     const during = isToday ? duringPart(agenda, states, out) : null;
-    const also = during && o.alsoUntil(during.end, during.titles);
     const upNext = t.upNext && Date.parse(t.upNext.startsAt) > nowMs ? t.upNext : null;
     const upNextDay = upNext
       ? (upNext.segment?.departLocal ?? upNext.booking.startLocal ?? '').slice(0, 10)
@@ -292,7 +298,7 @@ export default function OverviewScreen() {
           title={nextToday.title}
           subtitle={nextToday.subtitle}
           until={nextToday.time ? untilTime(now, nextToday.time) : null}
-          also={also}
+          during={during}
         />
       ) : boardBooking ? (
         <BookingBoard
@@ -300,7 +306,7 @@ export default function OverviewScreen() {
           label={later ? o.nextBooking(localDay(upNextDay) ?? '') : o.upNext}
           later={later}
           nowMs={nowMs}
-          also={later ? null : also}
+          during={later ? null : during}
           reminder={
             split.board && {
               title: split.board.title,
@@ -319,16 +325,22 @@ export default function OverviewScreen() {
                 : o.app.endedSettled
           }
         />
+      ) : during ? (
+        <View style={styles.board}>
+          <Text
+            variant="timetable"
+            color={colors.surface}
+            accessibilityRole="header"
+            style={styles.pad}
+          >
+            {o.anyTimeUntil(during.end)}
+          </Text>
+          <DuringPlans during={during} />
+        </View>
       ) : (
         <SignPanel
-          title={during?.titles ?? (isToday && agenda.length > 0 ? o.todayDone : o.noDepartures)}
-          body={
-            during
-              ? o.anyTimeUntil(during.end)
-              : isToday && agenda.length > 0
-                ? o.app.todayDoneBody
-                : o.app.noDeparturesBody
-          }
+          title={isToday && agenda.length > 0 ? o.todayDone : o.noDepartures}
+          body={isToday && agenda.length > 0 ? o.app.todayDoneBody : o.app.noDeparturesBody}
         />
       );
 
@@ -425,7 +437,7 @@ function PlanBoard({
   title,
   subtitle,
   until,
-  also,
+  during,
 }: {
   time?: string | null;
   part?: PartOfDay | null;
@@ -434,7 +446,7 @@ function PlanBoard({
   /** Null for a part of the day: nobody said when it starts. */
   until: string | null;
   /** Today's plans for the part of the day that's on. */
-  also: string | null;
+  during: During | null;
 }) {
   const row = useBoardRow();
   const o = useMessages().overview;
@@ -464,13 +476,9 @@ function PlanBoard({
               {subtitle}
             </Text>
           ) : null}
-          {also && (
-            <Text variant="ui" color={colors.signInkSoft}>
-              {also}
-            </Text>
-          )}
         </View>
       </View>
+      {during && <DuringPlans during={during} label={o.alsoUntil(during.end)} />}
     </View>
   );
 }
@@ -481,14 +489,14 @@ function BookingBoard({
   later,
   nowMs,
   reminder,
-  also,
+  during,
 }: {
   upNext: UpNext;
   label: string;
   later: boolean;
   nowMs: number;
   reminder?: { title: string; when: string } | undefined;
-  also: string | null;
+  during: During | null;
 }) {
   const row = useBoardRow();
   const o = useMessages().overview;
@@ -554,11 +562,6 @@ function BookingBoard({
                 {reminder.title} · {reminder.when}
               </Text>
             )}
-            {also && (
-              <Text variant="ui" color={colors.signInkSoft}>
-                {also}
-              </Text>
-            )}
           </View>
         </View>
         {(b.confirmationCode || leave) && (
@@ -590,6 +593,7 @@ function BookingBoard({
           </View>
         )}
       </View>
+      {during && <DuringPlans during={during} label={o.alsoUntil(during.end)} />}
       <View style={styles.boardFoot}>
         {route && (
           <SignLink
@@ -610,10 +614,77 @@ function BookingBoard({
   );
 }
 
-function SignLink({ label, hint, onPress }: { label: string; hint: string; onPress: () => void }) {
+type During = NonNullable<
+  ReturnType<typeof duringPart<NonNullable<DayAgendaQuery['trip']>['agenda'][number]>>
+>;
+
+/** On the board: plans for the part of the day that's on. Nobody said when, so any time until it ends. */
+function DuringPlans({ during, label }: { during: During; label?: string }) {
+  const o = useMessages().overview;
+  const { trip } = useTrip();
+  return (
+    <View style={styles.during}>
+      {label && (
+        <Text variant="meta" color={colors.signInkSoft} style={{ fontFamily: font.bold }}>
+          {label}
+        </Text>
+      )}
+      {during.plans.map((p) => {
+        const way = p.activity && activityDirections(p.activity);
+        return (
+          <View key={p.activity?.id} style={styles.duringRow}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                router.navigate(`/trips/${trip.id}/itinerary?activity=${p.activity?.id}`)
+              }
+              style={styles.duringTitle}
+            >
+              <Text variant="strong" color={colors.surface}>
+                {p.title}
+              </Text>
+            </Pressable>
+            {way && (
+              <SignLink
+                label={o.directions}
+                name={`${o.directions}, ${p.title}`}
+                hint={o.app.opensMaps}
+                onPress={() => void Linking.openURL(way)}
+              />
+            )}
+          </View>
+        );
+      })}
+      {during.more > 0 && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.navigate(`/trips/${trip.id}/itinerary`)}
+          style={styles.duringTitle}
+        >
+          <Text variant="ui" color={colors.signInkSoft} style={{ fontFamily: font.bold }}>
+            {o.moreToday(during.more)}
+          </Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+function SignLink({
+  label,
+  name = label,
+  hint,
+  onPress,
+}: {
+  label: string;
+  name?: string;
+  hint: string;
+  onPress: () => void;
+}) {
   return (
     <Pressable
       accessibilityRole="link"
+      accessibilityLabel={name}
       accessibilityHint={hint}
       onPress={onPress}
       style={{ minHeight: TOUCH, justifyContent: 'center', paddingHorizontal: space.s }}
@@ -858,6 +929,15 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.signRaised,
   },
+  during: {
+    borderTopWidth: 1,
+    borderTopColor: colors.signRaised,
+    paddingStart: space.m + 4,
+    paddingEnd: space.m - 4,
+    paddingVertical: space.s,
+  },
+  duringRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  duringTitle: { flex: 1, minHeight: TOUCH, justifyContent: 'center' },
   pad: { paddingHorizontal: space.m + 4, paddingVertical: space.m + 4, gap: space.s },
   boardRow: { flexDirection: 'row', alignItems: 'center', gap: space.m + 4 },
   codeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },

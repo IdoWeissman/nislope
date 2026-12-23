@@ -315,10 +315,11 @@ describe('Itinerary', () => {
       },
     };
     await renderScreen(<ItineraryScreen />, { inTrip: true, mocks: [...planned, issues] });
-    expect(await screen.findAllByText('Closed on Wednesday')).toHaveLength(2);
+    expect(await screen.findByText('Closed on Wednesday')).toBeTruthy();
     // advice waits until the plan is opened
     expect(screen.queryByText('A long day')).toBeNull();
-    await fireEvent.press(screen.getByText('Tile museum'));
+    // under the day it says which plan it is about, and opens it
+    await fireEvent.press(screen.getByText(/^Tile museum: Closed on Wednesday/));
     expect(await screen.findByText('A long day')).toBeTruthy();
   });
 

@@ -50,6 +50,11 @@ const en = {
       AFTERNOON: 'No room left for it in the afternoon',
       EVENING: 'No room left for it in the evening',
     },
+    runsOver: {
+      MORNING: 'Runs past 12:00',
+      AFTERNOON: 'Runs past 18:00',
+      EVENING: 'Runs past midnight',
+    },
     paces: { RELAXED: 'relaxed', BALANCED: 'balanced', PACKED: 'packed' },
     packed: (stops: number, out: string | null, pace: string) =>
       `${stops} activities${out ? ` and ${out} out` : ''} — a lot for a ${pace} pace`,
@@ -142,6 +147,11 @@ const he: Text<typeof en> = {
       MORNING: 'לא נשאר לזה זמן בבוקר',
       AFTERNOON: 'לא נשאר לזה זמן אחר הצהריים',
       EVENING: 'לא נשאר לזה זמן בערב',
+    },
+    runsOver: {
+      MORNING: 'נמשך אחרי 12:00',
+      AFTERNOON: 'נמשך אחרי 18:00',
+      EVENING: 'נמשך אחרי חצות',
     },
     paces: { RELAXED: 'רגוע', BALANCED: 'מאוזן', PACKED: 'עמוס' },
     packed: (stops: number, out: string | null, pace: string) =>

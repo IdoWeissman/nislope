@@ -302,6 +302,66 @@ describe('parts of the day', () => {
     expect(planDay(landing).issues.map((i) => i.activityId)).toContain('walk');
   });
 
+  it('keeps the order of the day when only guessed lengths are in the way', () => {
+    const walk = (id: string) => stop(id, { partOfDay: 'AFTERNOON' });
+    const input = day({
+      stops: [
+        stop('coffee', { partOfDay: 'MORNING' }),
+        stop('trip', { startTime: '09:00' }),
+        stop('lunch', { startTime: '13:00' }),
+        walk('a'),
+        walk('b'),
+        walk('c'),
+        stop('petiscos', { partOfDay: 'EVENING' }),
+        stop('fado', { startTime: '20:00' }),
+      ],
+      blocks: [{ title: 'Palace', from: at(10, 30), until: at(12) }],
+    });
+    const plan = planDay(input);
+    expect(plan.stops.map((s) => s.id)).toEqual(input.stops.map((s) => s.id));
+    expect(plan.issues.filter((i) => i.activityId)).toEqual([]);
+    expect(plan.stops[0]!.start).toBe(at(8));
+  });
+
+  it('leaves one without room where the day shows it, and gives its time to the rest', () => {
+    const tour = stop('tour', { startTime: '12:00', durationMinutes: 360 });
+    const input = day({
+      stops: [tour, stop('walk', { partOfDay: 'AFTERNOON' }), stop('show', { startTime: '20:00' })],
+      blocks: [{ title: 'Gym', from: at(18), until: at(19) }],
+    });
+    const plan = planDay(input);
+    expect(plan.stops.map((s) => s.id)).toEqual(['tour', 'walk', 'show']);
+    expect(plan.issues.filter((i) => i.activityId).map((i) => [i.kind, i.activityId])).toEqual([
+      ['OUTSIDE_WINDOW', 'walk'],
+    ]);
+  });
+
+  it('stays in its place when it is too long for the time left there', () => {
+    const long = stop('hike', { partOfDay: 'MORNING', durationMinutes: 360 });
+    const plan = planDay(day({ stops: [long, stop('museum', { startTime: '11:00' })] }));
+    expect(plan.stops.map((s) => s.id)).toEqual(['hike', 'museum']);
+    expect(plan.issues.filter((i) => i.activityId)).toEqual([
+      { kind: 'OUTSIDE_WINDOW', activityId: 'hike', message: 'No room left for it in the morning' },
+    ]);
+  });
+
+  it('is not tried at a time that has passed today', () => {
+    const input = day({ stops: [stop('walk', { partOfDay: 'AFTERNOON' })], now: at(15, 50) });
+    expect(starts(input)).toEqual([['walk', at(16)]]);
+    // Still ahead: as usual. Over: where it was.
+    expect(starts({ ...input, now: at(9) })).toEqual([['walk', at(14)]]);
+    expect(starts({ ...input, now: at(19) })).toEqual([['walk', at(14)]]);
+  });
+
+  it('says when a set length runs past its part of the day, never a guessed one', () => {
+    const long = stop('hike', { partOfDay: 'AFTERNOON', durationMinutes: 420 });
+    expect(planDay(day({ stops: [long] })).issues.filter((i) => i.activityId)).toEqual([
+      { kind: 'RUNS_OVER', activityId: 'hike', message: 'Runs past 18:00' },
+    ]);
+    const guess = { ...long, durationMinutes: null };
+    expect(planDay(day({ stops: [guess], now: at(17, 30) })).issues).toEqual([]);
+  });
+
   it('never counts its guessed slot as the hours of the day', () => {
     const tour = stop('tour', { startTime: '10:00', durationMinutes: 60 });
     const show = stop('show', { startTime: '19:00', durationMinutes: 90 });

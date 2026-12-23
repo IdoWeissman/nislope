@@ -34,6 +34,10 @@ interface Props {
   pace: Pace;
   getAround: GetAround;
   canEdit: boolean;
+  /** "HH:MM" when the day is today, else null. */
+  now: string | null;
+  /** The plans that are over. */
+  doneIds: ReadonlySet<string>;
   onClose: () => void;
   /** Opens the edit form for a stop, over this plan. */
   onEdit: (activityId: string) => void;
@@ -54,6 +58,8 @@ export function DayPlanDialog({
   pace,
   getAround,
   canEdit,
+  now,
+  doneIds,
   onEdit,
   onClose,
   onChanged,
@@ -146,6 +152,8 @@ export function DayPlanDialog({
                 <StopRow
                   stop={s}
                   first={i === 0}
+                  // a time that has passed is no advice
+                  ahead={!doneIds.has(s.activity.id) && (!now || s.start >= now)}
                   issues={plan.issues.filter((x) => x.activityId === s.activity.id)}
                   canEdit={canEdit}
                   onEdit={() => onEdit(s.activity.id)}
@@ -215,12 +223,14 @@ function IssueList({ issues }: { issues: Issue[] }) {
 function StopRow({
   stop: s,
   first,
+  ahead,
   issues,
   canEdit,
   onEdit,
 }: {
   stop: Stop;
   first: boolean;
+  ahead: boolean;
   issues: Issue[];
   canEdit: boolean;
   onEdit: () => void;
@@ -229,11 +239,13 @@ function StopRow({
   const booked = Boolean(s.activity.booking);
   const part = s.activity.partOfDay;
   // Nobody chose its time: say where it fits only when that means something.
+  const blocked = issues.some((i) => i.blocking);
   const fits =
     part &&
+    ahead &&
     s.start >= PART_OF_DAY[part].sort &&
     s.start < PART_OF_DAY[part].until &&
-    !issues.some((i) => i.blocking);
+    !blocked;
   return (
     <>
       {s.travel && (
@@ -277,7 +289,11 @@ function StopRow({
               className="-me-2 shrink-0 px-3 text-sm text-accent-strong!"
               onClick={onEdit}
             >
-              {s.durationEstimated && !s.activity.place ? t.setLength : t.edit}
+              {part && blocked
+                ? t.changeTime
+                : s.durationEstimated && !s.activity.place
+                  ? t.setLength
+                  : t.edit}
               <span className="sr-only">{t.editFor(s.activity.title)}</span>
             </Button>
           )}

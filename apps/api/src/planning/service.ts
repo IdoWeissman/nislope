@@ -74,6 +74,7 @@ export async function gatherDay(ctx: Context, day: Day): Promise<GatheredDay> {
   const tz = trip.timeZone;
   const t = textFor(ctx.locale).plan;
   const date = day.date.toISOString().slice(0, 10);
+  const now = new Date();
   const [rows, bookings, itinerary] = await Promise.all([
     ctx.db.activity.findMany({
       where: { dayId: day.id, status: 'SCHEDULED' },
@@ -165,6 +166,7 @@ export async function gatherDay(ctx: Context, day: Day): Promise<GatheredDay> {
     from,
     until,
     blocks,
+    now: localDate(now, tz) === date ? toMinutes(localTime(now, tz)) : null,
     stops: activities.map((a, i) => {
       const info = infos[i];
       return {

@@ -642,17 +642,19 @@ export function agendaStates(
 }
 
 /**
- * Today's plans for the part of the day that's on, said once under the board: when that part ends
- * and their titles. Null when there are none the viewer is in on.
+ * Today's plans for the part of the day that's on, for the board: when that part ends, the first
+ * two, and how many more there are. Null when there are none the viewer is in on.
  */
-export function duringPart(
-  rows: readonly { title: string; activity?: { partOfDay?: PartOfDay | null } | null }[],
+export function duringPart<R extends { activity?: { partOfDay?: PartOfDay | null } | null }>(
+  rows: readonly R[],
   states: readonly AgendaState[],
   out: readonly boolean[],
-): { end: string; titles: string } | null {
+): { end: string; plans: R[]; more: number } | null {
   const on = rows.filter((_, i) => states[i] === 'during' && !out[i]);
   const part = on[0]?.activity?.partOfDay;
-  return part ? { end: partEnd(part), titles: on.map((r) => r.title).join(', ') } : null;
+  return part
+    ? { end: partEnd(part), plans: on.slice(0, 2), more: Math.max(0, on.length - 2) }
+    : null;
 }
 
 /** Whether a plan on today is already over by `now` ("HH:MM"), so it goes under what's done earlier. */

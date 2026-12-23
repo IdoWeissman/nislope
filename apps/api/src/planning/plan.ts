@@ -30,6 +30,7 @@ export type IssueKind =
   | 'OVERLAP'
   | 'LONG_TRAVEL'
   | 'OUTSIDE_WINDOW'
+  | 'RUNS_OVER'
   | 'BOOKING_CLASH'
   | 'PACKED'
   | 'NO_LUNCH';
@@ -99,6 +100,8 @@ export interface DayInput {
   until?: { at: number; reason: string } | null;
   /** Timed bookings that aren't on the board as activities (a show, a tour). */
   blocks?: Block[];
+  /** The time now, when the day is today: a stop with a part of the day isn't tried before it. */
+  now?: number | null;
   /** When the group leaves in the morning; defaults to the pace's usual start. */
   leaveAt?: number | null;
 }
@@ -291,10 +294,18 @@ const partMinutes = (part: PartOfDay) => {
   return { from: toMinutes(from), sort: toMinutes(sort), until: toMinutes(until) };
 };
 
+/** Times are suggested on the quarter hour, as the time list offers them. */
+const quarterAfter = (minutes: number) => Math.ceil(minutes / 15) * 15;
+
+/** Out of its place in the day's order costs this much per place, unless arranging. */
+const MOVED = 60;
+/** A stop nobody gave a length can be this short before the day is called full. */
+const SHORT_VISIT = 30;
+
 /**
  * Gives every stop with a part of the day the slot that causes the least trouble, so "Morning"
- * beside a 09:30 tour isn't called a clash when it fits before or after it. `keepOrder` prefers
- * the place it has in the day already.
+ * beside a 09:30 tour isn't called a clash when it fits before or after it. `keepOrder` keeps the
+ * place it has in the day already, so the plan reads like the board, unless that causes a problem.
  */
 function placeFlexible(input: DayInput, keepOrder: boolean): DayInput {
   if (!input.stops.some(isFlexible)) return input;
@@ -307,21 +318,29 @@ function placeFlexible(input: DayInput, keepOrder: boolean): DayInput {
     const home = stops.filter((o) => shownAt.get(o.id)! < shownAt.get(s.id)!).length;
     let best: { stops: StopInput[]; cost: number } | null = null;
     for (let i = 0; i <= stops.length; i++)
-      for (const notBefore of starts) {
+      // In its own place it can also be left without room, rather than land somewhere else.
+      for (const notBefore of i === home ? [...starts, part.until] : starts) {
         const tried = [...stops.slice(0, i), { ...s, notBefore }, ...stops.slice(i)];
         const plan = layOut({ ...input, stops: tried });
         const cost =
           plan.issues.reduce(
             (sum, x) =>
               // between two problems, the one on the stop that can still move says more
-              sum + (HARD.has(x.kind) ? (x.activityId === s.id ? 10_000 : 10_100) : 30),
+              sum +
+              (HARD.has(x.kind)
+                ? x.activityId === s.id
+                  ? 10_000
+                  : 10_100
+                : x.kind === 'RUNS_OVER'
+                  ? 150
+                  : 30),
             0,
           ) +
           plan.travelMinutes +
           (plan.span?.until ?? 0) / 2 +
           // the very start of the part (06:00, noon) only when nothing later fits
           (notBefore === part.from && part.from < part.sort ? 100 : 0) +
-          (keepOrder ? Math.abs(i - home) * 10 : 0);
+          (keepOrder ? Math.abs(i - home) * MOVED : 0);
         if (!best || cost < best.cost) best = { stops: tried, cost };
       }
     stops = best!.stops;
@@ -338,6 +357,37 @@ export function planDay(input: DayInput): DayPlan {
   return layOut(placeFlexible(input, true));
 }
 
+/**
+ * How long the stop at `i`, starting at `start` in its part of the day, can count for. A typical
+ * length is only a guess, so it gives way to the end of the part, the next timed stop or booking,
+ * and shares the room left with the plans after it in the same part: a guess never makes a clash.
+ */
+function flexibleMinutes(input: DayInput, i: number, start: number): number {
+  const s = input.stops[i]!;
+  const typical = lengthOf(s).minutes;
+  if (s.durationMinutes !== null) return typical;
+  let until = partMinutes(s.partOfDay!).until;
+  let sharing = 1;
+  let taken = 0;
+  let travel = 0;
+  let point = s.point;
+  for (const next of input.stops.slice(i + 1)) {
+    if (point !== null && next.point !== null && point !== next.point)
+      travel += input.travel(point, next.point)?.minutes ?? 0;
+    point = next.point;
+    if (next.startTime) {
+      until = Math.min(until, toMinutes(next.startTime));
+      break;
+    }
+    if (next.partOfDay !== s.partOfDay) break;
+    if (next.durationMinutes === null) sharing++;
+    else taken += next.durationMinutes;
+  }
+  for (const b of input.blocks ?? []) if (b.from >= start) until = Math.min(until, b.from);
+  const room = Math.floor((until - start - taken - travel) / sharing);
+  return Math.min(typical, Math.max(room - (room % 15), SHORT_VISIT));
+}
+
 function layOut(input: DayInput): DayPlan {
   const pace = PACE[input.pace];
   const locale = input.locale ?? 'en';
@@ -351,7 +401,7 @@ function layOut(input: DayInput): DayPlan {
   let estimated = false;
   const earliest = Math.max(input.leaveAt ?? pace.dayStart, input.from?.at ?? 0);
 
-  for (const s of input.stops) {
+  for (const [i, s] of input.stops.entries()) {
     const travel =
       prevPoint !== null && s.point !== null && prevPoint !== s.point
         ? input.travel(prevPoint, s.point)
@@ -361,6 +411,7 @@ function layOut(input: DayInput): DayPlan {
       estimated ||= travel.estimated;
     }
     const length = lengthOf(s);
+    let minutes = length.minutes;
     let start: number;
     if (s.startTime) {
       start = toMinutes(s.startTime);
@@ -383,23 +434,46 @@ function layOut(input: DayInput): DayPlan {
       const part = partMinutes(s.partOfDay);
       const ready = (cursor ?? input.from?.at ?? 0) + (travel?.minutes ?? 0);
       start = Math.max(ready, s.notBefore ?? part.from);
+      if (input.now != null && input.now < part.until)
+        start = Math.max(start, quarterAfter(input.now));
       if (s.hours) start = openingAtOrAfter(s.hours, input.weekday, start);
       // It can wait for a booked event to end.
+      minutes = flexibleMinutes(input, i, start);
       for (const b of [...(input.blocks ?? [])].sort((x, y) => x.from - y.from))
-        if (start < b.until && b.from < start + length.minutes && b.until < part.until)
+        if (start < b.until && b.from < start + minutes && b.until < part.until) {
           start = b.until;
-      if (start >= part.until)
+          minutes = flexibleMinutes(input, i, start);
+        }
+      if (start >= part.until) {
         issues.push({
           kind: 'OUTSIDE_WINDOW',
           activityId: s.id,
           message: t.noRoom[s.partOfDay],
+        });
+        // It takes no time from the others, and stays where the day shows it.
+        stops.push({
+          id: s.id,
+          start: part.until,
+          end: part.until,
+          durationMinutes: length.minutes,
+          durationEstimated: length.estimated,
+          travel: null,
+        });
+        if (travel) travelMinutes -= travel.minutes;
+        continue;
+      }
+      if (!length.estimated && start + minutes > part.until)
+        issues.push({
+          kind: 'RUNS_OVER',
+          activityId: s.id,
+          message: t.runsOver[s.partOfDay],
         });
     } else {
       const ready =
         cursor === null ? earliest + (travel?.minutes ?? 0) : cursor + (travel?.minutes ?? 0);
       start = s.hours ? openingAtOrAfter(s.hours, input.weekday, ready) : ready;
     }
-    const end = start + length.minutes;
+    const end = start + minutes;
     if (travel && travel.minutes > pace.longLeg)
       issues.push({
         kind: 'LONG_TRAVEL',

@@ -817,6 +817,8 @@ enum PlanIssueKind {
   LONG_TRAVEL
   "Before the group lands, after it must leave for the airport, or past its part of the day."
   OUTSIDE_WINDOW
+  "A plan for a part of the day, with a length of its own, ends after that part."
+  RUNS_OVER
   "At the same time as a booked event."
   BOOKING_CLASH
   "Too much for the trip's pace."

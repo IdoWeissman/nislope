@@ -37,6 +37,7 @@ import {
   untilTime,
   type AgendaState,
 } from '../lib/bookings';
+import { activityDirections } from '../lib/activityForm';
 import { budgetLine, myBudgetLine } from '../lib/budget';
 import { formatMoney, nowHHMM, todayIn, toNumber } from '../lib/format';
 import { intlLocale } from '../lib/i18n/locale';
@@ -74,6 +75,12 @@ const DayAgendaDocument = graphql(`
           viewerJoining
           durationMinutes
           partOfDay
+          location
+          place {
+            id
+            lat
+            lng
+          }
         }
       }
     }
@@ -641,10 +648,9 @@ function DepartureBoard({
   /** The board's own booking's next reminder, folded in as one line. */
   reminder?: BoardReminder;
   /** Today's plans for the part of the day that's on. */
-  during: ReturnType<typeof duringPart>;
+  during: During | null;
 }) {
   const o = useMessages().overview;
-  const also = during && o.alsoUntil(during.end, during.titles);
   if (board.kind === 'ended') {
     const { balance } = board;
     const amount = formatMoney(Math.abs(balance), currency);
@@ -665,6 +671,18 @@ function DepartureBoard({
       </section>
     );
   }
+  if (board.kind === 'none' && during)
+    return (
+      <section
+        aria-labelledby="ov-next"
+        className="overflow-hidden rounded-card bg-sign pt-5 text-white"
+      >
+        <h2 id="ov-next" className="px-5 pb-3 text-timetable font-extrabold md:px-6">
+          {o.anyTimeUntil(during.end)}
+        </h2>
+        <DuringPlans during={during} />
+      </section>
+    );
   if (board.kind === 'none') {
     return (
       <section
@@ -672,20 +690,10 @@ function DepartureBoard({
         className="flex flex-col items-start gap-2 rounded-card bg-sign px-6 py-5 text-white"
       >
         <h2 id="ov-next" className="text-timetable font-extrabold">
-          {during ? (
-            <bdi dir="auto">{during.titles}</bdi>
-          ) : board.todayDone ? (
-            o.todayDone
-          ) : (
-            o.noDepartures
-          )}
+          {board.todayDone ? o.todayDone : o.noDepartures}
         </h2>
         <p className="text-sm text-sign-ink-soft">
-          {during
-            ? o.anyTimeUntil(during.end)
-            : board.todayDone
-              ? o.todayDoneBody
-              : o.noDeparturesBody}
+          {board.todayDone ? o.todayDoneBody : o.noDeparturesBody}
         </p>
         {canEdit && (
           <Link to="../bookings?add" relative="path" className={SIGN_ACTION}>
@@ -697,7 +705,7 @@ function DepartureBoard({
     );
   }
   if (board.kind === 'plan')
-    return <PlanBoard item={board.item} until={board.until} reminder={reminder} also={also} />;
+    return <PlanBoard item={board.item} until={board.until} reminder={reminder} during={during} />;
   return (
     <BookingBoard
       upNext={board.upNext}
@@ -705,7 +713,7 @@ function DepartureBoard({
       later={board.later}
       nowMs={nowMs}
       reminder={reminder}
-      also={board.later ? null : also}
+      during={board.later ? null : during}
     />
   );
 }
@@ -722,18 +730,71 @@ function ReminderLine({ reminder }: { reminder: BoardReminder }) {
   );
 }
 
+type During = NonNullable<ReturnType<typeof duringPart<AgendaItem>>>;
+
+/** On the board: plans for the part of the day that's on. Nobody said when, so any time until it ends. */
+function DuringPlans({ during, label }: { during: During; label?: string }) {
+  const o = useMessages().overview;
+  return (
+    <div className="border-t border-white/15 px-5 py-2 md:px-6">
+      {label && <p className="pt-1 text-meta font-bold text-sign-ink-soft">{label}</p>}
+      <ul>
+        {during.plans.map((p) => {
+          const way = p.activity && activityDirections(p.activity);
+          return (
+            <li key={p.activity?.id} className="flex items-center justify-between gap-4">
+              <Link
+                to={`../itinerary?activity=${p.activity?.id}`}
+                relative="path"
+                className="flex min-h-11 min-w-0 items-center text-base font-bold text-white hover:text-signal"
+              >
+                <span dir="auto" className="min-w-0 wrap-anywhere">
+                  {p.title}
+                </span>
+              </Link>
+              {way && (
+                <a
+                  href={way}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-bold text-white hover:text-signal"
+                >
+                  <PinIcon size={16} />
+                  {o.directions}
+                  <span className="sr-only">
+                    , {p.title} {o.newTab}
+                  </span>
+                </a>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {during.more > 0 && (
+        <Link
+          to="../itinerary"
+          relative="path"
+          className="flex min-h-11 items-center text-sm font-bold text-sign-ink-soft hover:text-signal"
+        >
+          {o.moreToday(during.more)}
+        </Link>
+      )}
+    </div>
+  );
+}
+
 /** The board when the next thing today is a plan (or a booking without leg details). */
 function PlanBoard({
   item: a,
   until,
   reminder,
-  also,
+  during,
 }: {
   item: AgendaItem;
   /** Null for a part of the day: nobody said when it starts. */
   until: string | null;
   reminder?: BoardReminder;
-  also: string | null;
+  during: During | null;
 }) {
   const type = a.booking ? BOOKING_TYPES[a.booking.type] : null;
   const o = useMessages().overview;
@@ -774,9 +835,9 @@ function PlanBoard({
             </span>
           )}
           {reminder && <ReminderLine reminder={reminder} />}
-          {also && <span className="text-sm text-sign-ink-soft">{also}</span>}
         </span>
       </div>
+      {during && <DuringPlans during={during} label={o.alsoUntil(during.end)} />}
       <div className="flex flex-wrap items-center justify-end gap-x-4 border-t border-white/15 px-5 py-1.5 md:px-6">
         <Link
           to={a.booking ? `../bookings/${a.booking.id}` : '../itinerary'}
@@ -796,14 +857,14 @@ function BookingBoard({
   later,
   nowMs,
   reminder,
-  also,
+  during,
 }: {
   upNext: NonNullable<Overview['upNext']>;
   label: string;
   later: boolean;
   nowMs: number;
   reminder?: BoardReminder;
-  also: string | null;
+  during: During | null;
 }) {
   const toast = useToast();
   const o = useMessages().overview;
@@ -882,7 +943,6 @@ function BookingBoard({
               .join(' · ')}
           </span>
           {reminder && <ReminderLine reminder={reminder} />}
-          {also && <span className="text-sm text-sign-ink-soft">{also}</span>}
         </span>
         <span className="col-span-2 flex items-center justify-between gap-4 md:contents">
           {b.confirmationCode && (
@@ -920,6 +980,7 @@ function BookingBoard({
           )}
         </span>
       </div>
+      {during && <DuringPlans during={during} label={o.alsoUntil(during.end)} />}
       <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 border-t border-white/15 px-5 py-1.5 md:px-6">
         {b.attachments.length > 0 && (
           <span className="me-auto text-meta text-sign-ink-soft">
@@ -1096,11 +1157,13 @@ function Timetable({
                   <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 md:flex-nowrap">
                     <span
                       title={a.title}
-                      className={`min-w-0 text-base font-bold md:truncate ${done ? 'text-ink-muted' : ''}`}
+                      className={`min-w-0 text-base font-bold wrap-anywhere ${done ? 'text-ink-muted' : ''}`}
                     >
                       <span className="sr-only">{sr}: </span>
-                      {/* its own run, so a Hebrew title isn't set in the English label's direction */}
-                      <bdi>{a.title}</bdi>
+                      {/* its own run and direction, so a long title is cut at its own end */}
+                      <bdi dir="auto" className="md:block md:truncate">
+                        {a.title}
+                      </bdi>
                     </span>
                     {state === 'now' && (
                       <span

@@ -517,13 +517,22 @@ export default function ItineraryScreen() {
   const problems = issues.filter((i) => i.blocking);
   // Problems first and named; advice only speaks when nothing is wrong.
   const worth = problems.length ? problems : issues;
+  // "No room left for it" says which plan it is about, and opens it.
+  const about = worth[0]?.activityId ? plansById.get(worth[0].activityId) : undefined;
   const dayCheck = worth[0] && (
-    <View style={[styles.check, problems.length > 0 && styles.checkBad]}>
+    <Pressable
+      disabled={!about}
+      accessibilityRole={about ? 'button' : undefined}
+      onPress={() => about && setOpen({ kind: 'plan', id: about.id })}
+      style={[styles.check, problems.length > 0 && styles.checkBad]}
+    >
       <IssueNotes
-        issues={[worth[0]]}
+        issues={[
+          about ? { ...worth[0], message: `${about.title}: ${worth[0].message}` } : worth[0],
+        ]}
         more={worth.length > 1 ? it.moreIssues(worth.length - 1) : undefined}
       />
-    </View>
+    </Pressable>
   );
   const openBooking = (bookingId: string) =>
     router.push({
@@ -916,6 +925,8 @@ const styles = StyleSheet.create({
   },
   foldText: { fontFamily: font.semibold, flex: 1 },
   check: {
+    minHeight: TOUCH,
+    justifyContent: 'center',
     marginHorizontal: space.m,
     marginBottom: space.s,
     paddingHorizontal: space.s,

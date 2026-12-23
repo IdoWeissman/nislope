@@ -572,6 +572,8 @@ export function ItineraryPage() {
           pace={planSettings.pace}
           getAround={planSettings.getAround}
           canEdit={canEdit}
+          now={planFor.isToday ? nowTime : null}
+          doneIds={doneIds}
           onEdit={(id) => show('edit', id)}
           onClose={() => setPlanFor(null)}
           onChanged={refreshAll}
