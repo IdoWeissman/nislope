@@ -136,6 +136,8 @@ async function main() {
       time: '10:00',
       cost: '15.00',
     },
+    // Today has a morning and an evening plan, so one of them is near the top at any hour.
+    { day: 2, by: ido, title: 'Coffee at the corner café', location: 'Alfama', part: 'MORNING' },
     { day: 2, by: noa, title: 'Sintra day trip', location: 'Sintra', time: '09:00', cost: '22.00' },
     {
       day: 2,
@@ -243,6 +245,7 @@ async function main() {
     ['Tram 28 + Castelo de São Jorge', [ido, noa], [maya]],
     ['Sintra day trip', [noa, ido, maya], [daniel]],
     ['Lunch in Sintra village', [daniel, maya], [ido]],
+    ['Coffee at the corner café', [ido, daniel], []],
     ['Petiscos before the show', [maya, ido], []],
     ['Fado night', [maya, noa, daniel], []],
     ['Pastéis de Belém + Jerónimos', [daniel, noa], []],
