@@ -227,6 +227,7 @@ export function PlanForm({
         </View>
       </View>
       <TextField
+        testID="plan-cost"
         label={t.costPp(currencySymbol(trip.currency))}
         value={values.cost}
         onChangeText={(v) => set('cost', v)}

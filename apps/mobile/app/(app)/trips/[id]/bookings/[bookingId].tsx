@@ -246,6 +246,8 @@ function Detail({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [movingBooking, setMovingBooking] = useState(false);
   const [removingDoc, setRemovingDoc] = useState<Full['attachments'][number] | null>(null);
+  // Why deleting the booking, or a document, failed: said in its sheet, which stays open.
+  const [deleteFailed, setDeleteFailed] = useState<string | null>(null);
   const [attach] = useMutation(AttachDocument);
   const [removeBooking, { loading: deleting }] = useMutation(RemoveBookingDocument);
   const [removeAttachment, { loading: deletingDoc }] = useMutation(RemoveAttachmentDocument);
@@ -281,6 +283,7 @@ function Detail({
   }
 
   async function deleteBooking() {
+    setDeleteFailed(null);
     try {
       await removeBooking({ variables: { id: b.id } });
       client.cache.evict({ id: client.cache.identify({ __typename: 'Booking', id: b.id }) });
@@ -290,18 +293,19 @@ function Detail({
       setConfirmDelete(false);
       router.dismissTo({ pathname: '/trips/[id]/bookings', params: { id: trip.id } });
     } catch (err) {
-      toast(messageFromError(err, m.app.deleteFailed), 'error');
+      setDeleteFailed(messageFromError(err, m.app.deleteFailed));
     }
   }
 
   async function deleteDocument(id: string) {
+    setDeleteFailed(null);
     try {
       await removeAttachment({ variables: { id } });
       await client.refetchQueries({ include: 'active' });
       setRemovingDoc(null);
       toast(t.fileDeleted);
     } catch (err) {
-      toast(messageFromError(err, m.app.deleteFileFailed), 'error');
+      setDeleteFailed(messageFromError(err, m.app.deleteFileFailed));
     }
   }
 
@@ -609,7 +613,7 @@ function Detail({
       )}
 
       {attaching && (
-        <Sheet title={t.attachDocument} onClose={() => setAttaching(false)}>
+        <Sheet title={t.attachDocument} onClose={() => setAttaching(false)} flush>
           <AttachOption
             icon={<UploadIcon size={20} color={colors.accent} />}
             label={m.app.chooseFile}
@@ -648,8 +652,12 @@ function Detail({
           body={t.deleteBody}
           confirmLabel={t.delete}
           busy={deleting}
+          error={deleteFailed}
           onConfirm={() => void deleteBooking()}
-          onClose={() => setConfirmDelete(false)}
+          onClose={() => {
+            setConfirmDelete(false);
+            setDeleteFailed(null);
+          }}
         />
       )}
       {removingDoc && (
@@ -658,8 +666,12 @@ function Detail({
           body={t.deleteFileBody}
           confirmLabel={t.deleteFileConfirm}
           busy={deletingDoc}
+          error={deleteFailed}
           onConfirm={() => void deleteDocument(removingDoc.id)}
-          onClose={() => setRemovingDoc(null)}
+          onClose={() => {
+            setRemovingDoc(null);
+            setDeleteFailed(null);
+          }}
         />
       )}
     </>
@@ -876,8 +888,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.m - 4,
-    paddingHorizontal: space.xs,
-    borderRadius: radius.control,
+    paddingHorizontal: space.m,
   },
   attachIcon: {
     width: TOUCH,

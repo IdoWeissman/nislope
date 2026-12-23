@@ -1,5 +1,5 @@
 import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { graphql } from '../gql';
 import { BOOKING_TYPES } from '../lib/bookings';
@@ -262,11 +262,27 @@ export function TripDatesDialog({ onClose }: { onClose: () => void }) {
         : dayCount(start, end) > 60
           ? m.tooLong
           : null;
+  const formId = useId();
   const shorter = !error && (start > day(trip.startDate) || end < day(trip.endDate));
 
   return (
-    <Dialog open onClose={onClose} title={m.dialogTitle}>
+    <Dialog
+      open
+      onClose={onClose}
+      title={m.dialogTitle}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            {all.common.cancel}
+          </Button>
+          <Button type="submit" form={formId} disabled={loading || !!error}>
+            {loading ? all.common.saving : m.save}
+          </Button>
+        </>
+      }
+    >
       <form
+        id={formId}
         className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
@@ -293,9 +309,6 @@ export function TripDatesDialog({ onClose }: { onClose: () => void }) {
           </p>
         )}
         {shorter && <p className="text-[13px] text-ink-muted">{m.shorter}</p>}
-        <Button type="submit" disabled={loading || !!error} className="self-start">
-          {loading ? all.common.saving : m.save}
-        </Button>
       </form>
     </Dialog>
   );

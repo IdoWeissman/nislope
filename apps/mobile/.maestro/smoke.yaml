@@ -391,6 +391,17 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: Save changes
     timeout: 30000
+# With the keyboard up the sheet shrinks: its title, the field and Save stay on screen.
+- scrollUntilVisible:
+    element: Cost pp.*
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: plan-cost
+- waitForAnimationToEnd
+- takeScreenshot: sheet-keyboard-${FONT}
+- assertVisible: Edit plan
+- assertVisible: Save changes
 # Nothing was typed, so Close goes back to the plan without asking; the second closes that.
 - tapOn: Close
 - extendedWaitUntil:
@@ -890,6 +901,9 @@ appId: ${APP_ID}
           direction: DOWN
           timeout: 30000
       - tapOn: 'Language: .*'
+      # The option sheet: the backdrop covers the screen, the choices line up with the title.
+      - waitForAnimationToEnd
+      - takeScreenshot: language-sheet-${FONT}
       - tapOn: עברית
       # Save sits at the end of the form, below the fold.
       - scrollUntilVisible:

@@ -1,5 +1,5 @@
 import { describe, expect, test } from '@jest/globals';
-import { screen } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import ProposalsScreen, { ProposalListDocument } from '../../app/(app)/trips/[id]/proposals';
 import type { ProposalListQuery } from '../gql/graphql';
 import { failing, renderScreen, trip } from './render';
@@ -69,5 +69,33 @@ describe('Proposals', () => {
     });
     expect(await screen.findByText("We couldn't load proposals.")).toBeTruthy();
     expect(screen.getByText('Try again')).toBeTruthy();
+  });
+
+  test('proposing: a failure is said in the sheet, which stays open with what was typed', async () => {
+    await renderScreen(<ProposalsScreen />, { inTrip: true, mocks: [proposals([tram])] });
+    await fireEvent.press(await screen.findByText('Propose'));
+    await fireEvent.changeText(screen.getByLabelText('What'), 'Surf lesson');
+    // No mocked answer, so the request fails.
+    await fireEvent.press(screen.getByText('Submit for a vote'));
+    const alert = await screen.findByRole('alert');
+    expect(within(screen.getByTestId('sheet')).getByRole('alert')).toBe(alert);
+    expect(screen.getByDisplayValue('Surf lesson')).toBeTruthy();
+  });
+
+  test('proposing: closing asks before throwing away what was typed', async () => {
+    await renderScreen(<ProposalsScreen />, { inTrip: true, mocks: [proposals([tram])] });
+    await fireEvent.press(await screen.findByText('Propose'));
+    await fireEvent.changeText(screen.getByLabelText('What'), 'Surf lesson');
+    await fireEvent.press(screen.getByLabelText('Close'));
+    expect(screen.getByText('Discard what you typed?')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Keep editing'));
+    expect(screen.getByDisplayValue('Surf lesson')).toBeTruthy();
+  });
+
+  test('proposing: with nothing typed it just closes', async () => {
+    await renderScreen(<ProposalsScreen />, { inTrip: true, mocks: [proposals([tram])] });
+    await fireEvent.press(await screen.findByText('Propose'));
+    await fireEvent.press(screen.getByLabelText('Close'));
+    expect(screen.queryByTestId('sheet')).toBeNull();
   });
 });
