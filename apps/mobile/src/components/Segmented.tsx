@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, I18nManager, Pressable, StyleSheet, View } from 'react-native';
 import { useReduceMotion } from '../lib/useReduceMotion';
 import { colors, font, motion, radius } from '../theme/tokens';
 import { Text } from './Text';
@@ -68,7 +68,13 @@ export function Segmented<T extends string>({
         <Animated.View
           testID="segmented-highlight"
           pointerEvents="none"
-          style={[styles.highlight, { width: anim.width, transform: [{ translateX: anim.x }] }]}
+          style={[
+            styles.highlight,
+            // onLayout's x and translateX count from the left in every language, so the highlight
+            // starts from the left edge too: `end` when the layout runs right to left.
+            I18nManager.isRTL ? { end: 0 } : { start: 0 },
+            { width: anim.width, transform: [{ translateX: anim.x }] },
+          ]}
         />
       )}
       {options.map((o) => {
@@ -131,7 +137,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 4,
     bottom: 4,
-    left: 0,
     borderRadius: radius.control - 2,
     backgroundColor: colors.surface,
     boxShadow: '0 1px 2px rgba(17, 20, 24, 0.08)',
