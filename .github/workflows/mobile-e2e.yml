@@ -101,9 +101,10 @@ jobs:
       - name: Start the API (the emulator reaches it at 10.0.2.2:4000)
         working-directory: apps/api
         run: |
-          export APP_LATEST_VERSION=$(node -p "const [a, b] = require('../mobile/package.json').version.split('.'); a + '.' + (+b + 1) + '.0'")
-          echo "Announcing app version $APP_LATEST_VERSION"
-          notes="../mobile/store/release-notes/$APP_LATEST_VERSION.txt"
+          # The app's CI build acts as if Google Play had a newer version (app.config.ts,
+          # simulatedPlayBuild); these are that version's notes, for What's new in its dialog.
+          next=$(node -p "const [a, b] = require('../mobile/package.json').version.split('.'); a + '.' + (+b + 1) + '.0'")
+          notes="../mobile/store/release-notes/$next.txt"
           [ -f "$notes" ] || printf '<en-US>\n• Place details: photos, hours and directions for every stop.\n• See your trip on a map.\n• Faster start-up.\n• Smaller fixes.\n</en-US>\n' > "$notes"
           nohup node --import tsx src/index.ts > "$GITHUB_WORKSPACE/api.log" 2>&1 &
           for i in $(seq 1 60); do

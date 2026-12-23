@@ -1,5 +1,5 @@
 import { useQuery } from '@apollo/client/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
   APP_VERSION,
@@ -8,6 +8,7 @@ import {
   useAppUpdate,
   useDismissedUpdate,
 } from '../lib/appUpdate';
+import { checkPlay } from '../lib/playUpdates';
 import { TripsDocument } from '../lib/trips';
 import { colors, space } from '../theme/tokens';
 import { Button } from './Button';
@@ -19,17 +20,18 @@ const SHOWN_CHANGES = 3;
 
 export function UpdateDialog() {
   const u = useMessages().update;
-  const { state, latest, whatsNew } = useAppUpdate();
-  const { hidden, dismiss } = useDismissedUpdate(latest);
+  const { state, latest, updateId, whatsNew, settled } = useAppUpdate();
+  const { hidden, dismiss } = useDismissedUpdate(updateId);
+  useEffect(() => void checkPlay(), []);
   const trips = useQuery(TripsDocument, { fetchPolicy: 'cache-first' });
   const [closedForSession, setClosedForSession] = useState(false);
   const [storeFailed, setStoreFailed] = useState(false);
   const tripsSettled = !trips.loading || trips.data !== undefined;
   if (
     state !== 'available' ||
-    !latest ||
     hidden ||
     closedForSession ||
+    !settled ||
     !tripsSettled ||
     !playStoreUrl()
   ) {
@@ -59,7 +61,7 @@ export function UpdateDialog() {
       }
     >
       <View testID="update-dialog" style={styles.body}>
-        <Text>{u.onPlay(latest)}</Text>
+        <Text>{latest ? u.onPlay(latest) : u.readyOnPlay}</Text>
         {whatsNew.length > 0 && (
           <View style={styles.news}>
             <Text variant="strong" accessibilityRole="header">
