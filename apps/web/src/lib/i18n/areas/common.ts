@@ -53,7 +53,7 @@ const en = {
 
 const he: Translation<typeof en> = {
   appName: 'אוגדן',
-  tagline: 'כל הטיול במקום אחד',
+  tagline: 'כל הטיול בתיק אחד',
   close: 'סגירה',
   cancel: 'ביטול',
   save: 'שמירה',
