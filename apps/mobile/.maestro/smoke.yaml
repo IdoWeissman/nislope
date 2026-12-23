@@ -946,6 +946,18 @@ appId: ${APP_ID}
           timeout: 30000
       - assertNotVisible: לנסות שוב
       - takeScreenshot: bookings-he-${FONT}
+      # Reminder switches, on and off: each knob stays inside its track right to left.
+      - tapOn: יומן ותזכורות
+      - extendedWaitUntil:
+          visible: הרשמה ביומן
+          timeout: 30000
+      - scrollUntilVisible:
+          element:
+            id: reminder-email
+          direction: DOWN
+          timeout: 30000
+      - waitForAnimationToEnd
+      - takeScreenshot: calendar-reminders-he-${FONT}
       - tapOn:
           id: tab-proposals
       - extendedWaitUntil:

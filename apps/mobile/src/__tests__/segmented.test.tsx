@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, I18nManager } from 'react-native';
 import { Segmented } from '../components/Segmented';
 
 const OPTIONS = [
@@ -33,7 +33,9 @@ async function renderWithReduceMotion(reduce: boolean) {
   await layOut();
 }
 
+const initialRtl = I18nManager.isRTL;
 afterEach(() => {
+  I18nManager.isRTL = initialRtl;
   jest.restoreAllMocks();
   jest.useRealTimers();
 });
@@ -58,6 +60,18 @@ describe('Segmented', () => {
     await renderWithReduceMotion(true);
     await fireEvent.press(screen.getByRole('tab', { name: 'Flights' }));
     expect(screen.getByTestId('segmented-highlight')).toHaveStyle(at(88));
+  });
+
+  it('measures the highlight from the left edge when the layout runs right to left', async () => {
+    I18nManager.isRTL = true;
+    await renderWithReduceMotion(true);
+    const highlight = screen.getByTestId('segmented-highlight');
+    // `end` is the left edge there; `left` or `start` would anchor it to the right one.
+    expect(highlight).toHaveStyle({ end: 0, ...at(4) });
+    expect(highlight).not.toHaveStyle({ start: 0 });
+    expect(highlight).not.toHaveStyle({ left: 0 });
+    await fireEvent.press(screen.getByRole('tab', { name: 'Stays' }));
+    expect(highlight).toHaveStyle({ end: 0, ...at(172) });
   });
 
   it('keeps the tablist and one selected tab', async () => {

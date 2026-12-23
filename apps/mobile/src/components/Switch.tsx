@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, I18nManager, Pressable, StyleSheet, View } from 'react-native';
 import { useReduceMotion } from '../lib/useReduceMotion';
 import { colors, font, motion, space, TOUCH } from '../theme/tokens';
 import { Text } from './Text';
@@ -52,7 +52,9 @@ export function SwitchRow({
     inputRange: [0, 1],
     outputRange: [colors.borderInput, colors.accent],
   });
-  const translateX = progress.interpolate({ inputRange: [0, 1], outputRange: [0, KNOB_TRAVEL] });
+  // The off end is the right one when the layout runs right to left, and translateX never mirrors.
+  const travel = I18nManager.isRTL ? -KNOB_TRAVEL : KNOB_TRAVEL;
+  const translateX = progress.interpolate({ inputRange: [0, 1], outputRange: [0, travel] });
   return (
     <Pressable
       accessibilityRole="switch"
