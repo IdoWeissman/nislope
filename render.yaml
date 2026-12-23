@@ -5,7 +5,7 @@ services:
   - type: web
     # Must match the service's name in the Render dashboard: the Blueprint finds the service by it.
     # Rename both together (dashboard first), or a sync creates a second service.
-    name: nislope
+    name: ogdan
     runtime: node
     # Keep in sync with the dashboard: a Blueprint sync sets the instance type to this value.
     plan: starter
