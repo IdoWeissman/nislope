@@ -64,7 +64,7 @@ jobs:
       contents: write
       pull-requests: write
     env:
-      DATABASE_URL: postgresql://nislope:nislope@localhost:5432/nislope
+      DATABASE_URL: postgresql://ogdan:ogdan@localhost:5432/ogdan
       JWT_SECRET: ci-only-secret-for-the-mobile-smoke-test-0123456789
       STORAGE_DRIVER: memory
       # A few fixed Lisbon places instead of Google (no key in CI): the seed puts them on the demo
@@ -77,12 +77,12 @@ jobs:
       postgres:
         image: pgvector/pgvector:pg17
         env:
-          POSTGRES_USER: nislope
-          POSTGRES_PASSWORD: nislope
-          POSTGRES_DB: nislope
+          POSTGRES_USER: ogdan
+          POSTGRES_PASSWORD: ogdan
+          POSTGRES_DB: ogdan
         ports: ['5432:5432']
         options: >-
-          --health-cmd "pg_isready -U nislope" --health-interval 5s --health-timeout 5s --health-retries 10
+          --health-cmd "pg_isready -U ogdan" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v5
@@ -95,7 +95,7 @@ jobs:
 
       - name: Migrate and seed the database
         run: |
-          pnpm --filter @nislope/api db:deploy
+          pnpm --filter @ogdan/api db:deploy
           pnpm db:seed
 
       - name: Start the API (the emulator reaches it at 10.0.2.2:4000)

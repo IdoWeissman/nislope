@@ -1,7 +1,7 @@
 /**
  * What the trip costs one member (Trip.mySpending) and their personal budget, end to end with
  * several signed-in members of the seeded demo trip. Run with:
- *   pnpm db:seed && pnpm --filter @nislope/api test:integration
+ *   pnpm db:seed && pnpm --filter @ogdan/api test:integration
  */
 import 'dotenv/config';
 import request from 'supertest';

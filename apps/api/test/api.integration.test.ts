@@ -1,6 +1,6 @@
 /**
  * End-to-end API flows against a real PostgreSQL database.
- * Run with:  pnpm db:seed && pnpm --filter @nislope/api test:integration
+ * Run with:  pnpm db:seed && pnpm --filter @ogdan/api test:integration
  */
 import 'dotenv/config';
 import type { AddressInfo } from 'node:net';

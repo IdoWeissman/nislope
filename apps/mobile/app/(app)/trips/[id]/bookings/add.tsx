@@ -271,7 +271,7 @@ export default function AddBookingScreen() {
 
   const toList = () =>
     router.dismissTo({ pathname: '/trips/[id]/bookings', params: { id: trip.id } });
-  // Shared to Nislope from another app: read it straight away (once, when the screen opens).
+  // Shared to Ogdan from another app: read it straight away (once, when the screen opens).
   const { shared } = useLocalSearchParams<{ shared?: string }>();
   const started = useRef(false);
   useEffect(() => {

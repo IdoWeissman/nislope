@@ -1,7 +1,7 @@
 /**
  * The itinerary agrees with itself: the agenda, a day's bookings, a plan's booking and the day
  * planner all place bookings the same way (docs/adr/0002). Builds its own trip, so it doesn't
- * depend on the seed's dates. Run with:  pnpm --filter @nislope/api test:integration
+ * depend on the seed's dates. Run with:  pnpm --filter @ogdan/api test:integration
  */
 import 'dotenv/config';
 import request from 'supertest';

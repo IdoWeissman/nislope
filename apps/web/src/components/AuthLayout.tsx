@@ -25,10 +25,11 @@ export const authInputCls =
 
 /**
  * The signed-out split layout — rules §2 · 01: the form panel (first on phones) beside the sign
- * panel that says what Nislope is. Sign in, sign up and the password-reset screens share it.
+ * panel that says what Ogdan is. Sign in, sign up and the password-reset screens share it.
  */
 export function AuthLayout({ label, children }: { label: string; children: ReactNode }) {
-  const a = useMessages().auth;
+  const t = useMessages();
+  const a = t.auth;
   return (
     <div className="flex min-h-screen flex-wrap bg-surface">
       {/* Form first on mobile (rules §2 · Sign in) */}
@@ -46,7 +47,10 @@ export function AuthLayout({ label, children }: { label: string; children: React
         aria-label={a.aboutLabel}
         className="order-2 flex flex-[1_1_480px] flex-col justify-between gap-12 bg-sign px-8 py-12 text-white md:order-1 md:px-16"
       >
-        <Logo onSign />
+        <div className="flex flex-col gap-1">
+          <Logo onSign />
+          <p className="text-[15px] font-semibold text-sign-ink-soft">{t.common.tagline}</p>
+        </div>
         <div className="flex max-w-[520px] flex-col gap-8">
           <h2 className="text-4xl leading-[1.08] font-extrabold tracking-[-0.025em] text-white md:text-[52px]">
             {a.pitch}

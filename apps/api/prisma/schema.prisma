@@ -1,4 +1,4 @@
-// Nislope data model — see docs/decisions.md for rationale.
+// Ogdan data model — see docs/decisions.md for rationale.
 
 generator client {
   provider     = "prisma-client"
@@ -435,7 +435,7 @@ model ApiToken {
   name       String
   /// SHA-256 (hex) of the full token; the token itself is shown to the user once and never stored.
   tokenHash  String    @unique
-  /// First characters of the token ("tw_pat_ab12"), so people can tell their tokens apart.
+  /// First characters of the token ("ogdan_pat_ab12"), so people can tell their tokens apart.
   prefix     String
   createdAt  DateTime  @default(now())
   lastUsedAt DateTime?

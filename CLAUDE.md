@@ -1,4 +1,6 @@
-# Nislope — instructions for AI coding agents
+# Ogdan — instructions for AI coding agents
+
+The app is **Ogdan** (אוגדן in Hebrew), called Nislope until December 2026. Use the new name in everything people read. Some internal names keep the old one because installed apps and saved data depend on them: the Android id `app.nislope` and its native modules, the Expo project, storage keys, calendar event ids and the demo account (`demo@nislope.app`). The GitHub repository keeps it until it is renamed there.
 
 Read this before making any change.
 
@@ -23,9 +25,9 @@ Read this before making any change.
 
 ## Before you finish
 
-Run `pnpm lint && pnpm typecheck && pnpm test` (or `pnpm verify`). For a UI change, the PR also changes the demo seed (`apps/api/prisma/seed.ts`) or a Maestro flow so its screenshots show the feature, or says what already shows it in a `Demo data:` line; the **PR screenshots / check** job fails otherwise (`docs/design-rules.md` §3). If you touched the booking importer (`apps/api/src/bookings/parse/`), also run `pnpm --filter @nislope/api eval:import --check`, and `--update` the baseline when scores improved. Keep commits small and conventional (`feat:`, `fix:`, `docs:`, `chore:`).
+Run `pnpm lint && pnpm typecheck && pnpm test` (or `pnpm verify`). For a UI change, the PR also changes the demo seed (`apps/api/prisma/seed.ts`) or a Maestro flow so its screenshots show the feature, or says what already shows it in a `Demo data:` line; the **PR screenshots / check** job fails otherwise (`docs/design-rules.md` §3). If you touched the booking importer (`apps/api/src/bookings/parse/`), also run `pnpm --filter @ogdan/api eval:import --check`, and `--update` the baseline when scores improved. Keep commits small and conventional (`feat:`, `fix:`, `docs:`, `chore:`).
 
-Before finishing a change to a web screen, or to API behaviour a screen shows, run the `verify-nislope` skill: launch the app, drive the changed feature (a journey in `.claude/skills/verify-nislope/journeys/` or a new one), look at its screenshots, and attach them to your reply or PR. Add or update the feature's file in `.claude/skills/verify-nislope/features/` when the journey changes.
+Before finishing a change to a web screen, or to API behaviour a screen shows, run the `verify-ogdan` skill: launch the app, drive the changed feature (a journey in `.claude/skills/verify-ogdan/journeys/` or a new one), look at its screenshots, and attach them to your reply or PR. Add or update the feature's file in `.claude/skills/verify-ogdan/features/` when the journey changes.
 
 ## Plugins: Matt Pocock skills and pstack
 
@@ -37,7 +39,7 @@ Use them where they add rigour, not ceremony:
 - **Bugs and tests**: `/mattpocock-skills:diagnosing-bugs` for a hard bug, `tdd` (either plugin) for test-first work, `/pstack:blast-radius` before a risky change.
 - **Review and writing**: `/mattpocock-skills:code-review`, `/pstack:interrogate`, `/pstack:no-comments`, `/pstack:unslop`; `/pstack:typescript-best-practices` when editing `.ts`/`.tsx`.
 
-Repo skills and rules win on conflicts. Use `fix-bug`, `fix-ci`, `new-screen`, `add-import-format` and `impeccable` for their tasks, `verify-nislope` to prove a web change in the running app (a plugin skill can help inside them), the `reviewer` and `qa` agents before a PR, `docs/design-rules.md` for all UI, and the PR template and screenshot rules above, not `/mattpocock-skills:pr`. Don't run skills that publish outside the repo or change its setup (`setup-matt-pocock-skills`, `to-tickets`, `triage`, `wayfinder`, `/pstack:setup-pstack`) unless Ido asks. Skills that fan out subagents (`/pstack:poteto-mode`, `swarm`, `arena`) only when asked.
+Repo skills and rules win on conflicts. Use `fix-bug`, `fix-ci`, `new-screen`, `add-import-format` and `impeccable` for their tasks, `verify-ogdan` to prove a web change in the running app (a plugin skill can help inside them), the `reviewer` and `qa` agents before a PR, `docs/design-rules.md` for all UI, and the PR template and screenshot rules above, not `/mattpocock-skills:pr`. Don't run skills that publish outside the repo or change its setup (`setup-matt-pocock-skills`, `to-tickets`, `triage`, `wayfinder`, `/pstack:setup-pstack`) unless Ido asks. Skills that fan out subagents (`/pstack:poteto-mode`, `swarm`, `arena`) only when asked.
 
 ## graphify
 

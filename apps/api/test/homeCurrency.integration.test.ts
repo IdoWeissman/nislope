@@ -1,7 +1,7 @@
 /**
  * Amounts in the viewer's home currency, end to end against the seeded database (exchange rates
  * from a fake). Run with:
- *   pnpm db:seed && pnpm --filter @nislope/api test:integration
+ *   pnpm db:seed && pnpm --filter @ogdan/api test:integration
  */
 import 'dotenv/config';
 import request from 'supertest';

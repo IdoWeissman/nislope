@@ -3,11 +3,11 @@ import type { ExpoConfig } from 'expo/config';
 import { colors } from './src/theme/tokens.ts';
 
 /**
- * The Nislope phone app. `EXPO_PUBLIC_API_URL` picks the server (defaults to production);
+ * The Ogdan phone app. `EXPO_PUBLIC_API_URL` picks the server (defaults to production);
  * during development point it at your machine, e.g. http://10.0.2.2:4000 from the Android emulator.
  *
  * `APP_VARIANT=development` (set by the development and preview profiles in eas.json) builds
- * "Nislope Dev" as app.nislope.dev: it installs next to the Play app, and the development Maps
+ * "Ogdan Dev" as app.nislope.dev: it installs next to the Play app, and the development Maps
  * key is restricted to that ID only, so it can never work in a production build.
  */
 const DEV = process.env.APP_VARIANT === 'development';
@@ -42,10 +42,19 @@ const appLinks =
     : [];
 
 const config: ExpoConfig = {
-  name: DEV ? 'Nislope Dev' : 'Nislope',
+  name: DEV ? 'Ogdan Dev' : 'Ogdan',
+  // The name under the icon on a phone set to Hebrew.
+  locales: {
+    he: {
+      android: { app_name: DEV ? 'אוגדן Dev' : 'אוגדן' },
+      ios: { CFBundleDisplayName: DEV ? 'אוגדן Dev' : 'אוגדן' },
+    },
+  },
+  // The slug and package below stay Nislope: installed apps and the Expo project depend on them.
   slug: 'nislope',
   owner: 'ido2809',
-  scheme: 'nislope',
+  // The old scheme still opens the app, for links made before the rename.
+  scheme: ['ogdan', 'nislope'],
   version: '0.6.0',
   orientation: 'portrait',
   userInterfaceStyle: 'light',
@@ -79,12 +88,12 @@ const config: ExpoConfig = {
     [
       'expo-image-picker',
       {
-        cameraPermission: 'Nislope uses the camera to photograph tickets and confirmations.',
-        photosPermission: 'Nislope reads booking details from the photos and screenshots you pick.',
+        cameraPermission: 'Ogdan uses the camera to photograph tickets and confirmations.',
+        photosPermission: 'Ogdan reads booking details from the photos and screenshots you pick.',
         microphonePermission: false,
       },
     ],
-    // "Share to Nislope" from other apps (Gmail, Files, Photos): confirmations go to Add booking.
+    // "Share to Ogdan" from other apps (Gmail, Files, Photos): confirmations go to Add booking.
     // Android only for now; iOS needs a share extension (milestone 6).
     [
       'expo-share-intent',
@@ -139,7 +148,7 @@ const config: ExpoConfig = {
   },
   experiments: { typedRoutes: true },
   extra: {
-    // "Simulate a payment" on Settings (src/lib/devTools.ts): Nislope Dev and the CI smoke-test
+    // "Simulate a payment" on Settings (src/lib/devTools.ts): Ogdan Dev and the CI smoke-test
     // build only, never the Play app.
     simulatePayments: DEV || E2E,
     // The CI emulator has no Google Play: its build acts as if Play had a newer one

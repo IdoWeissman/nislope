@@ -48,7 +48,7 @@ const en = {
     removing: 'Removing…',
     roleA11y: (name: string, role: string) => `Role for ${name}: ${role}. Change`,
     onTrip: (n: number) => `On this trip · ${n}`,
-    shareMessage: (trip: string, link: string) => `Join ${trip} on Nislope: ${link}`,
+    shareMessage: (trip: string, link: string) => `Join ${trip} on Ogdan: ${link}`,
     shareLabel: 'Share invite link',
     shareLink: 'Share link',
     linkReady: 'Invite link · ready to share',
@@ -102,8 +102,7 @@ const he: Translation<typeof en> = {
     removing: 'מסירים…',
     roleA11y: (name: string, role: string) => `התפקיד של ${name}: ${role}. שינוי`,
     onTrip: (n: number) => `בטיול · ${n}`,
-    shareMessage: (trip: string, link: string) =>
-      `הצטרפות ${prefixed('ל', trip)} ב-Nislope: ${link}`,
+    shareMessage: (trip: string, link: string) => `הצטרפות ${prefixed('ל', trip)} באוגדן: ${link}`,
     shareLabel: 'שיתוף קישור ההזמנה',
     shareLink: 'שיתוף הקישור',
     linkReady: 'קישור הזמנה · מוכן לשיתוף',

@@ -43,7 +43,7 @@ export function calendarRouter(env: Env, db: Db) {
     const cal = ical({
       name: trip.name,
       method: ICalCalendarMethod.PUBLISH,
-      prodId: '//Nislope//Trip calendar//EN',
+      prodId: '//Ogdan//Trip calendar//EN',
       ttl: 60 * 60,
     });
     const tripLink = `${env.WEB_ORIGIN}/trips/${trip.id}`;
@@ -57,7 +57,7 @@ export function calendarRouter(env: Env, db: Db) {
             ...extra,
             ref,
             b.bookingUrl && `Manage: ${b.bookingUrl}`,
-            `Nislope: ${tripLink}/bookings/${b.id}`,
+            `Ogdan: ${tripLink}/bookings/${b.id}`,
           ]
             .filter(Boolean)
             .join('\n');

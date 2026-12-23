@@ -1,6 +1,6 @@
 /**
  * The day planner end to end, with Google Places and Routes replaced by fakes that speak their
- * wire formats. Run with:  pnpm db:seed && pnpm --filter @nislope/api test:integration
+ * wire formats. Run with:  pnpm db:seed && pnpm --filter @ogdan/api test:integration
  */
 import 'dotenv/config';
 import request from 'supertest';

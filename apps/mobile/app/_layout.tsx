@@ -45,7 +45,7 @@ function Routes() {
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);
-  // Something shared to Nislope from another app: choose a trip for it (after signing in).
+  // Something shared to Ogdan from another app: choose a trip for it (after signing in).
   const { hasShareIntent } = useShareIntentContext();
   useEffect(() => {
     if (ready && status === 'signedIn' && hasShareIntent) router.push('/share');

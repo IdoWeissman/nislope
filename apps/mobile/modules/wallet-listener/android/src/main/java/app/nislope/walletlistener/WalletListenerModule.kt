@@ -12,7 +12,7 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 /**
- * `WalletListener` in JavaScript (src/lib/walletListener.ts): whether Android lets Nislope read
+ * `WalletListener` in JavaScript (src/lib/walletListener.ts): whether Android lets Ogdan read
  * notifications, and a way to the page where it can be allowed.
  */
 class WalletListenerModule : Module() {
@@ -37,7 +37,7 @@ class WalletListenerModule : Module() {
     )
   }
 
-  /** Android 11+ can open Nislope's own switch; some phones lack that page (then false). */
+  /** Android 11+ can open Ogdan's own switch; some phones lack that page (then false). */
   private fun openOwnSwitch(from: Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
     val listener = ComponentName(context, WalletNotificationListener::class.java)

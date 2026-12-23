@@ -1,5 +1,5 @@
 {
-  "name": "nislope",
+  "name": "ogdan",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,8 +9,8 @@
     "node": ">=26"
   },
   "scripts": {
-    "dev": "pnpm codegen && concurrently -n api,web -c cyan,magenta --kill-others-on-fail \"pnpm --filter @nislope/api dev\" \"pnpm --filter @nislope/web dev\"",
-    "mobile": "pnpm --filter @nislope/mobile start",
+    "dev": "pnpm codegen && concurrently -n api,web -c cyan,magenta --kill-others-on-fail \"pnpm --filter @ogdan/api dev\" \"pnpm --filter @ogdan/web dev\"",
+    "mobile": "pnpm --filter @ogdan/mobile start",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
@@ -24,12 +24,12 @@
     "pr:screenshots:check": "node scripts/check-pr-screenshots.mjs",
     "test:scripts": "node --test \"scripts/*.test.mjs\"",
     "codegen": "pnpm -r codegen",
-    "generate": "pnpm --filter @nislope/api exec prisma generate && pnpm -r codegen",
+    "generate": "pnpm --filter @ogdan/api exec prisma generate && pnpm -r codegen",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
-    "db:migrate": "pnpm --filter @nislope/api db:migrate",
-    "db:seed": "pnpm --filter @nislope/api db:seed",
-    "db:studio": "pnpm --filter @nislope/api db:studio"
+    "db:migrate": "pnpm --filter @ogdan/api db:migrate",
+    "db:seed": "pnpm --filter @ogdan/api db:seed",
+    "db:studio": "pnpm --filter @ogdan/api db:studio"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -1,7 +1,7 @@
 import type { Translation } from '../translation';
 /** Signed-out screens: sign in, sign up, password reset, invite links and the first-run page. */
 const en = {
-  aboutLabel: 'About Nislope',
+  aboutLabel: 'About Ogdan',
   pitch: 'Plan the trip together. Skip the group-chat chaos.',
   points: [
     { t: 'One shared itinerary', d: 'Drag activities between days. Everyone sees changes live.' },
@@ -30,7 +30,7 @@ const en = {
   signInAndLink: 'Sign in and link Google',
   demo: 'Explore with the demo account',
   haveAccount: 'Already have an account? ',
-  newHere: 'New to Nislope? ',
+  newHere: 'New to Ogdan? ',
   createAnAccount: 'Create an account',
   privacy: 'Privacy policy',
   openingGoogle: 'Opening Google…',
@@ -73,7 +73,7 @@ const en = {
   // Invite link
   inviteBrokenTitle: "This invite link doesn't work",
   inviteBrokenBody: 'It may have expired. Ask the trip owner for a new link.',
-  goToNislope: 'Go to Nislope',
+  goToApp: 'Go to Ogdan',
   invitedYouTo: (name: string) => `${name} invited you to`,
   asRole: (editor: boolean) => (editor ? 'as an Editor' : 'as a Viewer'),
   openTrip: 'Open trip',
@@ -129,7 +129,7 @@ const en = {
 };
 
 const he: Translation<typeof en> = {
-  aboutLabel: 'על Nislope',
+  aboutLabel: 'על אוגדן',
   pitch: 'מתכננים את הטיול יחד. בלי הבלגן של קבוצת הווטסאפ.',
   points: [
     { t: 'מסלול אחד משותף', d: 'גוררים פעילויות בין ימים. כולם רואים שינויים בזמן אמת.' },
@@ -158,7 +158,7 @@ const he: Translation<typeof en> = {
   signInAndLink: 'כניסה וקישור Google',
   demo: 'לסיור בחשבון הדמו',
   haveAccount: 'כבר יש לך חשבון? ',
-  newHere: 'חדשים ב-Nislope? ',
+  newHere: 'חדשים באוגדן? ',
   createAnAccount: 'ליצירת חשבון',
   privacy: 'מדיניות פרטיות',
   openingGoogle: 'פותחים את Google…',
@@ -197,7 +197,7 @@ const he: Translation<typeof en> = {
   saveNewPassword: 'שמירת הסיסמה החדשה',
   inviteBrokenTitle: 'קישור ההזמנה לא עובד',
   inviteBrokenBody: 'ייתכן שפג תוקפו. אפשר לבקש קישור חדש ממי שיצר את הטיול.',
-  goToNislope: 'מעבר ל-Nislope',
+  goToApp: 'מעבר לאוגדן',
   invitedYouTo: (name: string) => `הזמנה מ-${name} לטיול`,
   asRole: (editor: boolean) => (editor ? 'בהרשאת עריכה' : 'בהרשאת צפייה'),
   openTrip: 'פתיחת הטיול',
