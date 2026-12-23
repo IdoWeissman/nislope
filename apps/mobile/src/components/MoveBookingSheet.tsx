@@ -68,15 +68,17 @@ export function MoveBookingSheet({
   });
   const [move, { loading: moving }] = useMutation(MoveBookingDocument);
   const [chosen, setChosen] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   const targets = sortMoveTargets(data?.trip?.booking?.moveTargets ?? []);
   const target = targets.find((x) => x.trip.id === chosen)?.trip;
 
   async function submit() {
     if (!target) return;
+    setFailed(null);
     try {
       await move({ variables: { id: bookingId, toTripId: target.id } });
     } catch (err) {
-      toast(messageFromError(err, m.failed), 'error');
+      setFailed(messageFromError(err, m.failed));
       return;
     }
     toast(m.moved(title, target.name));
@@ -90,12 +92,19 @@ export function MoveBookingSheet({
       title={m.title}
       onClose={onClose}
       footer={
-        <Button
-          busy={moving}
-          disabled={!target}
-          label={moving ? m.moving : target ? m.moveTo(target.name) : m.moveBooking}
-          onPress={() => void submit()}
-        />
+        <View style={{ gap: space.s }}>
+          {failed && (
+            <Text accessibilityRole="alert" color={colors.negativeInk}>
+              {failed}
+            </Text>
+          )}
+          <Button
+            busy={moving}
+            disabled={!target}
+            label={moving ? m.moving : target ? m.moveTo(target.name) : m.moveBooking}
+            onPress={() => void submit()}
+          />
+        </View>
       }
     >
       <View style={{ gap: space.m }}>

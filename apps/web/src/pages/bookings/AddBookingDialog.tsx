@@ -1,5 +1,5 @@
 import { useApolloClient, useMutation } from '@apollo/client/react';
-import { useRef, useState, type DragEvent } from 'react';
+import { Fragment, useRef, useState, type DragEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
@@ -41,6 +41,8 @@ interface ReviewItem {
   source: BookingSource;
   sourceName: string | null;
   attachmentId: string | null;
+  /** Changed by hand since it was read or opened. */
+  edited?: boolean;
 }
 
 let seq = 0;
@@ -266,6 +268,8 @@ export function AddBookingDialog({
   const blocked = problems.filter((p) => p.includes('title')).length;
   const incomplete = problems.filter((p) => p.length > 0).length;
   const cur = items[current];
+  // An empty form opened by hand is nothing to lose until something is typed in it.
+  const unsaved = items.some((it) => it.edited || it.source !== 'MANUAL');
 
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
@@ -273,8 +277,37 @@ export function AddBookingDialog({
     if (e.dataTransfer.files.length) void addFiles(e.dataTransfer.files);
   };
 
+  // Keyed: reusing Review's button for Save would let the same click save.
   const footer =
-    'sticky -bottom-5 -mx-5 -mb-5 mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface px-5 py-4';
+    step === 'collect' ? (
+      <Fragment key="collect">
+        <Button variant="secondary" onClick={cancel}>
+          {msgs.common.cancel}
+        </Button>
+        <Button disabled={items.length === 0 || reading} onClick={() => setStep('review')}>
+          {reading ? t.reading : t.review(items.length)}
+        </Button>
+      </Fragment>
+    ) : (
+      <Fragment key="review">
+        <span className="me-auto text-sm text-ink-muted max-sm:w-full" aria-live="polite">
+          {blocked
+            ? t.needTitle(blocked)
+            : incomplete
+              ? t.someLater(items.length - incomplete, incomplete)
+              : t.allReady(items.length)}
+        </span>
+        <Button variant="secondary" onClick={() => setStep('collect')}>
+          {msgs.common.back}
+        </Button>
+        <Button
+          disabled={saving || items.length === 0 || blocked > 0}
+          onClick={() => void saveAll()}
+        >
+          {saving ? msgs.common.saving : t.save(items.length)}
+        </Button>
+      </Fragment>
+    );
 
   return (
     <Dialog
@@ -283,6 +316,8 @@ export function AddBookingDialog({
       title={step === 'collect' ? t.title : t.reviewTitle}
       wide={step === 'collect'}
       extraWide={step === 'review'}
+      dirty={(!!pasteText.trim() || unsaved) && !saving}
+      footer={footer}
     >
       {step === 'collect' ? (
         <div className="flex flex-col gap-4">
@@ -417,15 +452,6 @@ export function AddBookingDialog({
           )}
 
           <p className="text-[13px] text-ink-muted">{t.privacy}</p>
-
-          <div className={footer}>
-            <Button variant="ghost" onClick={cancel}>
-              {msgs.common.cancel}
-            </Button>
-            <Button disabled={items.length === 0 || reading} onClick={() => setStep('review')}>
-              {reading ? t.reading : t.review(items.length)}
-            </Button>
-          </div>
         </div>
       ) : (
         <div className="flex flex-col gap-5">
@@ -491,7 +517,9 @@ export function AddBookingDialog({
                 <BookingForm
                   value={cur.form}
                   onChange={(form) =>
-                    setItems((prev) => prev.map((x) => (x.key === cur.key ? { ...x, form } : x)))
+                    setItems((prev) =>
+                      prev.map((x) => (x.key === cur.key ? { ...x, form, edited: true } : x)),
+                    )
                   }
                   showProvenance={cur.source !== 'MANUAL'}
                   tripTimeZone={trip.timeZone}
@@ -500,27 +528,6 @@ export function AddBookingDialog({
               </div>
             )}
             {!cur && <p className="flex-1 text-sm text-ink-muted">{t.nothingLeft}</p>}
-          </div>
-
-          <div className={footer}>
-            <span className="text-sm text-ink-muted" aria-live="polite">
-              {blocked
-                ? t.needTitle(blocked)
-                : incomplete
-                  ? t.someLater(items.length - incomplete, incomplete)
-                  : t.allReady(items.length)}
-            </span>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="ghost" onClick={() => setStep('collect')}>
-                {msgs.common.back}
-              </Button>
-              <Button
-                disabled={saving || items.length === 0 || blocked > 0}
-                onClick={() => void saveAll()}
-              >
-                {saving ? msgs.common.saving : t.save(items.length)}
-              </Button>
-            </div>
           </div>
         </div>
       )}

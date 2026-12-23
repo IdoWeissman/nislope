@@ -1,5 +1,5 @@
 import { useMutation } from '@apollo/client/react';
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { SelectField } from '../../components/Fields';
@@ -27,6 +27,7 @@ export function HomeCurrencyDialog({
 }) {
   const all = useMessages();
   const t = all.expenses;
+  const formId = useId();
   const [value, setValue] = useState(current ?? NONE);
   const [save, { loading, error }] = useMutation(SetHomeCurrencyDocument);
   const options = [
@@ -46,8 +47,22 @@ export function HomeCurrencyDialog({
   };
 
   return (
-    <Dialog open onClose={onClose} title={t.yourCurrency}>
-      <form onSubmit={submit} className="flex flex-col gap-5">
+    <Dialog
+      open
+      onClose={onClose}
+      title={t.yourCurrency}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            {all.common.cancel}
+          </Button>
+          <Button type="submit" form={formId} disabled={loading}>
+            {loading ? all.common.saving : all.common.save}
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={submit} className="flex flex-col gap-5">
         <SelectField
           label={t.alsoShowIn}
           value={value}
@@ -60,14 +75,6 @@ export function HomeCurrencyDialog({
             {messageFromError(error)}
           </p>
         )}
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
-          <Button variant="secondary" onClick={onClose}>
-            {all.common.cancel}
-          </Button>
-          <Button type="submit" disabled={loading}>
-            {loading ? all.common.saving : all.common.save}
-          </Button>
-        </div>
       </form>
     </Dialog>
   );

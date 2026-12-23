@@ -41,7 +41,8 @@ interface Props {
 }
 
 const LINK =
-  'inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-accent-strong underline-offset-2 hover:underline';
+  // the 44px target reaches into the gaps around it, so the rows stay evenly spaced
+  '-my-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-accent-strong underline-offset-2 hover:underline';
 
 /** An opened activity — rules §2 · 03 Activity sheet: everything about it, and what to do with it. */
 export function ActivityDialog({

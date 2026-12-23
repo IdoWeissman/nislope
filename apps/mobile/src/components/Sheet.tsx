@@ -1,5 +1,16 @@
-import { useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -8,13 +19,75 @@ import {
   StyleSheet,
   View,
   useWindowDimensions,
+  type LayoutChangeEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import { colors, radius, space, TOUCH } from '../theme/tokens';
+import { colors, motion, radius, space, TOUCH } from '../theme/tokens';
 import { Button } from './Button';
 import { Text } from './Text';
 import { useMessages } from '../lib/language';
+
+/**
+ * The sheet's rise from the bottom edge (rules §1.8 `slide`), apart from the backdrop, which
+ * appears in place. It waits below the screen until its height is known, and is simply there when
+ * the phone asks for reduced motion.
+ */
+function useRise(screenHeight: number) {
+  const [y] = useState(() => new Animated.Value(screenHeight));
+  const started = useRef(false);
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+      y.stopAnimation();
+    };
+  }, [y]);
+  const onLayout = (e: LayoutChangeEvent) => {
+    if (started.current) return;
+    started.current = true;
+    const { height } = e.nativeEvent.layout;
+    // Asked here rather than with useReduceMotion: a sheet has only just mounted, so the hook's
+    // answer wouldn't be in yet.
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .catch(() => false)
+      .then((reduce) => {
+        if (!live.current) return;
+        if (reduce) {
+          y.setValue(0);
+          return;
+        }
+        y.setValue(height);
+        Animated.timing(y, {
+          toValue: 0,
+          duration: motion.slide.duration,
+          easing: Easing.bezier(...motion.slide.easing),
+          useNativeDriver: Platform.OS !== 'web',
+        }).start();
+      });
+  };
+  return { onLayout, style: { transform: [{ translateY: y }] } };
+}
+
+/** Whether the keyboard is up. It covers the phone's navigation bar, so nothing needs to clear that. */
+function useKeyboardUp() {
+  const [up, setUp] = useState(false);
+  useEffect(() => {
+    const ios = Platform.OS === 'ios';
+    const shown = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () =>
+      setUp(true),
+    );
+    const hidden = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () =>
+      setUp(false),
+    );
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+  return up;
+}
 
 /**
  * The phone dialog (rules §1.5 Dialog): a sheet from the bottom edge, as tall as its content
@@ -28,12 +101,15 @@ export function Sheet({
   footer,
   scrollRef,
   dirty = false,
+  flush = false,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   /** Something was typed: closing asks before throwing it away. */
   dirty?: boolean;
+  /** The content is rows that run edge to edge and bring their own 16px sides (a list of choices). */
+  flush?: boolean;
   /** Sticks to the bottom, under the scrolling content (e.g. the Save button). */
   footer?: ReactNode;
   /** The sheet's scroll view, e.g. to bring the current choice into view. */
@@ -43,12 +119,16 @@ export function Sheet({
   const { height } = useWindowDimensions();
   const t = useMessages();
   const [asking, setAsking] = useState(false);
+  const rise = useRise(height);
+  const bottomInset = useKeyboardUp() ? 0 : insets.bottom;
+  const hasFooter = !!footer || (asking && dirty);
   const close = () => (dirty ? setAsking(true) : onClose());
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={close} statusBarTranslucent>
+    <Modal visible transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
       <KeyboardAvoidingView
-        style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        // The sheet keeps to the space above the keyboard and under the status bar.
+        style={[styles.backdrop, { paddingTop: insets.top }]}
+        behavior="padding"
       >
         <Pressable
           style={StyleSheet.absoluteFill}
@@ -56,15 +136,22 @@ export function Sheet({
           importantForAccessibility="no"
           onPress={close}
         />
-        <View
+        <Animated.View
+          testID="sheet"
+          onLayout={rise.onLayout}
           style={[
             styles.sheet,
-            { paddingBottom: Math.max(insets.bottom, space.m), maxHeight: height * 0.9 },
+            // over the phone's own navigation bar, on top of the sheet's own bottom margin
+            {
+              paddingBottom: bottomInset + (hasFooter ? FOOTER_PAD : 0),
+              maxHeight: height * 0.9,
+            },
+            rise.style,
           ]}
           accessibilityViewIsModal
         >
           <View style={styles.head}>
-            <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>
+            <Text variant="title" accessibilityRole="header" style={styles.title}>
               {title}
             </Text>
             <Pressable
@@ -86,13 +173,13 @@ export function Sheet({
           <ScrollView
             ref={scrollRef}
             style={{ flexGrow: 0, flexShrink: 1 }}
-            contentContainerStyle={styles.body}
+            contentContainerStyle={flush ? styles.flush : styles.body}
             keyboardShouldPersistTaps="handled"
           >
             {children}
           </ScrollView>
           {asking && dirty ? (
-            <View style={[styles.footer, styles.ask]} accessibilityLiveRegion="assertive">
+            <View style={[styles.footer, { gap: space.s }]} accessibilityLiveRegion="assertive">
               <Text variant="strong">{t.common.discardAsk}</Text>
               <View style={{ flexDirection: 'row', gap: space.s }}>
                 <Button
@@ -112,7 +199,7 @@ export function Sheet({
           ) : footer ? (
             <View style={styles.footer}>{footer}</View>
           ) : null}
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -147,6 +234,7 @@ export function OptionSheet<T extends string>({
       title={title}
       onClose={onClose}
       scrollRef={scroll}
+      flush
       footer={
         action && (
           <Button
@@ -160,7 +248,7 @@ export function OptionSheet<T extends string>({
         )
       }
     >
-      <View accessibilityRole="radiogroup" style={{ gap: 2 }}>
+      <View accessibilityRole="radiogroup">
         {options.map((o) => {
           const on = o.value === value;
           return (
@@ -219,9 +307,13 @@ export function OptionSheet<T extends string>({
   );
 }
 
+/** Above and below the actions, like the web dialog's footer. */
+const FOOTER_PAD = space.m - 4;
+
 const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(17, 20, 24, 0.4)' },
   sheet: {
+    flexShrink: 1,
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.card,
     borderTopRightRadius: radius.card,
@@ -231,21 +323,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingLeft: space.m,
     paddingRight: space.xs,
-    paddingTop: space.xs,
+    paddingVertical: space.xs,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
+  // Only shows when a long title wraps: one line is shorter than the close button.
+  title: { flex: 1, paddingVertical: space.s },
   close: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   body: { padding: space.m, gap: space.m },
-  ask: { gap: space.s, borderTopWidth: 1, borderTopColor: colors.border },
-  footer: { paddingHorizontal: space.m, paddingTop: space.s },
+  flush: { paddingVertical: space.s },
+  footer: {
+    paddingHorizontal: space.m,
+    paddingTop: FOOTER_PAD,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
   option: {
     minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.s,
-    paddingHorizontal: space.s + 4,
-    borderRadius: radius.control,
+    gap: space.m - 4,
+    paddingHorizontal: space.m,
+    paddingVertical: space.xs,
   },
 });
 
