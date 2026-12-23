@@ -8,7 +8,7 @@
  * - app.nislope: Play Console → Test and release → App integrity → App signing → "App signing key
  *   certificate" SHA-256 (what Play-installed copies are signed with).
  * - app.nislope.dev (development and preview builds): the EAS keystore for that package,
- *   expo.dev → Nislope → Credentials → Android → app.nislope.dev, SHA-256.
+ *   expo.dev → Ogdan → Credentials → Android → app.nislope.dev, SHA-256.
  */
 export const ANDROID_APPS: { packageName: string; fingerprints: string[] }[] = [
   {
