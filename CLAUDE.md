@@ -1,6 +1,6 @@
 # Ogdan — instructions for AI coding agents
 
-The app is **Ogdan** (אוגדן in Hebrew), called Nislope until December 2026. Use the new name in everything people read. Some internal names keep the old one because installed apps and saved data depend on them: the Android id `app.nislope` and its native modules, the Expo project, storage keys, calendar event ids and the demo account (`demo@nislope.app`). The GitHub repository keeps it until it is renamed there.
+The app is **Ogdan** (אוגדן in Hebrew), called Nislope until December 2026. Use the new name in everything people read. Some internal names keep the old one because installed apps and saved data depend on them: the Android id `app.nislope` and its native modules, the Expo project, storage keys and the demo account (`demo@nislope.app`). The GitHub repository keeps it until it is renamed there.
 
 Read this before making any change.
 
