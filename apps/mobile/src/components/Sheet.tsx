@@ -129,7 +129,7 @@ export function Sheet({
           accessibilityViewIsModal
         >
           <View style={styles.head}>
-            <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>
+            <Text variant="title" accessibilityRole="header" style={styles.title}>
               {title}
             </Text>
             <Pressable
@@ -304,6 +304,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
+  // Only shows when a long title wraps: one line is shorter than the close button.
+  title: { flex: 1, paddingVertical: space.s },
   close: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   body: { padding: space.m, gap: space.m },
   flush: { paddingVertical: space.s },

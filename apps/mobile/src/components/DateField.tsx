@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { addMonths, localToday, longDate, monthGrid, monthOf, monthTitle } from '../lib/calendar';
-import { colors, font, radius, space, TOUCH } from '../theme/tokens';
+import { colors, font, lineHeight, radius, space, TOUCH } from '../theme/tokens';
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from './Icons';
 import { Sheet } from './Sheet';
 import { Text } from './Text';
@@ -192,6 +192,9 @@ function CalendarSheet({
   );
 }
 
+/** The weekday letters' row: a meta line with 4px above and below. */
+const WEEKDAYS = lineHeight.meta + 2 * space.xs;
+
 const styles = StyleSheet.create({
   wrap: { gap: 6 },
   field: {
@@ -213,11 +216,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   navBtn: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
-  month: { gap: space.xs },
-  week: { flexDirection: 'row', justifyContent: 'space-between' },
-  weekday: { width: TOUCH, textAlign: 'center', paddingVertical: space.xs },
+  // As tall as six weeks, so the month arrows stay put from month to month.
+  month: { gap: space.xs, minHeight: 6 * TOUCH + 6 * space.xs + WEEKDAYS },
+  week: { flexDirection: 'row' },
+  weekday: { flex: 1, textAlign: 'center', paddingVertical: space.xs },
   cell: {
-    width: TOUCH,
+    flex: 1,
     height: TOUCH,
     alignItems: 'center',
     justifyContent: 'center',
