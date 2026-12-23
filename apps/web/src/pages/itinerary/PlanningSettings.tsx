@@ -1,5 +1,5 @@
 import { useMutation } from '@apollo/client/react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { SlidersIcon } from '../../components/Icons';
@@ -79,6 +79,7 @@ function SettingsDialog({
   const [pace, setPace] = useState(initial.pace);
   const [getAround, setGetAround] = useState(initial.getAround);
   const [save, { loading }] = useMutation(UpdateTripPlanningDocument);
+  const formId = useId();
   const paceOptions = paces();
   const detail = paceOptions.find((p) => p.value === pace)!.detail;
 
@@ -93,8 +94,25 @@ function SettingsDialog({
   };
 
   return (
-    <Dialog open onClose={onClose} title={t.title}>
+    <Dialog
+      open
+      onClose={onClose}
+      title={t.title}
+      footer={
+        canEdit && (
+          <>
+            <Button variant="secondary" onClick={onClose}>
+              {msgs.common.cancel}
+            </Button>
+            <Button type="submit" form={formId} disabled={loading}>
+              {loading ? msgs.common.saving : t.save}
+            </Button>
+          </>
+        )
+      }
+    >
       <form
+        id={formId}
         className="flex flex-col gap-5"
         onSubmit={(e) => {
           e.preventDefault();
@@ -123,13 +141,7 @@ function SettingsDialog({
             options={getAroundOptions()}
           />
         </fieldset>
-        {canEdit ? (
-          <Button type="submit" disabled={loading} className="self-start">
-            {loading ? msgs.common.saving : t.save}
-          </Button>
-        ) : (
-          <p className="text-meta text-ink-muted">{t.readOnly}</p>
-        )}
+        {!canEdit && <p className="text-meta text-ink-muted">{t.readOnly}</p>}
       </form>
     </Dialog>
   );

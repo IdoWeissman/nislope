@@ -144,12 +144,15 @@ function OpenDialog({
             {asking ? (
               <div key="ask" role="alertdialog" aria-label={t.common.discardAsk} className={FOOTER}>
                 <p className="me-auto text-sm font-semibold max-sm:w-full">{t.common.discardAsk}</p>
-                <Button ref={keepRef} variant="secondary" onClick={keepEditing}>
-                  {t.common.keepEditing}
-                </Button>
-                <Button variant="danger" onClick={onClose}>
-                  {t.common.discard}
-                </Button>
+                {/* Together, so a narrow dialog moves both under the question, never one alone. */}
+                <div className="flex gap-3">
+                  <Button ref={keepRef} variant="secondary" onClick={keepEditing}>
+                    {t.common.keepEditing}
+                  </Button>
+                  <Button variant="danger" onClick={onClose}>
+                    {t.common.discard}
+                  </Button>
+                </div>
               </div>
             ) : (
               footer && (

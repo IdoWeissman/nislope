@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { addMonths, localToday, longDate, monthGrid, monthOf, monthTitle } from '../lib/calendar';
-import { colors, font, radius, space, TOUCH } from '../theme/tokens';
+import { colors, font, lineHeight, radius, space, TOUCH } from '../theme/tokens';
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from './Icons';
 import { Sheet } from './Sheet';
 import { Text } from './Text';
@@ -140,55 +140,60 @@ function CalendarSheet({
           <ChevronRightIcon size={20} color={colors.ink} />
         </Pressable>
       </View>
-      <View
-        style={styles.week}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      >
-        {weekdays('narrow').map((d, i) => (
-          <Text key={i} variant="meta" color={colors.inkMuted} style={styles.weekday}>
-            {d}
-          </Text>
-        ))}
-      </View>
-      {monthGrid(shown.year, shown.month).map((week, w) => (
-        <View key={w} style={styles.week}>
-          {week.map((day, i) => {
-            if (!day) return <View key={i} style={styles.cell} />;
-            const disabled = !!min && day < min;
-            const selected = day === value;
-            const isToday = day === today;
-            return (
-              <Pressable
-                key={day}
-                accessibilityRole="button"
-                accessibilityLabel={isToday ? sh.dayToday(longDate(day)) : longDate(day)}
-                accessibilityState={{ selected, disabled }}
-                disabled={disabled}
-                onPress={() => onPick(day)}
-                style={({ pressed }) => [
-                  styles.cell,
-                  selected && styles.selected,
-                  pressed && !selected && { backgroundColor: colors.surfaceMuted },
-                ]}
-              >
-                <Text
-                  color={selected ? colors.surface : disabled ? colors.inkMuted : colors.ink}
-                  style={[
-                    isToday && { fontFamily: font.bold, textDecorationLine: 'underline' },
-                    disabled && { opacity: 0.5 },
+      <View style={styles.month}>
+        <View
+          style={styles.week}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          {weekdays('narrow').map((d, i) => (
+            <Text key={i} variant="meta" color={colors.inkMuted} style={styles.weekday}>
+              {d}
+            </Text>
+          ))}
+        </View>
+        {monthGrid(shown.year, shown.month).map((week, w) => (
+          <View key={w} style={styles.week}>
+            {week.map((day, i) => {
+              if (!day) return <View key={i} style={styles.cell} />;
+              const disabled = !!min && day < min;
+              const selected = day === value;
+              const isToday = day === today;
+              return (
+                <Pressable
+                  key={day}
+                  accessibilityRole="button"
+                  accessibilityLabel={isToday ? sh.dayToday(longDate(day)) : longDate(day)}
+                  accessibilityState={{ selected, disabled }}
+                  disabled={disabled}
+                  onPress={() => onPick(day)}
+                  style={({ pressed }) => [
+                    styles.cell,
+                    selected && styles.selected,
+                    pressed && !selected && { backgroundColor: colors.surfaceMuted },
                   ]}
                 >
-                  {Number(day.slice(8))}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
+                  <Text
+                    color={selected ? colors.surface : disabled ? colors.inkMuted : colors.ink}
+                    style={[
+                      isToday && { fontFamily: font.bold, textDecorationLine: 'underline' },
+                      disabled && { opacity: 0.5 },
+                    ]}
+                  >
+                    {Number(day.slice(8))}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
+      </View>
     </Sheet>
   );
 }
+
+/** The weekday letters' row: a meta line with 4px above and below. */
+const WEEKDAYS = lineHeight.meta + 2 * space.xs;
 
 const styles = StyleSheet.create({
   wrap: { gap: 6 },
@@ -209,13 +214,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: space.s,
   },
   navBtn: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
-  week: { flexDirection: 'row', justifyContent: 'space-between' },
-  weekday: { width: TOUCH, textAlign: 'center', paddingVertical: space.xs },
+  // As tall as six weeks, so the month arrows stay put from month to month.
+  month: { gap: space.xs, minHeight: 6 * TOUCH + 6 * space.xs + WEEKDAYS },
+  week: { flexDirection: 'row' },
+  weekday: { flex: 1, textAlign: 'center', paddingVertical: space.xs },
   cell: {
-    width: TOUCH,
+    flex: 1,
     height: TOUCH,
     alignItems: 'center',
     justifyContent: 'center',

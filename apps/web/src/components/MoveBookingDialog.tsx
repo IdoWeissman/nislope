@@ -81,7 +81,21 @@ export function MoveBookingDialog({
   }
 
   return (
-    <Dialog open onClose={onClose} title={t.title}>
+    <Dialog
+      open
+      onClose={onClose}
+      title={t.title}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            {msgs.common.cancel}
+          </Button>
+          <Button disabled={!target || moving} onClick={() => void submit()}>
+            {moving ? t.moving : target ? t.moveTo(target.name) : t.moveBooking}
+          </Button>
+        </>
+      }
+    >
       <div className="flex flex-col gap-4">
         <p className="text-sm text-ink-secondary">
           <bdi dir="auto" className="font-bold">
@@ -134,14 +148,6 @@ export function MoveBookingDialog({
             ))}
           </fieldset>
         )}
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            {msgs.common.cancel}
-          </Button>
-          <Button disabled={!target || moving} onClick={() => void submit()}>
-            {moving ? t.moving : target ? t.moveTo(target.name) : t.moveBooking}
-          </Button>
-        </div>
       </div>
     </Dialog>
   );

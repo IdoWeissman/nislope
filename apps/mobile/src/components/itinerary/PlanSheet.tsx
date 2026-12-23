@@ -214,5 +214,12 @@ function LinkText({
 
 const styles = StyleSheet.create({
   links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.l },
-  link: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  // the 44px target reaches into the gaps around it, so the rows stay evenly spaced
+  link: {
+    minHeight: TOUCH,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    marginVertical: -space.s,
+  },
 });
