@@ -233,6 +233,7 @@ export default function ExpensesScreen() {
   const [record, { loading: recording }] = useMutation(RecordExpenseDocument);
   const [remove, { loading: removing }] = useMutation(RemoveExpenseDocument);
   const [deleting, setDeleting] = useState<Expense | null>(null);
+  const [deleteFailed, setDeleteFailed] = useState<string | null>(null);
   const review = useToReview(trip.id);
   const capture = useWalletCapture();
   const [openedAt] = useState(() => new Date(Date.now()));
@@ -387,13 +388,14 @@ export default function ExpensesScreen() {
 
   const confirmDelete = async () => {
     if (!deleting) return;
+    setDeleteFailed(null);
     try {
       await remove({ variables: { id: deleting.id } });
       setDeleting(null);
       await refetch();
       toast(m.app.deleted);
     } catch (err) {
-      toast(messageFromError(err, m.app.deleteFailed), 'error');
+      setDeleteFailed(messageFromError(err, m.app.deleteFailed));
     }
   };
 
@@ -772,8 +774,12 @@ export default function ExpensesScreen() {
           )}
           confirmLabel={m.deleteConfirm}
           busy={removing}
+          error={deleteFailed}
           onConfirm={() => void confirmDelete()}
-          onClose={() => setDeleting(null)}
+          onClose={() => {
+            setDeleting(null);
+            setDeleteFailed(null);
+          }}
         />
       )}
     </View>

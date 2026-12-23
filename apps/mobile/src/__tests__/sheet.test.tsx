@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { AccessibilityInfo, Animated, Text } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { AccessibilityInfo, Animated, Keyboard, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Sheet } from '../components/Sheet';
 import { motion } from '../theme/tokens';
@@ -52,5 +52,19 @@ describe('Sheet', () => {
     await openSheet(true);
     expect(timing).not.toHaveBeenCalled();
     expect(screen.getByTestId('sheet')).toHaveStyle(at(0));
+  });
+
+  it('stops clearing the navigation bar while the keyboard covers it', async () => {
+    const heard = new Map<string, () => void>();
+    jest.spyOn(Keyboard, 'addListener').mockImplementation((name, listener) => {
+      heard.set(name.replace(/^keyboard(Will|Did)/, ''), listener as () => void);
+      return { remove: () => undefined } as ReturnType<typeof Keyboard.addListener>;
+    });
+    await openSheet(true);
+    expect(screen.getByTestId('sheet')).toHaveStyle({ paddingBottom: 48 });
+    await act(() => heard.get('Show')!());
+    expect(screen.getByTestId('sheet')).toHaveStyle({ paddingBottom: 0 });
+    await act(() => heard.get('Hide')!());
+    expect(screen.getByTestId('sheet')).toHaveStyle({ paddingBottom: 48 });
   });
 });

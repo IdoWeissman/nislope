@@ -72,6 +72,7 @@ export default function MembersScreen() {
   const toast = useToast();
   const client = useApolloClient();
   const [removing, setRemoving] = useState<Member | null>(null);
+  const [removeFailed, setRemoveFailed] = useState<string | null>(null);
   const [roleFor, setRoleFor] = useState<Member | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const { data: balanceData, refetch } = useQuery(MemberBalancesDocument, {
@@ -116,11 +117,12 @@ export default function MembersScreen() {
   const confirmRemove = async () => {
     if (!removing) return;
     const self = removing.user.id === viewerId;
+    setRemoveFailed(null);
     try {
       await removeMember({ variables: { tripId: trip.id, userId: removing.user.id } });
     } catch (err) {
       logRequestError('RemoveMember', err);
-      toast(messageFromError(err), 'error');
+      setRemoveFailed(messageFromError(err));
       return;
     }
     setRemoving(null);
@@ -242,8 +244,12 @@ export default function MembersScreen() {
           confirmLabel={removingSelf ? t.leaveTrip : t.remove}
           busyLabel={removingSelf ? t.app.leaving : t.app.removing}
           busy={removingBusy}
+          error={removeFailed}
           onConfirm={() => void confirmRemove()}
-          onClose={() => setRemoving(null)}
+          onClose={() => {
+            setRemoving(null);
+            setRemoveFailed(null);
+          }}
         />
       )}
     </View>
@@ -346,14 +352,16 @@ function DeleteTripCard({
   const t = useMessages().members;
   const toast = useToast();
   const [confirming, setConfirming] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const [deleteTrip, { loading }] = useMutation(DeleteTripDocument);
 
   const confirm = async () => {
+    setFailed(null);
     try {
       await deleteTrip({ variables: { id: tripId } });
     } catch (err) {
       logRequestError('DeleteTrip', err);
-      toast(messageFromError(err), 'error');
+      setFailed(messageFromError(err));
       return;
     }
     setConfirming(false);
@@ -390,8 +398,12 @@ function DeleteTripCard({
           body={t.deleteConfirmBody}
           confirmLabel={t.deleteTrip}
           busy={loading}
+          error={failed}
           onConfirm={() => void confirm()}
-          onClose={() => setConfirming(false)}
+          onClose={() => {
+            setConfirming(false);
+            setFailed(null);
+          }}
         />
       )}
     </View>

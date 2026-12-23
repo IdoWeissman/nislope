@@ -447,8 +447,10 @@ function ProposeSheet({
   const [dayId, setDayId] = useState(ANY_DAY);
   const [pickingDay, setPickingDay] = useState(false);
   const [errors, setErrors] = useState<{ title?: string; cost?: string }>({});
+  const [failed, setFailed] = useState<string | null>(null);
   const [propose, { loading }] = useMutation(ProposeDocument, { refetchQueries: ['TripShell'] });
   const day = days.find((d) => d.id === dayId);
+  const dirty = !!(title || location || cost || description) || dayId !== ANY_DAY;
 
   const submit = async () => {
     const next = {
@@ -457,6 +459,7 @@ function ProposeSheet({
     };
     setErrors(next);
     if (next.title || next.cost) return;
+    setFailed(null);
     try {
       await propose({
         variables: {
@@ -473,7 +476,7 @@ function ProposeSheet({
       toast(t.app.proposed);
       onDone();
     } catch (err) {
-      toast(messageFromError(err, t.app.proposeFailed), 'error');
+      setFailed(messageFromError(err, t.app.proposeFailed));
     }
   };
 
@@ -482,13 +485,21 @@ function ProposeSheet({
       <Sheet
         title={t.app.proposeIdea}
         onClose={onClose}
+        dirty={dirty && !loading}
         footer={
-          <Button
-            label={loading ? t.submitting : t.submit}
-            busy={loading}
-            onPress={() => void submit()}
-            style={{ backgroundColor: colors.vote }}
-          />
+          <View style={{ gap: space.s }}>
+            {failed && (
+              <Text accessibilityRole="alert" color={colors.negativeInk}>
+                {failed}
+              </Text>
+            )}
+            <Button
+              label={loading ? t.submitting : t.submit}
+              busy={loading}
+              onPress={() => void submit()}
+              style={{ backgroundColor: colors.vote }}
+            />
+          </View>
         }
       >
         <TextField
@@ -508,7 +519,7 @@ function ProposeSheet({
           placeholder="0.00"
         />
         <View style={{ gap: 6 }}>
-          <Text variant="strong">Day</Text>
+          <Text variant="strong">{t.day}</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t.app.dayA11y(day ? t.app.dayN(day.position + 1) : t.anyDay)}

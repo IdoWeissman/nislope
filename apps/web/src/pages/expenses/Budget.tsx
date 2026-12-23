@@ -160,7 +160,8 @@ export function BudgetDialog({
   const all = useMessages();
   const b = all.expenses.budget;
   const copy = b[personal ? 'personal' : 'group'];
-  const [value, setValue] = useState(() => (current ? current.replace(/\.00$/, '') : ''));
+  const [saved] = useState(() => (current ? current.replace(/\.00$/, '') : ''));
+  const [value, setValue] = useState(saved);
   const formId = useId();
   const [tried, setTried] = useState(false);
   const group = useMutation(SetTripBudgetDocument);
@@ -188,6 +189,7 @@ export function BudgetDialog({
       open
       onClose={onClose}
       title={current ? copy.change : copy.set}
+      dirty={value !== saved && !loading}
       footer={
         <>
           {current && (

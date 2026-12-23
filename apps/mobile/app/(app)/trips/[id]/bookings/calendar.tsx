@@ -102,6 +102,7 @@ export default function CalendarScreen() {
   const [update] = useMutation(UpdateRemindersDocument);
   const [reset, { loading: resetting }] = useMutation(ResetCalendarDocument);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const url = data?.trip?.calendarUrl ?? '';
@@ -154,13 +155,14 @@ export default function CalendarScreen() {
   }
 
   async function runReset() {
+    setResetError(null);
     try {
       await reset({ variables: { tripId: trip.id } });
       await refetch();
       setConfirmReset(false);
       toast(t.resetDone);
     } catch (err) {
-      toast(messageFromError(err, t.resetFailed), 'error');
+      setResetError(messageFromError(err, t.resetFailed));
     }
   }
 
@@ -306,8 +308,12 @@ export default function CalendarScreen() {
           confirmLabel={t.resetLink}
           busyLabel={t.resetting}
           busy={resetting}
+          error={resetError}
           onConfirm={() => void runReset()}
-          onClose={() => setConfirmReset(false)}
+          onClose={() => {
+            setConfirmReset(false);
+            setResetError(null);
+          }}
         />
       )}
     </View>

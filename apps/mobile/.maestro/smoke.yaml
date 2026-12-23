@@ -375,6 +375,17 @@ appId: ${APP_ID}
     timeout: 30000
 - waitForAnimationToEnd
 - takeScreenshot: itinerary-plan-edit-${FONT}
+# With the keyboard up the sheet shrinks: its title, the field and Save stay on screen.
+- scrollUntilVisible:
+    element: Cost pp.*
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: plan-cost
+- waitForAnimationToEnd
+- takeScreenshot: sheet-keyboard-${FONT}
+- assertVisible: Edit plan
+- assertVisible: Save changes
 # Nothing was typed, so Close goes back to the plan without asking; the second closes that.
 - tapOn: Close
 - extendedWaitUntil:

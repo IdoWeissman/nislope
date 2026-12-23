@@ -5,6 +5,7 @@ import { SuitcaseIcon, UsersIcon, WalletIcon } from '../components/Icons';
 import { Logo } from '../components/Logo';
 import { MeDocument } from '../lib/session';
 import { TripForm } from './trips/TripForm';
+import { useTripForm } from './trips/useTripForm';
 import { useMessages } from '../lib/language';
 
 /** Icons for the three next steps; their words are in `auth.next`. */
@@ -18,6 +19,7 @@ export function WelcomePage() {
   const a = useMessages().auth;
   const navigate = useNavigate();
   const { data } = useQuery(MeDocument);
+  const form = useTripForm((id) => void navigate(`/trips/${id}/overview`));
   const first = data?.me?.name.split(' ')[0];
 
   return (
@@ -42,22 +44,19 @@ export function WelcomePage() {
               {a.welcomeBody}
             </p>
           </div>
-          <TripForm
-            onCreated={(id) => navigate(`/trips/${id}/overview`)}
-            actions={({ loading, disabled }) => (
-              <div className="mt-2 flex flex-col gap-2">
-                <Button type="submit" disabled={disabled} className="min-h-12 w-full">
-                  {loading ? a.creating : a.createTrip}
-                </Button>
-                <Link
-                  to="/"
-                  className="flex min-h-11 items-center justify-center text-sm font-bold text-ink-secondary no-underline hover:text-ink"
-                >
-                  {a.later}
-                </Link>
-              </div>
-            )}
-          />
+          <TripForm form={form}>
+            <div className="mt-2 flex flex-col gap-2">
+              <Button type="submit" disabled={form.disabled} className="min-h-12 w-full">
+                {form.loading ? a.creating : a.createTrip}
+              </Button>
+              <Link
+                to="/"
+                className="flex min-h-11 items-center justify-center text-sm font-bold text-ink-secondary no-underline hover:text-ink"
+              >
+                {a.later}
+              </Link>
+            </div>
+          </TripForm>
         </div>
       </section>
 

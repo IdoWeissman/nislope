@@ -10,6 +10,7 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -69,6 +70,25 @@ function useRise(screenHeight: number) {
   return { onLayout, style: { transform: [{ translateY: y }] } };
 }
 
+/** Whether the keyboard is up. It covers the phone's navigation bar, so nothing needs to clear that. */
+function useKeyboardUp() {
+  const [up, setUp] = useState(false);
+  useEffect(() => {
+    const ios = Platform.OS === 'ios';
+    const shown = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () =>
+      setUp(true),
+    );
+    const hidden = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () =>
+      setUp(false),
+    );
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+  return up;
+}
+
 /**
  * The phone dialog (rules §1.5 Dialog): a sheet from the bottom edge, as tall as its content
  * (up to 90%), with its title and a 44px close button. Tapping outside or Back closes it; with
@@ -100,13 +120,15 @@ export function Sheet({
   const t = useMessages();
   const [asking, setAsking] = useState(false);
   const rise = useRise(height);
+  const bottomInset = useKeyboardUp() ? 0 : insets.bottom;
   const hasFooter = !!footer || (asking && dirty);
   const close = () => (dirty ? setAsking(true) : onClose());
   return (
     <Modal visible transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
       <KeyboardAvoidingView
-        style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        // The sheet keeps to the space above the keyboard and under the status bar.
+        style={[styles.backdrop, { paddingTop: insets.top }]}
+        behavior="padding"
       >
         <Pressable
           style={StyleSheet.absoluteFill}
@@ -121,7 +143,7 @@ export function Sheet({
             styles.sheet,
             // over the phone's own navigation bar, on top of the sheet's own bottom margin
             {
-              paddingBottom: insets.bottom + (hasFooter ? FOOTER_PAD : 0),
+              paddingBottom: bottomInset + (hasFooter ? FOOTER_PAD : 0),
               maxHeight: height * 0.9,
             },
             rise.style,
@@ -291,6 +313,7 @@ const FOOTER_PAD = space.m - 4;
 const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(17, 20, 24, 0.4)' },
   sheet: {
+    flexShrink: 1,
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.card,
     borderTopRightRadius: radius.card,
