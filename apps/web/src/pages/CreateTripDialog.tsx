@@ -12,7 +12,8 @@ export function CreateTripDialog({ onClose }: { onClose: () => void }) {
       <TripForm
         onCreated={(id) => navigate(`/trips/${id}`)}
         actions={({ loading, disabled }) => (
-          <div className="flex justify-end gap-3">
+          // the dialog footer's look, inside the shared form
+          <div className="sticky -bottom-5 -mx-5 -mb-5 flex justify-end gap-3 border-t border-border bg-surface px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
             <Button variant="secondary" onClick={onClose}>
               {t.common.cancel}
             </Button>

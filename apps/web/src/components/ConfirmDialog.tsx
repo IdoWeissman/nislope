@@ -29,21 +29,28 @@ export function ConfirmDialog({
 }: Props) {
   const t = useMessages();
   return (
-    <Dialog open onClose={onClose} title={title} returnFocus={returnFocus}>
+    <Dialog
+      open
+      onClose={onClose}
+      title={title}
+      returnFocus={returnFocus}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            {t.common.cancel}
+          </Button>
+          <Button variant="danger" onClick={onConfirm} disabled={busy}>
+            {confirmLabel}
+          </Button>
+        </>
+      }
+    >
       <div className="text-sm text-ink-secondary">{body}</div>
       {error && (
         <p role="alert" className="mt-4 text-sm text-negative-ink">
           {error}
         </p>
       )}
-      <div className="mt-6 flex justify-end gap-3">
-        <Button variant="secondary" onClick={onClose}>
-          {t.common.cancel}
-        </Button>
-        <Button variant="danger" onClick={onConfirm} disabled={busy}>
-          {confirmLabel}
-        </Button>
-      </div>
     </Dialog>
   );
 }

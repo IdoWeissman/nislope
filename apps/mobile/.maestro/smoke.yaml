@@ -874,6 +874,9 @@ appId: ${APP_ID}
           direction: DOWN
           timeout: 30000
       - tapOn: 'Language: .*'
+      # The option sheet: the backdrop covers the screen, the choices line up with the title.
+      - waitForAnimationToEnd
+      - takeScreenshot: language-sheet-${FONT}
       - tapOn: עברית
       # Save sits at the end of the form, below the fold.
       - scrollUntilVisible:

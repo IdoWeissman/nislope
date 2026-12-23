@@ -98,6 +98,7 @@ function CreateTokenDialog({
 }) {
   const { assistant, common } = useMessages();
   const msg = assistant.page;
+  const formId = useId();
   const [name, setName] = useState('');
   const [token, setToken] = useState<string | null>(null);
   const [create, { loading, error }] = useMutation(CreateApiTokenDocument, {
@@ -115,7 +116,25 @@ function CreateTokenDialog({
   };
 
   return (
-    <Dialog open onClose={onClose} title={token ? msg.copyToken : msg.createToken}>
+    <Dialog
+      open
+      onClose={onClose}
+      title={token ? msg.copyToken : msg.createToken}
+      footer={
+        token ? (
+          <Button onClick={onClose}>{msg.done}</Button>
+        ) : (
+          <>
+            <Button variant="secondary" onClick={onClose}>
+              {common.cancel}
+            </Button>
+            <Button type="submit" form={formId} disabled={loading || !name.trim()}>
+              {msg.createButton}
+            </Button>
+          </>
+        )
+      }
+    >
       <div className="flex flex-col gap-5">
         {token ? (
           <>
@@ -125,12 +144,9 @@ function CreateTokenDialog({
             </p>
             <CopyField label={msg.token} value={token} />
             <p className="text-sm text-ink-muted">{msg.filledIn}</p>
-            <div className="flex justify-end">
-              <Button onClick={onClose}>{msg.done}</Button>
-            </div>
           </>
         ) : (
-          <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
+          <form id={formId} onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
             <TextField
               label={msg.name}
               hint={msg.nameHint}
@@ -141,14 +157,6 @@ function CreateTokenDialog({
               onChange={(e) => setName(e.target.value)}
               error={error ? messageFromError(error) : null}
             />
-            <div className="flex justify-end gap-3">
-              <Button variant="secondary" onClick={onClose}>
-                {common.cancel}
-              </Button>
-              <Button type="submit" disabled={loading || !name.trim()}>
-                {msg.createButton}
-              </Button>
-            </div>
           </form>
         )}
       </div>

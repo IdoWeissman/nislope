@@ -609,7 +609,7 @@ function Detail({
       )}
 
       {attaching && (
-        <Sheet title={t.attachDocument} onClose={() => setAttaching(false)}>
+        <Sheet title={t.attachDocument} onClose={() => setAttaching(false)} flush>
           <AttachOption
             icon={<UploadIcon size={20} color={colors.accent} />}
             label={m.app.chooseFile}
@@ -876,8 +876,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.m - 4,
-    paddingHorizontal: space.xs,
-    borderRadius: radius.control,
+    paddingHorizontal: space.m,
   },
   attachIcon: {
     width: TOUCH,
