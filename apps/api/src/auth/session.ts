@@ -1,4 +1,5 @@
 import type { Db } from '../db.js';
+import { hasTokenPrefix } from './apiTokens.js';
 import { AUTH_COOKIE, readSession } from './tokens.js';
 
 /**
@@ -25,12 +26,12 @@ export async function resolveSession(
 }
 
 /**
- * A session token sent as `Authorization: Bearer …` (the mobile app). Assistant tokens (`tw_pat_…`)
+ * A session token sent as `Authorization: Bearer …` (the mobile app). Assistant tokens (`ogdan_pat_…`)
  * are not sessions: they only work on /mcp.
  */
 export function sessionBearer(header: string | undefined): string | undefined {
   const token = /^Bearer\s+(\S+)\s*$/i.exec(header ?? '')?.[1];
-  return token && !token.startsWith('tw_pat_') ? token : undefined;
+  return token && !hasTokenPrefix(token) ? token : undefined;
 }
 
 /** resolveSession for an HTTP request: the web's session cookie, else the mobile app's bearer token. */

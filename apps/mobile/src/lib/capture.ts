@@ -150,7 +150,7 @@ export interface CaptureContext {
    */
   autoConfirm?: boolean;
   /**
-   * The trips were loaded from Nislope at least once since sign-in, so a trip missing from them
+   * The trips were loaded from Ogdan at least once since sign-in, so a trip missing from them
    * was deleted or left (its captured payments can go). Kept by the store until sign-out.
    */
   refreshed?: boolean;

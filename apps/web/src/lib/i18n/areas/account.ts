@@ -1,6 +1,6 @@
 import type { Translation } from '../translation';
 
-/** Delete account (web page and app screen) and the app's Share to Nislope screen. */
+/** Delete account (web page and app screen) and the app's Share to Ogdan screen. */
 const en = {
   title: 'Delete your account',
   whatHappens: [
@@ -11,10 +11,10 @@ const en = {
   ],
   googleDidntFinish: 'Google sign-in did not finish.',
   deletedTitle: 'Your account was deleted',
-  deletedBody: 'Thanks for trying Nislope. You can create a new account any time.',
+  deletedBody: 'Thanks for trying Ogdan. You can create a new account any time.',
   goToSignIn: 'Go to sign in',
   signedOutBody:
-    'Sign in to the account you want to delete. You can also delete it in the Nislope app: Your trips → Delete account.',
+    'Sign in to the account you want to delete. You can also delete it in the Ogdan app: Your trips → Delete account.',
   signInToDelete: 'Sign in to delete your account',
   privacy: 'Privacy policy',
   signedInBefore: "You're signed in as ",
@@ -49,12 +49,11 @@ const en = {
   share: {
     cancel: 'Cancel',
     title: 'Add to a trip',
-    nothing:
-      'Nothing came through to add. Share a confirmation email, PDF or screenshot to Nislope.',
-    shared: 'SHARED WITH NISLOPE',
+    nothing: 'Nothing came through to add. Share a confirmation email, PDF or screenshot to Ogdan.',
+    shared: 'SHARED WITH OGDAN',
     which: 'Which trip is it for?',
     noTrips:
-      "You don't have a trip you can add bookings to yet. Plan one on Nislope for the web, then share again.",
+      "You don't have a trip you can add bookings to yet. Plan one on Ogdan for the web, then share again.",
   },
 };
 
@@ -68,10 +67,10 @@ const he: Translation<typeof en> = {
   ],
   googleDidntFinish: 'הכניסה עם Google לא הסתיימה.',
   deletedTitle: 'החשבון נמחק',
-  deletedBody: 'תודה שניסית את Nislope. אפשר ליצור חשבון חדש בכל זמן.',
+  deletedBody: 'תודה שניסית את אוגדן. אפשר ליצור חשבון חדש בכל זמן.',
   goToSignIn: 'למסך הכניסה',
   signedOutBody:
-    'נכנסים לחשבון שרוצים למחוק. אפשר גם למחוק אותו באפליקציית Nislope: הטיולים שלי ← מחיקת החשבון.',
+    'נכנסים לחשבון שרוצים למחוק. אפשר גם למחוק אותו באפליקציית אוגדן: הטיולים שלי ← מחיקת החשבון.',
   signInToDelete: 'כניסה כדי למחוק את החשבון',
   privacy: 'מדיניות הפרטיות',
   signedInBefore: 'החשבון המחובר: ',
@@ -105,10 +104,10 @@ const he: Translation<typeof en> = {
   share: {
     cancel: 'ביטול',
     title: 'הוספה לטיול',
-    nothing: 'לא הגיע שום דבר להוספה. אפשר לשתף ל-Nislope אימייל אישור, PDF או צילום מסך.',
-    shared: 'שותף עם NISLOPE',
+    nothing: 'לא הגיע שום דבר להוספה. אפשר לשתף לאוגדן אימייל אישור, PDF או צילום מסך.',
+    shared: 'שותף עם אוגדן',
     which: 'לאיזה טיול זה?',
-    noTrips: 'עדיין אין טיול שאפשר להוסיף אליו הזמנות. מתכננים טיול ב-Nislope באתר ואז משתפים שוב.',
+    noTrips: 'עדיין אין טיול שאפשר להוסיף אליו הזמנות. מתכננים טיול באתר של אוגדן ואז משתפים שוב.',
   },
 };
 

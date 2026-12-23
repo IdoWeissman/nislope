@@ -36,7 +36,7 @@ const AppJoinTripDocument = graphql(`
 `);
 
 /**
- * Join trip (rules §2 · 07 on a phone): an invite link (https://…/join/:token, or nislope://join/:token)
+ * Join trip (rules §2 · 07 on a phone): an invite link (https://…/join/:token, or ogdan://join/:token)
  * opens here instead of the browser. Signed in → Join trip (or Open trip if you're already in);
  * signed out → sign in or create the account here, then come back to join.
  */

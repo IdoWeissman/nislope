@@ -46,7 +46,7 @@ const LINK_MINUTES = 10;
 
 interface LinkPayload {
   typ: 'google-link';
-  /** The Nislope account to link. */
+  /** The Ogdan account to link. */
   sub: string;
   /** The Google account (`sub`) and its email. */
   gsub: string;
@@ -86,7 +86,7 @@ export async function linkGoogleWithToken(ctx: Context, token: string, userId: s
       where: { provider_subject: { provider: 'GOOGLE', subject: payload.gsub } },
     });
     if (other?.userId !== userId) {
-      throw badInput('That Google account is already linked to another Nislope account.');
+      throw badInput('That Google account is already linked to another Ogdan account.');
     }
   }
 }

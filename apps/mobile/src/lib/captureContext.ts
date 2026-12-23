@@ -43,7 +43,7 @@ export function captureContextOf(data: CaptureTripsQuery): CaptureContext {
 /**
  * Keeps the phone's copy of the trips context fresh while signed in (loaded with the app and
  * whenever trips change in the cache), so a payment captured later can be placed offline, and
- * To review's after-trip reminders follow the trips' dates. Once Nislope has answered, the copy is
+ * To review's after-trip reminders follow the trips' dates. Once Ogdan has answered, the copy is
  * `refreshed`, and To review drops the payments of trips that are gone.
  */
 export function useKeepCaptureContext() {
@@ -51,7 +51,7 @@ export function useKeepCaptureContext() {
   const { data, loading, error } = useQuery(CaptureTripsDocument, {
     fetchPolicy: 'cache-and-network',
   });
-  // Answered by Nislope (not only the cache): a trip missing from it was deleted or left.
+  // Answered by Ogdan (not only the cache): a trip missing from it was deleted or left.
   const refreshed = !!data && !loading && !error;
   useEffect(() => {
     // New dates or trips move or drop To review's reminders (toReviewReminders.ts).

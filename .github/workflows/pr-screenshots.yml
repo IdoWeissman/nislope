@@ -51,7 +51,7 @@ jobs:
       contents: write # push to the pr-screenshots branch
       pull-requests: write # update the description
     env:
-      DATABASE_URL: postgresql://nislope:nislope@localhost:5432/nislope
+      DATABASE_URL: postgresql://ogdan:ogdan@localhost:5432/ogdan
       JWT_SECRET: ci-only-secret-for-pr-screenshots-0123456789abcdef
       STORAGE_DRIVER: memory
       # A few fixed Lisbon places instead of Google (no key in CI): the seed puts them on the demo
@@ -63,12 +63,12 @@ jobs:
       postgres:
         image: pgvector/pgvector:pg17
         env:
-          POSTGRES_USER: nislope
-          POSTGRES_PASSWORD: nislope
-          POSTGRES_DB: nislope
+          POSTGRES_USER: ogdan
+          POSTGRES_PASSWORD: ogdan
+          POSTGRES_DB: ogdan
         ports: ['5432:5432']
         options: >-
-          --health-cmd "pg_isready -U nislope" --health-interval 5s --health-timeout 5s --health-retries 10
+          --health-cmd "pg_isready -U ogdan" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v5
@@ -80,7 +80,7 @@ jobs:
         run: pnpm install --frozen-lockfile && pnpm generate
       - name: Migrate and seed the database
         run: |
-          pnpm --filter @nislope/api db:deploy
+          pnpm --filter @ogdan/api db:deploy
           pnpm db:seed
       - name: Install the Playwright browser
         run: pnpm exec playwright install --with-deps chromium
@@ -88,7 +88,7 @@ jobs:
       - name: Start the API and the website
         run: |
           (cd apps/api && nohup node --import tsx src/index.ts > "$GITHUB_WORKSPACE/api.log" 2>&1 &)
-          nohup pnpm --filter @nislope/web exec vite --port 5173 --strictPort > "$GITHUB_WORKSPACE/web.log" 2>&1 &
+          nohup pnpm --filter @ogdan/web exec vite --port 5173 --strictPort > "$GITHUB_WORKSPACE/web.log" 2>&1 &
           for i in $(seq 1 60); do
             if curl -sf -X POST -H 'content-type: application/json' \
               --data '{"query":"{ __typename }"}' http://localhost:5173/graphql > /dev/null; then

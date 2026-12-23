@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 
 /**
- * "Simulate a payment" (Settings) shows in development: the dev server, the Nislope Dev builds
+ * "Simulate a payment" (Settings) shows in development: the dev server, the Ogdan Dev builds
  * and the CI smoke-test build (app.config.ts → extra.simulatePayments). Never in store builds.
  */
 export function canSimulatePayments(): boolean {

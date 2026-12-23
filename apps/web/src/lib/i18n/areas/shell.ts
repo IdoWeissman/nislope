@@ -45,7 +45,7 @@ const en = {
   dayToday: (date: string) => `${date}, today`,
   deleting: 'Deleting…',
   comingSoon: (title: string) =>
-    `${title} is coming to the app soon. Until then, it's on Nislope for the web.`,
+    `${title} is coming to the app soon. Until then, it's on Ogdan for the web.`,
   openOnWeb: (title: string) => `Open ${title} on the web`,
   liveOn: 'Live updates on',
   reconnectingShort: 'Reconnecting',
@@ -99,7 +99,7 @@ const he: Translation<typeof en> = {
   nextMonth: 'החודש הבא',
   dayToday: (date: string) => `${date}, היום`,
   deleting: 'מוחקים…',
-  comingSoon: (title: string) => `${title} יגיע לאפליקציה בקרוב. עד אז, הוא זמין ב-Nislope באתר.`,
+  comingSoon: (title: string) => `${title} יגיע לאפליקציה בקרוב. עד אז, הוא זמין באתר של אוגדן.`,
   openOnWeb: (title: string) => `פתיחת ${title} באתר`,
   liveOn: 'עדכונים חיים פועלים',
   reconnectingShort: 'מתחברים מחדש',

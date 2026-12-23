@@ -1,4 +1,6 @@
-# Nislope
+# Ogdan
+
+> **Your trip binder.** Ogdan (אוגדן, Hebrew for _binder_) was called Nislope until December 2026. The Android app id (`app.nislope`), the Expo project, the storage keys and the demo account keep the old name: changing them would break installed apps and saved data.
 
 **Plan group trips together — a shared itinerary, voting on ideas and fair expense splitting, all updating live.**
 
@@ -69,9 +71,9 @@ The app can use [Neon](https://neon.com) Postgres and Neon object storage instea
 ```bash
 npm i -g neon@latest
 neon deploy                       # provisions the services and writes .env.local in the repo root
-pnpm --filter @nislope/api exec prisma migrate deploy   # uses DATABASE_URL_UNPOOLED
+pnpm --filter @ogdan/api exec prisma migrate deploy   # uses DATABASE_URL_UNPOOLED
 pnpm db:seed
-pnpm --filter @nislope/api verify:neon                  # proves Postgres + storage work
+pnpm --filter @ogdan/api verify:neon                  # proves Postgres + storage work
 pnpm dev
 ```
 
@@ -113,9 +115,9 @@ calendar attachments, Hebrew, PDFs, pasted text) with their correct answers, spl
 price, place, link.
 
 ```bash
-pnpm --filter @nislope/api eval:import            # rules only: per-case and per-field accuracy
-pnpm --filter @nislope/api eval:import --ai       # rules + Claude: accuracy, latency and tokens per file
-pnpm --filter @nislope/api eval:import --update   # accept improved scores as the new baseline
+pnpm --filter @ogdan/api eval:import            # rules only: per-case and per-field accuracy
+pnpm --filter @ogdan/api eval:import --ai       # rules + Claude: accuracy, latency and tokens per file
+pnpm --filter @ogdan/api eval:import --update   # accept improved scores as the new baseline
 ```
 
 CI runs `eval:import --check` and fails if any case scores below `evals/importer/baseline.json`, so a parser or
@@ -181,7 +183,7 @@ question ─► index sync (only changed chunks are re-embedded)
 - **Safe by design**: the same tools and role checks as the app; writes only through a confirm by the
   user; daily caps per user and per site (`ASSISTANT_DAILY_QUESTIONS`, `ASSISTANT_SITE_DAILY_QUESTIONS`)
   for the public demo.
-- **Measured**: `pnpm --filter @nislope/api eval:assistant` builds an invented trip and reports
+- **Measured**: `pnpm --filter @ogdan/api eval:assistant` builds an invented trip and reports
   hit@1 / hit@5 / MRR per search mode and question type (exact, paraphrase, document, Hebrew).
   Keyword-only today: 67% hit@5, 100% on exact codes and names. Add `VOYAGE_API_KEY` to compare
   semantic and hybrid.
@@ -192,11 +194,11 @@ Local Postgres needs pgvector: `docker-compose.yml` uses the `pgvector/pgvector:
 
 ### Connect an AI assistant (MCP)
 
-Nislope is an [MCP](https://modelcontextprotocol.io) server at `/mcp` (Streamable HTTP, stateless). Sign in, open
+Ogdan is an [MCP](https://modelcontextprotocol.io) server at `/mcp` (Streamable HTTP, stateless). Sign in, open
 **AI assistants** in the header, create a token, and copy the setup for Claude Code, Claude Desktop or Cursor:
 
 ```bash
-claude mcp add --transport http nislope https://<your-host>/mcp --header "Authorization: Bearer tw_pat_…"
+claude mcp add --transport http ogdan https://<your-host>/mcp --header "Authorization: Bearer ogdan_pat_…"
 claude "What's next on my Lisbon trip, and who owes whom?"
 ```
 
@@ -210,7 +212,7 @@ How it's built:
 - **Same rules as the app.** Every tool runs a GraphQL operation through Apollo as the token's user, so
   `requireTripRole`, validation and live updates are shared: an assistant can do exactly what its user can, and
   changes appear instantly for everyone who has the trip open.
-- **Personal access tokens** (`tw_pat_…`): stored only as a SHA-256 hash, shown once, revocable, per-assistant
+- **Personal access tokens** (`ogdan_pat_…`): stored only as a SHA-256 hash, shown once, revocable, per-assistant
   names and "last used". Tokens can't create or list tokens; that needs a browser session.
 - **Safe by design**: no delete tools; read tools are annotated `readOnlyHint`, writes `destructiveHint: false`.
   Member emails are never returned.
@@ -222,8 +224,8 @@ How it's built:
 `apps/mobile` is the phone app (Expo + React Native), built against the same GraphQL API. It signs in with `createMobileSession`, keeps the session token in the phone's secure storage (Android Keystore) and sends it as `Authorization: Bearer` (in `connectionParams` for live updates). Screens follow the same design rules; its tokens are tested against `apps/web/src/styles.css`.
 
 ```bash
-pnpm --filter @nislope/mobile start          # Expo dev server: scan the QR code with Expo Go
-EXPO_PUBLIC_API_URL=http://10.0.2.2:4000 pnpm --filter @nislope/mobile android   # emulator → local API
+pnpm --filter @ogdan/mobile start          # Expo dev server: scan the QR code with Expo Go
+EXPO_PUBLIC_API_URL=http://10.0.2.2:4000 pnpm --filter @ogdan/mobile android   # emulator → local API
 ```
 
 Without `EXPO_PUBLIC_API_URL` the app uses the production API. Store builds go through EAS (`apps/mobile/eas.json`): `preview` makes an installable APK, `production` an Android App Bundle for Google Play. See [`apps/mobile/README.md`](apps/mobile/README.md) for building and publishing.
@@ -235,27 +237,27 @@ The API serves the built web app, so the whole thing is **one Render web service
 1. **Neon:** run `neon deploy` (see above) to provision Postgres and the `documents` bucket; the values land in `.env.local`.
 2. **Render:** _New → Blueprint_, pick this repo, fill in `DATABASE_URL`, `DATABASE_URL_UNPOOLED` and the `AWS_*` storage variables from `.env.local`, then **Apply**.
 3. Wait for the first deploy, then open the `*.onrender.com` URL and use **Explore with the demo account**.
-4. **Email (optional, needed for password reset):** create a free [Brevo](https://www.brevo.com/) account, verify a sender address, then set `SMTP_URL` (`smtp://LOGIN:SMTP_KEY@smtp-relay.brevo.com:587`) and `MAIL_FROM` (`Nislope <that-address>`) on Render. Moving to another provider (e.g. Resend with your own domain) only changes these two values. Locally, without `SMTP_URL`, the API writes reset links to its log.
+4. **Email (optional, needed for password reset):** create a free [Brevo](https://www.brevo.com/) account, verify a sender address, then set `SMTP_URL` (`smtp://LOGIN:SMTP_KEY@smtp-relay.brevo.com:587`) and `MAIL_FROM` (`Ogdan <that-address>`) on Render. Moving to another provider (e.g. Resend with your own domain) only changes these two values. Locally, without `SMTP_URL`, the API writes reset links to its log.
 
 On every start the service runs migrations and (with `SEED_DEMO=true`) resets the demo account's sample trip. The free instance sleeps after ~15 minutes idle; the first request then takes ~30–60 s.
 
 ## Scripts
 
-| Command                                       | What it does                              |
-| --------------------------------------------- | ----------------------------------------- |
-| `pnpm dev`                                    | Run API and web in watch mode             |
-| `pnpm mobile`                                 | Expo dev server for the phone app         |
-| `pnpm codegen`                                | Regenerate types after editing the schema |
-| `pnpm lint`                                   | ESLint across the monorepo                |
-| `pnpm typecheck`                              | TypeScript in every package               |
-| `pnpm test`                                   | Vitest in every package                   |
-| `pnpm --filter @nislope/api test:integration` | API flows against the seeded database     |
-| `pnpm build`                                  | Production builds                         |
-| `pnpm db:studio`                              | Browse the database in Prisma Studio      |
+| Command                                     | What it does                              |
+| ------------------------------------------- | ----------------------------------------- |
+| `pnpm dev`                                  | Run API and web in watch mode             |
+| `pnpm mobile`                               | Expo dev server for the phone app         |
+| `pnpm codegen`                              | Regenerate types after editing the schema |
+| `pnpm lint`                                 | ESLint across the monorepo                |
+| `pnpm typecheck`                            | TypeScript in every package               |
+| `pnpm test`                                 | Vitest in every package                   |
+| `pnpm --filter @ogdan/api test:integration` | API flows against the seeded database     |
+| `pnpm build`                                | Production builds                         |
+| `pnpm db:studio`                            | Browse the database in Prisma Studio      |
 
 ## AI coding agents
 
-Nislope ships a [graphify](https://github.com/Graphify-Labs/graphify) setup for Claude Code so the agent asks a
+Ogdan ships a [graphify](https://github.com/Graphify-Labs/graphify) setup for Claude Code so the agent asks a
 knowledge graph of the code ("what calls `reconcile`?") instead of grepping and reading whole files — far fewer
 tokens per question. The graph is built locally from the source (tree-sitter, no API key, nothing leaves your machine)
 and is gitignored, so each machine builds its own.
@@ -286,7 +288,7 @@ Development workflows are packaged for Claude Code, so an agent can take a task 
 
 Shared tooling the agents (and people) use: `pnpm verify` (format, lint, typecheck, tests), `pnpm qa:smoke` (browser
 check of every main screen; first run `pnpm exec playwright install chromium`), and
-`pnpm --filter @nislope/api import:inspect <file> --text` (what the importer reads from an email, PDF or photo).
+`pnpm --filter @ogdan/api import:inspect <file> --text` (what the importer reads from an email, PDF or photo).
 `.claude/settings.json` pre-approves these safe commands and blocks force-pushes and reading `.env` files; accept
 Claude Code's workspace-trust prompt once for it to apply.
 

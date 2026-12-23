@@ -35,7 +35,7 @@ const MIN_PASSWORD = 8;
 
 /**
  * Reset password (rules §2 · 16 on a phone; `app/reset-password/[token].tsx`): the emailed link
- * (https://…/reset-password/:token through Android App Links, or nislope://reset-password/:token)
+ * (https://…/reset-password/:token through Android App Links, or ogdan://reset-password/:token)
  * opens here, signed in or not. Choose a new password, typed twice; saving signs this phone in
  * (every other session is signed out) and opens Your trips.
  */

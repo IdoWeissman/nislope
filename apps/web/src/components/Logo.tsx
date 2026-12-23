@@ -28,7 +28,7 @@ export function Logo({ onSign = false, compact = false }: { onSign?: boolean; co
           <circle cx="12" cy="9.5" r="2.5" />
         </svg>
       </span>
-      {!compact && 'Nislope'}
+      {!compact && t.common.appName}
     </Link>
   );
 }

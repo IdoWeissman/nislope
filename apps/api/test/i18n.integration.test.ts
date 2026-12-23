@@ -1,6 +1,6 @@
 /**
  * The API answers in the language the web or app asks for (Accept-Language). Run with:
- *   pnpm db:seed && pnpm --filter @nislope/api test:integration
+ *   pnpm db:seed && pnpm --filter @ogdan/api test:integration
  */
 import 'dotenv/config';
 import request from 'supertest';

@@ -1,6 +1,6 @@
 /**
  * Leaving shared expenses out of the group budget, end to end against the seeded database. Run with:
- *   pnpm db:seed && pnpm --filter @nislope/api test:integration
+ *   pnpm db:seed && pnpm --filter @ogdan/api test:integration
  */
 import 'dotenv/config';
 import request from 'supertest';

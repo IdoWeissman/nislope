@@ -69,7 +69,7 @@ const CHANGES = [
 describe('Update dialog', () => {
   test("offers a newer release with what's new, and Not now closes it", async () => {
     await renderScreen(<UpdateDialog />, { mocks: [versions('0.5.0', null, CHANGES), trips()] });
-    expect(await screen.findByText('A new version of Nislope is available')).toBeTruthy();
+    expect(await screen.findByText('A new version of Ogdan is available')).toBeTruthy();
     expect(screen.getByText('Version 0.5.0 is on Google Play.')).toBeTruthy();
     expect(screen.getByText('Place details in the app.')).toBeTruthy();
     expect(screen.getByText('Calendar reminders.')).toBeTruthy();
@@ -165,7 +165,7 @@ describe('Update required', () => {
   test('asks for the update and can check again', async () => {
     const recheck = jest.fn();
     await renderScreen(<UpdateRequired minimum="0.5.0" onRecheck={recheck} checking={false} />);
-    expect(screen.getByText('Update Nislope to continue')).toBeTruthy();
+    expect(screen.getByText('Update Ogdan to continue')).toBeTruthy();
     expect(
       screen.getByText(/This version \(0\.4\.0\) no longer works.*0\.5\.0 or later/),
     ).toBeTruthy();

@@ -1,7 +1,7 @@
 /**
  * Bookings end to end: uploads → drafts → bookings → agenda / Up next / reminders / calendar.
  * Needs a migrated + seeded database and S3 (MinIO from docker-compose). Run with:
- *   pnpm db:seed && pnpm --filter @nislope/api test:integration
+ *   pnpm db:seed && pnpm --filter @ogdan/api test:integration
  */
 import 'dotenv/config';
 import request from 'supertest';

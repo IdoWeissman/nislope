@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { messageFromError } from './errors';
 
 it('says a lost connection in the app’s words, never the browser’s', () => {
-  const lost = "Couldn't reach Nislope. Check your connection and try again.";
+  const lost = "Couldn't reach Ogdan. Check your connection and try again.";
   expect(messageFromError(new TypeError('Failed to fetch'))).toBe(lost);
   expect(messageFromError(new TypeError('Load failed'), "Couldn't save your vote.")).toBe(lost);
 });

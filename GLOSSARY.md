@@ -1,4 +1,4 @@
-# Nislope
+# Ogdan
 
 A group trip planner: friends share one itinerary, vote on ideas, keep their bookings in one place and split costs.
 
@@ -35,7 +35,7 @@ _Avoid_: Car hire (in product copy), vehicle
 The local date a booking shows on, in the time zone where it happens: a leg's departure zone, else the booking's own zone, else the trip's. A flight or train shows once per leg, on the day that leg departs; arriving the next day does not make it an entry there.
 
 **Near miss**:
-A booking whose booking day falls at most 2 days before the trip starts or after it ends. Probably the trip's dates are wrong, so Nislope suggests changing them to fit.
+A booking whose booking day falls at most 2 days before the trip starts or after it ends. Probably the trip's dates are wrong, so Ogdan suggests changing them to fit.
 _Avoid_: Out of range
 
 **Outside the trip**:
@@ -45,7 +45,7 @@ _Avoid_: Orphan booking
 ## Accounts
 
 **Account**:
-A person's way into Nislope — an email address and a password. One account can belong to many trips.
+A person's way into Ogdan — an email address and a password. One account can belong to many trips.
 _Avoid_: User (in product copy), login, profile
 
 **Demo account**:
@@ -57,7 +57,7 @@ Replacing a forgotten password through a reset link sent to the account's email 
 _Avoid_: Password recovery, forgot password (except as the link label)
 
 **Linked Google account**:
-A Google account that can sign in to a Nislope account (Continue with Google). Linked the first time it's used: a new account when nobody has its email; an account with that email that has a password links only after that password is entered once. One Google account belongs to one Nislope account. An account made with Google has no password until one is set through a reset link.
+A Google account that can sign in to an Ogdan account (Continue with Google). Linked the first time it's used: a new account when nobody has its email; an account with that email that has a password links only after that password is entered once. One Google account belongs to one Ogdan account. An account made with Google has no password until one is set through a reset link.
 _Avoid_: Social login, SSO (in product copy)
 
 **Reset link**:
@@ -91,7 +91,7 @@ One member's own budget for a trip, in the trip's currency. Their personal expen
 _Avoid_: Private budget, my group budget
 
 **Captured payment**:
-A card payment Nislope read from the phone's wallet (Google Wallet's payment notification, or Apple Pay through a Shortcuts automation) that is not an expense yet. It stays on that phone until its owner files it as a shared or personal expense, or dismisses it as not a trip expense, which deletes it. Only payments made during one of the owner's trips are captured.
+A card payment Ogdan read from the phone's wallet (Google Wallet's payment notification, or Apple Pay through a Shortcuts automation) that is not an expense yet. It stays on that phone until its owner files it as a shared or personal expense, or dismisses it as not a trip expense, which deletes it. Only payments made during one of the owner's trips are captured.
 _Avoid_: Wallet payment, card payment, transaction, pending expense
 
 **To review**:

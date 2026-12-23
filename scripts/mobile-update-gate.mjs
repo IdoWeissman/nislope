@@ -90,7 +90,7 @@ const decision = gate({
 });
 if (decision.kind === 'skip') skip(decision.detail);
 
-const fingerprint = run('pnpm', ['--silent', '--filter', '@nislope/mobile', 'fingerprint:print']);
+const fingerprint = run('pnpm', ['--silent', '--filter', '@ogdan/mobile', 'fingerprint:print']);
 const builds = eas(
   'build:list',
   '--platform',

@@ -1,7 +1,7 @@
 /**
  * The mobile app's sign-in: a session token sent as `Authorization: Bearer` instead of a cookie,
  * over HTTP (GraphQL and REST) and WebSocket. Run with:
- *   pnpm db:seed && pnpm --filter @nislope/api test:integration
+ *   pnpm db:seed && pnpm --filter @ogdan/api test:integration
  */
 import 'dotenv/config';
 import request from 'supertest';
@@ -87,7 +87,8 @@ describe.runIf(run)('Mobile sessions', () => {
     expect((await post(ME)).body.data.me).toBeNull();
     expect((await post(ME, {}, 'not-a-token')).body.data.me).toBeNull();
     // An assistant token is not a session, even when it looks like one.
-    expect((await post(ME, {}, `tw_pat_${'a'.repeat(43)}`)).body.data.me).toBeNull();
+    for (const prefix of ['ogdan_pat_', 'tw_pat_'])
+      expect((await post(ME, {}, `${prefix}${'a'.repeat(43)}`)).body.data.me).toBeNull();
     // REST routes (uploads, assistant) take the same token: a member check, not 401.
     const rest = await request(server.app)
       .get('/api/trips/00000000-0000-4000-8000-000000000000/assistant')

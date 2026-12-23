@@ -29,7 +29,7 @@ const ShareTripsDocument = graphql(`
 `);
 
 /**
- * "Share to Nislope" (rules M1–M4 · App share): something shared from another app (a confirmation
+ * "Share to Ogdan" (rules M1–M4 · App share): something shared from another app (a confirmation
  * PDF, a screenshot, an email's text) lands here. Choose the trip, and Add booking opens with it
  * already being read.
  */

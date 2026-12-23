@@ -33,14 +33,14 @@ const trips = {
 };
 
 describe('the trips context capture keeps on the phone', () => {
-  test('is saved as loaded from Nislope once the trips arrive', async () => {
+  test('is saved as loaded from Ogdan once the trips arrive', async () => {
     const store = createCaptureStore(memoryKeyValue());
     await renderScreen(<KeepContext />, { mocks: [trips], captureStore: store });
     await waitFor(async () => expect((await store.context())?.refreshed).toBe(true));
     expect((await store.context())?.trips.map((t) => t.id)).toEqual(['trip-1']);
   });
 
-  test('is not marked loaded when Nislope can’t be reached', async () => {
+  test('is not marked loaded when Ogdan can’t be reached', async () => {
     const store = createCaptureStore(memoryKeyValue());
     await store.saveContext({ homeCurrency: null, trips: [] });
     await renderScreen(<KeepContext />, {

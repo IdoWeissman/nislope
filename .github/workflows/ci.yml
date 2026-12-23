@@ -30,7 +30,7 @@ jobs:
       - run: pnpm test # includes the phone app's screen tests (jest-expo)
       - run: pnpm test:scripts # the repo scripts' own tests (scripts/*.test.mjs)
       # Booking-importer evals: fails if any case scores below evals/importer/baseline.json
-      - run: pnpm --filter @nislope/api eval:import --check
+      - run: pnpm --filter @ogdan/api eval:import --check
       - run: pnpm build
 
   # Expo's own checks on the phone app: package versions that don't match the Expo SDK, config
@@ -47,4 +47,4 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @nislope/mobile check:expo
+      - run: pnpm --filter @ogdan/mobile check:expo
