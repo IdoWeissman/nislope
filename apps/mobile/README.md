@@ -128,7 +128,7 @@ This uses Android App Links. The app declares the link (`intentFilters` in `app.
 | Build                | Package           | SHA-256 from                                                             |
 | -------------------- | ----------------- | ------------------------------------------------------------------------ |
 | Play (production)    | `app.nislope`     | Play Console → App integrity → App signing → App signing key certificate |
-| development, preview | `app.nislope.dev` | expo.dev → Nislope → Credentials → Android → `app.nislope.dev`           |
+| development, preview | `app.nislope.dev` | expo.dev → Ogdan → Credentials → Android → `app.nislope.dev`             |
 
 To open the screen without a verified link: `adb shell am start -a android.intent.action.VIEW -d "ogdan://join/<token>"`. To see whether Android verified the link: `adb shell pm get-app-links app.nislope`.
 

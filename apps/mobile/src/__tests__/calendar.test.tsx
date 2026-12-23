@@ -26,7 +26,7 @@ const settings = (prefs: Prefs = DEFAULTS) => ({
       trip: {
         __typename: 'Trip',
         id: trip.id,
-        calendarUrl: 'https://nislope.app/calendar/abc123.ics',
+        calendarUrl: 'https://ogdan.example/calendar/abc123.ics',
         myReminderPreferences: prefs,
       },
     } satisfies AppCalendarSettingsQuery,
@@ -44,7 +44,7 @@ describe('Calendar & reminders', () => {
 
   test('loaded: the webcal link and each reminder with its state', async () => {
     await renderScreen(<CalendarScreen />, { inTrip: true, mocks: [settings()] });
-    expect(await screen.findByText('webcal://nislope.app/calendar/abc123.ics')).toBeTruthy();
+    expect(await screen.findByText('webcal://ogdan.example/calendar/abc123.ics')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Subscribe in Google Calendar' })).toBeTruthy();
     expect(screen.getByText('Reset link')).toBeTruthy();
     expect(switchFor('Online check-in opens').props.accessibilityState).toMatchObject({

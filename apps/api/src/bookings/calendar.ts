@@ -64,7 +64,7 @@ export function calendarRouter(env: Env, db: Db) {
         if (b.segments.length) {
           for (const s of b.segments) {
             cal.createEvent({
-              id: `${b.id}-${s.position}@nislope`,
+              id: `${b.id}-${s.position}@ogdan`,
               start: s.departsAt,
               end: s.arrivesAt ?? new Date(s.departsAt.getTime() + 3_600_000),
               summary:
@@ -77,7 +77,7 @@ export function calendarRouter(env: Env, db: Db) {
           }
         } else if (b.startsAt) {
           cal.createEvent({
-            id: `${b.id}@nislope`,
+            id: `${b.id}@ogdan`,
             start: b.startsAt,
             end: b.endsAt ?? new Date(b.startsAt.getTime() + 2 * 3_600_000),
             summary: b.type === 'STAY' ? `Stay · ${b.title}` : b.title,
@@ -101,7 +101,7 @@ export function calendarRouter(env: Env, db: Db) {
       if (a.startTime) {
         const start = localToInstant(`${date}T${a.startTime}`, trip.timeZone);
         cal.createEvent({
-          id: `${a.id}@nislope`,
+          id: `${a.id}@ogdan`,
           start,
           end: new Date(start.getTime() + 3_600_000),
           summary,
@@ -110,7 +110,7 @@ export function calendarRouter(env: Env, db: Db) {
         });
       } else {
         cal.createEvent({
-          id: `${a.id}@nislope`,
+          id: `${a.id}@ogdan`,
           start: new Date(`${date}T00:00:00Z`),
           allDay: true,
           summary,

@@ -40,7 +40,7 @@ await step('Postgres', async () => {
 await step('Object storage', async () => {
   const storage = createStorage(env);
   const key = `verify/${randomUUID()}.txt`;
-  const body = Buffer.from(`nislope verify ${new Date().toISOString()}`);
+  const body = Buffer.from(`ogdan verify ${new Date().toISOString()}`);
   await storage.ensureReady();
   await storage.put(key, body, 'text/plain');
   const url = await storage.signedUrl(key, 'verify.txt', 'text/plain', 60);

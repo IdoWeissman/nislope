@@ -95,7 +95,7 @@ describe('day-plan notes in Hebrew', () => {
 
 describe('emails in Hebrew', () => {
   it('sends the reset link in the account language, right to left', () => {
-    const mail = resetLinkEmail('a@example.com', 'https://nislope.app/r/x', 'he');
+    const mail = resetLinkEmail('a@example.com', 'https://ogdan.example/r/x', 'he');
     expect(mail.subject).toBe('איפוס הסיסמה לאוגדן');
     expect(mail.html).toContain('dir="rtl"');
     expect(resetLinkEmail('a@example.com', 'x').subject).toBe('Reset your Ogdan password');
