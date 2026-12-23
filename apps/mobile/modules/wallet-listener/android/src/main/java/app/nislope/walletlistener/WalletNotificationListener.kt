@@ -48,7 +48,7 @@ class WalletNotificationListener : NotificationListenerService() {
     } catch (e: RuntimeException) {
       // Android refused to start the task (IllegalStateException: background limits;
       // SecurityException: a missing permission): this payment is not captured.
-      Log.w("NislopeWallet", "Couldn't start the capture task", e)
+      Log.w("OgdanWallet", "Couldn't start the capture task", e)
       lastSent.remove(sbn.key)
     }
   }

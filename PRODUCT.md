@@ -45,7 +45,7 @@ Success means a group decides together without endless chat threads, everyone fi
 
 ## Brand Commitments
 
-- Name: **Ogdan** in English and **אוגדן** in Hebrew (the word for a binder), with the tagline "Your trip binder" / "כל הטיול בתיק אחד". Called Nislope until December 2026; internal names (repository, packages, `app.nislope`, `nislope://`) keep the old one. It has an existing logo component (`apps/web/src/components/Logo.tsx`).
+- Name: **Ogdan** in English and **אוגדן** in Hebrew (the word for a binder), with the tagline "Your trip binder" / "כל הטיול בתיק אחד". Called Nislope until December 2026; a few internal names (`app.nislope`, storage keys, the demo account) keep the old one. It has an existing logo component (`apps/web/src/components/Logo.tsx`).
 - Copy is sentence case; buttons are verbs ("Add expense", "Submit for a vote").
 - The visual world is **Platform** (rail wayfinding: sign blue, rationed signal yellow, timetable rows), specified in `docs/design-rules.md` §1 and DESIGN.md. It replaced the earlier teal design canvas in Nov 2026.
 

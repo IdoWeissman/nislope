@@ -50,10 +50,11 @@ const config: ExpoConfig = {
       ios: { CFBundleDisplayName: DEV ? 'אוגדן Dev' : 'אוגדן' },
     },
   },
-  // Internal names below (slug, scheme, package) stay Nislope: they can't change after release.
+  // The slug and package below stay Nislope: installed apps and the Expo project depend on them.
   slug: 'nislope',
   owner: 'ido2809',
-  scheme: 'nislope',
+  // The old scheme still opens the app, for links made before the rename.
+  scheme: ['ogdan', 'nislope'],
   version: '0.6.0',
   orientation: 'portrait',
   userInterfaceStyle: 'light',

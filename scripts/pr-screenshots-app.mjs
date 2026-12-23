@@ -8,7 +8,7 @@
  * Which screens: each changed Expo Router screen (apps/mobile/app/…), the main screens for a change
  * to shared app UI (components, theme), and any route in an `App screens: /route` line in the PR
  * description. The flow signs in with the demo account and opens each screen by its link
- * (nislope://trips/<id>/expenses/add); `:trip`, `:booking` and `:place` become the demo trip, a
+ * (ogdan://trips/<id>/expenses/add); `:trip`, `:booking` and `:place` become the demo trip, a
  * booking and a place it uses, looked up from the API (API_URL, default http://localhost:4000). Screenshots are named for the
  * screen (`expenses-add.png`), the same names the web ones get, so both land in one table row.
  * A route with `?lang=he` is taken with the app switched to Hebrew (`members-lang-he.png`).
@@ -100,7 +100,7 @@ function resetLink() {
   try {
     const out = execFileSync(
       'pnpm',
-      ['--silent', '--filter', '@nislope/api', 'reset:link', 'maya@nislope.app'],
+      ['--silent', '--filter', '@ogdan/api', 'reset:link', 'maya@nislope.app'],
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] },
     );
     return out.trim().split('\n').at(-1) || null;
@@ -155,7 +155,7 @@ for (const route of signedOut) {
   }
   // These forms focus their first field, so the keyboard would cover half the form: hide it.
   lines.push(
-    `- openLink: nislope:/${path}`,
+    `- openLink: ogdan:/${path}`,
     ...settle,
     '- hideKeyboard:',
     '    optional: true',
@@ -198,11 +198,11 @@ for (const route of signedIn) {
     continue;
   }
   // Opening a screen by link can fail (a route that doesn't exist); the others still run.
-  lines.push(`- openLink: nislope:/${path}`, ...settle, `- takeScreenshot: ${screenName(route)}`);
+  lines.push(`- openLink: ogdan:/${path}`, ...settle, `- takeScreenshot: ${screenName(route)}`);
 }
 // Settings → Language, pick one, save; the app restarts in it and opens on Your trips.
 const switchLanguage = (field, option, save, home) => [
-  '- openLink: nislope://settings',
+  '- openLink: ogdan://settings',
   '- scrollUntilVisible:',
   `    element: '${field}: .*'`,
   '    direction: DOWN',
@@ -229,7 +229,7 @@ const hebrewPaths = hebrew
 if (hebrewPaths.length > 0) {
   lines.push(...switchLanguage('Language', 'עברית', 'Save changes', 'הטיולים שלך'));
   for (const [route, path] of hebrewPaths) {
-    lines.push(`- openLink: nislope:/${path}`, ...settle, `- takeScreenshot: ${screenName(route)}`);
+    lines.push(`- openLink: ogdan:/${path}`, ...settle, `- takeScreenshot: ${screenName(route)}`);
   }
   lines.push(...switchLanguage('שפה', 'English', 'שמירת השינויים', 'Your trips'));
 }

@@ -11,7 +11,7 @@ import {
  * notification Google Wallet posts, and the headless task named here hands it to
  * `onWalletNotification`, with the app open or closed.
  */
-export const WALLET_NOTIFICATION_TASK = 'NislopeWalletNotification';
+export const WALLET_NOTIFICATION_TASK = 'OgdanWalletNotification';
 
 /**
  * What the native listener sends: Wallet's title and text, when it was posted (epoch ms), and

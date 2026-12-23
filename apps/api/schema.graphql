@@ -176,7 +176,7 @@ type MapsConfig {
 type ApiToken {
   id: ID!
   name: String!
-  "First characters of the token, e.g. \"tw_pat_ab12\", to tell tokens apart."
+  "First characters of the token, e.g. \"ogdan_pat_ab12\", to tell tokens apart."
   prefix: String!
   createdAt: DateTime!
   lastUsedAt: DateTime

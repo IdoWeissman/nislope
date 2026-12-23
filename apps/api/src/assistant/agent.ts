@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ToolError, type NislopeTool } from '../mcp/tools.js';
+import { ToolError, type OgdanTool } from '../mcp/tools.js';
 import type { SearchHit } from './search.js';
 
 /** Events streamed to the browser (Server-Sent Events). */
@@ -89,7 +89,7 @@ export interface AssistantOptions {
     viewerName: string;
     role: string;
   };
-  tools: NislopeTool[];
+  tools: OgdanTool[];
   search: (query: string) => Promise<SearchHit[]>;
   history: ChatTurn[];
   question: string;
@@ -114,7 +114,7 @@ How to answer:
 - To add a booking, an activity idea or an expense, call suggest_booking, suggest_activity or suggest_expense. The user sees a card and confirms it themselves — never say it has been saved. You cannot delete or change existing things.`;
 
 /** JSON Schema for a tool, without the trip id (the server injects it). */
-function schemaFor(tool: NislopeTool) {
+function schemaFor(tool: OgdanTool) {
   const { tripId: _omit, ...shape } = tool.inputSchema;
   const json = z.toJSONSchema(z.object(shape), { io: 'input' }) as Record<string, unknown>;
   delete json.$schema;

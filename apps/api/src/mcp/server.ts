@@ -22,7 +22,7 @@ function rpcError(res: Response, status: number, message: string) {
 
 /**
  * Model Context Protocol endpoint for AI assistants (Claude, Cursor, …), at POST /mcp.
- * Stateless Streamable HTTP: every request carries `Authorization: Bearer tw_pat_…`,
+ * Stateless Streamable HTTP: every request carries `Authorization: Bearer ogdan_pat_…`,
  * gets a fresh server bound to that user, and runs tools through the GraphQL schema.
  */
 export function mcpRouter(opts: {

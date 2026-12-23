@@ -18,8 +18,8 @@ const EnvSchema = z.object({
   S3_PUBLIC_ENDPOINT: z.string().url().optional(),
   S3_REGION: z.string().default('us-east-1'),
   S3_BUCKET: z.string().default('documents'),
-  S3_ACCESS_KEY_ID: z.string().default('nislope'),
-  S3_SECRET_ACCESS_KEY: z.string().default('nislope-secret'),
+  S3_ACCESS_KEY_ID: z.string().default('ogdan'),
+  S3_SECRET_ACCESS_KEY: z.string().default('ogdan-secret'),
   /** Use an in-memory store instead of S3 (tests only). */
   STORAGE_DRIVER: z.enum(['s3', 'memory']).default('s3'),
 
@@ -73,7 +73,7 @@ const EnvSchema = z.object({
 
   // Email reminders (Mailpit in docker-compose for development). Disabled when unset.
   SMTP_URL: z.string().url().optional(),
-  MAIL_FROM: z.string().default('Ogdan <reminders@nislope.local>'),
+  MAIL_FROM: z.string().default('Ogdan <reminders@ogdan.local>'),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

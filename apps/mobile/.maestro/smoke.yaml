@@ -868,7 +868,7 @@ appId: ${APP_ID}
     when:
       true: ${FONT == '1x'}
     commands:
-      - openLink: nislope://settings
+      - openLink: ogdan://settings
       - scrollUntilVisible:
           element: 'Language: .*'
           direction: DOWN
@@ -929,7 +929,7 @@ appId: ${APP_ID}
           visible: הזמנת אנשים
           timeout: 30000
       - takeScreenshot: members-he-${FONT}
-      - openLink: nislope://settings
+      - openLink: ogdan://settings
       - extendedWaitUntil:
           visible: הגדרות
           timeout: 30000

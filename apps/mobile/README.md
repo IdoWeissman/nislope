@@ -130,7 +130,7 @@ This uses Android App Links. The app declares the link (`intentFilters` in `app.
 | Play (production)    | `app.nislope`     | Play Console → App integrity → App signing → App signing key certificate |
 | development, preview | `app.nislope.dev` | expo.dev → Nislope → Credentials → Android → `app.nislope.dev`           |
 
-To open the screen without a verified link: `adb shell am start -a android.intent.action.VIEW -d "nislope://join/<token>"`. To see whether Android verified the link: `adb shell pm get-app-links app.nislope`.
+To open the screen without a verified link: `adb shell am start -a android.intent.action.VIEW -d "ogdan://join/<token>"`. To see whether Android verified the link: `adb shell pm get-app-links app.nislope`.
 
 ## Tests on pull requests
 
@@ -138,7 +138,7 @@ To open the screen without a verified link: `adb shell am start -a android.inten
 | ----------------------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | Unit tests (`*.test.ts`, Vitest)                                                    | `pnpm test` in CI                    | helpers in `src/lib`, tokens drifting from `styles.css`                                                                                   |
 | Screen tests (`src/__tests__/*.test.tsx`, jest-expo + React Native Testing Library) | `pnpm test` in CI                    | a screen's loading, empty, error and loaded states broken                                                                                 |
-| `pnpm --filter @nislope/mobile check:expo` (expo-doctor)                            | CI, `expo-doctor` job (not required) | packages that don't match the Expo SDK, config errors, duplicate native modules                                                           |
+| `pnpm --filter @ogdan/mobile check:expo` (expo-doctor)                              | CI, `expo-doctor` job (not required) | packages that don't match the Expo SDK, config errors, duplicate native modules                                                           |
 | Smoke test on an emulator (below)                                                   | Mobile smoke test                    | a release build that doesn't open, a screen that doesn't load, a tab bar or main button pushed off screen, an expense that can't be saved |
 
 Screen tests render one screen at a time with mocked GraphQL responses (`src/__tests__/render.tsx` has the helpers and a sample trip; `setup.tsx` stubs navigation, the session and the map). They import each screen's query from the screen itself (`export const TripExpensesDocument = …`), so a changed query changes the test's types too. A new screen gets a test file with the same four states.

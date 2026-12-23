@@ -18,15 +18,15 @@ services:
     buildCommand: >-
       pnpm install --frozen-lockfile --prod=false &&
       pnpm generate &&
-      pnpm --filter @nislope/web build &&
-      pnpm --filter @nislope/api build
+      pnpm --filter @ogdan/web build &&
+      pnpm --filter @ogdan/api build
     # Generated code (Prisma client, GraphQL types) is gitignored and made by `pnpm generate`:
     # with Render's cached node_modules, pnpm 12 skips install scripts, so it can't rely on postinstall.
     # Migrations run on start.
     startCommand: >-
-      pnpm --filter @nislope/api db:deploy &&
-      if [ "$SEED_DEMO" = "true" ]; then pnpm --filter @nislope/api db:seed; fi &&
-      pnpm --filter @nislope/api start
+      pnpm --filter @ogdan/api db:deploy &&
+      if [ "$SEED_DEMO" = "true" ]; then pnpm --filter @ogdan/api db:seed; fi &&
+      pnpm --filter @ogdan/api start
     envVars:
       - key: NODE_VERSION
         value: '26'

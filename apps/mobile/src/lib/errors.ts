@@ -50,5 +50,5 @@ export function logRequestError(operation: string, err: unknown): void {
     : err instanceof Error
       ? `${err.name}: ${err.message}`
       : String(err);
-  console.warn(`[nislope] ${operation} failed · API ${API_URL}\n${detail}`);
+  console.warn(`[ogdan] ${operation} failed · API ${API_URL}\n${detail}`);
 }

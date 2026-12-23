@@ -40,7 +40,7 @@ const BOOKING_TYPES = [
   'OTHER',
 ] as const;
 
-export interface NislopeTool {
+export interface OgdanTool {
   name: string;
   title: string;
   description: string;
@@ -77,8 +77,8 @@ interface TripBasics {
  * Every Ogdan tool, bound to one user. Shared by the MCP server and the in-app assistant,
  * so both answer from the same queries and obey the same role checks.
  */
-export function defineTools(gql: RunGraphQL, viewerId: string): NislopeTool[] {
-  const tools: NislopeTool[] = [];
+export function defineTools(gql: RunGraphQL, viewerId: string): OgdanTool[] {
+  const tools: OgdanTool[] = [];
   function add<S extends z.ZodRawShape>(
     name: string,
     config: {
@@ -93,7 +93,7 @@ export function defineTools(gql: RunGraphQL, viewerId: string): NislopeTool[] {
       name,
       ...config,
       inputSchema: config.inputSchema ?? {},
-      run: run as NislopeTool['run'],
+      run: run as OgdanTool['run'],
     });
   }
 

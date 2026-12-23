@@ -1,7 +1,7 @@
 /**
  * Leaving a trip or being removed from it takes the member's personal expenses on that trip with
  * the membership, and nothing else. Run with:
- *   pnpm --filter @nislope/api test:integration
+ *   pnpm --filter @ogdan/api test:integration
  */
 import 'dotenv/config';
 import request from 'supertest';

@@ -2,7 +2,7 @@
  * End-to-end check of the Neon services the app uses, with the same env
  * loading and client code as the server. Run from the repo root:
  *
- *   pnpm --filter @nislope/api verify:neon
+ *   pnpm --filter @ogdan/api verify:neon
  *
  * Exits non-zero if Postgres or object storage fails.
  */

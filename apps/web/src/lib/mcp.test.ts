@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { setupSnippet, TOKEN_PLACEHOLDER } from './mcp';
 
-const url = 'https://nislope.example/mcp';
-const token = 'tw_pat_' + 'a'.repeat(32);
+const url = 'https://ogdan.example/mcp';
+const token = 'ogdan_pat_' + 'a'.repeat(32);
 
 describe('MCP setup snippets', () => {
   it('builds a Claude Code command', () => {
