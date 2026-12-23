@@ -1,4 +1,4 @@
-/** The languages Nislope speaks. Matches the web and app catalogs (apps/web/src/lib/i18n). */
+/** The languages Ogdan speaks. Matches the web and app catalogs (apps/web/src/lib/i18n). */
 export type Locale = 'en' | 'he';
 
 /**

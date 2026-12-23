@@ -31,6 +31,20 @@ describe('app language', () => {
     walk(messagesFor('en'), messagesFor('he'), 'messages');
   });
 
+  it('never shows the old name Nislope', () => {
+    const texts = (node: unknown): string[] =>
+      typeof node === 'string' || typeof node === 'function'
+        ? [String(node)]
+        : Object.values(node as object).flatMap(texts);
+    for (const locale of ['en', 'he'] as const) {
+      const all = texts(messagesFor(locale));
+      expect(all.length).toBeGreaterThan(500);
+      expect(all.filter((s) => /nislope/i.test(s))).toEqual([]);
+    }
+    expect(messagesFor('en').common.appName).toBe('Ogdan');
+    expect(messagesFor('he').common.appName).toBe('אוגדן');
+  });
+
   it('formats dates and relative times in Hebrew', () => {
     setLocale('he');
     expect(formatDateRange('2027-05-14', '2027-05-19')).toBe('14–19 במאי');
@@ -100,8 +114,8 @@ describe('Proposals, Members and the assistant in Hebrew', () => {
     setLocale('he');
     const he = messagesFor();
     expect(he.members.roles.EDITOR).toBe('עורך');
-    expect(he.members.app.shareMessage('Lisbon', 'x')).toBe('הצטרפות ל-Lisbon ב-Nislope: x');
-    expect(he.members.app.shareMessage('ליסבון', 'x')).toBe('הצטרפות לליסבון ב-Nislope: x');
+    expect(he.members.app.shareMessage('Lisbon', 'x')).toBe('הצטרפות ל-Lisbon באוגדן: x');
+    expect(he.members.app.shareMessage('ליסבון', 'x')).toBe('הצטרפות לליסבון באוגדן: x');
     expect(he.common.list(['Ana', 'Ben'])).toBe('Ana ו-Ben');
     expect(describeSuggestion(expense, 'EUR')).toMatchObject({
       title: 'הוספת הוצאה',

@@ -35,7 +35,7 @@ setsid bash -c "cd apps/web && echo \$\$ >'$ROOT/$RUN/web.pid' && exec node_modu
 for _ in $(seq 1 60); do
   if curl -sf -X POST -H 'content-type: application/json' --data '{"query":"{ __typename }"}' \
     http://localhost:5173/graphql >/dev/null && curl -sf http://localhost:5173/sign-in >/dev/null; then
-    echo "Nislope is up: http://localhost:5173 (API http://localhost:4000). Logs in $RUN/"
+    echo "Ogdan is up: http://localhost:5173 (API http://localhost:4000). Logs in $RUN/"
     exit 0
   fi
   sleep 2

@@ -25,12 +25,12 @@ export function walletCaptureSupported(): boolean {
   return native != null;
 }
 
-/** Whether Android lets Nislope read notifications (checked afresh each time). */
+/** Whether Android lets Ogdan read notifications (checked afresh each time). */
 export async function isAccessGranted(): Promise<boolean> {
   return native?.isAccessGranted() ?? false;
 }
 
-/** Opens Android's notification-access page, where Nislope can be allowed. */
+/** Opens Android's notification-access page, where Ogdan can be allowed. */
 export async function openAccessSettings(): Promise<void> {
   native?.openAccessSettings();
 }

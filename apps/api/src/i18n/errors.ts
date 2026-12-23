@@ -30,7 +30,7 @@ const EXACT: Record<string, string> = {
   'Only the payer can switch this expense between shared and personal.':
     'רק מי ששילם יכול להעביר את ההוצאה בין משותפת לאישית.',
   'Only the owner can remove members.': 'רק הבעלים יכולים להסיר משתתפים.',
-  'Manage AI assistant tokens from the Nislope app.': 'מנהלים טוקנים של עוזרי AI מתוך Nislope.',
+  'Manage AI assistant tokens from the Ogdan app.': 'מנהלים טוקנים של עוזרי AI מתוך אוגדן.',
   'This link has expired or was already used.': 'פג תוקף הקישור או שכבר השתמשו בו.',
   'No account found for that email.': 'אין חשבון עם האימייל הזה.',
   'An account with this email already exists.': 'כבר יש חשבון עם האימייל הזה.',
@@ -63,8 +63,8 @@ const EXACT: Record<string, string> = {
   'That booking is not part of this trip.': 'ההזמנה הזו לא שייכת לטיול.',
   'That Google account isn’t the one linked to this account.':
     'חשבון Google הזה הוא לא זה שמקושר לחשבון.',
-  'That Google account is already linked to another Nislope account.':
-    'חשבון Google הזה כבר מקושר לחשבון Nislope אחר.',
+  'That Google account is already linked to another Ogdan account.':
+    'חשבון Google הזה כבר מקושר לחשבון אוגדן אחר.',
   'Settle up this member’s balance before removing them.':
     'צריך לסגור את היתרה של המשתתף לפני ההסרה.',
   'Send either a Google code or an ID token.': 'צריך לשלוח קוד Google או ID token.',

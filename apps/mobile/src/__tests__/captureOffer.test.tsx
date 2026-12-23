@@ -141,7 +141,7 @@ describe('Expenses · Mine · the offer to add Google Wallet payments', () => {
     await store.saveSettings({ walletCapture: true });
     await openMine(store);
     expect(await screen.findByText("Google Wallet payments aren't being added")).toBeTruthy();
-    expect(screen.getByText('Notification access is off for Nislope.')).toBeTruthy();
+    expect(screen.getByText('Notification access is off for Ogdan.')).toBeTruthy();
     expect(screen.queryByText(OFFER)).toBeNull();
     // Straight to Android's access page: they already read the disclosure once.
     await fireEvent.press(screen.getByRole('button', { name: 'Allow access' }));

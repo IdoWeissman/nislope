@@ -1,6 +1,6 @@
 ---
 name: fix-bug
-description: Fix a Nislope bug end to end — reproduce it, write a failing test, fix the root cause, verify with the full checks and a browser run, get a review, and commit. Use when the user reports a bug, an error message, wrong behaviour or a GitHub issue.
+description: Fix an Ogdan bug end to end — reproduce it, write a failing test, fix the root cause, verify with the full checks and a browser run, get a review, and commit. Use when the user reports a bug, an error message, wrong behaviour or a GitHub issue.
 argument-hint: <bug description, error message or issue URL>
 ---
 

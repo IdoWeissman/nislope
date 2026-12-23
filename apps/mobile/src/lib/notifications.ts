@@ -38,7 +38,7 @@ const CHANNEL = 'captured-payments';
  */
 const QUIET_CHANNEL = 'to-review';
 
-/** Show Nislope's notifications while the app is open too ("Simulate a payment" posts one there). */
+/** Show Ogdan's notifications while the app is open too ("Simulate a payment" posts one there). */
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowBanner: true,
@@ -109,7 +109,7 @@ export const deviceNotifier: Notifier = {
 };
 
 /**
- * Asks for permission to show notifications, if not given yet. True when Nislope may show them.
+ * Asks for permission to show notifications, if not given yet. True when Ogdan may show them.
  * Turning capture on (Settings › Payments) and "Simulate a payment" call it.
  */
 export async function askNotificationPermission(): Promise<boolean> {

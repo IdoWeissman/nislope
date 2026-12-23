@@ -1,6 +1,6 @@
 import type { PickedFile } from './importer';
 
-/** What another app shared to Nislope: files to read, or text (an email body, a link). */
+/** What another app shared to Ogdan: files to read, or text (an email body, a link). */
 export interface SharedImport {
   files: PickedFile[];
   text: string | null;

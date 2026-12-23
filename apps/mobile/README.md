@@ -1,6 +1,6 @@
-# Nislope mobile
+# Ogdan mobile
 
-The Nislope phone app: Expo SDK 58, React Native, Expo Router and Apollo Client 4, against the same GraphQL API as the web app. Android first, iOS later.
+The Ogdan phone app: Expo SDK 58, React Native, Expo Router and Apollo Client 4, against the same GraphQL API as the web app. Android first, iOS later.
 
 ## Run it
 
@@ -62,7 +62,7 @@ One-time setup:
 Builds run on Expo's servers. EAS runs `eas-build-post-install` (codegen) first, because `src/gql` is generated and gitignored.
 
 ```bash
-eas build -p android --profile development  # "Nislope Dev" dev client (app.nislope.dev), loads JS from your PC
+eas build -p android --profile development  # "Ogdan Dev" dev client (app.nislope.dev), loads JS from your PC
 eas build -p android --profile preview      # an APK you can install directly on a phone
 eas build -p android --profile production   # an .aab for Google Play
 eas submit -p android --profile production  # uploads it to Play's internal testing track
@@ -72,11 +72,11 @@ Each store release raises `version` in `app.config.ts` and `package.json` (the b
 
 New personal Play accounts must run a **closed test with at least 12 testers for 14 days** before they can publish to everyone. Start that as soon as the first production build is in.
 
-The package name is `app.nislope` (in `app.config.ts`). It can't be changed after the first upload to Play. Development and preview builds set `APP_VARIANT=development` and are `app.nislope.dev` ("Nislope Dev"), so they install next to the Play app.
+The package name is `app.nislope` (in `app.config.ts`). It can't be changed after the first upload to Play. Development and preview builds set `APP_VARIANT=development` and are `app.nislope.dev` ("Ogdan Dev"), so they install next to the Play app.
 
 ## Updates
 
-A phone gets a newer Nislope in two ways.
+A phone gets a newer Ogdan in two ways.
 
 **Over the air (EAS Update), for JavaScript-only changes.** Store builds check Expo's update server at launch. They check again when the app comes back to the foreground, at most once every 30 minutes (`src/lib/otaRefresh.ts`). A new update downloads in the background and runs from the next cold start. The app never reloads while someone is using it. Each build profile has its channel in `eas.json`: `production`, `preview` and `development`. EAS creates a channel the first time a build uses it.
 
@@ -98,22 +98,22 @@ To undo a bad update, run `eas update:rollback`, or `eas update:republish` with 
 
 **From the store, for new versions.** Apps after 0.6.0 ask Google Play on the phone, at launch and each time the app comes back to the foreground, whether it has a newer build for them (`modules/play-updates`, `src/lib/playUpdates.ts`). There is nothing to set after a release. During a staged rollout, only phones that can already get the release are told. Play can take a while to notice a new release.
 
-- When there is one, the app opens with a dialog, "A new version of Nislope is available", with **Update** (opens Google Play) and **Not now**. Not now hides it until there is a newer build still.
+- When there is one, the app opens with a dialog, "A new version of Ogdan is available", with **Update** (opens Google Play) and **Not now**. Not now hides it until there is a newer build still.
 - The dialog lists three lines of `store/release-notes/<version>.txt` under What's new, in the app's language, which the API reads from the deployed repository. Play gives a build number and no version name, so the app shows the notes of the first release after its own. Write the release notes before you release.
-- Builds that Google Play didn't install (Nislope Dev, a sideloaded APK) get no answer from Play, so only the server's announcement below reaches them.
+- Builds that Google Play didn't install (Ogdan Dev, a sideloaded APK) get no answer from Play, so only the server's announcement below reaches them.
 - Apps up to 0.6.0 don't ask Play. They read the API's `appVersions` (`src/lib/appUpdate.ts`): once a release is live, set `APP_LATEST_VERSION` on Render to it, for example `0.7.0`, and they show the same dialog. Later apps follow it too, so it still works as a manual announcement. You can stop setting it once few phones run 0.6.0 or older.
 - To check it for real, put a build with a higher version code on the internal testing track, and open the app on a phone that installed the previous one from Play.
-- Raise `APP_MIN_VERSION` only when the API removes or changes something older apps use. Keep schema changes additive, with new fields and arguments and the old ones still working, so that stays rare. Apps below the minimum show **Update Nislope to continue** with **Update on Google Play** instead of the app.
+- Raise `APP_MIN_VERSION` only when the API removes or changes something older apps use. Keep schema changes additive, with new fields and arguments and the old ones still working, so that stays rare. Apps below the minimum show **Update Ogdan to continue** with **Update on Google Play** instead of the app.
 - The prompt is Android only for now, because there is no App Store listing. iPhones show no dialog, and their blocking screen offers only **Check again**.
 - With both variables empty, apps up to 0.6.0 are never asked to update. Play's auto-update still updates many phones without them.
 
 ## Dev build
 
-The `development` profile is a dev client: an installable "Nislope Dev" that loads the JavaScript from `pnpm mobile` on your computer, like Expo Go, but with this app's own native setup (your Maps key, and native modules Expo Go lacks). Rebuild it only after native changes (a new native library, `app.config.ts` plugins); code changes reload live.
+The `development` profile is a dev client: an installable "Ogdan Dev" that loads the JavaScript from `pnpm mobile` on your computer, like Expo Go, but with this app's own native setup (your Maps key, and native modules Expo Go lacks). Rebuild it only after native changes (a new native library, `app.config.ts` plugins); code changes reload live.
 
 1. `eas build -p android --profile development`, then install the APK from the link or QR code.
 2. Start the API, set `EXPO_PUBLIC_API_URL` (the table above) and run `pnpm mobile -- --clear`.
-3. Open Nislope Dev and pick the server from the list, or scan the QR code. With `expo-dev-client` installed, `expo start` targets the dev build; press `s` to switch to Expo Go.
+3. Open Ogdan Dev and pick the server from the list, or scan the QR code. With `expo-dev-client` installed, `expo start` targets the dev build; press `s` to switch to Expo Go.
 
 Captured payments (Settings · Payments, Android) need `modules/wallet-listener`, a local Expo module in Kotlin: a notification listener that passes Google Wallet's notifications to the headless capture task, with the services and the `WAKE_LOCK` permission in its own `AndroidManifest.xml` (merged into the app's by the Android build). Expo Go, the web preview and iPhones don't have it, so Settings shows no Payments section there. Changing it is a native change: rebuild the dev client (and it changes the fingerprint, so updates need a store build). It can't be built without the Android SDK; the Mobile smoke test builds it on every pull request.
 

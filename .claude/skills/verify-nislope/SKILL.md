@@ -1,9 +1,9 @@
 ---
 name: verify-nislope
-description: Drive the real Nislope web app (React site + API + Postgres, seeded demo account) in a headless browser to prove a feature works end to end, with screenshots and a JSON report as evidence. Use after changing a web screen or an API behaviour a screen shows, before saying "it works". The phone app is covered by the Mobile smoke test in CI, not here.
+description: Drive the real Ogdan web app (React site + API + Postgres, seeded demo account) in a headless browser to prove a feature works end to end, with screenshots and a JSON report as evidence. Use after changing a web screen or an API behaviour a screen shows, before saying "it works". The phone app is covered by the Mobile smoke test in CI, not here.
 ---
 
-# Verify Nislope
+# Verify Ogdan
 
 You prove a feature by using the website the way a person would: sign in, click through it, and check what changed on screen and in the API. Everything here was run end to end in a cloud container on 2026-12-14, every journey included.
 
@@ -17,7 +17,7 @@ You prove a feature by using the website the way a person would: sign in, click 
    - Cloud container (no Docker): `.claude/skills/verify-nislope/scripts/db-cloud.sh`. It installs pgvector if needed, starts PostgreSQL 16 and creates user and database `nislope`.
    - PC with Docker: `pnpm db:up`.
    - Another database: export `DATABASE_URL` first. Never read `.env` files.
-2. App: `.claude/skills/verify-nislope/scripts/up.sh`. It installs dependencies if missing, generates the Prisma client and GraphQL types, migrates, seeds the demo account, starts the API and the website, and waits until the sign-in page and `/graphql` both answer through port 5173. Ready prints `Nislope is up`. Logs and PID files are in `qa-output/verify/run/`. It takes about 30 seconds from an installed checkout.
+2. App: `.claude/skills/verify-nislope/scripts/up.sh`. It installs dependencies if missing, generates the Prisma client and GraphQL types, migrates, seeds the demo account, starts the API and the website, and waits until the sign-in page and `/graphql` both answer through port 5173. Ready prints `Ogdan is up`. Logs and PID files are in `qa-output/verify/run/`. It takes about 30 seconds from an installed checkout.
 
 `up.sh` sets defaults the app needs to start without outside services: `JWT_SECRET` (a throwaway), `STORAGE_DRIVER=memory` (uploaded files live in memory; the app's own default is S3) and `PLACES_DRIVER=demo` (place details from fixed data, on branches whose API has that driver). Override any of them by exporting it first. Destination suggestions in the New trip dialog come straight from Open-Meteo's geocoding API: in a sandbox without internet they never appear, but typed text is accepted.
 

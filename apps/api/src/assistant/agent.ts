@@ -101,7 +101,7 @@ export interface AssistantOptions {
 
 const system = (
   t: AssistantOptions['trip'],
-) => `You are the trip assistant inside Nislope, a group trip planner. You help ${t.viewerName} (${t.role.toLowerCase()} on this trip) with the trip "${t.name}".
+) => `You are the trip assistant inside Ogdan, a group trip planner. You help ${t.viewerName} (${t.role.toLowerCase()} on this trip) with the trip "${t.name}".
 Today is ${t.today} in the trip's time zone (${t.timeZone}).
 
 How to answer:
@@ -240,7 +240,7 @@ async function streamMessage(
 }
 
 /**
- * The assistant's agent loop: Claude answers with tools (search + Nislope read tools) and can
+ * The assistant's agent loop: Claude answers with tools (search + Ogdan read tools) and can
  * propose writes as cards. Writes never happen here — the user confirms each one separately.
  */
 export async function runAssistant(

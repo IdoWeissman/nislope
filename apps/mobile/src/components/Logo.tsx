@@ -1,14 +1,16 @@
 import { View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, font, radius } from '../theme/tokens';
+import { useMessages } from '../lib/language';
 import { Text } from './Text';
 
-/** The wordmark: the pin on its yellow plate, "Nislope" in white on the sign (or sign blue). */
+/** The wordmark: the pin on its yellow plate, the app's name in white on the sign (or sign blue). */
 export function Logo({ onSign = true, compact = false }: { onSign?: boolean; compact?: boolean }) {
+  const t = useMessages();
   return (
     <View
       accessible
-      accessibilityLabel="Nislope"
+      accessibilityLabel={t.common.appName}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
     >
       <View
@@ -38,7 +40,7 @@ export function Logo({ onSign = true, compact = false }: { onSign?: boolean; com
           color={onSign ? colors.surface : colors.sign}
           style={{ fontFamily: font.extrabold, fontSize: 20, letterSpacing: -0.2 }}
         >
-          Nislope
+          {t.common.appName}
         </Text>
       )}
     </View>

@@ -73,7 +73,7 @@ const EnvSchema = z.object({
 
   // Email reminders (Mailpit in docker-compose for development). Disabled when unset.
   SMTP_URL: z.string().url().optional(),
-  MAIL_FROM: z.string().default('Nislope <reminders@nislope.local>'),
+  MAIL_FROM: z.string().default('Ogdan <reminders@nislope.local>'),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

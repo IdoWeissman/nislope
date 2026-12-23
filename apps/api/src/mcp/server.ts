@@ -11,7 +11,7 @@ import { graphqlAs } from '../graphql/run.js';
 import type { Storage } from '../storage.js';
 import { registerTools } from './tools.js';
 
-const INSTRUCTIONS = `Nislope is a group trip planner. Start with list_trips to find the trip, then read with get_trip, get_itinerary, list_bookings, get_booking, list_proposals and get_expenses.
+const INSTRUCTIONS = `Ogdan is a group trip planner. Start with list_trips to find the trip, then read with get_trip, get_itinerary, list_bookings, get_booking, list_proposals and get_expenses.
 Times are local wall-clock times at the destination. Money is a decimal string in the trip's currency.
 Writes act as the signed-in user and respect their trip role (viewers can only read). Nothing can be deleted through this server.
 Before saving an imported confirmation (import_booking_text with save: true), show the user what was found.`;
@@ -46,16 +46,16 @@ export function mcpRouter(opts: {
     if (!viewerId) {
       res.setHeader(
         'WWW-Authenticate',
-        'Bearer realm="nislope", error="invalid_token", error_description="Create a token in Nislope under AI assistants"',
+        'Bearer realm="ogdan", error="invalid_token", error_description="Create a token in Ogdan under AI assistants"',
       );
-      rpcError(res, 401, 'Missing, invalid or revoked Nislope access token.');
+      rpcError(res, 401, 'Missing, invalid or revoked Ogdan access token.');
       return;
     }
 
     const gql = graphqlAs({ apollo, db, env, storage, viewerId, auth: 'token' });
 
     const server = new McpServer(
-      { name: 'nislope', title: 'Nislope', version: opts.version },
+      { name: 'ogdan', title: 'Ogdan', version: opts.version },
       { instructions: INSTRUCTIONS },
     );
     registerTools(server, gql, viewerId);

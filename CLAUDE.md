@@ -1,4 +1,6 @@
-# Nislope — instructions for AI coding agents
+# Ogdan — instructions for AI coding agents
+
+The app is **Ogdan** (אוגדן in Hebrew), called Nislope until December 2026. Use the new name in everything people read. Internal names keep the old one: the repository, `@nislope/*`, `app.nislope`, `nislope://`, storage keys, calendar event ids and the demo account.
 
 Read this before making any change.
 

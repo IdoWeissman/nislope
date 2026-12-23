@@ -4,7 +4,9 @@ import { plural } from '../plural';
 
 /** Words many screens share: buttons, states and dialogs. */
 const en = {
-  appName: 'Nislope',
+  appName: 'Ogdan',
+  /** Beside the logo on the signed-out screens. "Ogdan" is Hebrew for binder. */
+  tagline: 'Your trip binder',
   close: 'Close',
   cancel: 'Cancel',
   save: 'Save',
@@ -15,15 +17,15 @@ const en = {
   discard: 'Discard',
   tryAgain: 'Try again',
   somethingWrong: 'Something went wrong. Please try again.',
-  unreachable: "Couldn't reach Nislope. Check your connection and try again.",
-  cameraNeeded: 'Nislope needs the camera to take a photo. You can allow it in Settings.',
+  unreachable: "Couldn't reach Ogdan. Check your connection and try again.",
+  cameraNeeded: 'Ogdan needs the camera to take a photo. You can allow it in Settings.',
   confirmationCode: (spelled: string) => `Confirmation code ${spelled}`,
   loading: 'Loading…',
   back: 'Back',
   showPassword: 'Show password',
   hidePassword: 'Hide password',
   continueWithGoogle: 'Continue with Google',
-  logoHome: 'Nislope — my trips',
+  logoHome: 'Ogdan — my trips',
   or: 'or',
   /** Joins names: "Ana, Ben and Dana". */
   list: (items: string[]) =>
@@ -50,7 +52,8 @@ const en = {
 };
 
 const he: Translation<typeof en> = {
-  appName: 'Nislope',
+  appName: 'אוגדן',
+  tagline: 'כל הטיול במקום אחד',
   close: 'סגירה',
   cancel: 'ביטול',
   save: 'שמירה',
@@ -60,15 +63,15 @@ const he: Translation<typeof en> = {
   discard: 'לוותר',
   tryAgain: 'לנסות שוב',
   somethingWrong: 'משהו השתבש. אפשר לנסות שוב.',
-  unreachable: 'אין חיבור ל-Nislope. כדאי לבדוק את החיבור ולנסות שוב.',
-  cameraNeeded: 'ל-Nislope צריכה גישה למצלמה כדי לצלם. אפשר לאשר אותה בהגדרות.',
+  unreachable: 'אין חיבור לאוגדן. כדאי לבדוק את החיבור ולנסות שוב.',
+  cameraNeeded: 'אוגדן צריך גישה למצלמה כדי לצלם. אפשר לאשר אותה בהגדרות.',
   confirmationCode: (spelled: string) => `קוד אישור ${spelled}`,
   loading: 'טוענים…',
   back: 'חזרה',
   showPassword: 'הצגת הסיסמה',
   hidePassword: 'הסתרת הסיסמה',
   continueWithGoogle: 'המשך עם Google',
-  logoHome: 'Nislope — הטיולים שלי',
+  logoHome: 'אוגדן — הטיולים שלי',
   or: 'או',
   list: (items: string[]) =>
     items.length <= 1

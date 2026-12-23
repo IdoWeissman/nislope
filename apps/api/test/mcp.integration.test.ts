@@ -127,7 +127,7 @@ describe.runIf(run)('MCP server', () => {
 
   it('lists the read tools and safe writes, with no delete tools', async () => {
     const client = await connect(ownerToken);
-    expect(client.getServerVersion()?.name).toBe('nislope');
+    expect(client.getServerVersion()?.name).toBe('ogdan');
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
     expect(names).toEqual([

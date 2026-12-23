@@ -38,9 +38,9 @@ const settings = {
 };
 
 const DISCLOSURE =
-  "Nislope reads only Google Wallet's payment notifications, keeps them on this phone, and sends nothing until you file one.";
+  "Ogdan reads only Google Wallet's payment notifications, keeps them on this phone, and sends nothing until you file one.";
 
-/** Coming back to Nislope (e.g. from Android's notification-access page). */
+/** Coming back to Ogdan (e.g. from Android's notification-access page). */
 function listenToAppState() {
   const handlers: Parameters<typeof AppState.addEventListener>[1][] = [];
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {

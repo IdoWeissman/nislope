@@ -27,10 +27,10 @@ export function PrivacyPage() {
         <p className="text-sm text-ink-muted">Last updated {PRIVACY_UPDATED}</p>
       </div>
       <p className="text-[15px] leading-relaxed text-ink-secondary">
-        Nislope helps groups plan trips together: a shared itinerary, ideas to vote on, bookings and
-        shared expenses. This policy covers the Nislope website and the Nislope app for Android.
-        Nislope is made by an independent developer. Questions and requests about your data go to
-        the developer email shown on Nislope&apos;s Google Play listing.
+        Ogdan helps groups plan trips together: a shared itinerary, ideas to vote on, bookings and
+        shared expenses. This policy covers the Ogdan website and the Ogdan app for Android. Ogdan
+        is made by an independent developer. Questions and requests about your data go to the
+        developer email shown on Ogdan&apos;s Google Play listing.
       </p>
 
       <Section title="What we collect">
@@ -55,8 +55,8 @@ export function PrivacyPage() {
             the Android app can read Google Wallet&apos;s payment notifications (the amount, the
             shop, the card name and the time) to suggest expenses. It skips every other app&apos;s
             notifications. Payments stay on your phone, and nothing is sent to us until you add one
-            as an expense or let Nislope add them without asking. You can turn this off in Settings
-            at any time.
+            as an expense or let Ogdan add them without asking. You can turn this off in Settings at
+            any time.
           </li>
           <li>
             <strong className="text-ink">Technical data:</strong> a sign-in token kept on your
@@ -65,15 +65,15 @@ export function PrivacyPage() {
           </li>
         </ul>
         <p>
-          We don&apos;t collect your location, contacts or advertising ID. Nislope has no ads and no
+          We don&apos;t collect your location, contacts or advertising ID. Ogdan has no ads and no
           tracking or analytics tools, and we never sell your data.
         </p>
       </Section>
 
       <Section title="How it is used">
         <p>
-          Only to run Nislope for you and your group: showing your trips, sending the reminder
-          emails you turn on, and the features below that use other services.
+          Only to run Ogdan for you and your group: showing your trips, sending the reminder emails
+          you turn on, and the features below that use other services.
         </p>
         <ul className="flex list-disc flex-col gap-1.5 ps-5">
           <li>
@@ -133,7 +133,7 @@ export function PrivacyPage() {
       </Section>
 
       <Section title="Children">
-        <p>Nislope is not meant for children under 13.</p>
+        <p>Ogdan is not meant for children under 13.</p>
       </Section>
 
       <Section title="Changes">

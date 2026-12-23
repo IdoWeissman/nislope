@@ -1,4 +1,4 @@
-// Nislope data model — see docs/decisions.md for rationale.
+// Ogdan data model — see docs/decisions.md for rationale.
 
 generator client {
   provider     = "prisma-client"

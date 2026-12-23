@@ -1,4 +1,4 @@
-# Nislope features (website)
+# Ogdan features (website)
 
 One file per user-facing feature: how a person reaches it, how to drive it with Playwright through `scripts/session.mjs`, and what proves it works. Routes are in `apps/web/src/App.tsx`.
 

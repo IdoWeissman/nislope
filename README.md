@@ -1,4 +1,6 @@
-# Nislope
+# Ogdan
+
+> **Your trip binder.** Ogdan (אוגדן, Hebrew for _binder_) was called Nislope until December 2026. The repository, the package names (`@nislope/*`), the Android app id (`app.nislope`), the `nislope://` links and the storage keys keep the old name: changing them would break installed apps and saved data.
 
 **Plan group trips together — a shared itinerary, voting on ideas and fair expense splitting, all updating live.**
 
@@ -192,11 +194,11 @@ Local Postgres needs pgvector: `docker-compose.yml` uses the `pgvector/pgvector:
 
 ### Connect an AI assistant (MCP)
 
-Nislope is an [MCP](https://modelcontextprotocol.io) server at `/mcp` (Streamable HTTP, stateless). Sign in, open
+Ogdan is an [MCP](https://modelcontextprotocol.io) server at `/mcp` (Streamable HTTP, stateless). Sign in, open
 **AI assistants** in the header, create a token, and copy the setup for Claude Code, Claude Desktop or Cursor:
 
 ```bash
-claude mcp add --transport http nislope https://<your-host>/mcp --header "Authorization: Bearer tw_pat_…"
+claude mcp add --transport http ogdan https://<your-host>/mcp --header "Authorization: Bearer tw_pat_…"
 claude "What's next on my Lisbon trip, and who owes whom?"
 ```
 
@@ -235,7 +237,7 @@ The API serves the built web app, so the whole thing is **one Render web service
 1. **Neon:** run `neon deploy` (see above) to provision Postgres and the `documents` bucket; the values land in `.env.local`.
 2. **Render:** _New → Blueprint_, pick this repo, fill in `DATABASE_URL`, `DATABASE_URL_UNPOOLED` and the `AWS_*` storage variables from `.env.local`, then **Apply**.
 3. Wait for the first deploy, then open the `*.onrender.com` URL and use **Explore with the demo account**.
-4. **Email (optional, needed for password reset):** create a free [Brevo](https://www.brevo.com/) account, verify a sender address, then set `SMTP_URL` (`smtp://LOGIN:SMTP_KEY@smtp-relay.brevo.com:587`) and `MAIL_FROM` (`Nislope <that-address>`) on Render. Moving to another provider (e.g. Resend with your own domain) only changes these two values. Locally, without `SMTP_URL`, the API writes reset links to its log.
+4. **Email (optional, needed for password reset):** create a free [Brevo](https://www.brevo.com/) account, verify a sender address, then set `SMTP_URL` (`smtp://LOGIN:SMTP_KEY@smtp-relay.brevo.com:587`) and `MAIL_FROM` (`Ogdan <that-address>`) on Render. Moving to another provider (e.g. Resend with your own domain) only changes these two values. Locally, without `SMTP_URL`, the API writes reset links to its log.
 
 On every start the service runs migrations and (with `SEED_DEMO=true`) resets the demo account's sample trip. The free instance sleeps after ~15 minutes idle; the first request then takes ~30–60 s.
 
@@ -255,7 +257,7 @@ On every start the service runs migrations and (with `SEED_DEMO=true`) resets th
 
 ## AI coding agents
 
-Nislope ships a [graphify](https://github.com/Graphify-Labs/graphify) setup for Claude Code so the agent asks a
+Ogdan ships a [graphify](https://github.com/Graphify-Labs/graphify) setup for Claude Code so the agent asks a
 knowledge graph of the code ("what calls `reconcile`?") instead of grepping and reading whole files — far fewer
 tokens per question. The graph is built locally from the source (tree-sitter, no API key, nothing leaves your machine)
 and is gitignored, so each machine builds its own.

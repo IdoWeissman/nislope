@@ -12,7 +12,7 @@ import com.facebook.react.HeadlessJsTaskService
 const val WALLET_PACKAGE = "com.google.android.apps.walletnfcrel"
 
 /**
- * Android hands every posted notification to this service once Nislope has notification access.
+ * Android hands every posted notification to this service once Ogdan has notification access.
  * It drops all but Google Wallet's and passes each of those (title, text, post time) to the
  * headless JavaScript task, which captures it with the app open or closed. Nothing is kept here
  * but the last text sent per notification key (an update that changes nothing isn't sent again).
