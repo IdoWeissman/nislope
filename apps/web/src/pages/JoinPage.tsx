@@ -56,7 +56,7 @@ export function JoinPage() {
             body={a.inviteBrokenBody}
             action={
               <Link to="/" className="font-semibold text-accent">
-                {a.goToNislope}
+                {a.goToApp}
               </Link>
             }
           />

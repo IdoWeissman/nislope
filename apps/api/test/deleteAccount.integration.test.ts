@@ -1,6 +1,6 @@
 /**
  * Deleting an account (Google Play's requirement). Run with:
- *   pnpm --filter @nislope/api test:integration
+ *   pnpm --filter @ogdan/api test:integration
  */
 import 'dotenv/config';
 import request from 'supertest';

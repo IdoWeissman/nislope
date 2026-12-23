@@ -2,7 +2,7 @@
  * Car rental details end to end: saved with the booking, kept when a client leaves them out,
  * dropped when the type changes, and drivers limited to trip members.
  * Needs a migrated + seeded database. Run with:
- *   pnpm db:seed && pnpm --filter @nislope/api test:integration
+ *   pnpm db:seed && pnpm --filter @ogdan/api test:integration
  */
 import 'dotenv/config';
 import request from 'supertest';

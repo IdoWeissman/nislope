@@ -1,9 +1,9 @@
 /**
  * Prints a working password reset link token for an account, without sending an email — for
  * trying the reset screens locally and for the phone app's PR screenshots
- * (scripts/pr-screenshots-app.mjs opens nislope://reset-password/<token>).
+ * (scripts/pr-screenshots-app.mjs opens ogdan://reset-password/<token>).
  *
- *   pnpm --silent --filter @nislope/api reset:link maya@nislope.app
+ *   pnpm --silent --filter @ogdan/api reset:link maya@nislope.app
  *
  * Needs DATABASE_URL and JWT_SECRET (the same ones the API uses, or the link won't check out).
  * The token works like an emailed one: 30 minutes, once. The Demo account has none.

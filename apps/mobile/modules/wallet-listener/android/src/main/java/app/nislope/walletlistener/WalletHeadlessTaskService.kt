@@ -6,7 +6,7 @@ import com.facebook.react.bridge.Arguments
 import com.facebook.react.jstasks.HeadlessJsTaskConfig
 
 /** The JavaScript task's name: AppRegistry.registerHeadlessTask in index.ts (WALLET_NOTIFICATION_TASK). */
-const val WALLET_NOTIFICATION_TASK = "NislopeWalletNotification"
+const val WALLET_NOTIFICATION_TASK = "OgdanWalletNotification"
 
 /** Runs the capture task for one Wallet notification, starting JavaScript if the app is closed. */
 class WalletHeadlessTaskService : HeadlessJsTaskService() {

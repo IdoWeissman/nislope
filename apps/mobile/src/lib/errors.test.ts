@@ -49,7 +49,7 @@ describe('messageFromError', () => {
   });
 
   it('falls back for other server errors and for network errors', () => {
-    const fallback = "Couldn't reach Nislope. Check your connection and try again.";
+    const fallback = "Couldn't reach Ogdan. Check your connection and try again.";
     expect(messageFromError(serverError('INTERNAL_SERVER_ERROR', 'stack trace'))).toBe(fallback);
     expect(messageFromError(new TypeError('Network request failed'))).toBe(fallback);
     expect(messageFromError(new Error('x'), 'Custom.')).toBe('Custom.');

@@ -82,7 +82,7 @@ describe.runIf(run)('Password reset', () => {
       requestPasswordReset: true,
     });
     const resetMail = outbox.filter((m) => m.to === email).at(-1)!;
-    expect(resetMail.subject).toBe('Reset your Nislope password');
+    expect(resetMail.subject).toBe('Reset your Ogdan password');
     const token = linkFor(email);
 
     const stranger = request.agent(server.app);
@@ -100,7 +100,7 @@ describe.runIf(run)('Password reset', () => {
 
     // The account hears about the change.
     expect(outbox.filter((m) => m.to === email).at(-1)!.subject).toBe(
-      'Your Nislope password was changed',
+      'Your Ogdan password was changed',
     );
 
     // The link is spent.

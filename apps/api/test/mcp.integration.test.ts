@@ -1,7 +1,7 @@
 /**
  * The MCP endpoint end to end: a real MCP client (the official SDK) talks to /mcp over HTTP
  * with personal access tokens, against the seeded database.
- * Run with:  pnpm db:seed && pnpm --filter @nislope/api test:integration
+ * Run with:  pnpm db:seed && pnpm --filter @ogdan/api test:integration
  */
 import 'dotenv/config';
 import type { AddressInfo } from 'node:net';
@@ -102,10 +102,10 @@ describe.runIf(run)('MCP server', () => {
   });
 
   it('creates tokens shown once, stored only as a hash', async () => {
-    expect(ownerToken).toMatch(/^tw_pat_[A-Za-z0-9]{32}$/);
+    expect(ownerToken).toMatch(/^ogdan_pat_[A-Za-z0-9]{32}$/);
     const row = await db.apiToken.findUniqueOrThrow({ where: { id: ownerTokenId } });
-    expect(row.tokenHash).not.toContain(ownerToken.slice(7));
-    expect(row.prefix).toBe(ownerToken.slice(0, 11));
+    expect(row.tokenHash).not.toContain(ownerToken.slice(10));
+    expect(row.prefix).toBe(ownerToken.slice(0, 14));
   });
 
   it('rejects requests without a valid token', async () => {
@@ -127,7 +127,7 @@ describe.runIf(run)('MCP server', () => {
 
   it('lists the read tools and safe writes, with no delete tools', async () => {
     const client = await connect(ownerToken);
-    expect(client.getServerVersion()?.name).toBe('nislope');
+    expect(client.getServerVersion()?.name).toBe('ogdan');
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
     expect(names).toEqual([

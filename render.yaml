@@ -5,7 +5,7 @@ services:
   - type: web
     # Must match the service's name in the Render dashboard: the Blueprint finds the service by it.
     # Rename both together (dashboard first), or a sync creates a second service.
-    name: nislope
+    name: ogdan
     runtime: node
     # Keep in sync with the dashboard: a Blueprint sync sets the instance type to this value.
     plan: starter
@@ -18,15 +18,15 @@ services:
     buildCommand: >-
       pnpm install --frozen-lockfile --prod=false &&
       pnpm generate &&
-      pnpm --filter @nislope/web build &&
-      pnpm --filter @nislope/api build
+      pnpm --filter @ogdan/web build &&
+      pnpm --filter @ogdan/api build
     # Generated code (Prisma client, GraphQL types) is gitignored and made by `pnpm generate`:
     # with Render's cached node_modules, pnpm 12 skips install scripts, so it can't rely on postinstall.
     # Migrations run on start.
     startCommand: >-
-      pnpm --filter @nislope/api db:deploy &&
-      if [ "$SEED_DEMO" = "true" ]; then pnpm --filter @nislope/api db:seed; fi &&
-      pnpm --filter @nislope/api start
+      pnpm --filter @ogdan/api db:deploy &&
+      if [ "$SEED_DEMO" = "true" ]; then pnpm --filter @ogdan/api db:seed; fi &&
+      pnpm --filter @ogdan/api start
     envVars:
       - key: NODE_VERSION
         value: '26'
@@ -54,7 +54,7 @@ services:
       # Without SMTP_URL, "Forgot password" answers that reset is unavailable.
       - key: SMTP_URL
         sync: false
-      - key: MAIL_FROM # e.g. Nislope <you@gmail.com>
+      - key: MAIL_FROM # e.g. Ogdan <you@gmail.com>
         sync: false
       # Optional: apps up to 0.6.0 offer an update only when this names a newer release that is live
       # on Google Play. Later apps ask Google Play themselves.

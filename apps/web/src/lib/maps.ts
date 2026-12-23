@@ -36,7 +36,7 @@ export function loadGoogleMaps(key: string): Promise<void> {
   const g = (window as unknown as { google?: { maps?: { importLibrary?: unknown } } }).google;
   if (g?.maps?.importLibrary) return Promise.resolve();
   loading ??= new Promise<void>((resolve, reject) => {
-    const callback = `__nislopeMaps${Date.now()}`;
+    const callback = `__ogdanMaps${Date.now()}`;
     (window as unknown as Record<string, () => void>)[callback] = () => resolve();
     const script = document.createElement('script');
     script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&loading=async&libraries=marker&callback=${callback}`;

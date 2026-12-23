@@ -1,8 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Db } from '../db.js';
 
-/** Personal access tokens for AI assistants (MCP). Format: `tw_pat_` + 32 base62 characters. */
-export const TOKEN_PREFIX = 'tw_pat_';
+/** Personal access tokens for AI assistants (MCP). Format: `ogdan_pat_` + 32 base62 characters. */
+export const TOKEN_PREFIX = 'ogdan_pat_';
+/** Tokens made before the rename to Ogdan: they keep working until their owner revokes them. */
+const TOKEN_PREFIXES = [TOKEN_PREFIX, 'tw_pat_'];
 const BODY_LENGTH = 32;
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 /** Don't write `lastUsedAt` on every request: once a minute per token is plenty. */
@@ -24,13 +26,15 @@ export function generateToken(): { token: string; hash: string; prefix: string }
   return { token, hash: hashToken(token), prefix: token.slice(0, TOKEN_PREFIX.length + 4) };
 }
 
-/** Reads `Authorization: Bearer tw_pat_…`. Returns null for anything else. */
+/** Whether this looks like an assistant token (new or old prefix), as opposed to a session. */
+export const hasTokenPrefix = (token: string) => TOKEN_PREFIXES.some((p) => token.startsWith(p));
+
+/** Reads `Authorization: Bearer ogdan_pat_…` (or the older `tw_pat_…`). Null for anything else. */
 export function readBearer(header: string | undefined): string | null {
   const match = /^Bearer\s+(\S+)\s*$/i.exec(header ?? '');
   const token = match?.[1];
-  return token?.startsWith(TOKEN_PREFIX) && token.length === TOKEN_PREFIX.length + BODY_LENGTH
-    ? token
-    : null;
+  const prefix = TOKEN_PREFIXES.find((p) => token?.startsWith(p));
+  return token && prefix && token.length === prefix.length + BODY_LENGTH ? token : null;
 }
 
 /** Returns the token owner's user id, or null when the token is unknown or revoked. */

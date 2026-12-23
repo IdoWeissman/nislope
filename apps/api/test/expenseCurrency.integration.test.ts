@@ -1,7 +1,7 @@
 /**
  * Expenses in other currencies than the trip's, end to end against the seeded database, with the
  * exchange-rate source replaced by a fake. Run with:
- *   pnpm db:seed && pnpm --filter @nislope/api test:integration
+ *   pnpm db:seed && pnpm --filter @ogdan/api test:integration
  */
 import 'dotenv/config';
 import request from 'supertest';

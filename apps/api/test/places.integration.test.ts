@@ -1,6 +1,6 @@
 /**
  * Real places end to end against the seeded database, with Google Places replaced by a fake that
- * speaks its wire format. Run with:  pnpm db:seed && pnpm --filter @nislope/api test:integration
+ * speaks its wire format. Run with:  pnpm db:seed && pnpm --filter @ogdan/api test:integration
  */
 import 'dotenv/config';
 import request from 'supertest';

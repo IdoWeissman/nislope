@@ -2,7 +2,7 @@
  * Sign in with Google (#56): new accounts, automatic linking by verified email, the web cookie and
  * the phone token, and deleting an account confirmed with Google. Google itself is faked: each
  * test credential names the account it stands for. Run with:
- *   pnpm db:seed && pnpm --filter @nislope/api test:integration
+ *   pnpm db:seed && pnpm --filter @ogdan/api test:integration
  */
 import 'dotenv/config';
 import request from 'supertest';
