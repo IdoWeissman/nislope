@@ -311,9 +311,7 @@ export function OptionSheet<T extends string>({
         )
       }
     >
-      <View accessibilityRole="radiogroup">
-        {options.filter((o) => !o.pinned).map(option)}
-      </View>
+      <View accessibilityRole="radiogroup">{options.filter((o) => !o.pinned).map(option)}</View>
     </Sheet>
   );
 }
