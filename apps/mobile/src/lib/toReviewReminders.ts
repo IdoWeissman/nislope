@@ -138,8 +138,8 @@ export function useTidyToReview() {
     const tripId = reviewTripOf(request.content.data);
     if (!tripId) return;
     void store.claim(`${request.identifier}:open`).then((first) => {
-      if (!first) return;
       Notifications.clearLastNotificationResponse();
+      if (!first) return;
       router.push({ pathname: '/trips/[id]/expenses', params: { id: tripId, tab: 'mine' } });
     });
   }, [response, store]);
