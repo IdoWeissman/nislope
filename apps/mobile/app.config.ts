@@ -55,7 +55,7 @@ const config: ExpoConfig = {
   owner: 'ido2809',
   // The old scheme still opens the app, for links made before the rename.
   scheme: ['ogdan', 'nislope'],
-  version: '0.6.0',
+  version: '0.7.0',
   orientation: 'portrait',
   userInterfaceStyle: 'light',
   backgroundColor: colors.bg,
