@@ -2,17 +2,11 @@ import { useMutation } from '@apollo/client/react';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../../src/components/Button';
 import { DateField } from '../../src/components/DateField';
+import { KeyboardScreen } from '../../src/components/KeyboardScreen';
 import { PickerField } from '../../src/components/PickerField';
 import { PlaceField, type PlaceOption } from '../../src/components/PlaceField';
 import { Text } from '../../src/components/Text';
@@ -112,10 +106,7 @@ export default function NewTripScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.bg }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardScreen style={{ backgroundColor: colors.bg }}>
       <StatusBar style="dark" />
       <View style={[styles.head, { paddingTop: insets.top + space.xs }]}>
         <Pressable accessibilityRole="button" onPress={back} style={styles.headBtn}>
@@ -190,7 +181,7 @@ export default function NewTripScreen() {
           onPress={() => void submit()}
         />
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardScreen>
   );
 }
 

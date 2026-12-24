@@ -1,8 +1,9 @@
 import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '../../../../../src/components/Button';
+import { KeyboardScreen } from '../../../../../src/components/KeyboardScreen';
 import { Text } from '../../../../../src/components/Text';
 import { TextField } from '../../../../../src/components/TextField';
 import { useToast } from '../../../../../src/components/Toast';
@@ -76,10 +77,7 @@ export function BudgetForm({ personal = false }: { personal?: boolean }) {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardScreen>
       <View style={styles.head}>
         <Pressable accessibilityRole="button" onPress={back} style={styles.headBtn}>
           <Text variant="ui" color={colors.accentStrong} style={styles.bold}>
@@ -126,7 +124,7 @@ export function BudgetForm({ personal = false }: { personal?: boolean }) {
           }}
         />
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardScreen>
   );
 }
 

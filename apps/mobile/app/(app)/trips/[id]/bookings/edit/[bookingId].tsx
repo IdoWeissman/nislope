@@ -1,16 +1,10 @@
 import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { BookingForm } from '../../../../../../src/components/BookingForm';
 import { Button } from '../../../../../../src/components/Button';
+import { KeyboardScreen } from '../../../../../../src/components/KeyboardScreen';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../../../src/components/States';
 import { Text } from '../../../../../../src/components/Text';
 import { useToast } from '../../../../../../src/components/Toast';
@@ -130,10 +124,7 @@ export default function EditBookingScreen() {
     });
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardScreen>
       <View style={styles.head}>
         <Pressable accessibilityRole="button" onPress={done} style={styles.headBtn}>
           <Text variant="ui" color={colors.accentStrong} style={{ fontFamily: font.bold }}>
@@ -171,7 +162,7 @@ export default function EditBookingScreen() {
           />
         </View>
       )}
-    </KeyboardAvoidingView>
+    </KeyboardScreen>
   );
 }
 
