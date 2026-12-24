@@ -299,6 +299,7 @@ export default function OverviewScreen() {
           subtitle={nextToday.subtitle}
           until={nextToday.time ? untilTime(now, nextToday.time) : null}
           during={during}
+          activity={nextToday.activity}
         />
       ) : boardBooking ? (
         <BookingBoard
@@ -326,17 +327,7 @@ export default function OverviewScreen() {
           }
         />
       ) : during ? (
-        <View style={styles.board}>
-          <Text
-            variant="timetable"
-            color={colors.surface}
-            accessibilityRole="header"
-            style={styles.pad}
-          >
-            {o.anyTimeUntil(during.end)}
-          </Text>
-          <DuringPlans during={during} />
-        </View>
+        <DuringBoard during={during} />
       ) : (
         <SignPanel
           title={isToday && agenda.length > 0 ? o.todayDone : o.noDepartures}
@@ -353,7 +344,7 @@ export default function OverviewScreen() {
             </Text>
           </View>
         )}
-        {!later && board}
+        {later ? during && <DuringBoard during={during} /> : board}
         <Timetable
           heading={
             isToday
@@ -438,6 +429,7 @@ function PlanBoard({
   subtitle,
   until,
   during,
+  activity,
 }: {
   time?: string | null;
   part?: PartOfDay | null;
@@ -447,9 +439,18 @@ function PlanBoard({
   until: string | null;
   /** Today's plans for the part of the day that's on. */
   during: During | null;
+  /** Null for a booking without leg details. */
+  activity?: During['plans'][number]['activity'];
 }) {
   const row = useBoardRow();
   const o = useMessages().overview;
+  const { trip } = useTrip();
+  const way = activity && activityDirections(activity);
+  const name = (
+    <Text variant="timetable" color={colors.surface} style={{ fontFamily: font.extrabold }}>
+      {title}
+    </Text>
+  );
   return (
     <View style={styles.board}>
       <View style={styles.boardHead}>
@@ -468,9 +469,17 @@ function PlanBoard({
           {whenText({ startTime: time, partOfDay: part })}
         </Text>
         <View style={{ flex: 1, gap: 4 }}>
-          <Text variant="timetable" color={colors.surface} style={{ fontFamily: font.extrabold }}>
-            {title}
-          </Text>
+          {activity ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.navigate(`/trips/${trip.id}/itinerary?activity=${activity.id}`)}
+              style={styles.boardTitle}
+            >
+              {name}
+            </Pressable>
+          ) : (
+            name
+          )}
           {subtitle ? (
             <Text variant="ui" color={colors.signInkSoft}>
               {subtitle}
@@ -479,6 +488,16 @@ function PlanBoard({
         </View>
       </View>
       {during && <DuringPlans during={during} label={o.alsoUntil(during.end)} />}
+      {way && (
+        <View style={styles.boardFoot}>
+          <SignLink
+            label={o.directions}
+            name={`${o.directions}, ${title}`}
+            hint={o.app.opensMaps}
+            onPress={() => void Linking.openURL(way)}
+          />
+        </View>
+      )}
     </View>
   );
 }
@@ -617,6 +636,24 @@ function BookingBoard({
 type During = NonNullable<
   ReturnType<typeof duringPart<NonNullable<DayAgendaQuery['trip']>['agenda'][number]>>
 >;
+
+/** The board with nothing next today: what the part of the day that's on still holds. */
+function DuringBoard({ during }: { during: During }) {
+  const o = useMessages().overview;
+  return (
+    <View style={styles.board}>
+      <Text
+        variant="timetable"
+        color={colors.surface}
+        accessibilityRole="header"
+        style={styles.pad}
+      >
+        {o.anyTimeUntil(during.end)}
+      </Text>
+      <DuringPlans during={during} />
+    </View>
+  );
+}
 
 /** On the board: plans for the part of the day that's on. Nobody said when, so any time until it ends. */
 function DuringPlans({ during, label }: { during: During; label?: string }) {
@@ -937,6 +974,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.s,
   },
   duringRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  boardTitle: { minHeight: TOUCH, justifyContent: 'center' },
   duringTitle: { flex: 1, minHeight: TOUCH, justifyContent: 'center' },
   pad: { paddingHorizontal: space.m + 4, paddingVertical: space.m + 4, gap: space.s },
   boardRow: { flexDirection: 'row', alignItems: 'center', gap: space.m + 4 },

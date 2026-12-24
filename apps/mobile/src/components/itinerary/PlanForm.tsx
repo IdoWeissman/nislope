@@ -10,8 +10,10 @@ import {
   activityInput,
   checkActivity,
   durationsWith,
+  PART_OF_DAY,
   partOptions,
   timeListOpensAt,
+  type Fitting,
   type PlanTime,
   type ActivityValues,
 } from '../../lib/shared';
@@ -55,6 +57,8 @@ export function PlanForm({
   dayId,
   plan,
   nearFor,
+  noRoom = false,
+  changeTime = false,
   onClose,
   onSaved,
 }: {
@@ -65,7 +69,11 @@ export function PlanForm({
   /** Edit this one; without it the form adds a new one. */
   plan?: MobilePlanFragment;
   /** Where a day's time list opens. */
-  nearFor: (dayId: string) => string;
+  nearFor: (dayId: string, fitting?: Fitting) => string;
+  /** Its part of the day has a problem: the time list opens where it would fit. */
+  noRoom?: boolean;
+  /** Opened to change the time: that list is open from the start. */
+  changeTime?: boolean;
   onClose: () => void;
   onSaved: (
     saved: { id: string; dayId: string; durationMinutes: number | null } & PlanTime,
@@ -105,6 +113,7 @@ export function PlanForm({
 
   const problems = checkActivity(values);
   const booked = Boolean(plan?.booking);
+  const stuck = noRoom && values.when === initial.when && plan?.partOfDay;
   const dirty = place !== undefined || JSON.stringify(values) !== JSON.stringify(initial);
 
   const submit = async () => {
@@ -216,7 +225,15 @@ export function PlanForm({
                 })),
                 ...STEPS,
               ]}
-              openAt={timeListOpensAt(values.when, nearFor(values.dayId ?? UNPLANNED))}
+              openAt={
+                stuck
+                  ? nearFor(values.dayId ?? UNPLANNED, {
+                      from: PART_OF_DAY[stuck].from,
+                      minutes: values.durationMinutes,
+                    })
+                  : timeListOpensAt(values.when, nearFor(values.dayId ?? UNPLANNED))
+              }
+              startOpen={changeTime}
               onChange={(v) => set('when', v)}
             />
           </View>

@@ -136,7 +136,9 @@ export {
   checkActivity,
   durationsWith,
   linkText,
+  firstFreeSlot,
   nextFreeTime,
+  type Fitting,
   type ActivityValues,
 } from '../../../web/src/lib/activityForm';
 

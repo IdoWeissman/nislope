@@ -20,12 +20,24 @@ export interface TimeFieldProps {
   'aria-describedby'?: string;
   /** With no time set yet, the list opens around here ("HH:mm") instead of at midnight. */
   near?: string;
+  /** Opens the list here whatever is chosen ("HH:mm"): where a plan without room would fit. */
+  openAt?: string;
+  /** The dialog it is in starts here (see Dialog). */
+  autoFocus?: boolean;
   /** Offers Morning, Afternoon and Evening too, kept in view above the times. */
   parts?: boolean;
 }
 
 /** 24h time in 15-minute steps (rules §1.7). Opens scrolled to the current value. */
-export function TimeField({ value, onChange, id, near, parts = false, ...aria }: TimeFieldProps) {
+export function TimeField({
+  value,
+  onChange,
+  id,
+  near,
+  openAt,
+  parts = false,
+  ...aria
+}: TimeFieldProps) {
   const t = useMessages();
   const all = [
     { value: NONE, label: t.shell.anyTime, pinned: parts },
@@ -40,7 +52,7 @@ export function TimeField({ value, onChange, id, near, parts = false, ...aria }:
       {...aria}
       options={options}
       value={value || NONE}
-      openAt={timeListOpensAt(value, near)}
+      openAt={openAt ?? timeListOpensAt(value, near)}
       onValueChange={(v) => onChange(v === NONE ? '' : v)}
     />
   );

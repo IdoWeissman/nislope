@@ -29,6 +29,7 @@ export function PlanSheet({
   failed,
   issues,
   onEdit,
+  onChangeTime,
   onMove,
   onRemove,
   onOpenPlace,
@@ -51,6 +52,8 @@ export function PlanSheet({
   /** What doesn't work about it, or could be better. */
   issues: readonly PlanIssue[];
   onEdit: () => void;
+  /** When its part of the day has a problem: straight to another time. */
+  onChangeTime?: () => void;
   onMove: (dayId: string) => void;
   onRemove: () => void;
   onOpenPlace?: () => void;
@@ -91,6 +94,9 @@ export function PlanSheet({
       footer={asks ? <AnswerButtons plan={p} answer={answer} /> : manage}
     >
       <IssueNotes issues={issues} />
+      {onChangeTime && (
+        <Button variant="secondary" label={it.dayPlan.changeTime} onPress={onChangeTime} />
+      )}
       {group && (
         <WhosJoining plan={p} over={over} onClear={asks ? () => answer.give(null) : undefined} />
       )}

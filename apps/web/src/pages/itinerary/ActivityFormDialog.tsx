@@ -9,13 +9,14 @@ import {
   activityInput,
   checkActivity,
   durationsWith,
+  type Fitting,
   type ActivityValues,
 } from '../../lib/activityForm';
 import { messageFromError } from '../../lib/errors';
 import { currencySymbol } from '../../lib/format';
 import { useMessages } from '../../lib/language';
 import { useMaps } from '../../lib/maps';
-import type { PlanTime } from '../../lib/partOfDay';
+import { PART_OF_DAY, type PlanTime } from '../../lib/partOfDay';
 import { useTrip } from '../../lib/trip';
 import type { Column } from './Board';
 import { dayOptions } from './days';
@@ -34,7 +35,9 @@ interface Props {
   /** Edit this one; without it the form adds a new one. */
   activity?: ItineraryActivity;
   /** Where each day's time list opens. */
-  nearFor: (columnId: string) => string;
+  nearFor: (columnId: string, fitting?: Fitting) => string;
+  /** Its part of the day has a problem: starts on Time, whose list opens where it would fit. */
+  noRoom?: boolean;
   onClose: () => void;
   onSaved: (
     saved: { id: string; dayId: string; durationMinutes: number | null } & PlanTime,
@@ -49,6 +52,7 @@ export function ActivityFormDialog({
   dayId,
   activity: a,
   nearFor,
+  noRoom = false,
   onClose,
   onSaved,
 }: Props) {
@@ -99,6 +103,8 @@ export function ActivityFormDialog({
   };
   const dirty = place !== undefined || JSON.stringify(values) !== JSON.stringify(initial);
   const booked = Boolean(a?.booking);
+  const column = values.dayId ?? UNPLANNED;
+  const stuck = noRoom && !booked && values.when === initial.when && a?.partOfDay;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -195,7 +201,7 @@ export function ActivityFormDialog({
           enabled={placesEnabled}
           placeholder={t.whatPlaceholder}
           error={errors.title}
-          autoFocus
+          autoFocus={!noRoom || booked}
         />
         {booked ? (
           <p className="text-meta text-ink-muted">{t.bookedFixed}</p>
@@ -214,7 +220,16 @@ export function ActivityFormDialog({
               value={values.when}
               onChange={(v) => set('when', v)}
               parts
-              near={nearFor(values.dayId ?? UNPLANNED)}
+              near={nearFor(column)}
+              openAt={
+                stuck
+                  ? nearFor(column, {
+                      from: PART_OF_DAY[stuck].from,
+                      minutes: values.durationMinutes,
+                    })
+                  : undefined
+              }
+              autoFocus={noRoom}
             />
           )}
           <SelectField

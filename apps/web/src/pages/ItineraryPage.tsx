@@ -8,7 +8,7 @@ import { Segmented } from '../components/Segmented';
 import { useMaps } from '../lib/maps';
 import { EmptyState, ErrorState, Skeleton } from '../components/States';
 import { useToast } from '../components/Toast';
-import { nextFreeTime } from '../lib/activityForm';
+import { firstFreeSlot, nextFreeTime, type Fitting } from '../lib/activityForm';
 import { isOver, liveState, localTime } from '../lib/bookings';
 import type { PlanTime } from '../lib/partOfDay';
 import { messageFromError } from '../lib/errors';
@@ -313,26 +313,28 @@ export function ItineraryPage() {
     }
   };
 
-  /** Where a day's time list opens: after its last timed thing, or from now on today. */
-  const nearFor = (columnId: string) => {
+  /**
+   * Where a day's time list opens: after its last timed thing, or from now on today; with
+   * `fitting`, at the first time with room for that plan.
+   */
+  const nearFor = (columnId: string, fitting?: Fitting) => {
     const col = columns.find((c) => c.id === columnId);
     const date = col?.day?.date.slice(0, 10);
-    return nextFreeTime(
-      [
-        ...(items[columnId] ?? []).map((id) => ({
-          start: byId.get(id)?.startTime,
-          minutes: byId.get(id)?.durationMinutes,
-        })),
-        ...(col?.day ? shownBookings(col.day) : []).map((e) => {
-          const end = e.segment?.arriveLocal ?? e.booking.endLocal;
-          return {
-            start: e.time,
-            end: e.kind === 'BOOKING' && end?.slice(0, 10) === date ? localTime(end) : null,
-          };
-        }),
-      ],
-      col?.isToday ? nowTime : null,
-    );
+    const timed = [
+      ...(items[columnId] ?? []).map((id) => ({
+        start: byId.get(id)?.startTime,
+        minutes: byId.get(id)?.durationMinutes,
+      })),
+      ...(col?.day ? shownBookings(col.day) : []).map((e) => {
+        const end = e.segment?.arriveLocal ?? e.booking.endLocal;
+        return {
+          start: e.time,
+          end: e.kind === 'BOOKING' && end?.slice(0, 10) === date ? localTime(end) : null,
+        };
+      }),
+    ];
+    const now = col?.isToday ? nowTime : null;
+    return (fitting && firstFreeSlot(timed, fitting, now)) ?? nextFreeTime(timed, now);
   };
 
   // Desktop: "Add activity" leads (placing things on days is what this screen is for), with
@@ -615,6 +617,7 @@ export function ItineraryPage() {
       {edited && (
         <ActivityFormDialog
           activity={edited}
+          noRoom={!!edited.partOfDay && !!issuesById.get(edited.id)?.some((i) => i.blocking)}
           columns={columns}
           dayId={columnOf(edited.id)?.id ?? UNPLANNED}
           nearFor={nearFor}

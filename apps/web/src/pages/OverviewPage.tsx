@@ -408,6 +408,8 @@ export function OverviewPage() {
           {/* first-run checklist for the organiser; gone once hidden */}
           {setupFirst && setup}
           {/* a booking on another day waits under today's plan */}
+          {/* ...but what's on now leads the page */}
+          {later && during && <DuringBoard during={during} />}
           {later ? timetable : departureBoard}
           {stripReminder && !ended && (
             <Link
@@ -671,18 +673,7 @@ function DepartureBoard({
       </section>
     );
   }
-  if (board.kind === 'none' && during)
-    return (
-      <section
-        aria-labelledby="ov-next"
-        className="overflow-hidden rounded-card bg-sign pt-5 text-white"
-      >
-        <h2 id="ov-next" className="px-5 pb-3 text-timetable font-extrabold md:px-6">
-          {o.anyTimeUntil(during.end)}
-        </h2>
-        <DuringPlans during={during} />
-      </section>
-    );
+  if (board.kind === 'none' && during) return <DuringBoard during={during} />;
   if (board.kind === 'none') {
     return (
       <section
@@ -732,6 +723,41 @@ function ReminderLine({ reminder }: { reminder: BoardReminder }) {
 
 type During = NonNullable<ReturnType<typeof duringPart<AgendaItem>>>;
 
+/** The board with nothing next today: what the part of the day that's on still holds. */
+function DuringBoard({ during }: { during: During }) {
+  const o = useMessages().overview;
+  return (
+    <section
+      aria-labelledby="ov-now"
+      className="overflow-hidden rounded-card bg-sign pt-5 text-white"
+    >
+      <h2 id="ov-now" className="px-5 pb-3 text-timetable font-extrabold md:px-6">
+        {o.anyTimeUntil(during.end)}
+      </h2>
+      <DuringPlans during={during} />
+    </section>
+  );
+}
+
+/** Google Maps to a plan, on the sign. */
+function SignDirections({ to, title }: { to: string; title: string }) {
+  const o = useMessages().overview;
+  return (
+    <a
+      href={to}
+      target="_blank"
+      rel="noreferrer"
+      className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-bold text-white hover:text-signal"
+    >
+      <PinIcon size={16} />
+      {o.directions}
+      <span className="sr-only">
+        , {title} {o.newTab}
+      </span>
+    </a>
+  );
+}
+
 /** On the board: plans for the part of the day that's on. Nobody said when, so any time until it ends. */
 function DuringPlans({ during, label }: { during: During; label?: string }) {
   const o = useMessages().overview;
@@ -752,20 +778,7 @@ function DuringPlans({ during, label }: { during: During; label?: string }) {
                   {p.title}
                 </span>
               </Link>
-              {way && (
-                <a
-                  href={way}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-bold text-white hover:text-signal"
-                >
-                  <PinIcon size={16} />
-                  {o.directions}
-                  <span className="sr-only">
-                    , {p.title} {o.newTab}
-                  </span>
-                </a>
-              )}
+              {way && <SignDirections to={way} title={p.title} />}
             </li>
           );
         })}
@@ -798,6 +811,7 @@ function PlanBoard({
 }) {
   const type = a.booking ? BOOKING_TYPES[a.booking.type] : null;
   const o = useMessages().overview;
+  const way = a.activity && activityDirections(a.activity);
   return (
     <section
       aria-labelledby="ov-next"
@@ -827,7 +841,17 @@ function PlanBoard({
             title={a.title}
             className="text-timetable leading-tight font-extrabold tracking-[-0.01em] md:truncate md:text-headline-sm"
           >
-            {a.title}
+            {a.activity ? (
+              <Link
+                to={`../itinerary?activity=${a.activity.id}`}
+                relative="path"
+                className="text-white hover:text-signal max-md:-my-2.5 max-md:block max-md:py-2.5"
+              >
+                {a.title}
+              </Link>
+            ) : (
+              a.title
+            )}
           </span>
           {a.subtitle && (
             <span className="text-sm text-sign-ink-soft" dir="auto">
@@ -846,6 +870,7 @@ function PlanBoard({
         >
           {a.booking ? o.details : o.openItinerary}
         </Link>
+        {way && <SignDirections to={way} title={a.title} />}
       </div>
     </section>
   );

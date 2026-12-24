@@ -51,7 +51,9 @@ import {
   liveState,
   localTime,
   nameList,
+  firstFreeSlot,
   nextFreeTime,
+  type Fitting,
   type PlanTime,
 } from '../../../../../src/lib/shared';
 import { useTrip } from '../../../../../src/lib/trip';
@@ -234,7 +236,12 @@ type Days = NonNullable<ItineraryDaysQuery['trip']>['days'];
 type Plan = Days[number]['activities'][number];
 const NONE: ReadonlySet<string> = new Set();
 /** What's on top of the day: an opened plan, its edit form, or a new plan. */
-type Open = { kind: 'plan' | 'edit'; id: string } | { kind: 'add' } | null;
+type Open =
+  | { kind: 'plan'; id: string }
+  /** `time`: opened to change the time. */
+  | { kind: 'edit'; id: string; time?: boolean }
+  | { kind: 'add' }
+  | null;
 
 /**
  * Itinerary on the phone (rules §2 · 03 and M1–M4): the trip ribbon picks the day, the day reads
@@ -470,8 +477,11 @@ export default function ItineraryScreen() {
           })
       : undefined;
 
-  /** Where a day's time list opens: after its last timed thing, or from now on today. */
-  const nearFor = (id: string) => {
+  /**
+   * Where a day's time list opens: after its last timed thing, or from now on today; with
+   * `fitting`, at the first time with room for that plan.
+   */
+  const nearFor = (id: string, fitting?: Fitting) => {
     const d = days.find((x) => x.id === id);
     const date = d?.date.slice(0, 10);
     const timed = (d?.activities ?? []).map((a) => ({
@@ -495,10 +505,9 @@ export default function ItineraryScreen() {
               : [],
           )
         : (d?.bookingEntries ?? []).map((e) => ({ start: e.time }));
-    return nextFreeTime(
-      [...timed, ...booked],
-      date === today ? nowHHMM(trip.timeZone, new Date(nowMs)) : null,
-    );
+    const all = [...timed, ...booked];
+    const now = date === today ? nowHHMM(trip.timeZone, new Date(nowMs)) : null;
+    return (fitting && firstFreeSlot(all, fitting, now)) ?? nextFreeTime(all, now);
   };
 
   const isToday = dayDate === today;
@@ -515,6 +524,9 @@ export default function ItineraryScreen() {
               : hiddenCount === 0,
         );
   const problems = issues.filter((i) => i.blocking);
+  /** Its part of the day doesn't work out: the way on is another time. */
+  const noRoomFor = (p: { id: string; partOfDay?: string | null }) =>
+    !!p.partOfDay && problems.some((i) => i.activityId === p.id);
   // Problems first and named; advice only speaks when nothing is wrong.
   const worth = problems.length ? problems : issues;
   // "No room left for it" says which plan it is about, and opens it.
@@ -815,6 +827,11 @@ export default function ItineraryScreen() {
           failed={removeFailed}
           issues={issues.filter((i) => i.activityId === opened.id)}
           onEdit={() => setOpen({ kind: 'edit', id: opened.id })}
+          onChangeTime={
+            canEdit && !opened.booking && noRoomFor(opened)
+              ? () => setOpen({ kind: 'edit', id: opened.id, time: true })
+              : undefined
+          }
           onMove={(target) => {
             setOpen(null);
             void moveTo(opened, target);
@@ -853,6 +870,8 @@ export default function ItineraryScreen() {
           today={today}
           dayId={openedDay?.id ?? UNPLANNED}
           nearFor={nearFor}
+          noRoom={noRoomFor(opened)}
+          changeTime={open.time}
           onClose={() => setOpen({ kind: 'plan', id: opened.id })}
           onSaved={(saved) => {
             setOpen(null);

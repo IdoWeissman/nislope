@@ -1,4 +1,4 @@
-import { useId, useRef, type ReactNode } from 'react';
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
 import * as RadixSelect from '@radix-ui/react-select';
 import { CheckIcon, ChevronDownIcon } from './Icons';
 import { usePortalContainer } from './PortalContainer';
@@ -15,7 +15,7 @@ export interface SelectOption<T extends string = string> {
   icon?: ReactNode;
   /** An action ("New category…") rather than a choice: always in view, under the choices. */
   action?: boolean;
-  /** Always in view, above the choices that scroll. */
+  /** In view above the choices that scroll, unless the list is too short to show both. */
   pinned?: boolean;
 }
 
@@ -42,10 +42,15 @@ export interface SelectProps<T extends string> {
    * not choose, as it otherwise does.
    */
   acts?: boolean;
+  /** The dialog it is in starts here (see Dialog). */
+  autoFocus?: boolean;
   'aria-label'?: string;
   'aria-describedby'?: string;
   'aria-invalid'?: boolean;
 }
+
+/** Choices that scroll, in px, that must fit under the pinned ones: three rows. */
+const ROOM_UNDER_PINNED = 120;
 
 /**
  * Styled, accessible select (Radix): keyboard type-ahead, arrow keys, Esc, screen-reader labels.
@@ -63,6 +68,7 @@ export function Select<T extends string>({
   className = '',
   openAt,
   acts = false,
+  autoFocus,
   ...aria
 }: SelectProps<T>) {
   const container = usePortalContainer();
@@ -70,13 +76,29 @@ export function Select<T extends string>({
   const openAtRef = useRef<HTMLDivElement>(null);
   const lastPinnedRef = useRef<HTMLDivElement>(null);
   const detailId = useId();
+  // On a short screen (a phone on its side, a zoomed page) pinned choices would cover the rest.
+  const pinnedRef = useRef<HTMLDivElement>(null);
+  const [sticks, setSticks] = useState(true);
+  const fitsPinned = (list: HTMLElement | null | undefined) =>
+    !list?.clientHeight ||
+    list.clientHeight >= (pinnedRef.current?.offsetHeight ?? 0) + ROOM_UNDER_PINNED;
+  const watchHeight = useCallback((list: HTMLDivElement | null) => {
+    if (!list || typeof ResizeObserver === 'undefined') return;
+    const seen = new ResizeObserver(() => setSticks(fitsPinned(list)));
+    seen.observe(list);
+    return () => seen.disconnect();
+  }, []);
   const pinned = options.filter((o) => o.pinned);
   /** After Radix has placed the list and focused the chosen option. */
   const goToOpenAt = (open: boolean) => {
     if (!open || !openAt) return;
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
-        if (!pinned.some((o) => o.value === value)) openAtRef.current?.focus();
+        const chosen = options.find((o) => o.value === value);
+        const inView = fitsPinned(pinnedRef.current?.parentElement);
+        // a chosen part of the day stays in sight when it can't stay pinned
+        if (!inView && chosen?.detail) return;
+        if (!chosen?.pinned || !inView) openAtRef.current?.focus();
         openAtRef.current?.scrollIntoView?.({ block: 'center' });
       }),
     );
@@ -124,6 +146,7 @@ export function Select<T extends string>({
       <RadixSelect.Trigger
         id={id}
         {...aria}
+        data-autofocus={autoFocus || undefined}
         onKeyDown={(e) => {
           if (acts && e.key.length === 1 && e.key !== ' ') e.preventDefault();
         }}
@@ -168,12 +191,18 @@ export function Select<T extends string>({
         >
           {/* Pinned choices and actions stay inside the Viewport, or Radix's arrow keys don't reach them. */}
           <RadixSelect.Viewport
+            ref={pinned.length > 0 ? watchHeight : undefined}
             className={`min-h-0 p-1 ${actions.length > 0 ? 'scroll-pb-12 pb-0' : ''} ${
-              pinned.length > 0 ? 'scroll-pt-44 pt-0' : ''
+              pinned.length > 0 ? (sticks ? 'scroll-pt-44 pt-0' : 'pt-0') : ''
             }`}
           >
             {pinned.length > 0 && (
-              <div className="sticky top-0 z-10 -mx-1 mb-1 border-b border-border bg-surface p-1">
+              <div
+                ref={pinnedRef}
+                className={`-mx-1 mb-1 border-b border-border bg-surface p-1 ${
+                  sticks ? 'sticky top-0 z-10' : ''
+                }`}
+              >
                 {pinned.map(item)}
               </div>
             )}

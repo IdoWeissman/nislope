@@ -6,6 +6,7 @@ import {
   durationsWith,
   isWebLink,
   linkText,
+  firstFreeSlot,
   nextFreeTime,
   type ActivityValues,
 } from './activityForm';
@@ -80,6 +81,31 @@ describe('nextFreeTime', () => {
     expect(nextFreeTime([{ start: null }], null)).toBe('09:00');
     expect(nextFreeTime([{ start: '10:00' }], '15:05')).toBe('15:15');
     expect(nextFreeTime([{ start: '22:30', end: '01:00' }], null)).toBe('22:00');
+  });
+});
+
+describe('firstFreeSlot', () => {
+  const full = [
+    { start: '12:00', minutes: 180 },
+    { start: '15:00', minutes: 180 },
+  ];
+  it('goes on from the full part of the day', () => {
+    expect(firstFreeSlot(full, { from: '12:00', minutes: 90 }, null)).toBe('18:00');
+    expect(firstFreeSlot(full.slice(0, 1), { from: '12:00', minutes: 90 }, null)).toBe('15:00');
+  });
+  it('skips a gap that is too short', () => {
+    const gap = [
+      { start: '12:00', minutes: 60 },
+      { start: '13:30', minutes: 240 },
+    ];
+    expect(firstFreeSlot(gap, { from: '12:00', minutes: 60 }, null)).toBe('17:30');
+    expect(firstFreeSlot(gap, { from: '12:00', minutes: 30 }, null)).toBe('13:00');
+  });
+  it('looks earlier when the rest of the day is full, but never before now', () => {
+    const late = [{ start: '18:00', end: '01:00' }];
+    expect(firstFreeSlot(late, { from: '18:00', minutes: 60 }, null)).toBe('08:00');
+    expect(firstFreeSlot(late, { from: '18:00', minutes: 60 }, '16:20')).toBe('16:30');
+    expect(firstFreeSlot(late, { from: '18:00', minutes: 60 }, '17:30')).toBeNull();
   });
 });
 
