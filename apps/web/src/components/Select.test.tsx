@@ -49,3 +49,27 @@ it('keeps the highlight on a chosen pinned option, and arrows from the last to w
   fireEvent.keyDown(evening, { key: 'ArrowDown' });
   expect(screen.getByRole('option', { name: '18:00' })).toHaveFocus();
 });
+
+it('lets the pinned options scroll away when the list is too short for them and the times', async () => {
+  Element.prototype.scrollIntoView ??= () => undefined;
+  const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(110);
+  render(
+    <Select
+      aria-label="Time"
+      value="none"
+      onValueChange={vi.fn()}
+      openAt="18:00"
+      options={[
+        { value: 'none', label: 'Any time', pinned: true },
+        { value: '00:00', label: '00:00' },
+        { value: '18:00', label: '18:00' },
+      ]}
+    />,
+  );
+  fireEvent.keyDown(screen.getByRole('combobox', { name: 'Time' }), { key: 'Enter' });
+  const at = await screen.findByRole('option', { name: '18:00' });
+  // it opens at the times, as a list without pinned options does
+  await waitFor(() => expect(at).toHaveFocus());
+  expect(screen.getByRole('option', { name: 'Any time' }).parentElement).not.toHaveClass('sticky');
+  height.mockRestore();
+});

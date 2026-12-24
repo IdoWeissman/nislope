@@ -485,19 +485,19 @@ function PlanBoard({
               {subtitle}
             </Text>
           ) : null}
+          {way && (
+            <View style={styles.boardLink}>
+              <SignLink
+                label={o.directions}
+                name={`${o.directions}, ${title}`}
+                hint={o.app.opensMaps}
+                onPress={() => void Linking.openURL(way)}
+              />
+            </View>
+          )}
         </View>
       </View>
       {during && <DuringPlans during={during} label={o.alsoUntil(during.end)} />}
-      {way && (
-        <View style={styles.boardFoot}>
-          <SignLink
-            label={o.directions}
-            name={`${o.directions}, ${title}`}
-            hint={o.app.opensMaps}
-            onPress={() => void Linking.openURL(way)}
-          />
-        </View>
-      )}
     </View>
   );
 }
@@ -974,6 +974,8 @@ const styles = StyleSheet.create({
     paddingVertical: space.s,
   },
   duringRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  // its text lines up with the title above it
+  boardLink: { alignSelf: 'flex-start', marginStart: -space.s, marginBottom: -space.s },
   boardTitle: { minHeight: TOUCH, justifyContent: 'center' },
   duringTitle: { flex: 1, minHeight: TOUCH, justifyContent: 'center' },
   pad: { paddingHorizontal: space.m + 4, paddingVertical: space.m + 4, gap: space.s },

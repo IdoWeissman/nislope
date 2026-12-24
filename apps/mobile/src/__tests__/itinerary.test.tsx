@@ -323,6 +323,93 @@ describe('Itinerary', () => {
     expect(await screen.findByText('A long day')).toBeTruthy();
   });
 
+  test('a plan with no room in its part of the day goes straight to another time', async () => {
+    const walk = { ...museum, startTime: null, partOfDay: 'AFTERNOON' as const };
+    const mocks = [
+      {
+        ...days,
+        result: {
+          data: {
+            __typename: 'Query',
+            trip: {
+              __typename: 'Trip',
+              id: trip.id,
+              days: [{ ...day, activities: [walk] }],
+              unplannedActivities: [],
+            },
+          } satisfies ItineraryDaysQuery,
+        },
+        maxUsageCount: Number.POSITIVE_INFINITY,
+      },
+      {
+        ...emptyAgenda,
+        result: {
+          data: {
+            __typename: 'Query',
+            trip: {
+              __typename: 'Trip',
+              id: trip.id,
+              agenda: [
+                {
+                  __typename: 'AgendaItem' as const,
+                  kind: 'ACTIVITY' as const,
+                  time: null,
+                  title: walk.title,
+                  subtitle: walk.location,
+                  booking: null,
+                  activity: {
+                    __typename: 'Activity' as const,
+                    id: walk.id,
+                    durationMinutes: walk.durationMinutes,
+                    partOfDay: walk.partOfDay,
+                    place: null,
+                    booking: null,
+                  },
+                },
+              ],
+            },
+          } satisfies ItineraryAgendaQuery,
+        },
+        maxUsageCount: Number.POSITIVE_INFINITY,
+      },
+      tripDatesFit,
+      placesOff,
+      {
+        request: { query: ItineraryIssuesDocument, variables: { id: trip.id, dayId: day.id } },
+        result: {
+          data: {
+            __typename: 'Query',
+            trip: {
+              __typename: 'Trip',
+              id: trip.id,
+              day: {
+                __typename: 'Day',
+                id: day.id,
+                plan: {
+                  __typename: 'DayPlan',
+                  issues: [
+                    {
+                      __typename: 'PlanIssue' as const,
+                      message: 'No room left for it in the afternoon',
+                      activityId: walk.id,
+                      blocking: true,
+                    },
+                  ],
+                },
+              },
+            },
+          } satisfies ItineraryIssuesQuery,
+        },
+      },
+    ];
+    await renderScreen(<ItineraryScreen />, { inTrip: true, mocks });
+    await fireEvent.press(await screen.findByText(/^Tile museum: No room left/));
+    await fireEvent.press(await screen.findByText('Change time'));
+    // the time list is already up, over the form
+    expect(await screen.findByText('Until midnight')).toBeTruthy();
+    expect(screen.getByText('12:00')).toBeTruthy();
+  });
+
   test('a plan opens to its details, and Edit starts from what it has', async () => {
     await renderScreen(<ItineraryScreen />, { inTrip: true, mocks: planned });
     await fireEvent.press(await screen.findByText('Tile museum'));

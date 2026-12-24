@@ -75,6 +75,20 @@ try {
   await page.waitForTimeout(100);
   if ((await focused()) !== '18:00') throw new Error(`after the parts: ${await focused()}`);
   await page.keyboard.press('Escape');
+  // on a phone held sideways the parts must not cover the times
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openTimes();
+  await page.waitForTimeout(400);
+  await option('18:00').scrollIntoViewIfNeeded();
+  const onTop = await option('18:00').evaluate((el) => {
+    const { left, top, height } = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(left + 20, top + height / 2));
+  });
+  if (!onTop) throw new Error('on a short screen the times are covered');
+  await s.shot('02c-time-list-sideways');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize(size);
   await dialog.getByRole('button', { name: 'Add to itinerary' }).click();
   await card().waitFor();
   await expectWhen('added for the evening', null, 'EVENING');

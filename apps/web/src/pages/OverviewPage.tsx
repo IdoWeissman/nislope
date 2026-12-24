@@ -774,7 +774,7 @@ function DuringPlans({ during, label }: { during: During; label?: string }) {
                 relative="path"
                 className="flex min-h-11 min-w-0 items-center text-base font-bold text-white hover:text-signal"
               >
-                <span dir="auto" className="min-w-0 wrap-anywhere">
+                <span dir="auto" className="min-w-0 wrap-anywhere rtl:text-right">
                   {p.title}
                 </span>
               </Link>
@@ -839,7 +839,7 @@ function PlanBoard({
           <span
             dir="auto"
             title={a.title}
-            className="text-timetable leading-tight font-extrabold tracking-[-0.01em] md:truncate md:text-headline-sm"
+            className="text-timetable leading-tight font-extrabold tracking-[-0.01em] rtl:text-right md:truncate md:text-headline-sm"
           >
             {a.activity ? (
               <Link
@@ -854,11 +854,16 @@ function PlanBoard({
             )}
           </span>
           {a.subtitle && (
-            <span className="text-sm text-sign-ink-soft" dir="auto">
+            <span className="text-sm text-sign-ink-soft rtl:text-right" dir="auto">
               {a.subtitle}
             </span>
           )}
           {reminder && <ReminderLine reminder={reminder} />}
+          {way && (
+            <span className="-mb-2 flex">
+              <SignDirections to={way} title={a.title} />
+            </span>
+          )}
         </span>
       </div>
       {during && <DuringPlans during={during} label={o.alsoUntil(during.end)} />}
@@ -870,7 +875,6 @@ function PlanBoard({
         >
           {a.booking ? o.details : o.openItinerary}
         </Link>
-        {way && <SignDirections to={way} title={a.title} />}
       </div>
     </section>
   );

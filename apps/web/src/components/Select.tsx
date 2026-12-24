@@ -1,4 +1,5 @@
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import * as RadixSelect from '@radix-ui/react-select';
 import { CheckIcon, ChevronDownIcon } from './Icons';
 import { usePortalContainer } from './PortalContainer';
@@ -96,8 +97,11 @@ export function Select<T extends string>({
       requestAnimationFrame(() => {
         const chosen = options.find((o) => o.value === value);
         const inView = fitsPinned(pinnedRef.current?.parentElement);
+        // its room is known now, and scrolling depends on it
+        flushSync(() => setSticks(inView));
         // a chosen part of the day stays in sight when it can't stay pinned
-        if (!inView && chosen?.detail) return;
+        if (!inView && chosen?.detail)
+          return document.activeElement?.scrollIntoView?.({ block: 'center' });
         if (!chosen?.pinned || !inView) openAtRef.current?.focus();
         openAtRef.current?.scrollIntoView?.({ block: 'center' });
       }),
@@ -146,7 +150,7 @@ export function Select<T extends string>({
       <RadixSelect.Trigger
         id={id}
         {...aria}
-        data-autofocus={autoFocus || undefined}
+        autoFocus={autoFocus}
         onKeyDown={(e) => {
           if (acts && e.key.length === 1 && e.key !== ' ') e.preventDefault();
         }}
