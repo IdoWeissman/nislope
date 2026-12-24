@@ -27,6 +27,8 @@ colors:
   attention-ink: "#9e2a12"
   tint-orange: "#fdeee6"
   bg: "#f6f3ee"
+  ground-sand: "#fbe3c2"
+  ground-sky: "#d9ecec"
   surface: "#ffffff"
   surface-muted: "#eeeae2"
   surface-column: "#f1ede6"
@@ -239,7 +241,7 @@ A warm travel palette: one deep teal carrying structure, one rationed sand, thre
 
 ### Neutral
 
-- **Platform Sand** (bg): the app ground.
+- **Platform Sand** (bg): the middle of the app ground, which runs from ground-sand at the bottom left to ground-sky at the top right and stays still while the page scrolls.
 - **Sign Panel White** (surface): panels, the timetable, dialogs, the bottom tab bar, inputs.
 - **Track Sand / Column Sand** (surface-muted / surface-column): segmented-control tracks, neutral code chips, skeletons / itinerary day columns.
 - **Hairline / Input Edge** (border / border-input): timetable rules and panel edges / input strokes and hovered secondary edges.

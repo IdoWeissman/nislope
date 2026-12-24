@@ -4,6 +4,7 @@
 • Plan for the morning, afternoon or evening, with no exact time.
 • Say who's joining each plan, and see just your own day.
 • Category icons and colours, and your own trip categories.
+• A new look: a new icon, and teal and sand colours.
 </en-US>
 <iw-IL>
 • Nislope הוא עכשיו אוגדן: כל הטיול בתיק אחד. אותה אפליקציה, אותו חשבון ואותם טיולים.
@@ -11,4 +12,5 @@
 • מתכננים לבוקר, לאחר הצהריים או לערב, בלי שעה מדויקת.
 • מסמנים מי מצטרף לכל תוכנית, ורואים רק את היום שלך.
 • סמלים וצבעים לקטגוריות, וקטגוריות משלכם לטיול.
+• מראה חדש: סמל חדש וצבעי טורקיז וחול.
 </iw-IL>

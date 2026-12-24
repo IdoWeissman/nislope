@@ -11,7 +11,7 @@ import { graphql } from '../../src/gql';
 import { useAuth } from '../../src/lib/auth';
 import { logRequestError, messageFromError } from '../../src/lib/errors';
 import { holdInvite } from '../../src/lib/invite';
-import { colors, radius, space } from '../../src/theme/tokens';
+import { colors, radius, space, ground } from '../../src/theme/tokens';
 import { useMessages } from '../../src/lib/language';
 
 const AppInvitePreviewDocument = graphql(`
@@ -150,7 +150,7 @@ export default function JoinScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flexGrow: 1, paddingHorizontal: space.m, gap: space.l, backgroundColor: colors.bg },
+  page: { flexGrow: 1, paddingHorizontal: space.m, gap: space.l, ...ground },
   logo: { alignItems: 'center' },
   card: {
     gap: space.l,

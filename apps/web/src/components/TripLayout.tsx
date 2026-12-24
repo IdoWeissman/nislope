@@ -194,7 +194,8 @@ export function TripLayout() {
     // Phones and tablets (< lg): teal sign header, bottom tab bar, assistant as a sheet.
     // Desktop (lg+): the teal sign rail on the left, docked assistant on the right.
     <div
-      className={`min-h-screen bg-bg pb-24 lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:pb-0 ${assistantOpen ? 'lg:pe-[420px]' : ''}`}
+      data-rail
+      className={`min-h-screen pb-24 lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:pb-0 ${assistantOpen ? 'lg:pe-[420px]' : ''}`}
     >
       <a
         href="#main"
@@ -367,7 +368,7 @@ export function TripLayout() {
 /** A trip that can't be shown still sits inside the app: the account sign header, then the message. */
 function Centered({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-bg">
+    <div className="min-h-screen">
       <header className="flex items-center bg-sign px-4 py-3 text-white sm:px-8">
         <Logo onSign />
       </header>
@@ -380,7 +381,11 @@ function Centered({ children }: { children: ReactNode }) {
 
 function ShellSkeleton() {
   return (
-    <div className="min-h-screen bg-bg lg:grid lg:grid-cols-[248px_minmax(0,1fr)]" aria-busy="true">
+    <div
+      data-rail
+      className="min-h-screen lg:grid lg:grid-cols-[248px_minmax(0,1fr)]"
+      aria-busy="true"
+    >
       <div className="hidden h-screen bg-sign lg:block" />
       <div className="min-w-0">
         <div className="h-16 bg-sign lg:hidden" />

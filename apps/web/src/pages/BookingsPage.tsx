@@ -224,11 +224,11 @@ export function BookingsPage() {
       <OutsideDatesNotice />
 
       {/* phones: a fade at the right edge says the pill row scrolls */}
-      <div className="relative after:pointer-events-none after:absolute after:inset-y-0 after:-end-4 after:w-10 after:bg-linear-to-l rtl:after:bg-linear-to-r after:from-bg after:to-transparent sm:after:hidden">
+      <div className="-mx-4 max-sm:[mask-image:linear-gradient(to_left,transparent,black_40px)] max-sm:rtl:[mask-image:linear-gradient(to_right,transparent,black_40px)] sm:mx-0">
         <div
           role="group"
           aria-label={m.filterByType}
-          className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
+          className="flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:flex-wrap sm:px-0"
         >
           {FILTER_GROUPS.map((g) => {
             const on = g.value === filter;

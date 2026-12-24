@@ -38,7 +38,7 @@ export function AppLayout() {
   const me = data?.me;
 
   return (
-    <div className="min-h-screen bg-bg">
+    <div className="min-h-screen">
       <header className="flex items-center justify-between gap-2 bg-sign px-4 py-3 text-white sm:px-8">
         <Logo onSign />
         {me && (

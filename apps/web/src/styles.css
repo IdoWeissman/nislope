@@ -9,6 +9,9 @@
 
   /* ground and panels */
   --color-bg: #f6f3ee;
+  /* the ground's gradient, bottom left to top right through bg (the icon's sand and sky) */
+  --color-ground-sand: #fbe3c2;
+  --color-ground-sky: #d9ecec;
   --color-surface: #ffffff;
   --color-surface-muted: #eeeae2;
   --color-surface-column: #f1ede6;
@@ -143,6 +146,25 @@
   html {
     @apply bg-bg font-sans text-ink antialiased;
     caret-color: var(--color-accent);
+  }
+  /* The ground: sand at the bottom left to pale teal at the top right, still while the page
+     scrolls. Beside the desktop rail it starts where the rail ends. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background-image: linear-gradient(
+      to top right,
+      var(--color-ground-sand),
+      var(--color-bg),
+      var(--color-ground-sky)
+    );
+  }
+  @media (width >= 64rem) {
+    body:has([data-rail])::before {
+      inset-inline-start: 248px;
+    }
   }
   ::selection {
     background-color: var(--color-signal);

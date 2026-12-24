@@ -18,7 +18,7 @@ import { useAppUpdate, useRefreshOnForeground } from '../src/lib/appUpdate';
 import { AuthProvider, useAuth } from '../src/lib/auth';
 import { takeInvite } from '../src/lib/invite';
 import { initLanguage } from '../src/lib/language';
-import { colors } from '../src/theme/tokens';
+import { ground } from '../src/theme/tokens';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -67,7 +67,7 @@ function Routes() {
     );
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: ground }}>
       <Stack.Protected guard={status === 'signedIn'}>
         <Stack.Screen name="(app)" />
       </Stack.Protected>

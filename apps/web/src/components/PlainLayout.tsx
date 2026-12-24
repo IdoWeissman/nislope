@@ -7,7 +7,7 @@ import { Logo } from './Logo';
  */
 export function PlainLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-bg">
+    <div className="min-h-screen">
       <header className="flex items-center bg-sign px-4 py-3 sm:px-8">
         <Logo onSign />
       </header>

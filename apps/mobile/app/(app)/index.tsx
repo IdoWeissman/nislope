@@ -16,7 +16,7 @@ import { useAuth } from '../../src/lib/auth';
 import { WEB_URL } from '../../src/lib/config';
 import { daysUntil, formatDateRange } from '../../src/lib/format';
 import { useMe } from '../../src/lib/useMe';
-import { colors, font, radius, space, TOUCH } from '../../src/theme/tokens';
+import { colors, font, radius, space, TOUCH, ground } from '../../src/theme/tokens';
 import { useMessages } from '../../src/lib/language';
 import { type Messages } from '../../../web/src/lib/i18n/messages';
 
@@ -269,7 +269,7 @@ export default function TripsScreen() {
 const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.m },
   newTrip: { paddingHorizontal: space.m },
-  fill: { flex: 1, backgroundColor: colors.bg },
+  fill: { flex: 1, ...ground },
   header: {
     backgroundColor: colors.sign,
     paddingHorizontal: space.m,

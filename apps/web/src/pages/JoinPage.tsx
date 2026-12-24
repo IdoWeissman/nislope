@@ -45,7 +45,7 @@ export function JoinPage() {
   const invite = data?.invitePreview;
 
   return (
-    <div className="flex min-h-screen flex-col items-center gap-10 bg-bg px-4 py-10">
+    <div className="flex min-h-screen flex-col items-center gap-10 px-4 py-10">
       <Logo />
       <main className="w-full max-w-[440px]">
         {loading && !data ? (

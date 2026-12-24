@@ -5,6 +5,8 @@
  */
 export const colors = {
   bg: '#f6f3ee',
+  groundSand: '#fbe3c2',
+  groundSky: '#d9ecec',
   surface: '#ffffff',
   surfaceMuted: '#eeeae2',
   surfaceColumn: '#f1ede6',
@@ -67,6 +69,15 @@ export const colors = {
   catBrownTint: '#f1e6dc',
   catSlate: '#4a586b',
   catSlateTint: '#e4e9f0',
+} as const;
+
+/**
+ * The ground behind every screen (rules §1.1): sand at the bottom left to pale teal at the top
+ * right. `bg` stays underneath for platforms that don't draw the gradient.
+ */
+export const ground = {
+  backgroundColor: colors.bg,
+  experimental_backgroundImage: `linear-gradient(to top right, ${colors.groundSand}, ${colors.bg}, ${colors.groundSky})`,
 } as const;
 
 /** Font sizes in px (rules §1.2). */
