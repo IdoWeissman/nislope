@@ -1,9 +1,22 @@
 import * as Notifications from 'expo-notifications';
 import * as Updates from 'expo-updates';
 import { useEffect, useState } from 'react';
+import { isBackgroundWorkRunning } from './backgroundWork';
+import { CONFIRM_ACTIONS } from './confirmations';
 
+/** A tapped notification can reach a running app just after its screens first draw. */
+const TAP_WAIT_MS = 500;
 /** If the restart never comes, the app opens as it is. */
 const GIVE_UP_MS = 5000;
+
+/** Whether a tapped notification opened the app (its other buttons are answered in the background). */
+function openedByTap() {
+  const action = Notifications.getLastNotificationResponse()?.actionIdentifier;
+  return action === Notifications.DEFAULT_ACTION_IDENTIFIER || action === CONFIRM_ACTIONS.change;
+}
+
+/** A restart now would lose nothing: no tap to follow and no payment being filed. */
+const canRestart = () => !openedByTap() && !isBackgroundWorkRunning();
 
 /**
  * Starts a downloaded update when the app is opened again. Closing Ogdan doesn't always end it:
@@ -12,21 +25,29 @@ const GIVE_UP_MS = 5000;
  * update already waiting when the screens first draw restarts the JavaScript.
  *
  * One that arrives while the app is open waits for the next open: nothing reloads under anyone.
- * Opened from a notification, the app skips it: a restart would forget which one was tapped.
+ * So does one with another check or download still going, since the restart would queue behind it.
  *
  * Returns true while restarting. Draw nothing then, not even the share provider: reading what was
  * shared to Ogdan uses it up.
  */
 export function useStartUpdate(): boolean {
-  const { isUpdatePending } = Updates.useUpdates();
+  const updates = Updates.useUpdates();
   const [starting, setStarting] = useState(
-    () => isUpdatePending && Notifications.getLastNotificationResponse() === null,
+    () =>
+      updates.isUpdatePending &&
+      !updates.isStartupProcedureRunning &&
+      !updates.isChecking &&
+      !updates.isDownloading &&
+      canRestart(),
   );
   useEffect(() => {
     if (!starting) return;
-    const giveUp = () => setStarting(false);
-    const timer = setTimeout(giveUp, GIVE_UP_MS);
-    Updates.reloadAsync().catch(giveUp);
+    const openAsItIs = () => setStarting(false);
+    let timer = setTimeout(() => {
+      if (!canRestart()) return openAsItIs();
+      timer = setTimeout(openAsItIs, GIVE_UP_MS);
+      Updates.reloadAsync().catch(openAsItIs);
+    }, TAP_WAIT_MS);
     return () => clearTimeout(timer);
   }, [starting]);
   return starting;
