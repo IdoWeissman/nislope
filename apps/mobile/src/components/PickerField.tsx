@@ -23,6 +23,7 @@ export function PickerField({
   action,
   openAt,
   placeholder,
+  startOpen = false,
 }: {
   label: string;
   value: string;
@@ -38,8 +39,10 @@ export function PickerField({
   openAt?: string;
   /** Shown while nothing is chosen. */
   placeholder?: string;
+  /** Its sheet is open from the start: the choice is what the form was opened for. */
+  startOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const sh = useMessages().shell;
   const chosen = options.find((o) => o.value === value);
   const shown = chosen?.label ?? (value || (placeholder ?? sh.notSet));

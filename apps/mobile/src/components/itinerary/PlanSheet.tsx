@@ -3,7 +3,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import type { MobilePlanFragment } from '../../gql/graphql';
 import { formatMoney, toNumber } from '../../lib/format';
 import { useMessages } from '../../lib/language';
-import { activityDirections, asksWho, linkText } from '../../lib/shared';
+import { activityDirections, asksWho, linkText, whenText } from '../../lib/shared';
 import { useTrip } from '../../lib/trip';
 import { colors, font, space, TOUCH } from '../../theme/tokens';
 import { Button } from '../Button';
@@ -29,6 +29,7 @@ export function PlanSheet({
   failed,
   issues,
   onEdit,
+  onChangeTime,
   onMove,
   onRemove,
   onOpenPlace,
@@ -51,6 +52,8 @@ export function PlanSheet({
   /** What doesn't work about it, or could be better. */
   issues: readonly PlanIssue[];
   onEdit: () => void;
+  /** When its part of the day has a problem: straight to another time. */
+  onChangeTime?: () => void;
   onMove: (dayId: string) => void;
   onRemove: () => void;
   onOpenPlace?: () => void;
@@ -91,12 +94,15 @@ export function PlanSheet({
       footer={asks ? <AnswerButtons plan={p} answer={answer} /> : manage}
     >
       <IssueNotes issues={issues} />
+      {onChangeTime && (
+        <Button variant="secondary" label={it.dayPlan.changeTime} onPress={onChangeTime} />
+      )}
       {group && (
         <WhosJoining plan={p} over={over} onClear={asks ? () => answer.give(null) : undefined} />
       )}
       <Row label={t.when}>
         <Text variant="strong">
-          {dayTitle} · {p.startTime ?? it.anyTime}
+          {dayTitle} · {whenText(p) ?? it.anyTime}
         </Text>
       </Row>
       {minutes ? (

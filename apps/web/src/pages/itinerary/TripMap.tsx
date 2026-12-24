@@ -9,6 +9,7 @@ import type { Column } from './Board';
 import { BOOKING_TYPES } from '../../lib/bookings';
 import { UNPLANNED, type ItineraryActivity } from './queries';
 import { spread } from './mapPins';
+import { whenText } from '../../lib/partOfDay';
 import { dayTimeline, entryKey, shownBookings } from './timeline';
 
 type Items = Record<string, string[]>;
@@ -88,7 +89,7 @@ export function TripMap({
       // The day in time order: plans and booked events together, as the board shows them.
       const entries = dayTimeline(
         items[c.id] ?? [],
-        (id) => byId.get(id)?.startTime,
+        (id) => byId.get(id),
         c.day ? shownBookings(c.day) : [],
       );
       const isIdea = c.id === UNPLANNED;
@@ -134,7 +135,7 @@ export function TripMap({
           placeId: place.id,
           lat: place.lat,
           lng: place.lng,
-          time: a.startTime ?? null,
+          time: whenText(a),
         });
       }
       if (list.length) {

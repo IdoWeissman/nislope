@@ -26,6 +26,7 @@ import {
   daysFrom,
   directions,
   duration,
+  duringPart,
   inDays,
   leaveBy,
   localDay,
@@ -36,12 +37,14 @@ import {
   untilTime,
   type AgendaState,
 } from '../lib/bookings';
+import { activityDirections } from '../lib/activityForm';
 import { budgetLine, myBudgetLine } from '../lib/budget';
 import { formatMoney, nowHHMM, todayIn, toNumber } from '../lib/format';
 import { intlLocale } from '../lib/i18n/locale';
 import { messagesFor, type Messages } from '../lib/i18n/messages';
 import { asksWho } from '../lib/joining';
 import { useMessages } from '../lib/language';
+import { partUntil, whenText } from '../lib/partOfDay';
 import { useTrip } from '../lib/trip';
 import { loadSnapshot, saveSnapshot } from '../lib/overviewSnapshot';
 import { useNow } from '../lib/useNow';
@@ -71,6 +74,13 @@ const DayAgendaDocument = graphql(`
           id
           viewerJoining
           durationMinutes
+          partOfDay
+          location
+          place {
+            id
+            lat
+            lng
+          }
         }
       }
     }
@@ -79,6 +89,10 @@ const DayAgendaDocument = graphql(`
 
 type Overview = NonNullable<TripOverviewQuery['trip']>;
 type Agenda = NonNullable<DayAgendaQuery['trip']>['agenda'];
+
+/** A row's time, or its plan's part of the day; null when it can be any time. */
+const rowWhen = (a: Agenda[number]) =>
+  whenText({ startTime: a.time, partOfDay: a.activity?.partOfDay });
 
 function greeting(timeZone: string, nowMs: number, o: Messages['overview']) {
   let hour = new Date(nowMs).getHours();
@@ -255,13 +269,18 @@ export function OverviewPage() {
     (a) => asksWho(a, trip.members.length) && a.activity?.viewerJoining === false,
   );
   const states = agendaStates(
-    agenda.map((a) => ({ time: a.time, end: endsAt(a, dayDate ?? '') })),
+    agenda.map((a) => ({
+      time: a.time,
+      end: endsAt(a, dayDate ?? ''),
+      part: a.activity?.partOfDay,
+    })),
     now,
     // what the viewer isn't joining is never their next thing
     out,
   );
   const nextIdx = isToday ? states.indexOf('next') : -1;
   const nextToday = nextIdx >= 0 ? agenda[nextIdx]! : null;
+  const during = isToday ? duringPart(agenda, states, out) : null;
   const upNext = t.upNext && Date.parse(t.upNext.startsAt) > nowMs ? t.upNext : null;
   const upNextDay = upNext
     ? (upNext.segment?.departLocal ?? upNext.booking.startLocal ?? '').slice(0, 10)
@@ -269,7 +288,11 @@ export function OverviewPage() {
   const board: BoardContent = nextToday
     ? nextToday.booking && upNext && nextToday.booking.id === upNext.booking.id
       ? { kind: 'booking', upNext, label: o.upNext, later: false }
-      : { kind: 'plan', item: nextToday, until: untilTime(now, nextToday.time!) }
+      : {
+          kind: 'plan',
+          item: nextToday,
+          until: nextToday.time ? untilTime(now, nextToday.time) : null,
+        }
     : upNext
       ? {
           kind: 'booking',
@@ -324,6 +347,7 @@ export function OverviewPage() {
       tripDays={tripDays}
       destination={trip.destination}
       reminder={boardReminder}
+      during={during}
     />
   );
   const timetable = ended ? (
@@ -384,6 +408,8 @@ export function OverviewPage() {
           {/* first-run checklist for the organiser; gone once hidden */}
           {setupFirst && setup}
           {/* a booking on another day waits under today's plan */}
+          {/* ...but what's on now leads the page */}
+          {later && during && <DuringBoard during={during} />}
           {later ? timetable : departureBoard}
           {stripReminder && !ended && (
             <Link
@@ -563,7 +589,7 @@ type BoardContent =
       /** On another day than today: a compact board without the yellow time. */
       later: boolean;
     }
-  | { kind: 'plan'; item: AgendaItem; until: string }
+  | { kind: 'plan'; item: AgendaItem; until: string | null }
   | { kind: 'none'; todayDone: boolean }
   | { kind: 'ended'; balance: number };
 
@@ -613,6 +639,7 @@ function DepartureBoard({
   tripDays,
   destination,
   reminder,
+  during,
 }: {
   board: BoardContent;
   canEdit: boolean;
@@ -622,6 +649,8 @@ function DepartureBoard({
   destination: string;
   /** The board's own booking's next reminder, folded in as one line. */
   reminder?: BoardReminder;
+  /** Today's plans for the part of the day that's on. */
+  during: During | null;
 }) {
   const o = useMessages().overview;
   if (board.kind === 'ended') {
@@ -644,6 +673,7 @@ function DepartureBoard({
       </section>
     );
   }
+  if (board.kind === 'none' && during) return <DuringBoard during={during} />;
   if (board.kind === 'none') {
     return (
       <section
@@ -666,7 +696,7 @@ function DepartureBoard({
     );
   }
   if (board.kind === 'plan')
-    return <PlanBoard item={board.item} until={board.until} reminder={reminder} />;
+    return <PlanBoard item={board.item} until={board.until} reminder={reminder} during={during} />;
   return (
     <BookingBoard
       upNext={board.upNext}
@@ -674,6 +704,7 @@ function DepartureBoard({
       later={board.later}
       nowMs={nowMs}
       reminder={reminder}
+      during={board.later ? null : during}
     />
   );
 }
@@ -690,18 +721,97 @@ function ReminderLine({ reminder }: { reminder: BoardReminder }) {
   );
 }
 
+type During = NonNullable<ReturnType<typeof duringPart<AgendaItem>>>;
+
+/** The board with nothing next today: what the part of the day that's on still holds. */
+function DuringBoard({ during }: { during: During }) {
+  const o = useMessages().overview;
+  return (
+    <section
+      aria-labelledby="ov-now"
+      className="overflow-hidden rounded-card bg-sign pt-5 text-white"
+    >
+      <h2 id="ov-now" className="px-5 pb-3 text-timetable font-extrabold md:px-6">
+        {o.anyTimeUntil(during.end)}
+      </h2>
+      <DuringPlans during={during} />
+    </section>
+  );
+}
+
+/** Google Maps to a plan, on the sign. */
+function SignDirections({ to, title }: { to: string; title: string }) {
+  const o = useMessages().overview;
+  return (
+    <a
+      href={to}
+      target="_blank"
+      rel="noreferrer"
+      className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-bold text-white hover:text-signal"
+    >
+      <PinIcon size={16} />
+      {o.directions}
+      <span className="sr-only">
+        , {title} {o.newTab}
+      </span>
+    </a>
+  );
+}
+
+/** On the board: plans for the part of the day that's on. Nobody said when, so any time until it ends. */
+function DuringPlans({ during, label }: { during: During; label?: string }) {
+  const o = useMessages().overview;
+  return (
+    <div className="border-t border-white/15 px-5 py-2 md:px-6">
+      {label && <p className="pt-1 text-meta font-bold text-sign-ink-soft">{label}</p>}
+      <ul>
+        {during.plans.map((p) => {
+          const way = p.activity && activityDirections(p.activity);
+          return (
+            <li key={p.activity?.id} className="flex items-center justify-between gap-4">
+              <Link
+                to={`../itinerary?activity=${p.activity?.id}`}
+                relative="path"
+                className="flex min-h-11 min-w-0 items-center text-base font-bold text-white hover:text-signal"
+              >
+                <span dir="auto" className="min-w-0 wrap-anywhere rtl:text-right">
+                  {p.title}
+                </span>
+              </Link>
+              {way && <SignDirections to={way} title={p.title} />}
+            </li>
+          );
+        })}
+      </ul>
+      {during.more > 0 && (
+        <Link
+          to="../itinerary"
+          relative="path"
+          className="flex min-h-11 items-center text-sm font-bold text-sign-ink-soft hover:text-signal"
+        >
+          {o.moreToday(during.more)}
+        </Link>
+      )}
+    </div>
+  );
+}
+
 /** The board when the next thing today is a plan (or a booking without leg details). */
 function PlanBoard({
   item: a,
   until,
   reminder,
+  during,
 }: {
   item: AgendaItem;
-  until: string;
+  /** Null for a part of the day: nobody said when it starts. */
+  until: string | null;
   reminder?: BoardReminder;
+  during: During | null;
 }) {
   const type = a.booking ? BOOKING_TYPES[a.booking.type] : null;
   const o = useMessages().overview;
+  const way = a.activity && activityDirections(a.activity);
   return (
     <section
       aria-labelledby="ov-next"
@@ -711,31 +821,52 @@ function PlanBoard({
         <h2 id="ov-next" className="text-sign-ink-soft">
           {o.upNext} · {type?.label ?? o.plan}
         </h2>
-        <span className="text-signal">{o.startsIn(until)}</span>
+        {until && <span className="text-signal">{o.startsIn(until)}</span>}
       </div>
       <div
         key={`${a.kind}-${a.booking?.id ?? a.activity?.id ?? a.title}`}
         className="grid origin-top grid-cols-[auto_minmax(0,1fr)] items-center gap-x-5 px-5 py-5 motion-safe:animate-flap-in md:px-6"
       >
-        <span className="figures text-board-sm leading-none font-extrabold text-signal md:text-board">
-          {a.time}
+        <span
+          className={`figures leading-none font-extrabold text-signal ${
+            // a word is wider than a time: it steps down so the title keeps its room
+            a.time ? 'text-board-sm md:text-board' : 'text-headline-sm md:text-headline'
+          }`}
+        >
+          {rowWhen(a)}
         </span>
         <span className="flex min-w-0 flex-col gap-1">
           <span
             dir="auto"
             title={a.title}
-            className="text-timetable leading-tight font-extrabold tracking-[-0.01em] md:truncate md:text-headline-sm"
+            className="text-timetable leading-tight font-extrabold tracking-[-0.01em] rtl:text-right md:truncate md:text-headline-sm"
           >
-            {a.title}
+            {a.activity ? (
+              <Link
+                to={`../itinerary?activity=${a.activity.id}`}
+                relative="path"
+                className="text-white hover:text-signal max-md:-my-2.5 max-md:block max-md:py-2.5"
+              >
+                {a.title}
+              </Link>
+            ) : (
+              a.title
+            )}
           </span>
           {a.subtitle && (
-            <span className="text-sm text-sign-ink-soft" dir="auto">
+            <span className="text-sm text-sign-ink-soft rtl:text-right" dir="auto">
               {a.subtitle}
             </span>
           )}
           {reminder && <ReminderLine reminder={reminder} />}
+          {way && (
+            <span className="-mb-2 flex">
+              <SignDirections to={way} title={a.title} />
+            </span>
+          )}
         </span>
       </div>
+      {during && <DuringPlans during={during} label={o.alsoUntil(during.end)} />}
       <div className="flex flex-wrap items-center justify-end gap-x-4 border-t border-white/15 px-5 py-1.5 md:px-6">
         <Link
           to={a.booking ? `../bookings/${a.booking.id}` : '../itinerary'}
@@ -755,12 +886,14 @@ function BookingBoard({
   later,
   nowMs,
   reminder,
+  during,
 }: {
   upNext: NonNullable<Overview['upNext']>;
   label: string;
   later: boolean;
   nowMs: number;
   reminder?: BoardReminder;
+  during: During | null;
 }) {
   const toast = useToast();
   const o = useMessages().overview;
@@ -876,6 +1009,7 @@ function BookingBoard({
           )}
         </span>
       </div>
+      {during && <DuringPlans during={during} label={o.alsoUntil(during.end)} />}
       <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 border-t border-white/15 px-5 py-1.5 md:px-6">
         {b.attachments.length > 0 && (
           <span className="me-auto text-meta text-sign-ink-soft">
@@ -1023,7 +1157,9 @@ function Timetable({
               : type
                 ? type.chip
                 : 'border-[1.5px] border-dashed border-ink-muted text-ink-secondary';
-            const sr = [stateSr(state, o), a.time ?? o.anyTime, label].filter(Boolean).join(', ');
+            const sr = [stateSr(state, o), rowWhen(a) ?? o.anyTime, label]
+              .filter(Boolean)
+              .join(', ');
             const inner = (
               <>
                 <span
@@ -1032,7 +1168,13 @@ function Timetable({
                     done ? 'text-ink-muted' : state === 'next' ? 'text-accent-strong' : 'text-ink'
                   }`}
                 >
-                  {a.time ?? <span className="text-xs font-bold text-ink-muted">{o.anyTime}</span>}
+                  {a.time ?? (
+                    <span
+                      className={`block font-bold ${rowWhen(a) ? 'text-sm leading-tight' : 'text-xs text-ink-muted'}`}
+                    >
+                      {rowWhen(a) ?? o.anyTime}
+                    </span>
+                  )}
                 </span>
                 <span
                   aria-hidden="true"
@@ -1044,11 +1186,13 @@ function Timetable({
                   <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 md:flex-nowrap">
                     <span
                       title={a.title}
-                      className={`min-w-0 text-base font-bold md:truncate ${done ? 'text-ink-muted' : ''}`}
+                      className={`min-w-0 text-base font-bold wrap-anywhere ${done ? 'text-ink-muted' : ''}`}
                     >
                       <span className="sr-only">{sr}: </span>
-                      {/* its own run, so a Hebrew title isn't set in the English label's direction */}
-                      <bdi>{a.title}</bdi>
+                      {/* its own run and direction, so a long title is cut at its own end */}
+                      <bdi dir="auto" className="md:block md:truncate">
+                        {a.title}
+                      </bdi>
                     </span>
                     {state === 'now' && (
                       <span
@@ -1066,6 +1210,11 @@ function Timetable({
                         className="shrink-0 rounded-full border-[1.5px] border-sign px-2 py-px text-xs font-extrabold text-sign"
                       >
                         {o.next}
+                      </span>
+                    )}
+                    {state === 'during' && a.activity?.partOfDay && (
+                      <span className="shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-xs font-extrabold text-ink-secondary">
+                        {partUntil(a.activity.partOfDay)}
                       </span>
                     )}
                     {away && (

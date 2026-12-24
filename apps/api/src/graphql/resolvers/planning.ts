@@ -84,7 +84,7 @@ export const planningResolvers: Resolvers = {
       if (!parsed.success) throw badInput(parsed.error.issues[0]!.message);
       const updated = await ctx.db.activity.update({
         where: { id: activityId },
-        data: parsed.data,
+        data: { ...parsed.data, partOfDay: null },
       });
       ctx.loaders.itineraryByTrip.clear(updated.tripId);
       await publishTripEvent(updated.tripId, 'ACTIVITY_UPDATED', {
@@ -103,12 +103,15 @@ export const planningResolvers: Resolvers = {
       const g = await gatherDayOnce(ctx, day);
       const r = arrangeDay(g.input);
       if (!r.better) return day;
-      const fixed = new Set(g.input.stops.filter((s) => s.fixed).map((s) => s.id));
+      // A booking keeps its time, and a plan for the morning stays a plan for the morning.
+      const keepsTime = new Set(
+        g.input.stops.filter((s) => s.fixed || s.partOfDay).map((s) => s.id),
+      );
       await ctx.db.$transaction(
         r.order.map((o, position) =>
           ctx.db.activity.update({
             where: { id: o.id },
-            data: fixed.has(o.id) ? { position } : { position, startTime: o.startTime },
+            data: keepsTime.has(o.id) ? { position } : { position, startTime: o.startTime },
           }),
         ),
       );

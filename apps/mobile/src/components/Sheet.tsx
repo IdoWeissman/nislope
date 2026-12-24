@@ -99,6 +99,7 @@ export function Sheet({
   onClose,
   children,
   footer,
+  top,
   scrollRef,
   dirty = false,
   flush = false,
@@ -112,6 +113,8 @@ export function Sheet({
   flush?: boolean;
   /** Sticks to the bottom, under the scrolling content (e.g. the Save button). */
   footer?: ReactNode;
+  /** Stays above the scrolling content. */
+  top?: ReactNode;
   /** The sheet's scroll view, e.g. to bring the current choice into view. */
   scrollRef?: RefObject<ComponentRef<typeof ScrollView> | null>;
 }) {
@@ -170,6 +173,7 @@ export function Sheet({
               </Svg>
             </Pressable>
           </View>
+          {top}
           <ScrollView
             ref={scrollRef}
             style={{ flexGrow: 0, flexShrink: 1 }}
@@ -207,7 +211,8 @@ export function Sheet({
 
 /**
  * A choice from a list (the phone's Select, rules §1.5): 48px rows, the chosen one bold with a
- * check, and scrolled into view when the sheet opens (a time list is 97 rows long).
+ * check, and scrolled into view when the sheet opens (a time list is 97 rows long). `pinned`
+ * choices stay in view above the ones that scroll.
  */
 export function OptionSheet<T extends string>({
   title,
@@ -222,18 +227,76 @@ export function OptionSheet<T extends string>({
   value: T | null;
   /** Opens the list around this option instead of the chosen one (nothing is chosen for you). */
   openAt?: T;
-  options: { value: T; label: string; detail?: string; icon?: ReactNode }[];
+  options: { value: T; label: string; detail?: string; icon?: ReactNode; pinned?: boolean }[];
   onPick: (value: T) => void;
   onClose: () => void;
   /** Under the choices: something other than choosing one ("New category…"). */
   action?: { label: string; onPress: () => void };
 }) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const pinned = options.filter((o) => o.pinned);
+  const option = (o: (typeof options)[number]) => {
+    const on = o.value === value;
+    return (
+      <Pressable
+        key={o.value}
+        accessibilityRole="radio"
+        accessibilityState={{ checked: on }}
+        onPress={() => {
+          onPick(o.value);
+          onClose();
+        }}
+        onLayout={
+          !o.pinned && o.value === (openAt ?? value)
+            ? (e) =>
+                scroll.current?.scrollTo({
+                  y: Math.max(0, e.nativeEvent.layout.y - 96),
+                  animated: false,
+                })
+            : undefined
+        }
+        style={({ pressed }) => [
+          styles.option,
+          pressed && { backgroundColor: colors.surfaceMuted },
+        ]}
+      >
+        {o.icon}
+        <View style={{ flex: 1 }}>
+          <Text variant={on ? 'strong' : 'body'} color={on ? colors.accentStrong : colors.ink}>
+            {o.label}
+          </Text>
+          {o.detail ? (
+            <Text variant="meta" color={colors.inkMuted}>
+              {o.detail}
+            </Text>
+          ) : null}
+        </View>
+        {on && (
+          <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+            <Path
+              d="M5 12l5 5 9-10"
+              stroke={colors.accentStrong}
+              strokeWidth={2.4}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </Svg>
+        )}
+      </Pressable>
+    );
+  };
   return (
     <Sheet
       title={title}
       onClose={onClose}
       scrollRef={scroll}
+      top={
+        pinned.length > 0 && (
+          <View accessibilityRole="radiogroup" style={styles.pinned}>
+            {pinned.map(option)}
+          </View>
+        )
+      }
       flush
       footer={
         action && (
@@ -248,61 +311,7 @@ export function OptionSheet<T extends string>({
         )
       }
     >
-      <View accessibilityRole="radiogroup">
-        {options.map((o) => {
-          const on = o.value === value;
-          return (
-            <Pressable
-              key={o.value}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: on }}
-              onPress={() => {
-                onPick(o.value);
-                onClose();
-              }}
-              onLayout={
-                o.value === (openAt ?? value)
-                  ? (e) =>
-                      scroll.current?.scrollTo({
-                        y: Math.max(0, e.nativeEvent.layout.y - 96),
-                        animated: false,
-                      })
-                  : undefined
-              }
-              style={({ pressed }) => [
-                styles.option,
-                pressed && { backgroundColor: colors.surfaceMuted },
-              ]}
-            >
-              {o.icon}
-              <View style={{ flex: 1 }}>
-                <Text
-                  variant={on ? 'strong' : 'body'}
-                  color={on ? colors.accentStrong : colors.ink}
-                >
-                  {o.label}
-                </Text>
-                {o.detail ? (
-                  <Text variant="meta" color={colors.inkMuted}>
-                    {o.detail}
-                  </Text>
-                ) : null}
-              </View>
-              {on && (
-                <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-                  <Path
-                    d="M5 12l5 5 9-10"
-                    stroke={colors.accentStrong}
-                    strokeWidth={2.4}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </Svg>
-              )}
-            </Pressable>
-          );
-        })}
-      </View>
+      <View accessibilityRole="radiogroup">{options.filter((o) => !o.pinned).map(option)}</View>
     </Sheet>
   );
 }
@@ -332,6 +341,8 @@ const styles = StyleSheet.create({
   close: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   body: { padding: space.m, gap: space.m },
   flush: { paddingVertical: space.s },
+  // Laid out like the flush list it stays above.
+  pinned: { paddingVertical: space.s, borderBottomWidth: 1, borderBottomColor: colors.border },
   footer: {
     paddingHorizontal: space.m,
     paddingTop: FOOTER_PAD,

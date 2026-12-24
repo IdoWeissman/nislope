@@ -1,4 +1,5 @@
 import { agendaStates, endsAt, type AgendaState } from '../../lib/bookings';
+import { PART_OF_DAY, type PartOfDay, type PlanTime } from '../../lib/partOfDay';
 import type { Day, ItineraryActivity } from './queries';
 
 /** A booking on a day, placed by the server (docs/adr/0002): one leg, or one booking's start. */
@@ -20,42 +21,57 @@ export function entryKey(e: Pick<DayBookingEntry, 'kind' | 'booking' | 'segment'
   return `${e.booking.id}:${e.segment?.id ?? e.kind}`;
 }
 
-/** `end`: when it's over that day, once `withEnds` has looked it up. */
-export type Entry<B> = { time: string | null; end?: string | null } & (
+/**
+ * `end`: when it's over that day, once `withEnds` has looked it up. `part`: a plan's part of the
+ * day, when it has no time.
+ */
+export type Entry<B> = { time: string | null; part?: PartOfDay; end?: string | null } & (
   { kind: 'booking'; entry: B } | { kind: 'activity'; id: string }
 );
 
 /**
  * One day in time order (rules §2 · 03). Anything with a time is placed by its time — a booking
- * before a plan at the same minute — then plans without a time in their saved order, then
+ * before a plan at the same minute, and a plan for a part of the day before both, at that part's
+ * place (`PART_OF_DAY.sort`) — then plans without a time in their saved order, then
  * bookings whose time is still missing.
  */
 export function dayTimeline<B extends { time: string | null }>(
   activityIds: string[],
-  timeOf: (activityId: string) => string | null | undefined,
+  planOf: (activityId: string) => PlanTime | undefined,
   bookings: B[],
 ): Entry<B>[] {
-  const entries: (Entry<B> & { rank: number; seq: number })[] = [
+  const entries: (Entry<B> & { at: string | null; tie: number; rank: number; seq: number })[] = [
     ...bookings.map((entry, seq) => ({
       kind: 'booking' as const,
       entry,
       time: entry.time,
+      at: entry.time,
+      tie: 1,
       rank: entry.time ? 0 : 2,
       seq,
     })),
     ...activityIds.map((id, seq) => {
-      const time = timeOf(id) ?? null;
-      return { kind: 'activity' as const, id, time, rank: time ? 0 : 1, seq };
+      const plan = planOf(id);
+      const time = plan?.startTime ?? null;
+      const part = (!time && plan?.partOfDay) || undefined;
+      const at = part ? PART_OF_DAY[part].sort : time;
+      return {
+        kind: 'activity' as const,
+        id,
+        time,
+        ...(part && { part }),
+        at,
+        tie: part ? 0 : 2,
+        rank: at ? 0 : 1,
+        seq,
+      };
     }),
   ];
   entries.sort(
     (x, y) =>
-      x.rank - y.rank ||
-      (x.time ?? '').localeCompare(y.time ?? '') ||
-      (x.kind === y.kind ? 0 : x.kind === 'booking' ? -1 : 1) ||
-      x.seq - y.seq,
+      x.rank - y.rank || (x.at ?? '').localeCompare(y.at ?? '') || x.tie - y.tie || x.seq - y.seq,
   );
-  return entries.map(({ rank: _rank, seq: _seq, ...e }) => e as Entry<B>);
+  return entries.map(({ at: _at, tie: _tie, rank: _rank, seq: _seq, ...e }) => e as Entry<B>);
 }
 
 /** A day's entries with when each one ends, so what's still on never reads as done. */
@@ -75,19 +91,20 @@ export function withEnds(
 /** Activity ids of a day in the order the timeline shows them (what the drag-and-drop list must use). */
 export function orderedActivities(
   activityIds: string[],
-  timeOf: (activityId: string) => string | null | undefined,
+  planOf: (activityId: string) => PlanTime | undefined,
 ): string[] {
-  return dayTimeline(activityIds, timeOf, []).flatMap((e) => (e.kind === 'activity' ? [e.id] : []));
+  return dayTimeline(activityIds, planOf, []).flatMap((e) => (e.kind === 'activity' ? [e.id] : []));
 }
 
 /**
  * Each entry's state on the day (rules §2 · 03 Today): on today, "done" / "now" (in progress) /
  * "next" / "ahead" by the destination's clock, the same rule as Today's timetable; a day gone by
- * is all done, a day ahead has nothing done or next. Entries without a time are "untimed". This is
+ * is all done, a day ahead has nothing done or next. Entries without a time are "untimed" (one with a part of the
+ * day is done once that part is over). This is
  * the one place that decides it: the cards, the day check and dragging all follow it.
  */
 export function entryStates(
-  entries: readonly { time: string | null; end?: string | null }[],
+  entries: readonly { time: string | null; end?: string | null; part?: PartOfDay }[],
   day: { isToday?: boolean; isPast?: boolean },
   now: string,
   out?: readonly boolean[],

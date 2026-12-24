@@ -3,12 +3,14 @@
  * Activity form): the fields, their checks, and what to send. Plain TypeScript, no React.
  */
 
+import { isPartOfDay } from './partOfDay';
+
 export interface ActivityValues {
   title: string;
   /** Null = Unplanned. */
   dayId: string | null;
-  /** "HH:mm" or "" for any time. */
-  startTime: string;
+  /** "HH:mm", a part of the day, or "" for any time. */
+  when: string;
   durationMinutes: number | null;
   cost: string;
   location: string;
@@ -59,7 +61,9 @@ export function checkActivity(
 export const activityInput = (v: ActivityValues) => ({
   title: v.title.trim(),
   dayId: v.dayId,
-  startTime: v.startTime || null,
+  ...(isPartOfDay(v.when)
+    ? { startTime: null, partOfDay: v.when }
+    : { startTime: v.when || null, partOfDay: null }),
   durationMinutes: v.durationMinutes,
   costPerPerson: costText(v.cost) || null,
   description: v.notes.trim() || null,
@@ -71,18 +75,54 @@ const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.
 const USUAL_MINUTES = 60;
 const LATEST = 22 * 60;
 
+interface Timed {
+  start: string | null | undefined;
+  end?: string | null;
+  minutes?: number | null;
+}
+
+const clock = (m: number) =>
+  `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+/** What to look for on a day where a plan's part of the day has no room. */
+export interface Fitting {
+  /** Look from here on first ("HH:MM"), then earlier in the day. */
+  from: string;
+  minutes: number | null;
+}
+
+/**
+ * The first quarter hour with nothing timed for as long as the plan takes, or null on a full day.
+ * Travel isn't counted: it is where a time list opens, never what it picks.
+ */
+export function firstFreeSlot(
+  timed: readonly Timed[],
+  { from, minutes }: Fitting,
+  now: string | null,
+): string | null {
+  const length = minutes ?? USUAL_MINUTES;
+  const busy = timed.flatMap(({ start, end, minutes: m }) => {
+    if (!start) return [];
+    const at = toMinutes(start);
+    const to = end ? toMinutes(end) : at + (m ?? USUAL_MINUTES);
+    return [{ at, to: to < at ? 24 * 60 : to }]; // past midnight
+  });
+  const first = Math.max(8 * 60, now ? toMinutes(now) : 0);
+  const search = (a: number, b: number) => {
+    for (let m = Math.ceil(a / 15) * 15; m <= b; m += 15)
+      if (m + length <= 24 * 60 && !busy.some((x) => m < x.to && x.at < m + length))
+        return clock(m);
+    return null;
+  };
+  const start = Math.max(first, toMinutes(from));
+  return search(start, LATEST) ?? search(first, start - 15);
+}
+
 /**
  * Where a time list opens (never what it picks): after the day's last timed thing, or from now on
  * today, in quarter hours. An empty day opens at 09:00.
  */
-export function nextFreeTime(
-  timed: readonly {
-    start: string | null | undefined;
-    end?: string | null;
-    minutes?: number | null;
-  }[],
-  now: string | null,
-): string {
+export function nextFreeTime(timed: readonly Timed[], now: string | null): string {
   const ends = timed.flatMap(({ start, end, minutes }) => {
     if (!start) return [];
     const from = toMinutes(start);
@@ -91,7 +131,7 @@ export function nextFreeTime(
   });
   const after = Math.max(...ends, now ? toMinutes(now) : 0) || 9 * 60;
   const m = Math.min(Math.ceil(after / 15) * 15, LATEST);
-  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  return clock(m);
 }
 
 /** Google Maps directions to an activity: its real place, else its typed location. */

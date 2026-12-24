@@ -3,6 +3,7 @@ import { placeForInput } from './places.js';
 import type { Resolvers } from '../__generated__/resolvers-types.js';
 import { badInput, requireTripRole } from '../errors.js';
 import type { Context } from '../context.js';
+import type { PartOfDay } from '../../generated/prisma/client.js';
 import { publishTripEvent, pubsub, tripTopic } from '../pubsub.js';
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -48,6 +49,20 @@ async function nextPosition(
   return (_max.position ?? -1) + 1;
 }
 
+/** A plan has an exact time or a part of the day: setting one clears the other. */
+function planTime(input: { startTime?: string | null; partOfDay?: PartOfDay | null }): {
+  startTime?: string | null;
+  partOfDay?: PartOfDay | null;
+} {
+  const { startTime, partOfDay } = input;
+  if (startTime && !TIME_RE.test(startTime)) throw badInput('Use HH:mm for time.');
+  if (startTime && partOfDay) throw badInput('Choose a time or a part of the day, not both.');
+  if (startTime) return { startTime, partOfDay: null };
+  if (partOfDay) return { startTime: null, partOfDay };
+  // An app from before parts of the day sends only `startTime: null`: the part stays.
+  return { startTime: startTime === undefined ? undefined : null, partOfDay };
+}
+
 const notFound = () =>
   new GraphQLError('Activity not found', { extensions: { code: 'NOT_FOUND' } });
 
@@ -56,7 +71,7 @@ export const activityResolvers: Resolvers = {
     proposeActivity: async (_p, { input }, ctx) => {
       await requireTripRole(ctx, input.tripId, 'EDITOR');
       if (!input.title.trim()) throw badInput('Title is required.');
-      if (input.startTime && !TIME_RE.test(input.startTime)) throw badInput('Use HH:mm for time.');
+      const time = planTime(input);
       if (input.costPerPerson && !MONEY_RE.test(input.costPerPerson)) {
         throw badInput('Cost must be a number with up to 2 decimals.');
       }
@@ -79,7 +94,7 @@ export const activityResolvers: Resolvers = {
           description: input.description?.trim() || null,
           location: input.location?.trim() || null,
           dayId: input.dayId ?? null,
-          startTime: input.startTime || null,
+          ...time,
           costPerPerson: input.costPerPerson || null,
           placeId: place?.id ?? null,
           durationMinutes: minutes(input.durationMinutes),
@@ -120,9 +135,9 @@ export const activityResolvers: Resolvers = {
       await requireTripRole(ctx, target.tripId, 'EDITOR');
       if (target.status !== 'SCHEDULED')
         throw badInput('Only plans on the itinerary can be changed.');
-      const { title, startTime, costPerPerson, dayId } = input;
+      const { title, costPerPerson, dayId } = input;
       if (title !== undefined && !title?.trim()) throw badInput('Title is required.');
-      if (startTime && !TIME_RE.test(startTime)) throw badInput('Use HH:mm for time.');
+      const time = planTime(input);
       if (costPerPerson && !MONEY_RE.test(costPerPerson))
         throw badInput('Cost must be a number with up to 2 decimals.');
       if (dayId) {
@@ -146,7 +161,7 @@ export const activityResolvers: Resolvers = {
           location: text(input.location),
           link,
           durationMinutes,
-          startTime: startTime === undefined ? undefined : startTime || null,
+          ...time,
           costPerPerson: costPerPerson === undefined ? undefined : costPerPerson || null,
           placeId: input.googlePlaceId === undefined ? undefined : (place?.id ?? null),
           ...(moved && {

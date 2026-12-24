@@ -6,6 +6,7 @@ import { useToast } from '../../components/Toast';
 import { BOOKING_TYPES, localTime } from '../../lib/bookings';
 import { messageFromError } from '../../lib/errors';
 import { useMessages } from '../../lib/language';
+import { PART_OF_DAY, partLabel } from '../../lib/partOfDay';
 import type { GetAround, Pace } from '../../gql/graphql';
 import {
   canArrange,
@@ -33,6 +34,10 @@ interface Props {
   pace: Pace;
   getAround: GetAround;
   canEdit: boolean;
+  /** "HH:MM" when the day is today, else null. */
+  now: string | null;
+  /** The plans that are over. */
+  doneIds: ReadonlySet<string>;
   onClose: () => void;
   /** Opens the edit form for a stop, over this plan. */
   onEdit: (activityId: string) => void;
@@ -53,6 +58,8 @@ export function DayPlanDialog({
   pace,
   getAround,
   canEdit,
+  now,
+  doneIds,
   onEdit,
   onClose,
   onChanged,
@@ -145,6 +152,8 @@ export function DayPlanDialog({
                 <StopRow
                   stop={s}
                   first={i === 0}
+                  // a time that has passed is no advice
+                  ahead={!doneIds.has(s.activity.id) && (!now || s.start >= now)}
                   issues={plan.issues.filter((x) => x.activityId === s.activity.id)}
                   canEdit={canEdit}
                   onEdit={() => onEdit(s.activity.id)}
@@ -214,18 +223,29 @@ function IssueList({ issues }: { issues: Issue[] }) {
 function StopRow({
   stop: s,
   first,
+  ahead,
   issues,
   canEdit,
   onEdit,
 }: {
   stop: Stop;
   first: boolean;
+  ahead: boolean;
   issues: Issue[];
   canEdit: boolean;
   onEdit: () => void;
 }) {
   const t = useMessages().itinerary.dayPlan;
   const booked = Boolean(s.activity.booking);
+  const part = s.activity.partOfDay;
+  // Nobody chose its time: say where it fits only when that means something.
+  const blocked = issues.some((i) => i.blocking);
+  const fits =
+    part &&
+    ahead &&
+    s.start >= PART_OF_DAY[part].sort &&
+    s.start < PART_OF_DAY[part].until &&
+    !blocked;
   return (
     <>
       {s.travel && (
@@ -243,7 +263,13 @@ function StopRow({
           <div className="min-w-0">
             <p className="text-body font-extrabold text-accent-strong figures">
               {/* a guessed length isn't an end time */}
-              {s.durationEstimated ? s.start : timeRange(s.start, s.end)}
+              {part ? partLabel(part) : s.durationEstimated ? s.start : timeRange(s.start, s.end)}
+              {fits && (
+                <span className="text-meta font-medium text-ink-muted">
+                  {' '}
+                  · {t.fitsAround(s.start)}
+                </span>
+              )}
             </p>
             <p className="text-sm font-semibold text-balance wrap-anywhere">
               <bdi dir="auto">{s.activity.title}</bdi>
@@ -254,7 +280,7 @@ function StopRow({
                 : s.activity.place
                   ? t.typicalLength(durationText(s.durationMinutes))
                   : t.noLength}
-              {booked ? t.bookedFixed : !s.activity.startTime ? t.anyTime : ''}
+              {booked ? t.bookedFixed : !part && !s.activity.startTime ? t.anyTime : ''}
             </p>
           </div>
           {canEdit && (
@@ -263,7 +289,11 @@ function StopRow({
               className="-me-2 shrink-0 px-3 text-sm text-accent-strong!"
               onClick={onEdit}
             >
-              {s.durationEstimated && !s.activity.place ? t.setLength : t.edit}
+              {part && blocked
+                ? t.changeTime
+                : s.durationEstimated && !s.activity.place
+                  ? t.setLength
+                  : t.edit}
               <span className="sr-only">{t.editFor(s.activity.title)}</span>
             </Button>
           )}
@@ -292,6 +322,7 @@ function ArrangementPreview({
   onDismiss: () => void;
 }) {
   const t = useMessages().itinerary.dayPlan;
+  const hasParts = plan.stops.some((s) => s.activity.partOfDay);
   if (!better)
     return (
       <section
@@ -317,7 +348,11 @@ function ArrangementPreview({
       <ol className="flex flex-col gap-1.5">
         {plan.stops.map((s, i) => (
           <li key={s.activity.id} className="flex items-baseline gap-3 text-sm">
-            <span className="w-12 shrink-0 font-bold text-accent-strong figures">{s.start}</span>
+            <span
+              className={`shrink-0 font-bold text-accent-strong figures ${hasParts ? 'w-20' : 'w-12'}`}
+            >
+              {s.activity.partOfDay ? partLabel(s.activity.partOfDay) : s.start}
+            </span>
             <span className="min-w-0">
               <bdi dir="auto" className="font-semibold">
                 {s.activity.title}

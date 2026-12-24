@@ -1,6 +1,13 @@
 import { Link } from 'react-router';
 import { ClockIcon } from '../../components/Icons';
-import { BOOKING_TYPES, dayShift, directions, localDay, localTime } from '../../lib/bookings';
+import {
+  BOOKING_TYPES,
+  dayShift,
+  directions,
+  localDay,
+  localTime,
+  type LiveState,
+} from '../../lib/bookings';
 import type { Day } from './queries';
 import { useMessages } from '../../lib/language';
 import { DirectionsLink } from './DirectionsLink';
@@ -78,7 +85,7 @@ export function BookingCard({
 }: {
   entry: DayBookingEntry;
   /** Today: the booking in progress, or the next thing ahead. */
-  state?: 'now' | 'next';
+  state?: LiveState;
   /** Already over (the timeline decides: entryStates). */
   done?: boolean;
 }) {

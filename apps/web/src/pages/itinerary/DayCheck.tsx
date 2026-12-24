@@ -27,6 +27,8 @@ export function DayCheck({
   // Problems first and named; advice only speaks when nothing is wrong, and quietly.
   const shown = problems.length ? problems : plan.issues;
   const first = shown[0]?.message;
+  // "No room left for it" says which plan it is about.
+  const about = plan.stops.find((s) => s.activity.id === shown[0]?.activityId)?.activity.title;
   const more = shown.length > 1 ? it.moreIssues(shown.length - 1) : '';
   const summary = planSummary(plan);
   return (
@@ -34,7 +36,11 @@ export function DayCheck({
       type="button"
       onClick={onOpen}
       onPointerDown={(e) => e.stopPropagation()}
-      aria-label={it.plan.dayCheck(dayName, [first, more].filter(Boolean).join(' '), summary)}
+      aria-label={it.plan.dayCheck(
+        dayName,
+        [about && `${about}:`, first, more].filter(Boolean).join(' '),
+        summary,
+      )}
       className={`flex min-h-11 w-full items-center gap-2 rounded-control border px-3 py-1.5 text-start text-meta ${
         problems.length
           ? 'border-attention bg-tint-orange text-attention-ink hover:bg-attention/60'
@@ -51,6 +57,11 @@ export function DayCheck({
       <span className="flex min-w-0 flex-1 flex-col">
         {first && (
           <span className={problems.length ? 'font-bold' : 'font-medium'}>
+            {about && (
+              <>
+                <bdi className="wrap-anywhere">{about}</bdi>:{' '}
+              </>
+            )}
             {first}
             {more && <span className="font-medium whitespace-nowrap"> {more}</span>}
           </span>

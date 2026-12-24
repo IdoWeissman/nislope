@@ -2,6 +2,7 @@ import type { BookingSource, BookingType } from '../gql/graphql';
 import { getLocale, intlLocale } from './i18n/locale';
 import { messagesFor } from './i18n/messages';
 import { formatMoney } from './format';
+import { PART_OF_DAY, partEnd, type PartOfDay, type PlanTime } from './partOfDay';
 
 const bt = () => messagesFor().bookingText;
 
@@ -558,7 +559,13 @@ export function directions(
 
 // --- the shape of a day: what is done, what is happening now, what is next ---
 
-export type AgendaState = 'done' | 'now' | 'next' | 'ahead' | 'untimed';
+/** `during`: a plan for a part of the day while that part is on, so any time until it ends. */
+export type AgendaState = 'done' | 'now' | 'next' | 'during' | 'ahead' | 'untimed';
+/** The states a card says with a pill. */
+export type LiveState = 'now' | 'next' | 'during';
+
+export const liveState = (state: AgendaState | undefined): LiveState | undefined =>
+  state === 'now' || state === 'next' || state === 'during' ? state : undefined;
 
 const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const toClock = (minutes: number) =>
@@ -611,22 +618,50 @@ export const shownEnd = (end: string | null | undefined): string | null =>
  * the first row not yet started is next. `out` marks the rows the viewer said they're not joining:
  * next is always something they are. It takes the whole day, also when some rows are out of sight
  * (My plans).
+ *
+ * A row with a part of the day (`part`) instead of a time can be next before that part starts and
+ * is done once it's over; in between nobody said when, so it is `during`: neither Now nor Next.
  */
 export function agendaStates(
-  rows: readonly { time?: string | null; end?: string | null }[],
+  rows: readonly { time?: string | null; end?: string | null; part?: PartOfDay | null }[],
   now: string,
   out: readonly boolean[] = [],
 ): AgendaState[] {
-  if (now === 'past') return rows.map((r) => (r.time ? 'done' : 'untimed'));
-  if (!now) return rows.map((r) => (r.time ? 'ahead' : 'untimed'));
-  const nextIdx = rows.findIndex((r, i) => !!r.time && r.time > now && !out[i]);
-  return rows.map(({ time, end }, i) => {
-    if (!time) return 'untimed';
+  const starts = rows.map((r) => r.time ?? (r.part ? PART_OF_DAY[r.part].from : null));
+  if (now === 'past') return starts.map((s) => (s ? 'done' : 'untimed'));
+  if (!now) return starts.map((s) => (s ? 'ahead' : 'untimed'));
+  const nextIdx = starts.findIndex((s, i) => !!s && s > now && !out[i]);
+  return rows.map(({ time, end, part }, i) => {
+    const start = starts[i];
+    if (!start) return 'untimed';
     if (i === nextIdx) return 'next';
-    if (time > now) return 'ahead';
+    if (start > now) return 'ahead';
+    if (!time) return now < PART_OF_DAY[part!].until ? 'during' : 'done';
     return now < (end ?? toClock(toMinutes(time) + USUAL_MINUTES)) ? 'now' : 'done';
   });
 }
+
+/**
+ * Today's plans for the part of the day that's on, for the board: when that part ends, the first
+ * two, and how many more there are. Null when there are none the viewer is in on.
+ */
+export function duringPart<R extends { activity?: { partOfDay?: PartOfDay | null } | null }>(
+  rows: readonly R[],
+  states: readonly AgendaState[],
+  out: readonly boolean[],
+): { end: string; plans: R[]; more: number } | null {
+  const on = rows.filter((_, i) => states[i] === 'during' && !out[i]);
+  const part = on[0]?.activity?.partOfDay;
+  return part
+    ? { end: partEnd(part), plans: on.slice(0, 2), more: Math.max(0, on.length - 2) }
+    : null;
+}
+
+/** Whether a plan on today is already over by `now` ("HH:MM"), so it goes under what's done earlier. */
+export const isOver = (plan: PlanTime & { durationMinutes?: number | null }, now: string) => {
+  const end = endsAt({ time: plan.startTime, activity: plan }, '');
+  return agendaStates([{ time: plan.startTime, end, part: plan.partOfDay }], now)[0] === 'done';
+};
 
 /** "in 45 min" / "in 3 h 20 min" between two "HH:MM" times on the same day. */
 export function untilTime(now: string, time: string): string {

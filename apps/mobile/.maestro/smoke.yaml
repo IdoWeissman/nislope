@@ -375,6 +375,22 @@ appId: ${APP_ID}
     timeout: 30000
 - waitForAnimationToEnd
 - takeScreenshot: itinerary-plan-edit-${FONT}
+# Its time list keeps Morning, Afternoon and Evening in view above the times.
+- scrollUntilVisible:
+    element: 'Time: .*'
+    direction: DOWN
+    timeout: 30000
+- tapOn: 'Time: .*'
+- extendedWaitUntil:
+    visible: Afternoon
+    timeout: 30000
+- assertVisible: Morning
+- waitForAnimationToEnd
+- takeScreenshot: itinerary-plan-time-${FONT}
+- back
+- extendedWaitUntil:
+    visible: Save changes
+    timeout: 30000
 # With the keyboard up the sheet shrinks: its title, the field and Save stay on screen.
 - scrollUntilVisible:
     element: Cost pp.*
