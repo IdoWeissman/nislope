@@ -12,7 +12,7 @@ import { PickerField } from '../PickerField';
 import { Sheet } from '../Sheet';
 import { Text } from '../Text';
 import { IssueNotes, type PlanIssue } from './IssueNotes';
-import { dayOptions, UNPLANNED, type PlanDay } from './planDays';
+import { dayOptions, firstDayAhead, UNPLANNED, type PlanDay } from './planDays';
 import { AnswerButtons, useAnswer, WhosJoining } from './WhosJoining';
 
 /** An opened plan (rules M1–M4 · App Itinerary): everything about it, Edit, Move and Remove. */
@@ -162,7 +162,8 @@ export function PlanSheet({
           label={it.moveToAnother}
           value=""
           placeholder={it.moveToPlaceholder}
-          options={dayOptions(days, today, '').filter((o) => o.value !== (dayId || UNPLANNED))}
+          options={dayOptions(days, today).filter((o) => o.value !== (dayId || UNPLANNED))}
+          openAt={firstDayAhead(days, today, dayId)}
           onChange={onMove}
         />
       )}
