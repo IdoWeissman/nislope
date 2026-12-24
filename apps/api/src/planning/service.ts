@@ -3,6 +3,7 @@ import type { Activity, Day, Place } from '../generated/prisma/client.js';
 import type { Context } from '../graphql/context.js';
 import { localDate, localTime, zoneOffsetMinutes } from '../lib/time.js';
 import type { PlanInfo, PlacesClient } from '../places/google.js';
+import { placedAt } from '../itinerary/partOfDay.js';
 import { matchBookingPlace } from '../places/service.js';
 import { arrangeDay, hhmm, kindOf, planDay, toMinutes, type DayInput } from './plan.js';
 import { textFor } from '../i18n/text.js';
@@ -53,14 +54,19 @@ export interface GatheredDay {
   freeUntil: string | null;
 }
 
-/** Board order: activities with a time by time, then the rest in their saved order. */
-export const boardOrder = <A extends { startTime: string | null; position: number }>(list: A[]) =>
-  [...list].sort(
+/** Board order: by time or part of the day (the part first at the same minute), then saved order. */
+export const boardOrder = <A extends Pick<Activity, 'startTime' | 'partOfDay' | 'position'>>(
+  list: A[],
+) => {
+  const at = (a: A) => a.startTime ?? placedAt(a.partOfDay);
+  return [...list].sort(
     (a, b) =>
-      (a.startTime ? 0 : 1) - (b.startTime ? 0 : 1) ||
-      (a.startTime ?? '').localeCompare(b.startTime ?? '') ||
+      (at(a) ? 0 : 1) - (at(b) ? 0 : 1) ||
+      (at(a) ?? '').localeCompare(at(b) ?? '') ||
+      (a.startTime ? 1 : 0) - (b.startTime ? 1 : 0) ||
       a.position - b.position,
   );
+};
 
 /** Everything the planner needs about one day: stops, the stay, flights, booked events, travel. */
 export async function gatherDay(ctx: Context, day: Day): Promise<GatheredDay> {
@@ -68,6 +74,7 @@ export async function gatherDay(ctx: Context, day: Day): Promise<GatheredDay> {
   const tz = trip.timeZone;
   const t = textFor(ctx.locale).plan;
   const date = day.date.toISOString().slice(0, 10);
+  const now = new Date();
   const [rows, bookings, itinerary] = await Promise.all([
     ctx.db.activity.findMany({
       where: { dayId: day.id, status: 'SCHEDULED' },
@@ -159,12 +166,14 @@ export async function gatherDay(ctx: Context, day: Day): Promise<GatheredDay> {
     from,
     until,
     blocks,
+    now: localDate(now, tz) === date ? toMinutes(localTime(now, tz)) : null,
     stops: activities.map((a, i) => {
       const info = infos[i];
       return {
         id: a.id,
         title: a.title,
         startTime: a.startTime,
+        partOfDay: a.partOfDay,
         durationMinutes: a.durationMinutes,
         fixed: fixed[i]!,
         point: a.place ? pointOf.get(a.place.id)! : null,

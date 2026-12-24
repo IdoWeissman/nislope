@@ -8,8 +8,9 @@ import { Segmented } from '../components/Segmented';
 import { useMaps } from '../lib/maps';
 import { EmptyState, ErrorState, Skeleton } from '../components/States';
 import { useToast } from '../components/Toast';
-import { nextFreeTime } from '../lib/activityForm';
-import { localTime } from '../lib/bookings';
+import { firstFreeSlot, nextFreeTime, type Fitting } from '../lib/activityForm';
+import { isOver, liveState, localTime } from '../lib/bookings';
+import type { PlanTime } from '../lib/partOfDay';
 import { messageFromError } from '../lib/errors';
 import { formatDay, nowHHMM, todayIn } from '../lib/format';
 import { messagesFor } from '../lib/i18n/messages';
@@ -110,13 +111,13 @@ export function ItineraryPage() {
     const serverItems: Items = {};
     const columns: Column[] = [];
     if (!tr) return { columns, serverItems, byId };
-    const timeOf = (id: string) => byId.get(id)?.startTime;
+    const planOf = (id: string) => byId.get(id);
     if (tr.unplannedActivities.length) {
       columns.push({ id: UNPLANNED, label: t.unplanned, sublabel: t.noDayYet });
       tr.unplannedActivities.forEach((a) => byId.set(a.id, a));
       serverItems[UNPLANNED] = orderedActivities(
         tr.unplannedActivities.map((a) => a.id),
-        timeOf,
+        planOf,
       );
     }
     for (const d of tr.days) {
@@ -132,7 +133,7 @@ export function ItineraryPage() {
       // Kept in the order the day shows them (time first), so drag positions line up.
       serverItems[d.id] = orderedActivities(
         d.activities.map((a) => a.id),
-        timeOf,
+        planOf,
       );
     }
     return { columns, serverItems, byId };
@@ -173,7 +174,7 @@ export function ItineraryPage() {
       const entries = withEnds(
         dayTimeline(
           items[col.id] ?? [],
-          (id) => byId.get(id)?.startTime,
+          (id) => byId.get(id),
           col.day ? shownBookings(col.day) : [],
         ),
         col.day,
@@ -219,6 +220,18 @@ export function ItineraryPage() {
     await refetch().catch(() => undefined);
     keepFocus();
   };
+
+  /** Saved on today at a time that has passed: it goes straight into the folded "done earlier". */
+  const foldsAway = (saved: { dayId: string; durationMinutes: number | null } & PlanTime) =>
+    !!columns.find((c) => c.id === saved.dayId)?.isToday && isOver(saved, nowTime);
+  // Show runs after the form has left the address, so it must change the address as it is then.
+  const showRef = useRef(show);
+  useEffect(() => {
+    showRef.current = show;
+  });
+  const showPlan = (id: string) => ({
+    action: { label: t.joining.show, onAction: () => showRef.current('activity', id) },
+  });
 
   const columnOf = (activityId: string) =>
     columns.find((c) => serverItems[c.id]?.includes(activityId));
@@ -300,26 +313,28 @@ export function ItineraryPage() {
     }
   };
 
-  /** Where a day's time list opens: after its last timed thing, or from now on today. */
-  const nearFor = (columnId: string) => {
+  /**
+   * Where a day's time list opens: after its last timed thing, or from now on today; with
+   * `fitting`, at the first time with room for that plan.
+   */
+  const nearFor = (columnId: string, fitting?: Fitting) => {
     const col = columns.find((c) => c.id === columnId);
     const date = col?.day?.date.slice(0, 10);
-    return nextFreeTime(
-      [
-        ...(items[columnId] ?? []).map((id) => ({
-          start: byId.get(id)?.startTime,
-          minutes: byId.get(id)?.durationMinutes,
-        })),
-        ...(col?.day ? shownBookings(col.day) : []).map((e) => {
-          const end = e.segment?.arriveLocal ?? e.booking.endLocal;
-          return {
-            start: e.time,
-            end: e.kind === 'BOOKING' && end?.slice(0, 10) === date ? localTime(end) : null,
-          };
-        }),
-      ],
-      col?.isToday ? nowTime : null,
-    );
+    const timed = [
+      ...(items[columnId] ?? []).map((id) => ({
+        start: byId.get(id)?.startTime,
+        minutes: byId.get(id)?.durationMinutes,
+      })),
+      ...(col?.day ? shownBookings(col.day) : []).map((e) => {
+        const end = e.segment?.arriveLocal ?? e.booking.endLocal;
+        return {
+          start: e.time,
+          end: e.kind === 'BOOKING' && end?.slice(0, 10) === date ? localTime(end) : null,
+        };
+      }),
+    ];
+    const now = col?.isToday ? nowTime : null;
+    return (fitting && firstFreeSlot(timed, fitting, now)) ?? nextFreeTime(timed, now);
   };
 
   // Desktop: "Add activity" leads (placing things on days is what this screen is for), with
@@ -559,6 +574,8 @@ export function ItineraryPage() {
           pace={planSettings.pace}
           getAround={planSettings.getAround}
           canEdit={canEdit}
+          now={planFor.isToday ? nowTime : null}
+          doneIds={doneIds}
           onEdit={(id) => show('edit', id)}
           onClose={() => setPlanFor(null)}
           onChanged={refreshAll}
@@ -600,14 +617,17 @@ export function ItineraryPage() {
       {edited && (
         <ActivityFormDialog
           activity={edited}
+          noRoom={!!edited.partOfDay && !!issuesById.get(edited.id)?.some((i) => i.blocking)}
           columns={columns}
           dayId={columnOf(edited.id)?.id ?? UNPLANNED}
           nearFor={nearFor}
           onClose={() => hide('edit')}
-          onSaved={async () => {
+          onSaved={async (saved) => {
             await refreshBoard();
             hide('edit');
-            toast(t.form.saved);
+            if (!edited.booking && !doneIds.has(edited.id) && foldsAway(saved))
+              toast(t.form.savedOver, showPlan(saved.id));
+            else toast(t.form.saved);
           }}
         />
       )}
@@ -618,13 +638,15 @@ export function ItineraryPage() {
           dayId={adding.id}
           nearFor={nearFor}
           onClose={() => hide('add')}
-          onSaved={async ({ id, dayId }) => {
+          onSaved={async (saved) => {
             await refreshBoard();
             hide('add');
-            const col = columns.find((c) => c.id === dayId);
-            toast(t.form.added(col ? dayTitle(col) : t.unplanned), {
-              action: { label: t.sheet.undo, onAction: () => void takeBack(id) },
-            });
+            const col = columns.find((c) => c.id === saved.dayId);
+            if (col && foldsAway(saved)) toast(t.form.addedOver(dayTitle(col)), showPlan(saved.id));
+            else
+              toast(t.form.added(col ? dayTitle(col) : t.unplanned), {
+                action: { label: t.sheet.undo, onAction: () => void takeBack(saved.id) },
+              });
           }}
         />
       )}
@@ -700,7 +722,7 @@ function MobileDayList({
   const hiddenCount = all.length - ids.length;
   const rows = dayRows(
     withEnds(
-      dayTimeline(all, (id) => byId.get(id)?.startTime, bookings),
+      dayTimeline(all, (id) => byId.get(id), bookings),
       column.day,
       byId,
     ),
@@ -715,7 +737,7 @@ function MobileDayList({
   const rest = rows.filter((r) => !folds(r));
 
   const card = ({ entry: e, state: st }: (typeof rows)[number]) => {
-    const state = st === 'now' || st === 'next' ? st : undefined;
+    const state = liveState(st);
     if (e.kind === 'booking')
       return (
         <BookingCard key={entryKey(e.entry)} entry={e.entry} state={state} done={st === 'done'} />

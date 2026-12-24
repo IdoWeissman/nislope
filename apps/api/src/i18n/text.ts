@@ -45,9 +45,19 @@ const en = {
     tooLate: (reason: string) => `Too late: ${reason}`,
     clashes: (title: string, from: string, until: string) =>
       `Clashes with ${title} (${from}–${until})`,
+    noRoom: {
+      MORNING: 'No room left for it in the morning',
+      AFTERNOON: 'No room left for it in the afternoon',
+      EVENING: 'No room left for it in the evening',
+    },
+    runsOver: {
+      MORNING: 'Runs past 12:00',
+      AFTERNOON: 'Runs past 18:00',
+      EVENING: 'Runs past midnight',
+    },
     paces: { RELAXED: 'relaxed', BALANCED: 'balanced', PACKED: 'packed' },
-    packed: (stops: number, out: string, pace: string) =>
-      `${stops} activities and ${out} out — a lot for a ${pace} pace`,
+    packed: (stops: number, out: string | null, pace: string) =>
+      `${stops} activities${out ? ` and ${out} out` : ''} — a lot for a ${pace} pace`,
     noLunch: 'No time for lunch between 11:30 and 14:30',
     problems: (n: number) => (n === 1 ? 'a timing problem' : `${n} timing problems`),
     nothingToOrder: 'There’s nothing to re-order: it needs two stops with a place.',
@@ -133,9 +143,19 @@ const he: Text<typeof en> = {
     beforeFree: (reason: string) => `לפני שמתפנים: ${reason}`,
     tooLate: (reason: string) => `מאוחר מדי: ${reason}`,
     clashes: (title: string, from: string, until: string) => `מתנגש עם ${title} (${from}–${until})`,
+    noRoom: {
+      MORNING: 'לא נשאר לזה זמן בבוקר',
+      AFTERNOON: 'לא נשאר לזה זמן אחר הצהריים',
+      EVENING: 'לא נשאר לזה זמן בערב',
+    },
+    runsOver: {
+      MORNING: 'נמשך אחרי 12:00',
+      AFTERNOON: 'נמשך אחרי 18:00',
+      EVENING: 'נמשך אחרי חצות',
+    },
     paces: { RELAXED: 'רגוע', BALANCED: 'מאוזן', PACKED: 'עמוס' },
-    packed: (stops: number, out: string, pace: string) =>
-      `${stops} פעילויות ו-${out} בחוץ, הרבה לקצב ${pace}`,
+    packed: (stops: number, out: string | null, pace: string) =>
+      `${stops} פעילויות${out ? ` ו-${out} בחוץ` : ''}, הרבה לקצב ${pace}`,
     noLunch: 'אין זמן לארוחת צהריים בין 11:30 ל-14:30',
     problems: (n: number) => (n === 1 ? 'בעיית תזמון אחת' : `${n} בעיות תזמון`),
     nothingToOrder: 'אין מה לסדר מחדש: צריך שתי עצירות עם מקום.',

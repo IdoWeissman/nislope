@@ -25,8 +25,11 @@ export {
   daysFrom,
   directions,
   duration,
+  duringPart,
   inDays,
+  isOver,
   leaveBy,
+  liveState,
   localDay,
   localTime,
   missingList,
@@ -133,9 +136,22 @@ export {
   checkActivity,
   durationsWith,
   linkText,
+  firstFreeSlot,
   nextFreeTime,
+  type Fitting,
   type ActivityValues,
 } from '../../../web/src/lib/activityForm';
+
+/** Morning, Afternoon or Evening in place of a time, the same as the web's. */
+export {
+  PART_OF_DAY,
+  partOptions,
+  partUntil,
+  timeListOpensAt,
+  whenText,
+  type PartOfDay,
+  type PlanTime,
+} from '../../../web/src/lib/partOfDay';
 
 /** Who's joining a plan: whether it asks, the answers after a change, who hasn't said, and names in order. */
 export { asksWho, nameList, notAnswered, withAnswer } from '../../../web/src/lib/joining';

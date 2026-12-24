@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BookingSegment } from '../src/generated/prisma/client.js';
+import type { BookingSegment, PartOfDay } from '../src/generated/prisma/client.js';
 import type { BookingModel } from '../src/graphql/models.js';
 import { composeItinerary, type PlanLike } from '../src/itinerary/index.js';
 import { localToInstant } from '../src/lib/time.js';
@@ -273,7 +273,13 @@ describe('composeItinerary: order (shared fixture with the web)', () => {
         .map((i) => booking({ title: i.id, start: `${D1}T${i.time}` }));
       const plans = items
         .filter((i) => i.kind === 'plan')
-        .map((i, n) => plan(i.id, D1, i.time, { id: i.id, position: n }));
+        .map((i, n) =>
+          plan(i.id, D1, i.time, {
+            id: i.id,
+            position: n,
+            partOfDay: (i as { part?: PartOfDay }).part ?? null,
+          }),
+        );
       const got = compose(bookings, plans)
         .day(D1)!
         .entries.map((e) => e.booking?.title ?? e.plan!.id);

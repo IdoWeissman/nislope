@@ -16,6 +16,10 @@ _Avoid_: Day plan (that is the planner's suggested route for a day)
 One thing on an itinerary day: a booking leg, a check-in, a check-out, a car pick-up, a car return or a planned activity. A booking that a planned activity stands for is one entry, not two.
 _Avoid_: Item, row, stop
 
+**Part of the day**:
+Morning (until 12:00), afternoon (until 18:00) or evening: a planned activity's rough time, in place of an exact one. It sits among the timed entries. While its part is on it is neither now nor next; it says until when. A plan with neither can be any time.
+_Avoid_: Time slot, period, time of day
+
 **Joining**:
 One member's own answer on a planned activity: in, out, or not said yet. Any member answers for themselves, viewers included. Voting for an idea counts as in once the idea is on the itinerary. Bookings that no planned activity stands for have no answers.
 _Avoid_: RSVP, attendance (in product copy), going

@@ -136,7 +136,7 @@ export async function buildChunks(db: Db, tripId: string): Promise<Chunk[]> {
           : a.status === 'PROPOSED'
             ? `Proposed idea with ${a._count.votes} of ${trip.voteThreshold} votes`
             : 'Declined idea',
-        line('Time', a.startTime),
+        line('Time', a.startTime ?? a.partOfDay?.toLowerCase()),
         line('Where', a.location),
         line('Details', a.description),
         line('Link', a.link),

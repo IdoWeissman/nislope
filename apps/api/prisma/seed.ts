@@ -106,6 +106,7 @@ async function main() {
     title: string;
     location?: string;
     time?: string;
+    part?: 'MORNING' | 'AFTERNOON' | 'EVENING';
     cost?: string;
     description?: string;
     link?: string;
@@ -135,6 +136,8 @@ async function main() {
       time: '10:00',
       cost: '15.00',
     },
+    // Today has a plan for each part of the day, so at any hour one says "Until …" near the top.
+    { day: 2, by: ido, title: 'Coffee at the corner café', location: 'Alfama', part: 'MORNING' },
     { day: 2, by: noa, title: 'Sintra day trip', location: 'Sintra', time: '09:00', cost: '22.00' },
     {
       day: 2,
@@ -145,6 +148,21 @@ async function main() {
       cost: '20.00',
       description: 'Ask for a table outside. Cash only, so stop at the ATM by the station first.',
       link: 'https://www.visitlisboa.com/en',
+    },
+    {
+      day: 2,
+      by: noa,
+      title: 'Presents at Ribeira market',
+      location: 'Cais do Sodré',
+      part: 'AFTERNOON',
+    },
+    // The evening's is never folded under "done earlier", whenever the screenshots are taken.
+    {
+      day: 2,
+      by: maya,
+      title: 'Petiscos before the show',
+      location: 'Bairro Alto',
+      part: 'EVENING',
     },
     { day: 2, by: ido, title: 'Fado night', location: 'Bairro Alto', time: '20:00', cost: '30.00' },
     {
@@ -157,6 +175,7 @@ async function main() {
       description: 'Pastries first, the queue is shorter before noon. Bring the student cards.',
       link: 'https://pasteisdebelem.pt/en/',
     },
+    { day: 3, by: noa, title: 'Riverside walk to the tower', location: 'Belém', part: 'AFTERNOON' },
     {
       day: 1,
       by: maya,
@@ -209,6 +228,7 @@ async function main() {
           link: a.link ?? null,
           location: a.location ?? null,
           startTime: a.time ?? null,
+          partOfDay: a.part ?? null,
           costPerPerson: a.cost ?? null,
           status: a.proposed ? 'PROPOSED' : 'SCHEDULED',
           position: a.proposed ? 0 : pos,
@@ -231,6 +251,9 @@ async function main() {
     ['Tram 28 + Castelo de São Jorge', [ido, noa], [maya]],
     ['Sintra day trip', [noa, ido, maya], [daniel]],
     ['Lunch in Sintra village', [daniel, maya], [ido]],
+    ['Coffee at the corner café', [ido, daniel], []],
+    ['Presents at Ribeira market', [noa, ido], []],
+    ['Petiscos before the show', [maya, ido], []],
     ['Fado night', [maya, noa, daniel], []],
     ['Pastéis de Belém + Jerónimos', [daniel, noa], []],
   ];

@@ -8,6 +8,8 @@ export interface PickerOption {
   detail?: string;
   /** Decorative, before the label. */
   icon?: ReactNode;
+  /** Always in view, above the choices that scroll. */
+  pinned?: boolean;
 }
 
 const STEPS = Array.from({ length: 96 }, (_, i) => {

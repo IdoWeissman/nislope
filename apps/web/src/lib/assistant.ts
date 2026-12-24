@@ -1,6 +1,7 @@
 /** Client for the trip assistant: status, streaming answers (SSE over fetch) and confirm. */
 import { getLocale, intlLocale } from './i18n/locale';
 import { messagesFor } from './i18n/messages';
+import { isPartOfDay, partLabel } from './partOfDay';
 
 export type SourceKind = 'TRIP' | 'BOOKING' | 'ACTIVITY' | 'EXPENSE' | 'DOCUMENT';
 export type SuggestTool = 'add_booking' | 'propose_activity' | 'add_expense';
@@ -174,7 +175,10 @@ export function describeSuggestion(
           String(a.title),
           [
             a.date,
-            a.startTime,
+            a.startTime ??
+              (typeof a.partOfDay === 'string' && isPartOfDay(a.partOfDay)
+                ? partLabel(a.partOfDay)
+                : undefined),
             a.location,
             a.costPerPerson && t.perPerson(money(a.costPerPerson) ?? ''),
           ]

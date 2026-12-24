@@ -36,7 +36,7 @@ export function planSummaryParts(plan: DayPlan): string[] {
     plan.startTime &&
       plan.endTime &&
       // A guessed length is not an end time: say when the day starts and leave it there.
-      (plan.stops.at(-1)?.durationEstimated
+      (plan.stops.findLast((s) => !s.activity.partOfDay)?.durationEstimated
         ? t.from(plan.startTime)
         : timeRange(plan.startTime, plan.endTime)),
   ].filter((x): x is string => Boolean(x));
@@ -44,10 +44,13 @@ export function planSummaryParts(plan: DayPlan): string[] {
 
 /**
  * Whether "Arrange this day" can change anything: the server moves only stops with a place that
- * don't stand for a booking, and needs two of them (planning/plan.ts arrangeDay).
+ * don't stand for a booking or have a part of the day, and needs two of them (planning/plan.ts arrangeDay).
  */
 export function canArrange(
-  stops: readonly { activity: { place?: unknown; booking?: unknown } }[],
+  stops: readonly { activity: { place?: unknown; booking?: unknown; partOfDay?: unknown } }[],
 ): boolean {
-  return stops.filter((s) => s.activity.place && !s.activity.booking).length >= 2;
+  return (
+    stops.filter((s) => s.activity.place && !s.activity.booking && !s.activity.partOfDay).length >=
+    2
+  );
 }

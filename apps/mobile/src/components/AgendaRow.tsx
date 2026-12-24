@@ -1,6 +1,13 @@
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { BookingType } from '../gql/graphql';
-import { BOOKING_TYPES, shownEnd, type AgendaState } from '../lib/shared';
+import {
+  BOOKING_TYPES,
+  partUntil,
+  shownEnd,
+  whenText,
+  type AgendaState,
+  type PartOfDay,
+} from '../lib/shared';
 import { useMessages } from '../lib/language';
 import { isLargeText, scaledWidth } from '../lib/textScale';
 import { colors, font, radius, space, TOUCH } from '../theme/tokens';
@@ -10,11 +17,15 @@ import { IssueNotes, type PlanIssue } from './itinerary/IssueNotes';
 import { Skeleton } from './States';
 import { Text } from './Text';
 
+/** The times' column: wide enough for "Afternoon" at the size of a title. */
+const TIME_COLUMN = 76;
+
 export interface AgendaRowItem {
   time?: string | null;
   title: string;
   subtitle?: string | null;
   booking?: { type: BookingType; confirmationCode?: string | null } | null;
+  activity?: { partOfDay?: PartOfDay | null } | null;
 }
 
 /**
@@ -75,14 +86,16 @@ export function AgendaRow({
   const asks = !!joining?.unanswered && !done;
   const here = state === 'now';
   const outlined = state === 'next' && !leads;
+  const when = whenText({ startTime: item.time, partOfDay: item.activity?.partOfDay });
   const time = (
     <Text
-      variant="timetable"
+      // a word doesn't fit the column at a time's size; it may take two lines ("אחר הצהריים")
+      variant={item.time || !when ? 'timetable' : 'strong'}
       color={done ? colors.inkMuted : state === 'next' ? colors.accentStrong : colors.ink}
-      numberOfLines={1}
-      style={large ? undefined : { width: scaledWidth(64, fontScale) }}
+      numberOfLines={item.time || !when ? 1 : 2}
+      style={[!item.time && styles.part, !large && { width: scaledWidth(TIME_COLUMN, fontScale) }]}
     >
-      {item.time ?? '—'}
+      {when ?? '—'}
     </Text>
   );
   const title = (
@@ -90,7 +103,9 @@ export function AgendaRow({
       {item.title}
     </Text>
   );
-  const label = `${stateSr}${item.time ?? o.anyTime}, ${type ? type.label : o.plan}: ${item.title}${item.subtitle ? `, ${item.subtitle}` : ''}`;
+  const until =
+    state === 'during' && item.activity?.partOfDay ? `, ${partUntil(item.activity.partOfDay)}` : '';
+  const label = `${stateSr}${when ?? o.anyTime}${until}, ${type ? type.label : o.plan}: ${item.title}${item.subtitle ? `, ${item.subtitle}` : ''}`;
   const { place, code } = splitCode(item.subtitle, item.booking?.confirmationCode);
   const Main = onOpen ? Pressable : View;
   // On now without them: one line, so what's next for them comes first on a small phone.
@@ -165,6 +180,13 @@ export function AgendaRow({
                 </Text>
               </View>
             )}
+            {state === 'during' && item.activity?.partOfDay && (
+              <View style={[styles.pill, styles.pillOut]}>
+                <Text variant="label" color={colors.inkSecondary} style={{ letterSpacing: 0 }}>
+                  {partUntil(item.activity.partOfDay)}
+                </Text>
+              </View>
+            )}
             {out && (
               <View style={[styles.pill, styles.pillOut]}>
                 <Text variant="label" color={colors.inkSecondary} style={{ letterSpacing: 0 }}>
@@ -224,7 +246,10 @@ export function AgendaRow({
       {(onOpenPlace || onDirections) && (
         // lined up under the title, past the time
         <View
-          style={[styles.links, !large && { marginStart: scaledWidth(64, fontScale) + space.m }]}
+          style={[
+            styles.links,
+            !large && { marginStart: scaledWidth(TIME_COLUMN, fontScale) + space.m },
+          ]}
         >
           {onOpenPlace && (
             <Pressable
@@ -315,6 +340,7 @@ const styles = StyleSheet.create({
   main: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'flex-start', gap: space.m },
   hairline: { borderTopWidth: 1, borderTopColor: colors.border },
   nowRow: { backgroundColor: colors.signalTint },
+  part: { letterSpacing: 0 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, alignItems: 'center' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   metaLarge: { alignItems: 'flex-start', gap: space.xs },

@@ -1,5 +1,5 @@
 import { describe, expect, jest, test } from '@jest/globals';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import * as ExpoRouter from 'expo-router';
 import { AgendaRow, splitCode } from '../components/AgendaRow';
 import ItineraryScreen, {
@@ -155,6 +155,7 @@ const museum = {
   link: 'https://museum.example.com/tickets',
   location: 'Rua da Madre de Deus',
   startTime: '11:00',
+  partOfDay: null,
   durationMinutes: 90,
   costPerPerson: '0.00',
   createdBy: { __typename: 'User' as const, id: 'user-1', name: 'Maya Cohen' },
@@ -200,6 +201,7 @@ const planned = [
                 __typename: 'Activity' as const,
                 id: museum.id,
                 durationMinutes: museum.durationMinutes,
+                partOfDay: null,
                 place: null,
                 booking: null,
               },
@@ -313,11 +315,99 @@ describe('Itinerary', () => {
       },
     };
     await renderScreen(<ItineraryScreen />, { inTrip: true, mocks: [...planned, issues] });
-    expect(await screen.findAllByText('Closed on Wednesday')).toHaveLength(2);
+    expect(await screen.findByText('Closed on Wednesday')).toBeTruthy();
     // advice waits until the plan is opened
     expect(screen.queryByText('A long day')).toBeNull();
-    await fireEvent.press(screen.getByText('Tile museum'));
+    // under the day it says which plan it is about, and opens it
+    await fireEvent.press(screen.getByText(/^Tile museum: Closed on Wednesday/));
     expect(await screen.findByText('A long day')).toBeTruthy();
+  });
+
+  test('a plan with no room in its part of the day goes straight to another time', async () => {
+    const walk = { ...museum, startTime: null, partOfDay: 'AFTERNOON' as const };
+    const mocks = [
+      {
+        ...days,
+        result: {
+          data: {
+            __typename: 'Query',
+            trip: {
+              __typename: 'Trip',
+              id: trip.id,
+              days: [{ ...day, activities: [walk] }],
+              unplannedActivities: [],
+            },
+          } satisfies ItineraryDaysQuery,
+        },
+        maxUsageCount: Number.POSITIVE_INFINITY,
+      },
+      {
+        ...emptyAgenda,
+        result: {
+          data: {
+            __typename: 'Query',
+            trip: {
+              __typename: 'Trip',
+              id: trip.id,
+              agenda: [
+                {
+                  __typename: 'AgendaItem' as const,
+                  kind: 'ACTIVITY' as const,
+                  time: null,
+                  title: walk.title,
+                  subtitle: walk.location,
+                  booking: null,
+                  activity: {
+                    __typename: 'Activity' as const,
+                    id: walk.id,
+                    durationMinutes: walk.durationMinutes,
+                    partOfDay: walk.partOfDay,
+                    place: null,
+                    booking: null,
+                  },
+                },
+              ],
+            },
+          } satisfies ItineraryAgendaQuery,
+        },
+        maxUsageCount: Number.POSITIVE_INFINITY,
+      },
+      tripDatesFit,
+      placesOff,
+      {
+        request: { query: ItineraryIssuesDocument, variables: { id: trip.id, dayId: day.id } },
+        result: {
+          data: {
+            __typename: 'Query',
+            trip: {
+              __typename: 'Trip',
+              id: trip.id,
+              day: {
+                __typename: 'Day',
+                id: day.id,
+                plan: {
+                  __typename: 'DayPlan',
+                  issues: [
+                    {
+                      __typename: 'PlanIssue' as const,
+                      message: 'No room left for it in the afternoon',
+                      activityId: walk.id,
+                      blocking: true,
+                    },
+                  ],
+                },
+              },
+            },
+          } satisfies ItineraryIssuesQuery,
+        },
+      },
+    ];
+    await renderScreen(<ItineraryScreen />, { inTrip: true, mocks });
+    await fireEvent.press(await screen.findByText(/^Tile museum: No room left/));
+    await fireEvent.press(await screen.findByText('Change time'));
+    // the time list is already up, over the form
+    expect(await screen.findByText('Until midnight')).toBeTruthy();
+    expect(screen.getByText('12:00')).toBeTruthy();
   });
 
   test('a plan opens to its details, and Edit starts from what it has', async () => {
@@ -437,6 +527,20 @@ describe('Itinerary', () => {
     linkParams.mockReturnValue({ id: trip.id });
   });
 
+  test('Edit offers the parts of the day above the times', async () => {
+    await renderScreen(<ItineraryScreen />, { inTrip: true, mocks: planned });
+    await fireEvent.press(await screen.findByText('Tile museum'));
+    await fireEvent.press(await screen.findByText('Edit'));
+    await fireEvent.press(await screen.findByLabelText(/^Time.*11:00/));
+    const choices = screen
+      .getAllByRole('radio')
+      .map((r) => within(r).getAllByText(/./)[0]!.props.children);
+    expect(choices.slice(0, 5)).toEqual(['Any time', 'Morning', 'Afternoon', 'Evening', '00:00']);
+    expect(screen.getByText('Until 18:00')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Evening'));
+    expect(await screen.findByLabelText(/^Time.*Evening/)).toBeTruthy();
+  });
+
   test('Add says what is missing or wrong next to the field', async () => {
     await renderScreen(<ItineraryScreen />, {
       inTrip: true,
@@ -453,6 +557,14 @@ describe('Itinerary', () => {
 describe('AgendaRow', () => {
   const lunch = { time: '13:00', title: 'Lunch in Sintra village', subtitle: 'Sintra' };
 
+  test('a plan for the part of the day that is on says until when, not Now', async () => {
+    const item = { title: 'Ribeira market', activity: { partOfDay: 'AFTERNOON' as const } };
+    await renderScreen(<AgendaRow item={item} state="during" />, { inTrip: true });
+    expect(screen.getByText('Until 18:00')).toBeTruthy();
+    expect(screen.queryByText('Now')).toBeNull();
+    expect(screen.getByLabelText(/^Afternoon, Until 18:00, Plan: Ribeira market/)).toBeTruthy();
+  });
+
   test("what's on now without the viewer is one line that still opens", async () => {
     const onOpen = jest.fn();
     await renderScreen(<AgendaRow item={lunch} state="now" out end="15:00" onOpen={onOpen} />, {
@@ -464,6 +576,13 @@ describe('AgendaRow', () => {
     expect(onOpen).toHaveBeenCalled();
     expect(screen.queryByText('Sintra')).toBeNull();
     expect(screen.getByLabelText(/Lunch in Sintra village, Sintra\. You're out$/)).toBeTruthy();
+  });
+
+  test('a plan for the evening says so in place of a time', async () => {
+    const fado = { title: 'Fado night', activity: { partOfDay: 'EVENING' as const } };
+    await renderScreen(<AgendaRow item={fado} onOpen={jest.fn()} />, { inTrip: true });
+    expect(await screen.findByText('Evening')).toBeTruthy();
+    expect(screen.getByLabelText('Evening, Plan: Fado night')).toBeTruthy();
   });
 
   test('keeps a booking code apart from its place, so it never breaks', () => {

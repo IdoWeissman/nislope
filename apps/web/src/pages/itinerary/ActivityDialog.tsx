@@ -10,6 +10,7 @@ import { activityDirections, linkText } from '../../lib/activityForm';
 import { BOOKING_TYPES } from '../../lib/bookings';
 import { formatMoney, toNumber } from '../../lib/format';
 import { useMessages } from '../../lib/language';
+import { whenText } from '../../lib/partOfDay';
 import { useTrip } from '../../lib/trip';
 import type { Column } from './Board';
 import { dayOptions, dayTitle } from './days';
@@ -109,7 +110,7 @@ export function ActivityDialog({
         <dl className="flex flex-col gap-3">
           <Row label={t.when}>
             {dayTitle(column)}
-            <span className="figures"> · {a.startTime ?? m.anyTime}</span>
+            <span className="figures"> · {whenText(a) ?? m.anyTime}</span>
           </Row>
           {a.durationMinutes && <Row label={t.takes}>{durationText(a.durationMinutes)}</Row>}
           {(a.location || a.place) && (

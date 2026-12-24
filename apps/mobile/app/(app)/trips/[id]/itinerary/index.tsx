@@ -43,12 +43,18 @@ import { mapStops } from '../../../../../src/lib/mapStops';
 import {
   activityDirections,
   agendaStates,
+  PART_OF_DAY,
   endsAt,
   asksWho,
   directions,
+  isOver,
+  liveState,
   localTime,
   nameList,
+  firstFreeSlot,
   nextFreeTime,
+  type Fitting,
+  type PlanTime,
 } from '../../../../../src/lib/shared';
 import { useTrip } from '../../../../../src/lib/trip';
 import { useMessages } from '../../../../../src/lib/language';
@@ -111,6 +117,7 @@ export const ItineraryDaysDocument = graphql(`
     link
     location
     startTime
+    partOfDay
     durationMinutes
     costPerPerson
     createdBy {
@@ -167,6 +174,7 @@ export const ItineraryAgendaDocument = graphql(`
         activity {
           id
           durationMinutes
+          partOfDay
           place {
             ...MobilePlace
           }
@@ -228,7 +236,12 @@ type Days = NonNullable<ItineraryDaysQuery['trip']>['days'];
 type Plan = Days[number]['activities'][number];
 const NONE: ReadonlySet<string> = new Set();
 /** What's on top of the day: an opened plan, its edit form, or a new plan. */
-type Open = { kind: 'plan' | 'edit'; id: string } | { kind: 'add' } | null;
+type Open =
+  | { kind: 'plan'; id: string }
+  /** `time`: opened to change the time. */
+  | { kind: 'edit'; id: string; time?: boolean }
+  | { kind: 'add' }
+  | null;
 
 /**
  * Itinerary on the phone (rules §2 · 03 and M1–M4): the trip ribbon picks the day, the day reads
@@ -336,11 +349,16 @@ export default function ItineraryScreen() {
               (e) =>
                 (e.kind === 'BOOKING' || e.kind === 'PICK_UP' || e.kind === 'DROP_OFF') && !e.plan,
             )
-            .map((e) => ({ kind: 'booking' as const, time: e.time ?? '99:99' })),
+            .map((e) => ({ kind: 'booking' as const, time: e.time ?? '99:99', tie: 1 })),
           ...d.activities
             .filter((a) => !hidden.has(a.id))
-            .map((a) => ({ kind: 'plan' as const, time: a.startTime ?? '99:99' })),
-        ].sort((a, b) => a.time.localeCompare(b.time));
+            .map((a) => ({
+              kind: 'plan' as const,
+              time: a.startTime ?? (a.partOfDay ? PART_OF_DAY[a.partOfDay].sort : null) ?? '99:99',
+              // the order the day itself shows (the server's inOrder)
+              tie: !a.startTime && a.partOfDay ? 0 : 2,
+            })),
+        ].sort((a, b) => a.time.localeCompare(b.time) || a.tie - b.tie);
         return { id: d.id, date: d.date, position: d.position, marks: entries.map((e) => e.kind) };
       }),
     [days, hidden],
@@ -372,6 +390,13 @@ export default function ItineraryScreen() {
     }
   };
   // Undo is pressed after the refetch, so it must see the days as they are then.
+  /** Saved on today at a time that has passed: it goes straight into the folded "done earlier". */
+  const foldsAway = (saved: { dayId: string; durationMinutes: number | null } & PlanTime) =>
+    days.find((d) => d.id === saved.dayId)?.date.slice(0, 10) === today &&
+    isOver(saved, nowHHMM(trip.timeZone, new Date(nowMs)));
+  const showPlan = (id: string) => ({
+    action: { label: it.joining.show, onPress: () => setOpen({ kind: 'plan', id }) },
+  });
   const undoMove = useRef(moveTo);
   useEffect(() => {
     undoMove.current = moveTo;
@@ -419,7 +444,11 @@ export default function ItineraryScreen() {
     dayDate && dayDate < today
       ? fullAgenda.map(() => 'done' as const)
       : agendaStates(
-          fullAgenda.map((a) => ({ time: a.time, end: endsAt(a, dayDate ?? '') })),
+          fullAgenda.map((a) => ({
+            time: a.time,
+            end: endsAt(a, dayDate ?? ''),
+            part: a.activity?.partOfDay,
+          })),
           dayDate === today ? nowHHMM(trip.timeZone, new Date(nowMs)) : '',
           fullAgenda.map((a) => !!a.activity && outIds.has(a.activity.id)),
         );
@@ -448,8 +477,11 @@ export default function ItineraryScreen() {
           })
       : undefined;
 
-  /** Where a day's time list opens: after its last timed thing, or from now on today. */
-  const nearFor = (id: string) => {
+  /**
+   * Where a day's time list opens: after its last timed thing, or from now on today; with
+   * `fitting`, at the first time with room for that plan.
+   */
+  const nearFor = (id: string, fitting?: Fitting) => {
     const d = days.find((x) => x.id === id);
     const date = d?.date.slice(0, 10);
     const timed = (d?.activities ?? []).map((a) => ({
@@ -473,10 +505,9 @@ export default function ItineraryScreen() {
               : [],
           )
         : (d?.bookingEntries ?? []).map((e) => ({ start: e.time }));
-    return nextFreeTime(
-      [...timed, ...booked],
-      date === today ? nowHHMM(trip.timeZone, new Date(nowMs)) : null,
-    );
+    const all = [...timed, ...booked];
+    const now = date === today ? nowHHMM(trip.timeZone, new Date(nowMs)) : null;
+    return (fitting && firstFreeSlot(all, fitting, now)) ?? nextFreeTime(all, now);
   };
 
   const isToday = dayDate === today;
@@ -493,15 +524,27 @@ export default function ItineraryScreen() {
               : hiddenCount === 0,
         );
   const problems = issues.filter((i) => i.blocking);
+  /** Its part of the day doesn't work out: the way on is another time. */
+  const noRoomFor = (p: { id: string; partOfDay?: string | null }) =>
+    !!p.partOfDay && problems.some((i) => i.activityId === p.id);
   // Problems first and named; advice only speaks when nothing is wrong.
   const worth = problems.length ? problems : issues;
+  // "No room left for it" says which plan it is about, and opens it.
+  const about = worth[0]?.activityId ? plansById.get(worth[0].activityId) : undefined;
   const dayCheck = worth[0] && (
-    <View style={[styles.check, problems.length > 0 && styles.checkBad]}>
+    <Pressable
+      disabled={!about}
+      accessibilityRole={about ? 'button' : undefined}
+      onPress={() => about && setOpen({ kind: 'plan', id: about.id })}
+      style={[styles.check, problems.length > 0 && styles.checkBad]}
+    >
       <IssueNotes
-        issues={[worth[0]]}
+        issues={[
+          about ? { ...worth[0], message: `${about.title}: ${worth[0].message}` } : worth[0],
+        ]}
         more={worth.length > 1 ? it.moreIssues(worth.length - 1) : undefined}
       />
-    </View>
+    </Pressable>
   );
   const openBooking = (bookingId: string) =>
     router.push({
@@ -520,7 +563,7 @@ export default function ItineraryScreen() {
   const agendaRow = (a: (typeof agenda)[number], i: number, first: boolean) => {
     // A booked plan reads as its booking's row, and still opens like any plan.
     const plan = a.activity ? plansById.get(a.activity.id) : undefined;
-    const soon = states[i] === 'now' || states[i] === 'next';
+    const soon = !!liveState(states[i]);
     const way =
       !soon || (plan && outIds.has(plan.id))
         ? null
@@ -746,7 +789,12 @@ export default function ItineraryScreen() {
                     {unplannedShown.map((p, i) => (
                       <AgendaRow
                         key={p.id}
-                        item={{ time: p.startTime, title: p.title, subtitle: p.location }}
+                        item={{
+                          time: p.startTime,
+                          title: p.title,
+                          subtitle: p.location,
+                          activity: p,
+                        }}
                         first={i === 0}
                         note={p.description}
                         joining={joiningOf(p)}
@@ -779,6 +827,11 @@ export default function ItineraryScreen() {
           failed={removeFailed}
           issues={issues.filter((i) => i.activityId === opened.id)}
           onEdit={() => setOpen({ kind: 'edit', id: opened.id })}
+          onChangeTime={
+            canEdit && !opened.booking && noRoomFor(opened)
+              ? () => setOpen({ kind: 'edit', id: opened.id, time: true })
+              : undefined
+          }
           onMove={(target) => {
             setOpen(null);
             void moveTo(opened, target);
@@ -817,10 +870,14 @@ export default function ItineraryScreen() {
           today={today}
           dayId={openedDay?.id ?? UNPLANNED}
           nearFor={nearFor}
+          noRoom={noRoomFor(opened)}
+          changeTime={open.time}
           onClose={() => setOpen({ kind: 'plan', id: opened.id })}
-          onSaved={() => {
+          onSaved={(saved) => {
             setOpen(null);
-            toast(it.form.saved);
+            if (!opened.booking && !openedDone && foldsAway(saved))
+              toast(it.form.savedOver, showPlan(saved.id));
+            else toast(it.form.saved);
           }}
         />
       )}
@@ -831,9 +888,14 @@ export default function ItineraryScreen() {
           dayId={day.id}
           nearFor={nearFor}
           onClose={() => setOpen(null)}
-          onSaved={({ id, dayId: to }) => {
+          onSaved={(saved) => {
             setOpen(null);
-            const on = days.find((d) => d.id === to);
+            const { id } = saved;
+            const on = days.find((d) => d.id === saved.dayId);
+            if (on && foldsAway(saved)) {
+              toast(it.form.addedOver(dayTitle(on, today)), showPlan(id));
+              return;
+            }
             toast(
               it.form.added(on ? dayTitle(on, today) : it.unplanned),
               undo(() => {
@@ -882,6 +944,8 @@ const styles = StyleSheet.create({
   },
   foldText: { fontFamily: font.semibold, flex: 1 },
   check: {
+    minHeight: TOUCH,
+    justifyContent: 'center',
     marginHorizontal: space.m,
     marginBottom: space.s,
     paddingHorizontal: space.s,

@@ -9,12 +9,14 @@ import {
   activityInput,
   checkActivity,
   durationsWith,
+  type Fitting,
   type ActivityValues,
 } from '../../lib/activityForm';
 import { messageFromError } from '../../lib/errors';
 import { currencySymbol } from '../../lib/format';
 import { useMessages } from '../../lib/language';
 import { useMaps } from '../../lib/maps';
+import { PART_OF_DAY, type PlanTime } from '../../lib/partOfDay';
 import { useTrip } from '../../lib/trip';
 import type { Column } from './Board';
 import { dayOptions } from './days';
@@ -33,9 +35,13 @@ interface Props {
   /** Edit this one; without it the form adds a new one. */
   activity?: ItineraryActivity;
   /** Where each day's time list opens. */
-  nearFor: (columnId: string) => string;
+  nearFor: (columnId: string, fitting?: Fitting) => string;
+  /** Its part of the day has a problem: starts on Time, whose list opens where it would fit. */
+  noRoom?: boolean;
   onClose: () => void;
-  onSaved: (saved: { id: string; dayId: string }) => Promise<unknown>;
+  onSaved: (
+    saved: { id: string; dayId: string; durationMinutes: number | null } & PlanTime,
+  ) => Promise<unknown>;
 }
 
 const NOT_SET = 'none';
@@ -46,6 +52,7 @@ export function ActivityFormDialog({
   dayId,
   activity: a,
   nearFor,
+  noRoom = false,
   onClose,
   onSaved,
 }: Props) {
@@ -56,7 +63,7 @@ export function ActivityFormDialog({
   const [initial] = useState<ActivityValues>({
     title: a?.title ?? '',
     dayId: dayId === UNPLANNED ? null : dayId,
-    startTime: a?.startTime ?? '',
+    when: a?.startTime ?? a?.partOfDay ?? '',
     durationMinutes: a?.durationMinutes ?? null,
     cost: a?.costPerPerson ?? '',
     location: a?.location ?? '',
@@ -96,6 +103,8 @@ export function ActivityFormDialog({
   };
   const dirty = place !== undefined || JSON.stringify(values) !== JSON.stringify(initial);
   const booked = Boolean(a?.booking);
+  const column = values.dayId ?? UNPLANNED;
+  const stuck = noRoom && !booked && values.when === initial.when && a?.partOfDay;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -109,7 +118,7 @@ export function ActivityFormDialog({
       );
       return;
     }
-    const { dayId: day, startTime, ...rest } = activityInput(values);
+    const { dayId: day, startTime, partOfDay, ...rest } = activityInput(values);
     const where = {
       // A picked place brings its own address; otherwise the typed location stands.
       location: place ? place.address || place.name : values.location.trim() || null,
@@ -121,18 +130,37 @@ export function ActivityFormDialog({
       if (id)
         await update({
           variables: {
-            input: { activityId: id, ...rest, ...where, ...(!booked && { dayId: day, startTime }) },
+            input: {
+              activityId: id,
+              ...rest,
+              ...where,
+              ...(!booked && { dayId: day, startTime, partOfDay }),
+            },
           },
         });
       else {
         const { data } = await add({
           variables: {
-            input: { tripId, ...rest, dayId: day, startTime, ...where, scheduleNow: true },
+            input: {
+              tripId,
+              ...rest,
+              dayId: day,
+              startTime,
+              partOfDay,
+              ...where,
+              scheduleNow: true,
+            },
           },
         });
         id = data!.proposeActivity.id;
       }
-      await onSaved({ id, dayId: day ?? UNPLANNED });
+      await onSaved({
+        id,
+        dayId: day ?? UNPLANNED,
+        startTime,
+        partOfDay,
+        durationMinutes: values.durationMinutes,
+      });
     } catch (err) {
       setFailed(messageFromError(err, a ? t.saveFailed : undefined));
       setSaving(false);
@@ -173,7 +201,7 @@ export function ActivityFormDialog({
           enabled={placesEnabled}
           placeholder={t.whatPlaceholder}
           error={errors.title}
-          autoFocus
+          autoFocus={!noRoom || booked}
         />
         {booked ? (
           <p className="text-meta text-ink-muted">{t.bookedFixed}</p>
@@ -189,9 +217,19 @@ export function ActivityFormDialog({
           {!booked && (
             <TimeInputField
               label={t.time}
-              value={values.startTime}
-              onChange={(v) => set('startTime', v)}
-              near={nearFor(values.dayId ?? UNPLANNED)}
+              value={values.when}
+              onChange={(v) => set('when', v)}
+              parts
+              near={nearFor(column)}
+              openAt={
+                stuck
+                  ? nearFor(column, {
+                      from: PART_OF_DAY[stuck].from,
+                      minutes: values.durationMinutes,
+                    })
+                  : undefined
+              }
+              autoFocus={noRoom}
             />
           )}
           <SelectField
