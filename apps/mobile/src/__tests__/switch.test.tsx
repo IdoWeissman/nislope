@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, I18nManager } from 'react-native';
 import { SwitchRow } from '../components/Switch';
 import { colors } from '../theme/tokens';
 
@@ -24,7 +24,9 @@ async function renderWithReduceMotion(reduce: boolean, disabled?: boolean) {
   await render(<Harness disabled={disabled} />);
 }
 
+const initialRtl = I18nManager.isRTL;
 afterEach(() => {
+  I18nManager.isRTL = initialRtl;
   jest.restoreAllMocks();
   jest.useRealTimers();
 });
@@ -53,6 +55,14 @@ describe('SwitchRow', () => {
     await fireEvent.press(screen.getByRole('switch', { name: 'Starting soon' }));
     expect(knob()).toHaveStyle(knobAt(18));
     expect(track()).toHaveStyle({ backgroundColor: rgba(colors.accent) });
+  });
+
+  it('slides the knob left, inside the track, when the layout runs right to left', async () => {
+    I18nManager.isRTL = true;
+    await renderWithReduceMotion(true);
+    expect(knob()).toHaveStyle(knobAt(0));
+    await fireEvent.press(screen.getByRole('switch', { name: 'Starting soon' }));
+    expect(knob()).toHaveStyle(knobAt(-18));
   });
 
   it('keeps the 44×26 track and stays put when disabled', async () => {
