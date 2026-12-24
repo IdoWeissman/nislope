@@ -182,8 +182,8 @@ export function useConfirmationResponses() {
     if (opensExpense && captured.expenseId) {
       const expenseId = captured.expenseId;
       void store.claim(`${answer.notificationId}:open`).then((first) => {
-        if (!first) return;
         Notifications.clearLastNotificationResponse();
+        if (!first) return;
         void deviceNotifier.dismiss(answer.notificationId).catch(() => undefined);
         router.push({
           pathname: '/trips/[id]/expenses/[expenseId]',
@@ -197,8 +197,8 @@ export function useConfirmationResponses() {
       // form for a payment that no longer waits.
       if (isObject(answer.data) && 'removed' in answer.data) return;
       void store.claim(`${answer.notificationId}:open`).then((first) => {
-        if (!first) return;
         Notifications.clearLastNotificationResponse();
+        if (!first) return;
         router.push({
           pathname: '/trips/[id]/expenses/add',
           params: { id: captured.tripId, captured: captured.capturedId },

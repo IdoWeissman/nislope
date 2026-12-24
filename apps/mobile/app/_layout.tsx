@@ -18,6 +18,7 @@ import { useAppUpdate, useRefreshOnForeground } from '../src/lib/appUpdate';
 import { AuthProvider, useAuth } from '../src/lib/auth';
 import { takeInvite } from '../src/lib/invite';
 import { initLanguage } from '../src/lib/language';
+import { useStartUpdate } from '../src/lib/startUpdate';
 import { colors } from '../src/theme/tokens';
 
 void SplashScreen.preventAutoHideAsync();
@@ -85,6 +86,7 @@ function Routes() {
 }
 
 export default function RootLayout() {
+  if (useStartUpdate()) return null;
   return (
     <ShareIntentProvider>
       <SafeAreaProvider>

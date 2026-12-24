@@ -9,6 +9,7 @@
  */
 import './src/lib/confirmationTask';
 import { AppRegistry, Platform } from 'react-native';
+import { backgroundWork } from './src/lib/backgroundWork';
 import { deviceCaptureStore } from './src/lib/captureDevice';
 import { loadLanguage } from './src/lib/language';
 import { confirmOnThisPhone } from './src/lib/notifications';
@@ -17,9 +18,16 @@ import { runWalletTask, WALLET_NOTIFICATION_TASK } from './src/lib/walletCapture
 import 'expo-router/entry';
 
 if (Platform.OS === 'android')
-  AppRegistry.registerHeadlessTask(WALLET_NOTIFICATION_TASK, () => async (data) => {
-    // The notifications it posts speak the app's language.
-    await loadLanguage().catch(() => undefined);
-    const store = deviceCaptureStore();
-    await runWalletTask(data, store, { confirm: confirmOnThisPhone(store), tidy: tidyThisPhone });
-  });
+  AppRegistry.registerHeadlessTask(
+    WALLET_NOTIFICATION_TASK,
+    () => (data) =>
+      backgroundWork(async () => {
+        // The notifications it posts speak the app's language.
+        await loadLanguage().catch(() => undefined);
+        const store = deviceCaptureStore();
+        await runWalletTask(data, store, {
+          confirm: confirmOnThisPhone(store),
+          tidy: tidyThisPhone,
+        });
+      }),
+  );
