@@ -1,7 +1,7 @@
 import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '../../../../../src/components/Button';
 import { KeyboardScreen } from '../../../../../src/components/KeyboardScreen';
 import { Text } from '../../../../../src/components/Text';
@@ -89,7 +89,7 @@ export function BudgetForm({ personal = false }: { personal?: boolean }) {
         </Text>
         <View style={styles.headBtn} />
       </View>
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <TextField
           testID="budget-amount"
           label={b.amountLabel(trip.currency)}
@@ -112,7 +112,7 @@ export function BudgetForm({ personal = false }: { personal?: boolean }) {
             style={{ alignSelf: 'flex-start' }}
           />
         )}
-      </View>
+      </ScrollView>
       <View style={styles.footer}>
         <Button
           label={loading ? all.common.saving : b.save}
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   headBtn: { minWidth: 72, minHeight: TOUCH, justifyContent: 'center', paddingHorizontal: space.s },
-  content: { flex: 1, padding: space.m, gap: space.m },
+  content: { padding: space.m, gap: space.m },
   footer: {
     padding: space.m,
     borderTopWidth: 1,
