@@ -2,15 +2,7 @@ import { useMutation } from '@apollo/client/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useRef, useState, type ComponentRef } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-  type TextInput,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, type TextInput } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { graphql } from '../gql';
 import { useAuth } from '../lib/auth';
@@ -20,6 +12,7 @@ import { googleErrorMessage } from '../lib/googleErrors';
 import { colors, space, TOUCH } from '../theme/tokens';
 import { Button } from './Button';
 import { GoogleButton } from './GoogleButton';
+import { KeyboardScreen } from './KeyboardScreen';
 import { Logo } from './Logo';
 import { Text } from './Text';
 import { TextField } from './TextField';
@@ -206,10 +199,7 @@ export function AuthScreen({ mode }: { mode: 'signIn' | 'signUp' }) {
   const onSubmit = () => !busy && void submit({ email: email.trim(), password });
 
   return (
-    <KeyboardAvoidingView
-      style={styles.fill}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardScreen style={styles.fill}>
       <ScrollView
         style={styles.fill}
         contentContainerStyle={{ flexGrow: 1 }}
@@ -395,7 +385,7 @@ export function AuthScreen({ mode }: { mode: 'signIn' | 'signUp' }) {
           ))}
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardScreen>
   );
 }
 

@@ -2,18 +2,11 @@ import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../../src/components/Button';
 import { ChevronLeftIcon, ChevronRightIcon } from '../../src/components/Icons';
+import { KeyboardScreen } from '../../src/components/KeyboardScreen';
 import { PickerField } from '../../src/components/PickerField';
 import { ErrorBlock, Skeleton } from '../../src/components/States';
 import { Text } from '../../src/components/Text';
@@ -344,10 +337,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.bg }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardScreen style={{ backgroundColor: colors.bg }}>
       <View style={[styles.head, { paddingTop: insets.top + space.xs }]}>
         <Pressable
           accessibilityRole="button"
@@ -416,7 +406,7 @@ export default function SettingsScreen() {
         )}
         {me && canSimulatePayments() && <DeveloperSection />}
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardScreen>
   );
 }
 

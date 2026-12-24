@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../../src/components/Button';
 import { GoogleButton } from '../../src/components/GoogleButton';
 import { ChevronLeftIcon } from '../../src/components/Icons';
+import { KeyboardScreen } from '../../src/components/KeyboardScreen';
 import { ConfirmSheet } from '../../src/components/Sheet';
 import { Text } from '../../src/components/Text';
 import { TextField } from '../../src/components/TextField';
@@ -87,7 +88,7 @@ export default function DeleteAccountScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <KeyboardScreen style={{ backgroundColor: colors.bg }}>
       <View style={[styles.head, { paddingTop: insets.top + space.xs }]}>
         <Pressable
           accessibilityRole="button"
@@ -208,7 +209,7 @@ export default function DeleteAccountScreen() {
           onClose={closeSheet}
         />
       )}
-    </View>
+    </KeyboardScreen>
   );
 }
 

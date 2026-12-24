@@ -1,20 +1,13 @@
 import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Avatar } from './Avatar';
 import { Button } from './Button';
 import { CategoryTile } from './CategoryIcon';
 import { CategorySheet } from './expenses/CategorySheet';
 import { CheckIcon } from './Icons';
+import { KeyboardScreen } from './KeyboardScreen';
 import { PickerField } from './PickerField';
 import { Segmented } from './Segmented';
 import { ConfirmSheet } from './Sheet';
@@ -265,10 +258,7 @@ export function ExpenseForm({
   const summary = !splitOpen && method === 'EQUAL' && included.size === members.length;
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardScreen>
       <View style={styles.head}>
         <Pressable
           accessibilityRole="button"
@@ -596,7 +586,7 @@ export function ExpenseForm({
           onClose={() => setConfirming(false)}
         />
       )}
-    </KeyboardAvoidingView>
+    </KeyboardScreen>
   );
 }
 

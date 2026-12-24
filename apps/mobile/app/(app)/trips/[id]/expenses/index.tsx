@@ -26,6 +26,7 @@ import {
 } from '../../../../../src/components/WalletCaptureSetting';
 import { SpendingStats } from '../../../../../src/components/expenses/SpendingStats';
 import { ExpenseFilters } from '../../../../../src/components/ExpenseFilters';
+import { KeyboardScreen } from '../../../../../src/components/KeyboardScreen';
 import { Segmented } from '../../../../../src/components/Segmented';
 import { ConfirmSheet } from '../../../../../src/components/Sheet';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../../src/components/States';
@@ -753,10 +754,11 @@ export default function ExpensesScreen() {
   }
 
   return (
-    <View style={{ flex: 1 }}>
+    <KeyboardScreen>
       <ScrollView
         ref={scroller}
         contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >
         {header}
@@ -782,7 +784,7 @@ export default function ExpensesScreen() {
           }}
         />
       )}
-    </View>
+    </KeyboardScreen>
   );
 }
 
