@@ -298,7 +298,7 @@ export function OverviewPage() {
           kind: 'booking',
           upNext,
           label: o.nextBooking(localDay(upNextDay) ?? ''),
-          // a booking on another day doesn't get today's board: compact, no yellow, after the day
+          // a booking on another day doesn't get today's board: compact, no sand, after the day
           later: upNextDay !== today,
         }
       : phase === 'ended'
@@ -586,7 +586,7 @@ type BoardContent =
       kind: 'booking';
       upNext: NonNullable<Overview['upNext']>;
       label: string;
-      /** On another day than today: a compact board without the yellow time. */
+      /** On another day than today: a compact board without the sand time. */
       later: boolean;
     }
   | { kind: 'plan'; item: AgendaItem; until: string | null }
@@ -627,7 +627,7 @@ function Waiting({
   );
 }
 
-/** A white action on the sign: the board's own next step (yellow stays for now and next). */
+/** A white action on the sign: the board's own next step (sand stays for now and next). */
 const SIGN_ACTION =
   'mt-2 flex min-h-11 items-center gap-2 rounded-control bg-white px-4 text-sm font-bold text-sign no-underline hover:bg-signal-tint hover:text-sign';
 
@@ -928,7 +928,7 @@ function BookingBoard({
         <h2 id="ov-next" className="text-sign-ink-soft">
           {label} · {t.label}
         </h2>
-        {/* yellow is for today's next; a later day's countdown stays quiet */}
+        {/* sand is for today's next; a later day's countdown stays quiet */}
         <span className={later ? 'text-sign-ink-soft' : 'text-signal'}>
           {o.verbWhen(verb, countdown(upNext.startsAt, nowMs))}
         </span>

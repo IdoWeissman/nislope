@@ -31,7 +31,7 @@ const ToastContext = createContext<Show>(() => () => undefined);
 export const useToast = () => useContext(ToastContext);
 
 /**
- * Toasts: bottom-centre, sign blue (errors negative-ink) with white text, gone after 4s (5s with an
+ * Toasts: bottom-centre, sign teal (errors negative-ink) with white text, gone after 4s (5s with an
  * action, 10s with a screen reader on); they sit above the tab bar. Announced to screen readers (polite for info, assertive for
  * errors). An action (Undo, View) is a bold white text button at the end, 44px tall; pressing it
  * closes the toast.

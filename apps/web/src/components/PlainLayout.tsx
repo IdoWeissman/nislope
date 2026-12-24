@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Logo } from './Logo';
 
 /**
- * The plain public page (rules §2 · 17–18): the sign-blue header with the logo, then one white
+ * The plain public page (rules §2 · 17–18): the sign-teal header with the logo, then one white
  * reading column on the page background. Privacy policy and Delete account use it.
  */
 export function PlainLayout({ children }: { children: ReactNode }) {

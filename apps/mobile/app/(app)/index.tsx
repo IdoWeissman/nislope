@@ -22,7 +22,7 @@ import { type Messages } from '../../../web/src/lib/i18n/messages';
 
 export { TripsDocument };
 
-/** Trip plates cycle sign blue, its raised tone and money green — white type on all three. */
+/** Trip plates cycle sign teal, its raised tone and money green — white type on all three. */
 const PLATES = [colors.sign, colors.signRaised, colors.money];
 function status(start: string, end: string, tr: Messages['trips']) {
   const toStart = daysUntil(start);
@@ -35,7 +35,7 @@ function status(start: string, end: string, tr: Messages['trips']) {
   };
 }
 
-/** One tick per trip day; days already lived are yellow (rules §2 · 02). */
+/** One tick per trip day; days already lived are sand (rules §2 · 02). */
 function DayStrip({ start, end }: { start: string; end: string }) {
   const total = Math.max(1, daysUntil(end) - daysUntil(start) + 1);
   const lived = Math.min(total, Math.max(0, -daysUntil(start) + 1));

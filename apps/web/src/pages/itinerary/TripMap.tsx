@@ -33,7 +33,7 @@ interface Stop {
 
 /**
  * Trip map — rules §2 Itinerary · Map. Pins follow the system's state forms, not per-day colours:
- * planned stops are solid sign-blue numbers, ideas without a day are dashed, the stay is a STAY
+ * planned stops are solid sign-teal numbers, ideas without a day are dashed, the stay is a STAY
  * plate. The list beside the map is the same content in order, and the accessible way in.
  */
 export function TripMap({
@@ -272,7 +272,7 @@ function Mark({ stop }: { stop: Stop }) {
   );
 }
 
-/** The sign-blue token, for the map's route line (Google takes a colour string, not a class). */
+/** The sign-teal token, for the map's route line (Google takes a colour string, not a class). */
 const signColor = () =>
   getComputedStyle(document.documentElement).getPropertyValue('--color-sign').trim() ||
   'currentColor';

@@ -7,7 +7,7 @@ import { PART_OF_DAY, partEnd, type PartOfDay, type PlanTime } from './partOfDay
 const bt = () => messagesFor().bookingText;
 
 /**
- * Type label + chip — design rules §1.5. Every booked thing wears the same solid Plan-blue chip (a plan
+ * Type label + chip — design rules §1.5. Every booked thing wears the same solid Plan-teal chip (a plan
  * nobody has booked is dashed); the 3–5 letter code names the type, so section hues stay with their section.
  */
 export const BOOKING_TYPES: Record<

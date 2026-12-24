@@ -59,7 +59,8 @@ const config: ExpoConfig = {
   orientation: 'portrait',
   userInterfaceStyle: 'light',
   backgroundColor: colors.bg,
-  // The logo's pin on its yellow plate over sign blue (assets drawn from Logo.tsx). versionCode
+  // The folder picture. adaptive-icon.png carries extra background around it, so Android can cut
+  // any shape. versionCode
   // is left to EAS: the production profile counts it up remotely.
   icon: './assets/icon.png',
   android: {

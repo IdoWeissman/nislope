@@ -13,7 +13,7 @@ export function LiveIndicator({
   labelClassName?: string;
 }) {
   const t = useMessages();
-  // Always sits on the blue sign (rail or phone header).
+  // Always sits on the teal sign (rail or phone header).
   return (
     <span
       className={`flex items-center gap-2 text-[13px] font-semibold ${online ? 'text-white' : 'text-sign-ink-soft'}`}

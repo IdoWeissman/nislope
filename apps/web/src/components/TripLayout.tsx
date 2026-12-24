@@ -191,8 +191,8 @@ export function TripLayout() {
         : 0;
 
   return (
-    // Phones and tablets (< lg): blue sign header, bottom tab bar, assistant as a sheet.
-    // Desktop (lg+): the blue sign rail on the left, docked assistant on the right.
+    // Phones and tablets (< lg): teal sign header, bottom tab bar, assistant as a sheet.
+    // Desktop (lg+): the teal sign rail on the left, docked assistant on the right.
     <div
       className={`min-h-screen bg-bg pb-24 lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:pb-0 ${assistantOpen ? 'lg:pe-[420px]' : ''}`}
     >
@@ -320,7 +320,7 @@ export function TripLayout() {
         </div>
       )}
 
-      {/* Bottom tab bar on phones and tablets — the yellow bar marks where you are */}
+      {/* Bottom tab bar on phones and tablets — the sand bar marks where you are */}
       <nav
         aria-label={sh.tripSections}
         className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-surface px-1 pb-[max(22px,env(safe-area-inset-bottom))] lg:hidden"
