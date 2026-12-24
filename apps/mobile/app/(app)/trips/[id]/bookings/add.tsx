@@ -1,17 +1,11 @@
 import { useApolloClient, useMutation } from '@apollo/client/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { BookingForm } from '../../../../../src/components/BookingForm';
 import { Button } from '../../../../../src/components/Button';
 import { CameraIcon, CloseIcon, ImageIcon, UploadIcon } from '../../../../../src/components/Icons';
+import { KeyboardScreen } from '../../../../../src/components/KeyboardScreen';
 import { Text } from '../../../../../src/components/Text';
 import { TextField } from '../../../../../src/components/TextField';
 import { useToast } from '../../../../../src/components/Toast';
@@ -315,10 +309,7 @@ export default function AddBookingScreen() {
   );
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardScreen>
       {head}
       {step === 'collect' ? (
         <>
@@ -547,7 +538,7 @@ export default function AddBookingScreen() {
           </Footer>
         </>
       )}
-    </KeyboardAvoidingView>
+    </KeyboardScreen>
   );
 }
 

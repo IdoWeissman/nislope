@@ -569,10 +569,30 @@ appId: ${APP_ID}
 - tapOn:
     id: expense-amount
 - inputText: '12.50'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: expense-amount-keyboard-${FONT}
 - pressKey: Enter
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: expense-form-${FONT}
+# The form's "Leave out of budget" switch row (1x only; left off, so the coffee counts).
+- runFlow:
+    when:
+      true: ${FONT == '1x'}
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: expense-out-of-budget
+          direction: DOWN
+          timeout: 10000
+          optional: true
+      - takeScreenshot: expense-form-budget-${FONT}
+      - scrollUntilVisible:
+          element:
+            id: expense-description
+          direction: UP
+          timeout: 10000
 # At 1.6x only a strip of the form shows between the header and the pinned Save button, and a
 # default scroll starts its swipe on that button: swipe inside the strip instead.
 - repeat:
@@ -590,23 +610,11 @@ appId: ${APP_ID}
 - tapOn:
     id: expense-description
 - inputText: Smoke test coffee ${FONT}
-- hideKeyboard
-# The form's "Leave out of budget" switch row (1x only; left off, so the coffee counts).
-- runFlow:
-    when:
-      true: ${FONT == '1x'}
-    commands:
-      - scrollUntilVisible:
-          element:
-            id: expense-out-of-budget
-          direction: DOWN
-          timeout: 10000
-          optional: true
-      - takeScreenshot: expense-form-budget-${FONT}
-- scrollUntilVisible:
-    element: Save expense
-    direction: DOWN
-    timeout: 10000
+# Saved with the keyboard still up: the form ends where the keyboard starts, so Save is above it.
+# (Tapping proves it; Maestro counts a button behind the keyboard as visible.)
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: expense-description-keyboard-${FONT}
 - tapOn: Save expense
 - extendedWaitUntil:
     visible: Your balance.*

@@ -1,8 +1,9 @@
 import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, space } from '../theme/tokens';
+import { KeyboardScreen } from './KeyboardScreen';
 import { Logo } from './Logo';
 import { Text } from './Text';
 
@@ -21,10 +22,7 @@ export function AuthPage({
 }) {
   const insets = useSafeAreaInsets();
   return (
-    <KeyboardAvoidingView
-      style={styles.fill}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardScreen style={styles.fill}>
       <ScrollView
         style={styles.fill}
         contentContainerStyle={[
@@ -46,7 +44,7 @@ export function AuthPage({
         )}
         {children}
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardScreen>
   );
 }
 
