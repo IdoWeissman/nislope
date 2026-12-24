@@ -19,13 +19,12 @@ export function dayTitle(d: PlanDay, today: string): string {
     : it.app.dayLabel(d.position + 1, formatDay(d.date));
 }
 
-/** Days to choose from, as on the web: the ones still ahead, then Unplanned, then the days gone by. */
-export function dayOptions(days: PlanDay[], today: string, current: string): PickerOption[] {
-  const option = (d: PlanDay) => ({ value: d.id, label: dayTitle(d, today) });
-  const past = (d: PlanDay) => d.date.slice(0, 10) < today && d.id !== current;
-  return [
-    ...days.filter((d) => !past(d)).map(option),
-    { value: UNPLANNED, label: messagesFor().itinerary.form.noDay },
-    ...days.filter(past).map(option),
-  ];
-}
+/** Days to choose from, as on the web: the trip's days in order, then Unplanned. */
+export const dayOptions = (days: PlanDay[], today: string): PickerOption[] => [
+  ...days.map((d) => ({ value: d.id, label: dayTitle(d, today) })),
+  { value: UNPLANNED, label: messagesFor().itinerary.form.noDay },
+];
+
+/** Where a list of days to move to opens: at the first one that isn't over, other than its own. */
+export const firstDayAhead = (days: PlanDay[], today: string, own: string): string | undefined =>
+  days.find((d) => d.date.slice(0, 10) >= today && d.id !== own)?.id;

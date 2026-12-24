@@ -375,6 +375,18 @@ appId: ${APP_ID}
     timeout: 30000
 - waitForAnimationToEnd
 - takeScreenshot: itinerary-plan-edit-${FONT}
+# Its day list has the trip's days in order, then Unplanned.
+- tapOn: 'Day: .*'
+- scrollUntilVisible:
+    element: Unplanned, no day yet
+    direction: DOWN
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: itinerary-plan-day-${FONT}
+- back
+- extendedWaitUntil:
+    visible: Save changes
+    timeout: 30000
 # Its time list keeps Morning, Afternoon and Evening in view above the times.
 - scrollUntilVisible:
     element: 'Time: .*'

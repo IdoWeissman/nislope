@@ -208,7 +208,7 @@ export function PlanForm({
         <PickerField
           label={t.day}
           value={values.dayId ?? UNPLANNED}
-          options={dayOptions(days, today, values.dayId ?? UNPLANNED)}
+          options={dayOptions(days, today)}
           onChange={(v) => set('dayId', v === UNPLANNED ? null : v)}
         />
       )}

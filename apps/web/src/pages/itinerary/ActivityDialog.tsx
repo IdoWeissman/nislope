@@ -13,7 +13,7 @@ import { useMessages } from '../../lib/language';
 import { whenText } from '../../lib/partOfDay';
 import { useTrip } from '../../lib/trip';
 import type { Column } from './Board';
-import { dayOptions, dayTitle } from './days';
+import { dayOptions, dayTitle, firstDayAhead } from './days';
 import { IssueNotes } from './IssueNotes';
 import { durationText } from './planText';
 import type { ItineraryActivity, PlanIssue } from './queries';
@@ -185,7 +185,8 @@ export function ActivityDialog({
             value={undefined}
             acts
             onValueChange={onMove}
-            options={dayOptions(columns, '').filter((o) => o.value !== column.id)}
+            options={dayOptions(columns).filter((o) => o.value !== column.id)}
+            openAt={firstDayAhead(columns, column.id)}
           />
         )}
         {asks && canEdit && (

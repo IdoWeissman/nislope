@@ -210,7 +210,7 @@ export function ActivityFormDialog({
             label={t.day}
             value={values.dayId ?? UNPLANNED}
             onValueChange={(v) => set('dayId', v === UNPLANNED ? null : v)}
-            options={dayOptions(columns, values.dayId ?? UNPLANNED)}
+            options={dayOptions(columns)}
           />
         )}
         <div className="grid grid-cols-2 gap-3">

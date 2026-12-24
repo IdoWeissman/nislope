@@ -9,13 +9,12 @@ export function dayTitle(c: Column): string {
   return c.isToday ? t.form.today(c.sublabel) : `${c.label} · ${c.sublabel}`;
 }
 
-/** Days to choose from: the ones still ahead first, then Unplanned, then the days gone by. */
-export function dayOptions(columns: Column[], current: string): { value: string; label: string }[] {
-  const days = columns.filter((c) => c.day);
-  const option = (c: Column) => ({ value: c.id, label: dayTitle(c) });
-  return [
-    ...days.filter((c) => !c.isPast || c.id === current).map(option),
-    { value: UNPLANNED, label: messagesFor().itinerary.form.noDay },
-    ...days.filter((c) => c.isPast && c.id !== current).map(option),
-  ];
-}
+/** Days to choose from: the trip's days in order, then Unplanned. */
+export const dayOptions = (columns: Column[]): { value: string; label: string }[] => [
+  ...columns.filter((c) => c.day).map((c) => ({ value: c.id, label: dayTitle(c) })),
+  { value: UNPLANNED, label: messagesFor().itinerary.form.noDay },
+];
+
+/** Where a list of days to move to opens: at the first one that isn't over, other than its own. */
+export const firstDayAhead = (columns: Column[], own: string): string | undefined =>
+  columns.find((c) => c.day && !c.isPast && c.id !== own)?.id;
