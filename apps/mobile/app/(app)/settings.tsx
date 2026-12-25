@@ -25,7 +25,7 @@ import { onWalletNotification, simulatedPosting } from '../../src/lib/walletCapt
 import { walletCaptureSupported } from '../../src/lib/walletListener';
 import { askNotificationPermission, confirmOnThisPhone } from '../../src/lib/notifications';
 import { currencyOptions } from '../../src/lib/shared';
-import { colors, radius, space, TOUCH } from '../../src/theme/tokens';
+import { colors, radius, space, TOUCH, ground } from '../../src/theme/tokens';
 import { useMessages, applyLanguage, deviceLocale } from '../../src/lib/language';
 import { messagesFor } from '../../../web/src/lib/i18n/messages';
 import { LANGUAGE_NAMES } from '../../../web/src/lib/i18n/languages';
@@ -337,7 +337,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    <KeyboardScreen style={{ backgroundColor: colors.bg }}>
+    <KeyboardScreen style={ground}>
       <View style={[styles.head, { paddingTop: insets.top + space.xs }]}>
         <Pressable
           accessibilityRole="button"

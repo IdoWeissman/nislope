@@ -23,7 +23,7 @@ const ICONS: Record<string, ComponentType<{ size?: number; color: string }>> = {
 
 /**
  * The phone tab bar (rules §1.4), matching the web's: white, five sections, a 22px icon over a
- * 12px label. The active tab is sign blue, weight 700, with a 4px yellow bar along its top edge;
+ * 12px label. The active tab is sign teal, weight 700, with a 4px sand bar along its top edge;
  * a red dot by the icon marks a section that needs attention.
  */
 export function TabBar({

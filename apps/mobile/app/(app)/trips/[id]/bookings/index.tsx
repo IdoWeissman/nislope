@@ -530,11 +530,11 @@ const styles = StyleSheet.create({
   panel: {
     overflow: 'hidden',
     borderRadius: radius.card,
-    borderWidth: 2,
-    borderColor: 'transparent',
+    borderWidth: 1,
+    borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  panelToday: { borderColor: colors.sign },
+  panelToday: { borderWidth: 2, borderColor: colors.sign },
   row: { paddingBottom: space.m - 4 },
   rowRule: { borderTopWidth: 1, borderTopColor: colors.border },
   rowMain: {

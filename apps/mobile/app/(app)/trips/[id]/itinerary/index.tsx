@@ -931,7 +931,13 @@ const styles = StyleSheet.create({
   },
   // never squeezed: when the button doesn't fit beside it, the row wraps (§1.6)
   heading: { flexGrow: 1, flexShrink: 0 },
-  panel: { backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: 4 },
+  panel: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 4,
+  },
   panelHead: { paddingHorizontal: space.m, paddingVertical: space.m - 4, gap: 2 },
   hairline: { borderTopWidth: 1, borderTopColor: colors.border },
   fold: {

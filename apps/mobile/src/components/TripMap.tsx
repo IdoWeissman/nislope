@@ -144,7 +144,13 @@ function OffMap({ count }: { count: number }) {
 }
 
 const styles = StyleSheet.create({
-  panel: { backgroundColor: colors.surface, borderRadius: radius.card, paddingBottom: space.xs },
+  panel: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingBottom: space.xs,
+  },
   divided: { borderTopWidth: 1, borderTopColor: colors.border },
   sectionHead: { paddingHorizontal: space.m, paddingTop: space.m - 4, paddingBottom: space.xs },
   row: {

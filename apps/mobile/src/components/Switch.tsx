@@ -115,6 +115,6 @@ const styles = StyleSheet.create({
     height: KNOB,
     borderRadius: 999,
     backgroundColor: colors.surface,
-    boxShadow: '0 1px 2px rgba(17, 20, 24, 0.08)',
+    boxShadow: '0 1px 2px rgba(16, 25, 27, 0.08)',
   },
 });

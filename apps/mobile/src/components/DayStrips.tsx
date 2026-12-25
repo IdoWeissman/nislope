@@ -5,7 +5,7 @@ import { colors, font, radius, space } from '../theme/tokens';
 import { Text } from './Text';
 
 /**
- * The stay and rental-car lines above a phone day's timetable, Plan-blue like the web board's
+ * The stay and rental-car lines above a phone day's timetable, Plan-teal like the web board's
  * stay strip: "STAY  Night 3 of 5 · Casa do Largo". Each opens its booking.
  */
 export function DayStrips({ tripId, day }: { tripId: string; day: StripDay | null | undefined }) {

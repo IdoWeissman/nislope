@@ -119,7 +119,7 @@ export function SetupChecklist({
               <Link
                 to={s.to}
                 relative="path"
-                className="grid min-h-16 grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 border-t border-border px-5 py-3 text-ink no-underline hover:bg-bg hover:text-ink"
+                className="grid min-h-16 grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 border-t border-border px-5 py-3 text-ink no-underline hover:bg-accent-tint/40 hover:text-ink"
               >
                 {s.done ? (
                   <span className="flex size-7 items-center justify-center rounded-full bg-money text-white">

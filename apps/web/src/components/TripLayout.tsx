@@ -178,7 +178,7 @@ export function TripLayout() {
       onClick={() => (assistantOpen ? closeAssistant() : setAssistantOpen(true))}
       className={`flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control bg-sign-raised text-sm font-bold text-white hover:bg-accent-strong/80 aria-expanded:bg-white aria-expanded:text-sign ${extra}`}
     >
-      <SparkleIcon size={16} className="text-signal" />
+      <SparkleIcon size={16} />
       {/* the narrowest phones keep the icon; the name stays for screen readers */}
       <span className="max-[359px]:sr-only">{sh.ask}</span>
     </button>
@@ -191,14 +191,15 @@ export function TripLayout() {
         : 0;
 
   return (
-    // Phones and tablets (< lg): blue sign header, bottom tab bar, assistant as a sheet.
-    // Desktop (lg+): the blue sign rail on the left, docked assistant on the right.
+    // Phones and tablets (< lg): teal sign header, bottom tab bar, assistant as a sheet.
+    // Desktop (lg+): the teal sign rail on the left, docked assistant on the right.
     <div
-      className={`min-h-screen bg-bg pb-24 lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:pb-0 ${assistantOpen ? 'lg:pe-[420px]' : ''}`}
+      data-rail
+      className={`min-h-screen pb-24 lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:pb-0 ${assistantOpen ? 'lg:pe-[420px]' : ''}`}
     >
       <a
         href="#main"
-        className="sr-only z-50 rounded-control bg-surface px-4 py-3 text-sm font-semibold shadow-popover focus:not-sr-only focus:fixed focus:top-3 focus:start-3"
+        className="sr-only z-50 rounded-control bg-surface text-sm font-semibold shadow-popover focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:px-4 focus:py-3 focus-visible:outline-surface"
       >
         {sh.skipToContent}
       </a>
@@ -320,7 +321,7 @@ export function TripLayout() {
         </div>
       )}
 
-      {/* Bottom tab bar on phones and tablets — the yellow bar marks where you are */}
+      {/* Bottom tab bar on phones and tablets — the sand bar marks where you are */}
       <nav
         aria-label={sh.tripSections}
         className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-surface px-1 pb-[max(22px,env(safe-area-inset-bottom))] lg:hidden"
@@ -367,7 +368,7 @@ export function TripLayout() {
 /** A trip that can't be shown still sits inside the app: the account sign header, then the message. */
 function Centered({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-bg">
+    <div className="min-h-screen">
       <header className="flex items-center bg-sign px-4 py-3 text-white sm:px-8">
         <Logo onSign />
       </header>
@@ -380,7 +381,11 @@ function Centered({ children }: { children: ReactNode }) {
 
 function ShellSkeleton() {
   return (
-    <div className="min-h-screen bg-bg lg:grid lg:grid-cols-[248px_minmax(0,1fr)]" aria-busy="true">
+    <div
+      data-rail
+      className="min-h-screen lg:grid lg:grid-cols-[248px_minmax(0,1fr)]"
+      aria-busy="true"
+    >
       <div className="hidden h-screen bg-sign lg:block" />
       <div className="min-w-0">
         <div className="h-16 bg-sign lg:hidden" />

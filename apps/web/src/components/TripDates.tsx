@@ -154,7 +154,7 @@ export function OutsideTripBookings() {
   return (
     <section
       aria-labelledby="outside-trip"
-      className="flex min-w-0 flex-col rounded-card bg-surface px-5 pt-3 pb-2"
+      className="flex min-w-0 flex-col rounded-card border border-border bg-surface px-5 pt-3 pb-2"
     >
       <h2 id="outside-trip" className="text-base font-extrabold">
         {m.outsideTitle}

@@ -6,8 +6,8 @@ import type { ItineraryActivity } from './queries';
 import { dayTimeline, shownBookings } from './timeline';
 
 /**
- * Ribbon marks tell bookings from plans by form, not by two near-identical blues: a booking is a
- * solid sign-blue mark, a plan an outlined Plan-blue one (booked = solid, planned = drawn).
+ * Ribbon marks tell bookings from plans by form, not by two near-identical teals: a booking is a
+ * solid sign-teal mark, a plan an outlined Plan-teal one (booked = solid, planned = drawn).
  */
 const BOOKING_MARK = 'bg-sign';
 const PLAN_MARK = 'border-[1.5px] border-accent bg-surface';

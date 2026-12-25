@@ -59,7 +59,8 @@ const config: ExpoConfig = {
   orientation: 'portrait',
   userInterfaceStyle: 'light',
   backgroundColor: colors.bg,
-  // The logo's pin on its yellow plate over sign blue (assets drawn from Logo.tsx). versionCode
+  // The folder picture. adaptive-icon.png carries extra background around it, so Android can cut
+  // any shape. versionCode
   // is left to EAS: the production profile counts it up remotely.
   icon: './assets/icon.png',
   android: {
@@ -79,7 +80,7 @@ const config: ExpoConfig = {
     'expo-font',
     // The confirmation right after paying (captured payments): local notifications with buttons
     // that file the payment in the background. No push: nothing is sent from a server.
-    ['expo-notifications', { icon: './assets/monochrome-icon.png', color: colors.sign }],
+    ['expo-notifications', { icon: './assets/notification-icon.png', color: colors.sign }],
     [
       'expo-splash-screen',
       { backgroundColor: colors.sign, image: './assets/splash-icon.png', imageWidth: 160 },

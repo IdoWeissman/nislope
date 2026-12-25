@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.s,
     gap: 4,
   },
-  on: { backgroundColor: colors.surface, boxShadow: '0 1px 2px rgba(17, 20, 24, 0.08)' },
+  on: { backgroundColor: colors.surface, boxShadow: '0 1px 2px rgba(16, 25, 27, 0.08)' },
   // days not chosen: a lighter white wash, legible, never "disabled" grey
   off: { backgroundColor: 'rgba(255, 255, 255, 0.55)' },
   marks: { flexDirection: 'row', gap: 2, height: 6 },
