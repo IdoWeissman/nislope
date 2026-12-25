@@ -4,12 +4,12 @@ import { textFor } from '../i18n/text.js';
 import type { MailMessage } from './mailer.js';
 
 // Email clients ignore stylesheets, so the few Platform colours are inlined here.
-const SIGN = '#0b2a6f';
-const INK = '#111418';
-const MUTED = '#5a6272';
+const SIGN = '#003b47';
+const INK = '#10191b';
+const MUTED = '#56646a';
 
 const page = (body: string, locale: Locale) => `<!doctype html>
-<html lang="${locale}" dir="${locale === 'he' ? 'rtl' : 'ltr'}"><body style="margin:0;padding:24px;background:#f2f4f8;font-family:Arial,Helvetica,sans-serif;color:${INK}">
+<html lang="${locale}" dir="${locale === 'he' ? 'rtl' : 'ltr'}"><body style="margin:0;padding:24px;background:#f6f3ee;font-family:Arial,Helvetica,sans-serif;color:${INK}">
 <table role="presentation" width="100%" style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:12px">
 <tr><td style="padding:28px">
 <p style="margin:0 0 20px;font-size:18px;font-weight:800;color:${SIGN}">${textFor(locale).email.appName}</p>

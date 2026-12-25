@@ -220,7 +220,7 @@ export function OverviewPage() {
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="flex flex-col gap-6">
             <div className="h-48 animate-pulse rounded-card bg-sign/80" />
-            <section className="rounded-card bg-surface py-1">
+            <section className="rounded-card border border-border bg-surface py-1">
               <div className="px-5 py-3 md:px-6">
                 <Skeleton className="h-6 w-40" />
               </div>
@@ -298,7 +298,7 @@ export function OverviewPage() {
           kind: 'booking',
           upNext,
           label: o.nextBooking(localDay(upNextDay) ?? ''),
-          // a booking on another day doesn't get today's board: compact, no yellow, after the day
+          // a booking on another day doesn't get today's board: compact, no sand, after the day
           later: upNextDay !== today,
         }
       : phase === 'ended'
@@ -415,7 +415,7 @@ export function OverviewPage() {
             <Link
               to={`../bookings/${stripReminder.booking.id}`}
               relative="path"
-              className="flex items-start gap-3 rounded-card bg-signal-tint px-4 py-3 text-ink no-underline hover:text-ink md:hidden"
+              className="flex items-start gap-3 rounded-card border border-border bg-surface px-4 py-3 text-ink no-underline hover:text-ink md:hidden"
             >
               <BellIcon size={18} className="mt-0.5 shrink-0 text-signal-ink" />
               <span className="text-sm" dir="auto">
@@ -476,7 +476,7 @@ export function OverviewPage() {
 
             <section
               aria-labelledby="ov-wait"
-              className="flex flex-col rounded-card bg-surface px-5 pt-3 pb-1"
+              className="flex flex-col rounded-card border border-border bg-surface px-5 pt-3 pb-1"
             >
               <h2 id="ov-wait" className="text-base font-extrabold">
                 {o.waitingOnGroup}
@@ -517,7 +517,7 @@ export function OverviewPage() {
 
             <section
               aria-labelledby="ov-rem"
-              className="hidden flex-col rounded-card bg-surface px-5 pt-3 pb-2 md:flex"
+              className="hidden flex-col rounded-card border border-border bg-surface px-5 pt-3 pb-2 md:flex"
             >
               <div className="flex items-center justify-between gap-3">
                 <h2 id="ov-rem" className="text-base font-extrabold">
@@ -586,7 +586,7 @@ type BoardContent =
       kind: 'booking';
       upNext: NonNullable<Overview['upNext']>;
       label: string;
-      /** On another day than today: a compact board without the yellow time. */
+      /** On another day than today: a compact board without the sand time. */
       later: boolean;
     }
   | { kind: 'plan'; item: AgendaItem; until: string | null }
@@ -627,9 +627,9 @@ function Waiting({
   );
 }
 
-/** A white action on the sign: the board's own next step (yellow stays for now and next). */
+/** A white action on the sign: the board's own next step (sand stays for now and next). */
 const SIGN_ACTION =
-  'mt-2 flex min-h-11 items-center gap-2 rounded-control bg-white px-4 text-sm font-bold text-sign no-underline hover:bg-signal-tint hover:text-sign';
+  'mt-2 flex min-h-11 items-center gap-2 rounded-control bg-white px-4 text-sm font-bold text-sign no-underline hover:bg-accent-tint hover:text-sign';
 
 function DepartureBoard({
   board,
@@ -747,7 +747,7 @@ function SignDirections({ to, title }: { to: string; title: string }) {
       href={to}
       target="_blank"
       rel="noreferrer"
-      className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-bold text-white hover:text-signal"
+      className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-bold text-white hover:text-white hover:underline"
     >
       <PinIcon size={16} />
       {o.directions}
@@ -772,7 +772,7 @@ function DuringPlans({ during, label }: { during: During; label?: string }) {
               <Link
                 to={`../itinerary?activity=${p.activity?.id}`}
                 relative="path"
-                className="flex min-h-11 min-w-0 items-center text-base font-bold text-white hover:text-signal"
+                className="flex min-h-11 min-w-0 items-center text-base font-bold text-white hover:text-white hover:underline"
               >
                 <span dir="auto" className="min-w-0 wrap-anywhere rtl:text-right">
                   {p.title}
@@ -787,7 +787,7 @@ function DuringPlans({ during, label }: { during: During; label?: string }) {
         <Link
           to="../itinerary"
           relative="path"
-          className="flex min-h-11 items-center text-sm font-bold text-sign-ink-soft hover:text-signal"
+          className="flex min-h-11 items-center text-sm font-bold text-sign-ink-soft hover:text-white hover:underline"
         >
           {o.moreToday(during.more)}
         </Link>
@@ -845,7 +845,7 @@ function PlanBoard({
               <Link
                 to={`../itinerary?activity=${a.activity.id}`}
                 relative="path"
-                className="text-white hover:text-signal max-md:-my-2.5 max-md:block max-md:py-2.5"
+                className="text-white hover:text-white hover:underline max-md:-my-2.5 max-md:block max-md:py-2.5"
               >
                 {a.title}
               </Link>
@@ -871,7 +871,7 @@ function PlanBoard({
         <Link
           to={a.booking ? `../bookings/${a.booking.id}` : '../itinerary'}
           relative="path"
-          className="flex min-h-11 items-center text-sm font-bold text-white hover:text-signal"
+          className="flex min-h-11 items-center text-sm font-bold text-white hover:text-white hover:underline"
         >
           {a.booking ? o.details : o.openItinerary}
         </Link>
@@ -928,7 +928,7 @@ function BookingBoard({
         <h2 id="ov-next" className="text-sign-ink-soft">
           {label} · {t.label}
         </h2>
-        {/* yellow is for today's next; a later day's countdown stays quiet */}
+        {/* sand is for today's next; a later day's countdown stays quiet */}
         <span className={later ? 'text-sign-ink-soft' : 'text-signal'}>
           {o.verbWhen(verb, countdown(upNext.startsAt, nowMs))}
         </span>
@@ -979,7 +979,7 @@ function BookingBoard({
               type="button"
               aria-label={o.copyCode(b.confirmationCode)}
               onClick={() => void copy()}
-              className="flex min-h-11 items-center gap-2 rounded-chip bg-white px-3 font-mono text-lg font-extrabold tracking-[0.1em] text-sign hover:bg-signal-tint"
+              className="flex min-h-11 items-center gap-2 rounded-chip bg-white px-3 font-mono text-lg font-extrabold tracking-[0.1em] text-sign hover:bg-accent-tint"
             >
               {b.confirmationCode}
               {copied ? (
@@ -1019,7 +1019,7 @@ function BookingBoard({
         <Link
           to={`../bookings/${b.id}`}
           relative="path"
-          className="flex min-h-11 items-center text-sm font-bold text-white hover:text-signal"
+          className="flex min-h-11 items-center text-sm font-bold text-white hover:text-white hover:underline"
         >
           {o.details}
         </Link>
@@ -1028,7 +1028,7 @@ function BookingBoard({
             href={route.url}
             target="_blank"
             rel="noreferrer"
-            className="flex min-h-11 items-center gap-1.5 text-sm font-bold text-white hover:text-signal"
+            className="flex min-h-11 items-center gap-1.5 text-sm font-bold text-white hover:text-white hover:underline"
           >
             <PinIcon size={16} />
             <span className="max-sm:hidden">{route.label}</span>
@@ -1041,7 +1041,7 @@ function BookingBoard({
             href={b.bookingUrl}
             target="_blank"
             rel="noreferrer"
-            className="flex min-h-11 items-center text-sm font-bold text-white hover:text-signal"
+            className="flex min-h-11 items-center text-sm font-bold text-white hover:text-white hover:underline"
           >
             {o.manage}
             <span className="max-sm:sr-only">{o.manageBooking.replace(' ', '\u00a0')}</span>
@@ -1113,7 +1113,10 @@ function Timetable({
       </Link>
     ) : null;
   return (
-    <section aria-labelledby="ov-today" className="rounded-card bg-surface py-1">
+    <section
+      aria-labelledby="ov-today"
+      className="rounded-card border border-border bg-surface py-1"
+    >
       <div className="flex items-center justify-between px-5 md:px-6">
         <h2 id="ov-today" className="text-lg font-extrabold">
           {heading}
@@ -1231,8 +1234,8 @@ function Timetable({
                 </span>
               </>
             );
-            const cls = `grid min-h-16 grid-cols-[64px_56px_minmax(0,1fr)] items-center gap-3 border-t border-border px-5 py-3 text-ink no-underline hover:bg-bg hover:text-ink md:grid-cols-[88px_64px_minmax(0,1fr)] md:gap-4 md:px-6 ${
-              state === 'now' && !away ? 'bg-signal-tint/60' : ''
+            const cls = `grid min-h-16 grid-cols-[64px_56px_minmax(0,1fr)] items-center gap-3 border-t border-border px-5 py-3 text-ink no-underline hover:bg-accent-tint/40 hover:text-ink md:grid-cols-[88px_64px_minmax(0,1fr)] md:gap-4 md:px-6 ${
+              state === 'now' && !away ? 'bg-signal-tint' : ''
             }`;
             return (
               <li key={`${a.kind}-${a.booking?.id ?? a.activity?.id ?? i}`}>
@@ -1311,7 +1314,10 @@ function Recap({
     [r.yourShare, share],
   ];
   return (
-    <section aria-labelledby="ov-recap" className="rounded-card bg-surface py-1">
+    <section
+      aria-labelledby="ov-recap"
+      className="rounded-card border border-border bg-surface py-1"
+    >
       <div className="flex items-center justify-between px-5 md:px-6">
         <h2 id="ov-recap" className="text-lg font-extrabold">
           {r.title}

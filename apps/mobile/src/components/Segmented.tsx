@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
   // the one shadow a segment may have (shadow-segment: 0 1px 2px ink/8%)
   on: {
     backgroundColor: colors.surface,
-    boxShadow: '0 1px 2px rgba(17, 20, 24, 0.08)',
+    boxShadow: '0 1px 2px rgba(16, 25, 27, 0.08)',
   },
   highlight: {
     position: 'absolute',
@@ -139,6 +139,6 @@ const styles = StyleSheet.create({
     bottom: 4,
     borderRadius: radius.control - 2,
     backgroundColor: colors.surface,
-    boxShadow: '0 1px 2px rgba(17, 20, 24, 0.08)',
+    boxShadow: '0 1px 2px rgba(16, 25, 27, 0.08)',
   },
 });

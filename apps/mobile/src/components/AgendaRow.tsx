@@ -59,7 +59,7 @@ export function AgendaRow({
   joining?: { people: { id: string; name: string }[]; names: string; unanswered: boolean };
   /** The viewer said they're not joining: it's what the group does, not where they are. */
   out?: boolean;
-  /** Next is yellow here; elsewhere a board above the rows already carries it (Overview). */
+  /** Next is sand here; elsewhere a board above the rows already carries it (Overview). */
   leads?: boolean;
   /** When it ends (`endsAt`), said on the one line for what's on without the viewer. */
   end?: string | null;

@@ -38,7 +38,7 @@ export function AppLayout() {
   const me = data?.me;
 
   return (
-    <div className="min-h-screen bg-bg">
+    <div className="min-h-screen">
       <header className="flex items-center justify-between gap-2 bg-sign px-4 py-3 text-white sm:px-8">
         <Logo onSign />
         {me && (
@@ -48,7 +48,7 @@ export function AppLayout() {
               aria-current={location.pathname === '/settings/ai' ? 'page' : undefined}
               className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-control px-3 text-sm sm:px-4 font-bold text-white no-underline hover:bg-white/10 hover:text-white aria-[current=page]:bg-sign-raised"
             >
-              <SparkleIcon size={16} className="text-signal sm:hidden" />
+              <SparkleIcon size={16} className="sm:hidden" />
               <span className="max-sm:sr-only">{t.shell.aiAssistants}</span>
             </Link>
             <Link
@@ -56,7 +56,7 @@ export function AppLayout() {
               aria-current={location.pathname === '/settings' ? 'page' : undefined}
               className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-control px-3 text-sm sm:px-4 font-bold text-white no-underline hover:bg-white/10 hover:text-white aria-[current=page]:bg-sign-raised"
             >
-              <SettingsIcon size={16} className="text-signal sm:hidden" />
+              <SettingsIcon size={16} className="sm:hidden" />
               <span className="max-sm:sr-only">{t.shell.settings}</span>
             </Link>
             <Button

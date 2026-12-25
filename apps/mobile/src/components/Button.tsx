@@ -6,8 +6,8 @@ import { Text } from './Text';
 type Variant = 'primary' | 'secondary' | 'onSign' | 'destructive' | 'confirmDelete';
 
 /**
- * Buttons (rules §1.5): primary = sign blue, white, 48px on phones; secondary = white with a
- * 1.5px border; `onSign` = the white button that sits on a sign-blue panel; `destructive` =
+ * Buttons (rules §1.5): primary = sign teal, white, 48px on phones; secondary = white with a
+ * 1.5px border; `onSign` = the white button that sits on a sign-teal panel; `destructive` =
  * `negative-ink` text on no fill (Delete booking); `confirmDelete` = the solid one that confirms it.
  * `icon` sits before the label (Continue with Google's mark); the spinner takes its place while busy.
  */

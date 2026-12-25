@@ -4,8 +4,8 @@ import { colors, font, radius, scale } from '../theme/tokens';
 import { Text } from './Text';
 
 /**
- * A map plate (rules §2 Itinerary · Map): state by form, not colour. Stops are solid sign-blue
- * numbers, the stay a sign-blue STAY plate, ideas without a day a dashed Meta Ink IDEA plate. The
+ * A map plate (rules §2 Itinerary · Map): state by form, not colour. Stops are solid sign-teal
+ * numbers, the stay a sign-teal STAY plate, ideas without a day a dashed Meta Ink IDEA plate. The
  * list uses the same plate, so the list and the map read the same.
  */
 export function MapMark({ stop, active = false }: { stop: MapStop; active?: boolean }) {
@@ -26,7 +26,7 @@ export function MapMark({ stop, active = false }: { stop: MapStop; active?: bool
 }
 
 const styles = StyleSheet.create({
-  // The selected pin gets a Plan-blue outline with a gap, like the web's outline-offset.
+  // The selected pin gets a Plan-teal outline with a gap, like the web's outline-offset.
   ring: { padding: 4, borderRadius: radius.control },
   ringOn: { padding: 2, borderWidth: 2, borderColor: colors.accent },
   plate: {

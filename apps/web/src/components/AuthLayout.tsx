@@ -38,6 +38,9 @@ export function AuthLayout({ label, children }: { label: string; children: React
         className="order-1 flex flex-[1_1_480px] items-center justify-center px-8 py-12 md:order-2"
       >
         <div className="flex w-full max-w-[400px] flex-col gap-5">
+          <div className="md:hidden">
+            <Logo />
+          </div>
           {children}
           <LanguageSwitch />
         </div>
@@ -48,7 +51,7 @@ export function AuthLayout({ label, children }: { label: string; children: React
         className="order-2 flex flex-[1_1_480px] flex-col justify-between gap-12 bg-sign px-8 py-12 text-white md:order-1 md:px-16"
       >
         <div className="flex flex-col gap-1">
-          <Logo onSign />
+          <Logo onSign large />
           <p className="text-[15px] font-semibold text-sign-ink-soft">{t.common.tagline}</p>
         </div>
         <div className="flex max-w-[520px] flex-col gap-8">

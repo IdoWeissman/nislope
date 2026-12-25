@@ -17,7 +17,7 @@ import type { DayBookingEntry } from './timeline';
 /** A name inside a sentence keeps its own direction (plain text can't carry a <bdi>). */
 const isolate = (name: string) => `\u2068${name}\u2069`;
 
-/** Plan-blue stay strip pinned at the top of a day — rules §2 · 03. Links to the stay. */
+/** Plan-teal stay strip pinned at the top of a day — rules §2 · 03. Links to the stay. */
 export function StayStrip({ day }: { day: Day }) {
   const t = useMessages().itinerary.strips;
   const { stay } = day;

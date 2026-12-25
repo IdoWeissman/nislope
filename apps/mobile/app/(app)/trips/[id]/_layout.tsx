@@ -17,7 +17,7 @@ import {
   TripShellDocument,
   type TripContextValue,
 } from '../../../../src/lib/trip';
-import { colors, font, space, TOUCH } from '../../../../src/theme/tokens';
+import { colors, font, ground, space, TOUCH } from '../../../../src/theme/tokens';
 import { useMessages, mirrored } from '../../../../src/lib/language';
 
 // Back from any tab goes to the Overview first, then out of the trip.
@@ -164,7 +164,7 @@ export default function TripLayout() {
       <View style={styles.fill}>
         {header}
         <Tabs
-          screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}
+          screenOptions={{ headerShown: false, sceneStyle: ground }}
           tabBar={(props) => <TabBar {...props} attention={attention} />}
         >
           <Tabs.Screen name="overview" options={{ title: sh.sections.overview }} />
@@ -180,7 +180,7 @@ export default function TripLayout() {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: colors.bg },
+  fill: { flex: 1, ...ground },
   header: {
     backgroundColor: colors.sign,
     flexDirection: 'row',

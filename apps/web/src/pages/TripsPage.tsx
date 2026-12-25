@@ -34,7 +34,7 @@ const TripsQuery = graphql(`
   }
 `);
 
-/** Trip plates: the sign blue, its raised tone, and money green — white type on all three. */
+/** Trip plates: the sign teal, its raised tone, and money green — white type on all three. */
 
 const TINTS = ['bg-sign text-white', 'bg-sign-raised text-white', 'bg-money text-white'];
 

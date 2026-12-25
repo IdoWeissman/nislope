@@ -20,7 +20,7 @@ import { useGoogleSignIn } from '../../src/lib/google';
 import { googleErrorMessage } from '../../src/lib/googleErrors';
 import { useMessages } from '../../src/lib/language';
 import { useMe } from '../../src/lib/useMe';
-import { colors, radius, space, TOUCH } from '../../src/theme/tokens';
+import { colors, radius, space, TOUCH, ground } from '../../src/theme/tokens';
 
 const DeleteAccountDocument = graphql(`
   mutation DeleteAccount($password: String, $google: GoogleCredentialInput) {
@@ -88,7 +88,7 @@ export default function DeleteAccountScreen() {
   };
 
   return (
-    <KeyboardScreen style={{ backgroundColor: colors.bg }}>
+    <KeyboardScreen style={ground}>
       <View style={[styles.head, { paddingTop: insets.top + space.xs }]}>
         <Pressable
           accessibilityRole="button"

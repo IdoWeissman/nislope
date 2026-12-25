@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import { onGround } from '../../src/components/Ground';
 import { UpdateDialog } from '../../src/components/UpdateDialog';
 import { useKeepCaptureContext } from '../../src/lib/captureContext';
 import { useConfirmationResponses } from '../../src/lib/notifications';
@@ -13,7 +14,10 @@ export default function SignedInLayout() {
   useTidyToReview();
   return (
     <>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
+      <Stack
+        screenLayout={onGround}
+        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}
+      />
       <UpdateDialog />
     </>
   );

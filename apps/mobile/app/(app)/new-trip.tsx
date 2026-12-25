@@ -15,7 +15,7 @@ import { graphql } from '../../src/gql';
 import { logRequestError, messageFromError } from '../../src/lib/errors';
 import { currencyOptions } from '../../src/lib/shared';
 import { phoneZone, tripDays, zoneName } from '../../src/lib/zones';
-import { colors, font, space, TOUCH } from '../../src/theme/tokens';
+import { colors, font, space, TOUCH, ground } from '../../src/theme/tokens';
 import { useMessages } from '../../src/lib/language';
 
 const AppCreateTripDocument = graphql(`
@@ -106,7 +106,7 @@ export default function NewTripScreen() {
   };
 
   return (
-    <KeyboardScreen style={{ backgroundColor: colors.bg }}>
+    <KeyboardScreen style={ground}>
       <StatusBar style="dark" />
       <View style={[styles.head, { paddingTop: insets.top + space.xs }]}>
         <Pressable accessibilityRole="button" onPress={back} style={styles.headBtn}>

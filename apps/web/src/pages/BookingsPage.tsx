@@ -224,11 +224,11 @@ export function BookingsPage() {
       <OutsideDatesNotice />
 
       {/* phones: a fade at the right edge says the pill row scrolls */}
-      <div className="relative after:pointer-events-none after:absolute after:inset-y-0 after:-end-4 after:w-10 after:bg-linear-to-l rtl:after:bg-linear-to-r after:from-bg after:to-transparent sm:after:hidden">
+      <div className="-mx-4 max-sm:[mask-image:linear-gradient(to_left,transparent,black_40px)] max-sm:rtl:[mask-image:linear-gradient(to_right,transparent,black_40px)] sm:mx-0">
         <div
           role="group"
           aria-label={m.filterByType}
-          className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
+          className="flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:flex-wrap sm:px-0"
         >
           {FILTER_GROUPS.map((g) => {
             const on = g.value === filter;
@@ -323,7 +323,7 @@ export function BookingsPage() {
                   </span>
                 </h2>
                 <ol
-                  className={`overflow-hidden rounded-card border-2 bg-surface ${isToday ? 'border-sign' : 'border-transparent'}`}
+                  className={`overflow-hidden rounded-card bg-surface ${isToday ? 'border-2 border-sign' : 'border border-border'}`}
                 >
                   {isToday &&
                     ongoing.map((r) => (
@@ -400,7 +400,7 @@ function BookingLine({
 
   return (
     // The title link stretches over the whole row; the code and external buttons sit above it.
-    <li className="relative grid has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-accent grid-cols-[64px_minmax(0,1fr)] items-start gap-x-4 gap-y-2 border-t border-border px-4 py-3.5 first:border-t-0 hover:bg-bg sm:grid-cols-[80px_minmax(0,1fr)_auto] sm:items-center sm:px-5">
+    <li className="relative grid has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-accent grid-cols-[64px_minmax(0,1fr)] items-start gap-x-4 gap-y-2 border-t border-border px-4 py-3.5 first:border-t-0 hover:bg-accent-tint/40 sm:grid-cols-[80px_minmax(0,1fr)_auto] sm:items-center sm:px-5">
       <span className="flex flex-col items-start gap-1.5">
         <span
           className={`figures text-[22px] leading-none font-extrabold ${

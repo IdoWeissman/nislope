@@ -65,7 +65,7 @@ export function WelcomePage() {
         className="order-2 flex flex-[1_1_480px] flex-col justify-between gap-10 bg-sign px-4 py-10 text-white sm:px-8 md:px-16 md:py-12 lg:order-1"
       >
         <div className="max-lg:hidden">
-          <Logo onSign />
+          <Logo onSign large />
         </div>
         <div className="flex max-w-[520px] flex-col gap-7">
           <h2

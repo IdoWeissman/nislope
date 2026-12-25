@@ -8,49 +8,52 @@
   --font-sans: 'Archivo Variable', system-ui, sans-serif;
 
   /* ground and panels */
-  --color-bg: #f2f4f8;
+  --color-bg: #f6f3ee;
+  /* the ground's gradient, bottom left to top right through bg (the icon's sand and sky) */
+  --color-ground-sand: #f9ead3;
+  --color-ground-sky: #d9ecec;
   --color-surface: #ffffff;
-  --color-surface-muted: #e9edf3;
-  --color-surface-column: #edf0f5;
-  --color-border: #dce1ea;
-  --color-border-input: #c3cad6;
-  --color-ink: #111418;
-  --color-ink-secondary: #3a4150;
-  --color-ink-muted: #5a6272;
+  --color-surface-muted: #eeeae2;
+  --color-surface-column: #f1ede6;
+  --color-border: #e3ddd2;
+  --color-border-input: #cbc3b5;
+  --color-ink: #10191b;
+  --color-ink-secondary: #37464a;
+  --color-ink-muted: #56646a;
 
-  /* the sign: enamel blue rail and boards */
-  --color-sign: #0b2a6f;
-  --color-sign-raised: #163c8c;
-  --color-sign-ink-soft: #b9c6e4;
+  /* the sign: enamel teal rail and boards */
+  --color-sign: #003b47;
+  --color-sign-raised: #00525f;
+  --color-sign-ink-soft: #b3d3d6;
   /* section marks on the rail (light enough to read on the sign) */
-  --color-rail-plan: #5b8cf0;
-  --color-rail-book: #7fd0f0;
+  --color-rail-plan: #4fbccb;
+  --color-rail-book: #a9c8f5;
   --color-rail-vote: #b49cf5;
   --color-rail-money: #5fd3a3;
-  /* signal yellow — rationed to now / next / you-are-here */
-  --color-signal: #ffc917;
-  --color-signal-tint: #fff1c2;
-  --color-signal-ink: #7a5300;
+  /* signal sand — rationed to now / next / you-are-here */
+  --color-signal: #f7c583;
+  --color-signal-tint: #fef3e3;
+  --color-signal-ink: #77480c;
 
-  /* interactive = Plan blue */
-  --color-accent: #1f5fd1;
-  --color-accent-hover: #194fb0;
-  --color-accent-strong: #163c8c;
-  --color-accent-tint: #e3ecff;
-  --color-accent-deep: #0b2a6f;
-  --color-accent-ink-soft: #33456f;
-  --color-accent-tint-border: #c3d4fa;
+  /* interactive = Plan teal */
+  --color-accent: #006d78;
+  --color-accent-hover: #005a64;
+  --color-accent-strong: #00525f;
+  --color-accent-tint: #dcf0f1;
+  --color-accent-deep: #003b47;
+  --color-accent-ink-soft: #2f4f56;
+  --color-accent-tint-border: #b2d9dc;
 
   /* section hues: Vote and Money (Plan is the accent) */
   --color-vote: #6b3fd4;
   --color-vote-tint: #eee6ff;
-  --color-money: #0b7a54;
-  --color-money-tint: #e1f4ea;
+  --color-money: #0f7349;
+  --color-money-tint: #e0f3e8;
 
-  --color-tint-blue: #e3ecff;
+  --color-tint-blue: #dcf0f1;
   --color-tint-orange: #fdeee6;
   --color-live: #3ddc97;
-  --color-negative: #d23a1e;
+  --color-negative: #c93619;
   --color-negative-ink: #b8311a;
   --color-attention: #fde2da;
   --color-attention-ink: #9e2a12;
@@ -104,9 +107,9 @@
   --text-body--line-height: 1.5;
 
   /* the only shadows allowed (rules §1.3) */
-  --shadow-segment: 0 1px 2px rgb(17 20 24 / 0.08);
-  --shadow-lifted: 0 12px 24px rgb(11 42 111 / 0.2);
-  --shadow-popover: 0 8px 24px rgb(17 20 24 / 0.14);
+  --shadow-segment: 0 1px 2px rgb(16 25 27 / 0.08);
+  --shadow-lifted: 0 12px 24px rgb(0 59 71 / 0.2);
+  --shadow-popover: 0 8px 24px rgb(16 25 27 / 0.14);
 
   --radius-chip: 4px;
   --radius-control: 8px;
@@ -144,6 +147,28 @@
     @apply bg-bg font-sans text-ink antialiased;
     caret-color: var(--color-accent);
   }
+  /* The ground: sand at the bottom left to pale teal at the top right, still while the page
+     scrolls. Beside the desktop rail it starts where the rail ends. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background-image: linear-gradient(
+      to top right,
+      var(--color-ground-sand),
+      var(--color-bg) 45%,
+      var(--color-ground-sky)
+    );
+  }
+  @media (width >= 64rem) {
+    body:has([data-rail])::before {
+      /* a border, not an offset: moving the box counts as a layout shift */
+      border-inline-start: 248px solid transparent;
+      background-origin: padding-box;
+      background-clip: padding-box;
+    }
+  }
   ::selection {
     background-color: var(--color-signal);
     color: var(--color-sign);
@@ -151,8 +176,18 @@
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-accent;
   }
+  /* on the sign, accent on teal is only 2:1 */
+  .bg-sign :focus-visible {
+    @apply outline-surface;
+  }
   * {
     scrollbar-color: var(--color-border-input) transparent;
+  }
+  /* The ground's gradient can't be painted under the page's scrollbar: its track takes the colour
+     halfway down the gradient's right edge. */
+  html {
+    scrollbar-color: var(--color-border-input)
+      color-mix(in srgb, var(--color-ground-sky), var(--color-bg));
   }
   @media (prefers-reduced-motion: reduce) {
     *,

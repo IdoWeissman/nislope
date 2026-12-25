@@ -320,7 +320,7 @@ export function OptionSheet<T extends string>({
 const FOOTER_PAD = space.m - 4;
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(17, 20, 24, 0.4)' },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(16, 25, 27, 0.4)' },
   sheet: {
     flexShrink: 1,
     backgroundColor: colors.surface,

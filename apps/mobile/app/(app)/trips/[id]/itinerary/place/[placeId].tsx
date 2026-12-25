@@ -340,6 +340,8 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
     padding: space.m,
     gap: space.m,
   },
