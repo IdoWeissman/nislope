@@ -3,6 +3,7 @@ import {
   dayRoute,
   MAX_STOPS,
   MAX_STOPS_PHONE_BROWSER,
+  planStop,
   type DayRoute,
   type RoutePoint,
 } from '../../lib/dayRoute';
@@ -53,8 +54,10 @@ export function routeOfDay({
     }
     const a = byId.get(e.id);
     if (!a) continue;
+    const stop = planStop(a);
+    if (!stop) continue;
     if (outIds.has(a.id)) out++;
-    else stops.push({ title: a.title, place: a.place ?? a.booking?.place, text: a.location });
+    else stops.push(stop);
   }
   const { stay } = day;
   const route = dayRoute({

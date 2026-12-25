@@ -133,7 +133,8 @@ export function dayRoute({
     ...visited,
     ...(stay?.isCheckOut ? [] : home),
   ]);
-  const mode = routeMode(points, getAround);
+  // how far the first stop is from here, nobody knows
+  const mode = fromHere && getAround !== 'DRIVE' ? undefined : routeMode(points, getAround);
 
   let from = fromHere ? null : points[0]!;
   let rest = fromHere ? points : points.slice(1);
@@ -149,15 +150,33 @@ export function dayRoute({
   return { parts, stops: visited.length, withoutPlace: stops.length - known.length };
 }
 
+interface RouteBooking {
+  type: string;
+  location?: string | null;
+  address?: string | null;
+  place?: RoutePlace | null;
+}
+
+/** A plan as a stop, at its booking's place when it has none; null when it stands for a ride. */
+export function planStop(plan: {
+  title: string;
+  location?: string | null;
+  place?: RoutePlace | null;
+  booking?: (RouteBooking & { segments: readonly unknown[] }) | null;
+}): RoutePoint | null {
+  const { title, location, place, booking } = plan;
+  const booked = booking && bookingStop({ ...booking, title }, booking.segments.length > 0);
+  if (booking && !booked) return null;
+  return {
+    title,
+    place: place ?? booked?.place,
+    text: location?.trim() || booked?.text,
+  };
+}
+
 /** A booking as a stop; null for a flight or a train ride, which goes from one place to another. */
 export function bookingStop(
-  b: {
-    title: string;
-    type: string;
-    location?: string | null;
-    address?: string | null;
-    place?: RoutePlace | null;
-  },
+  b: RouteBooking & { title: string },
   hasLeg: boolean,
 ): RoutePoint | null {
   if (hasLeg || b.type === 'FLIGHT') return null;

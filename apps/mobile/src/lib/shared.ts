@@ -157,4 +157,10 @@ export {
 export { asksWho, nameList, notAnswered, withAnswer } from '../../../web/src/lib/joining';
 
 /** The day's stops as one route in Google Maps, the same as the web's. */
-export { bookingStop, dayRoute, MAX_STOPS, type RoutePoint } from '../../../web/src/lib/dayRoute';
+export {
+  bookingStop,
+  dayRoute,
+  MAX_STOPS,
+  planStop,
+  type RoutePoint,
+} from '../../../web/src/lib/dayRoute';

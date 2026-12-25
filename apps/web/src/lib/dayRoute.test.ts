@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bookingStop, dayRoute, legRoute, MAX_STOPS, type RoutePoint } from './dayRoute';
+import { bookingStop, dayRoute, legRoute, MAX_STOPS, planStop, type RoutePoint } from './dayRoute';
 
 const at = (id: string, lat: number, lng = -9.13): RoutePoint => ({
   title: id,
@@ -31,6 +31,8 @@ describe('dayRoute', () => {
     const r = dayRoute({ ...base, fromHere: true, stops: [at('a', 38.711), at('b', 38.712)] })!;
     expect(q(r.parts[0]!.url)).not.toHaveProperty('origin');
     expect(q(r.parts[0]!.url).destination_place_id).toBe('home');
+    // the way to the first stop may be long
+    expect(q(r.parts[0]!.url)).not.toHaveProperty('travelmode');
   });
 
   it('does not start at a stay before check-in, or return to one after check-out', () => {
@@ -105,4 +107,13 @@ it('a flight or a ride with legs is no stop', () => {
   expect(bookingStop(b, false)?.text).toBe('Bairro Alto, Rua 1');
   expect(bookingStop(b, true)).toBeNull();
   expect(bookingStop({ ...b, type: 'FLIGHT' }, false)).toBeNull();
+});
+
+it('a plan falls back to its booking, and one that stands for a ride is no stop', () => {
+  const booking = { type: 'EVENT', location: 'Bairro Alto', segments: [], place: null };
+  const plan = { title: 'Fado night', location: null, place: null, booking };
+  expect(planStop(plan)).toMatchObject({ title: 'Fado night', text: 'Bairro Alto' });
+  expect(planStop({ ...plan, location: 'Chiado' })?.text).toBe('Chiado');
+  expect(planStop({ ...plan, booking: { ...booking, segments: [{}] } })).toBeNull();
+  expect(planStop({ ...plan, booking: null })?.text).toBeUndefined();
 });

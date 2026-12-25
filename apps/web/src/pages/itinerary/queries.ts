@@ -102,6 +102,8 @@ export const ItineraryDocument = graphql(`
       id
       type
       confirmationCode
+      location
+      address
       endLocal
       segments {
         id

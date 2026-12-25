@@ -57,6 +57,7 @@ import {
   nameList,
   firstFreeSlot,
   nextFreeTime,
+  planStop,
   type Fitting,
   type PlanTime,
   type RoutePoint,
@@ -137,6 +138,11 @@ export const ItineraryDaysDocument = graphql(`
     booking {
       id
       type
+      location
+      address
+      segments {
+        id
+      }
       place {
         ...MobilePlace
       }
@@ -559,13 +565,9 @@ export default function ItineraryScreen() {
     if (states[i] === 'done') return;
     const plan = a.activity ? plansById.get(a.activity.id) : undefined;
     if (plan) {
-      if (outIds.has(plan.id)) routeOut++;
-      else
-        routeStops.push({
-          title: plan.title,
-          place: plan.place ?? plan.booking?.place,
-          text: plan.location,
-        });
+      const stop = planStop(plan);
+      if (stop && outIds.has(plan.id)) routeOut++;
+      else if (stop) routeStops.push(stop);
       return;
     }
     // Where the group sleeps is the route's end; a car may go back somewhere else than its desk.
