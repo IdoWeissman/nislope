@@ -415,7 +415,7 @@ export function OverviewPage() {
             <Link
               to={`../bookings/${stripReminder.booking.id}`}
               relative="path"
-              className="flex items-start gap-3 rounded-card bg-signal-tint px-4 py-3 text-ink no-underline hover:text-ink md:hidden"
+              className="flex items-start gap-3 rounded-card bg-surface px-4 py-3 text-ink no-underline hover:text-ink md:hidden"
             >
               <BellIcon size={18} className="mt-0.5 shrink-0 text-signal-ink" />
               <span className="text-sm" dir="auto">

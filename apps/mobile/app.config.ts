@@ -80,7 +80,7 @@ const config: ExpoConfig = {
     'expo-font',
     // The confirmation right after paying (captured payments): local notifications with buttons
     // that file the payment in the background. No push: nothing is sent from a server.
-    ['expo-notifications', { icon: './assets/monochrome-icon.png', color: colors.sign }],
+    ['expo-notifications', { icon: './assets/notification-icon.png', color: colors.sign }],
     [
       'expo-splash-screen',
       { backgroundColor: colors.sign, image: './assets/splash-icon.png', imageWidth: 160 },

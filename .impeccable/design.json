@@ -16,12 +16,12 @@
       "accent-tint-border": { "role": "tertiary", "displayName": "Plan Tint Edge", "canonical": "#b2d9dc" },
       "vote": { "role": "tertiary", "displayName": "Vote Violet", "canonical": "#6b3fd4", "tonalRamp": ["#2a1660", "#3f2196", "#5230a8", "#6b3fd4", "#8d6be2", "#b49cf5", "#d6c9fa", "#eee6ff"] },
       "vote-tint": { "role": "tertiary", "displayName": "Vote Tint", "canonical": "#eee6ff" },
-      "money": { "role": "tertiary", "displayName": "Money Green", "canonical": "#3f7212", "tonalRamp": ["#1b3207", "#2f560d", "#3f7212", "#5e9a24", "#a5d672", "#c3e39f", "#d8ecc0", "#e8f2da"] },
-      "money-tint": { "role": "tertiary", "displayName": "Money Tint", "canonical": "#e8f2da" },
+      "money": { "role": "tertiary", "displayName": "Money Green", "canonical": "#0f7349", "tonalRamp": ["#06301e", "#0a5134", "#0f7349", "#2b9c6b", "#5fd3a3", "#9be4c4", "#c4efdb", "#e0f3e8"] },
+      "money-tint": { "role": "tertiary", "displayName": "Money Tint", "canonical": "#e0f3e8" },
       "rail-plan": { "role": "tertiary", "displayName": "Rail Mark Plan", "canonical": "#4fbccb" },
       "rail-book": { "role": "tertiary", "displayName": "Rail Mark Bookings", "canonical": "#a9c8f5" },
       "rail-vote": { "role": "tertiary", "displayName": "Rail Mark Vote", "canonical": "#b49cf5" },
-      "rail-money": { "role": "tertiary", "displayName": "Rail Mark Money", "canonical": "#a5d672" },
+      "rail-money": { "role": "tertiary", "displayName": "Rail Mark Money", "canonical": "#5fd3a3" },
       "live": { "role": "tertiary", "displayName": "Live Green", "canonical": "#3ddc97" },
       "negative": { "role": "neutral", "displayName": "Owed Red", "canonical": "#c93619", "tonalRamp": ["#4a1208", "#9e2a12", "#b8311a", "#c93619", "#e8735c", "#f3a998", "#fde2da", "#fdeee6"] },
       "negative-ink": { "role": "neutral", "displayName": "Owed Red Ink", "canonical": "#b8311a" },
@@ -49,9 +49,9 @@
       "label": { "displayName": "Label", "purpose": "Type-chip codes; the minimum text size." }
     },
     "shadows": [
-      { "name": "segment", "value": "0 1px 2px rgb(17 20 24 / 0.08)", "purpose": "The selected segment in a segmented control." },
-      { "name": "lifted", "value": "0 12px 24px rgb(11 42 111 / 0.2)", "purpose": "An item being dragged on the itinerary board." },
-      { "name": "popover", "value": "0 8px 24px rgb(17 20 24 / 0.14)", "purpose": "Select menus, date pickers, the skip link." }
+      { "name": "segment", "value": "0 1px 2px rgb(16 25 27 / 0.08)", "purpose": "The selected segment in a segmented control." },
+      { "name": "lifted", "value": "0 12px 24px rgb(0 59 71 / 0.2)", "purpose": "An item being dragged on the itinerary board." },
+      { "name": "popover", "value": "0 8px 24px rgb(16 25 27 / 0.14)", "purpose": "Select menus, date pickers, the skip link." }
     ],
     "motion": [
       { "name": "flap-in", "value": "flap-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1); from { opacity: 0; transform: translateY(-35%) rotateX(55deg) }", "purpose": "The departure board row turning over when the next departure changes; short, mechanical, no bounce." },
@@ -135,7 +135,7 @@
       "refersTo": "balance-panel",
       "description": "Money-green panel with the signed balance in display figures; Owed Red ink when you owe.",
       "html": "<a class=\"ds-balance\" href=\"#\"><span class=\"ds-balance-label\">Your balance</span><span class=\"ds-balance-amount\">+€42.09</span><span class=\"ds-balance-note\">You are owed · Group spent €1,280.00</span></a>",
-      "css": ".ds-balance { display: flex; flex-direction: column; gap: 4px; padding: 20px 24px; border-radius: var(--radius-card, 12px); background: var(--color-money, #3f7212); color: #fff; font-family: 'Archivo Variable', system-ui, sans-serif; text-decoration: none; } .ds-balance:focus-visible { outline: 2px solid var(--color-accent, #006d78); outline-offset: 2px; } .ds-balance.is-owed { background: var(--color-negative-ink, #b8311a); } .ds-balance-label { font-size: 15px; font-weight: 700; } .ds-balance-amount { font-size: 48px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; font-stretch: 82%; } .ds-balance-note { font-size: 14px; color: rgb(255 255 255 / 0.9); }"
+      "css": ".ds-balance { display: flex; flex-direction: column; gap: 4px; padding: 20px 24px; border-radius: var(--radius-card, 12px); background: var(--color-money, #0f7349); color: #fff; font-family: 'Archivo Variable', system-ui, sans-serif; text-decoration: none; } .ds-balance:focus-visible { outline: 2px solid var(--color-accent, #006d78); outline-offset: 2px; } .ds-balance.is-owed { background: var(--color-negative-ink, #b8311a); } .ds-balance-label { font-size: 15px; font-weight: 700; } .ds-balance-amount { font-size: 48px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; font-stretch: 82%; } .ds-balance-note { font-size: 14px; color: rgb(255 255 255 / 0.9); }"
     }
   ],
   "narrative": {
@@ -168,7 +168,7 @@
     "donts": [
       "Don't use a section hue outside its section, or colour a booking chip by type.",
       "Don't use shadows on panels at rest; only Segment, Lifted and Popover exist.",
-      "Don't use gradients, glass, coloured side-stripes on cards, or emoji in UI.",
+      "Don't use gradients (the ground is the only one), glass, coloured side-stripes on cards, or emoji in UI.",
       "Don't stack separate cards where a timetable panel with hairline rows belongs.",
       "Don't set text below 12px (11px only for avatar initials) or use non-white, non-Sign-Mist text on the sign.",
       "Don't place a destructive action next to the primary, or run it without a confirm."

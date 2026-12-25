@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { AgendaRow, AgendaSkeleton } from '../../../../src/components/AgendaRow';
+import { BellIcon } from '../../../../src/components/Icons';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../src/components/States';
 import { Text } from '../../../../src/components/Text';
 import { OutsideTripBookings, useRefetchTripDates } from '../../../../src/components/TripDates';
@@ -339,7 +340,8 @@ export default function OverviewScreen() {
       <View style={{ gap: space.l }}>
         {strip && (
           <View style={styles.strip} accessible>
-            <Text variant="ui" color={colors.signalInk} style={{ fontFamily: font.bold }}>
+            <BellIcon size={18} color={colors.signalInk} />
+            <Text variant="ui" style={{ flex: 1, fontFamily: font.bold }}>
               {strip.title} · {reminderWhen(strip, trip.timeZone, nowMs)}.
             </Text>
           </View>
@@ -954,7 +956,13 @@ function WaitingRow({
 
 const styles = StyleSheet.create({
   content: { padding: space.m, paddingTop: space.l, paddingBottom: space.xl, gap: space.l },
-  strip: { backgroundColor: colors.signalTint, borderRadius: radius.card, padding: space.m - 4 },
+  strip: {
+    flexDirection: 'row',
+    gap: space.m - 4,
+    backgroundColor: colors.surface,
+    borderRadius: radius.card,
+    padding: space.m - 4,
+  },
   board: { backgroundColor: colors.sign, borderRadius: radius.card, overflow: 'hidden' },
   boardHead: {
     flexDirection: 'row',

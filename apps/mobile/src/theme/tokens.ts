@@ -5,7 +5,7 @@
  */
 export const colors = {
   bg: '#f6f3ee',
-  groundSand: '#fbe3c2',
+  groundSand: '#f9ead3',
   groundSky: '#d9ecec',
   surface: '#ffffff',
   surfaceMuted: '#eeeae2',
@@ -21,7 +21,7 @@ export const colors = {
   railPlan: '#4fbccb',
   railBook: '#a9c8f5',
   railVote: '#b49cf5',
-  railMoney: '#a5d672',
+  railMoney: '#5fd3a3',
   signal: '#f7c583',
   signalTint: '#fdebd0',
   signalInk: '#77480c',
@@ -34,8 +34,8 @@ export const colors = {
   accentTintBorder: '#b2d9dc',
   vote: '#6b3fd4',
   voteTint: '#eee6ff',
-  money: '#3f7212',
-  moneyTint: '#e8f2da',
+  money: '#0f7349',
+  moneyTint: '#e0f3e8',
   tintBlue: '#dcf0f1',
   tintOrange: '#fdeee6',
   live: '#3ddc97',
@@ -77,7 +77,7 @@ export const colors = {
  */
 export const ground = {
   backgroundColor: colors.bg,
-  experimental_backgroundImage: `linear-gradient(to top right, ${colors.groundSand}, ${colors.bg}, ${colors.groundSky})`,
+  experimental_backgroundImage: `linear-gradient(to top right, ${colors.groundSand}, ${colors.bg} 45%, ${colors.groundSky})`,
 } as const;
 
 /** Font sizes in px (rules §1.2). */

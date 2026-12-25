@@ -10,7 +10,7 @@
   /* ground and panels */
   --color-bg: #f6f3ee;
   /* the ground's gradient, bottom left to top right through bg (the icon's sand and sky) */
-  --color-ground-sand: #fbe3c2;
+  --color-ground-sand: #f9ead3;
   --color-ground-sky: #d9ecec;
   --color-surface: #ffffff;
   --color-surface-muted: #eeeae2;
@@ -29,7 +29,7 @@
   --color-rail-plan: #4fbccb;
   --color-rail-book: #a9c8f5;
   --color-rail-vote: #b49cf5;
-  --color-rail-money: #a5d672;
+  --color-rail-money: #5fd3a3;
   /* signal sand — rationed to now / next / you-are-here */
   --color-signal: #f7c583;
   --color-signal-tint: #fdebd0;
@@ -47,8 +47,8 @@
   /* section hues: Vote and Money (Plan is the accent) */
   --color-vote: #6b3fd4;
   --color-vote-tint: #eee6ff;
-  --color-money: #3f7212;
-  --color-money-tint: #e8f2da;
+  --color-money: #0f7349;
+  --color-money-tint: #e0f3e8;
 
   --color-tint-blue: #dcf0f1;
   --color-tint-orange: #fdeee6;
@@ -107,9 +107,9 @@
   --text-body--line-height: 1.5;
 
   /* the only shadows allowed (rules §1.3) */
-  --shadow-segment: 0 1px 2px rgb(17 20 24 / 0.08);
-  --shadow-lifted: 0 12px 24px rgb(11 42 111 / 0.2);
-  --shadow-popover: 0 8px 24px rgb(17 20 24 / 0.14);
+  --shadow-segment: 0 1px 2px rgb(16 25 27 / 0.08);
+  --shadow-lifted: 0 12px 24px rgb(0 59 71 / 0.2);
+  --shadow-popover: 0 8px 24px rgb(16 25 27 / 0.14);
 
   --radius-chip: 4px;
   --radius-control: 8px;
@@ -157,7 +157,7 @@
     background-image: linear-gradient(
       to top right,
       var(--color-ground-sand),
-      var(--color-bg),
+      var(--color-bg) 45%,
       var(--color-ground-sky)
     );
   }
@@ -173,8 +173,18 @@
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-accent;
   }
+  /* on the sign, accent on teal is only 2:1 */
+  .bg-sign :focus-visible {
+    @apply outline-surface;
+  }
   * {
     scrollbar-color: var(--color-border-input) transparent;
+  }
+  /* The ground's gradient can't be painted under the page's scrollbar: its track takes the colour
+     halfway down the gradient's right edge. */
+  html {
+    scrollbar-color: var(--color-border-input)
+      color-mix(in srgb, var(--color-ground-sky), var(--color-bg));
   }
   @media (prefers-reduced-motion: reduce) {
     *,

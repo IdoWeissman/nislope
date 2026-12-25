@@ -14,12 +14,12 @@ colors:
   accent-tint-border: "#b2d9dc"
   vote: "#6b3fd4"
   vote-tint: "#eee6ff"
-  money: "#3f7212"
-  money-tint: "#e8f2da"
+  money: "#0f7349"
+  money-tint: "#e0f3e8"
   rail-plan: "#4fbccb"
   rail-book: "#a9c8f5"
   rail-vote: "#b49cf5"
-  rail-money: "#a5d672"
+  rail-money: "#5fd3a3"
   live: "#3ddc97"
   negative: "#c93619"
   negative-ink: "#b8311a"
@@ -27,7 +27,7 @@ colors:
   attention-ink: "#9e2a12"
   tint-orange: "#fdeee6"
   bg: "#f6f3ee"
-  ground-sand: "#fbe3c2"
+  ground-sand: "#f9ead3"
   ground-sky: "#d9ecec"
   surface: "#ffffff"
   surface-muted: "#eeeae2"
@@ -229,11 +229,11 @@ A warm travel palette: one deep teal carrying structure, one rationed sand, thre
 ### Secondary
 
 - **Signal Sand** (signal): the you-are-here bar on the rail and tab bar, the departure time on the board, the countdown, the Next pill, text selection. Never a fill for large areas.
-- **Signal Cream / Signal Umber** (signal-tint / signal-ink): the phone reminder strip and its bell.
+- **Signal Cream / Signal Umber** (signal-tint / signal-ink): the timetable's "now" wash, and the reminder bell.
 
 ### Tertiary
 
-- **Plan Teal** (accent): links, focus rings, the caret, progress fills, the Plan section mark. With **Plan Ink** (accent-strong) on **Plan Tint** (accent-tint) it forms every booking type chip and the lifted Next time in the timetable.
+- **Plan Teal** (accent): links, focus rings (white on the sign), the caret, progress fills, the Plan section mark. With **Plan Ink** (accent-strong) on **Plan Tint** (accent-tint) it forms every booking type chip and the lifted Next time in the timetable.
 - **Vote Violet** (vote / vote-tint): the Proposals section only: its primary and Vote buttons, open-ideas count.
 - **Money Green** (money / money-tint): the Expenses section only: the balance panel when you are owed or settled, positive balances.
 - **Rail Marks** (rail-plan, rail-book, rail-vote, rail-money): lightened section hues for the small square marks on the teal rail, where the full-strength hues would not read.
@@ -297,9 +297,9 @@ Flat. Depth is conveyed by colour fields (teal sign on sand ground, white panels
 
 ### Shadow Vocabulary
 
-- **Segment** (`box-shadow: 0 1px 2px rgb(17 20 24 / 0.08)`): the selected segment in a segmented control.
-- **Lifted** (`box-shadow: 0 12px 24px rgb(11 42 111 / 0.2)`): an item being dragged on the itinerary board.
-- **Popover** (`box-shadow: 0 8px 24px rgb(17 20 24 / 0.14)`): select menus, date pickers, the skip link.
+- **Segment** (`box-shadow: 0 1px 2px rgb(16 25 27 / 0.08)`): the selected segment in a segmented control.
+- **Lifted** (`box-shadow: 0 12px 24px rgb(0 59 71 / 0.2)`): an item being dragged on the itinerary board.
+- **Popover** (`box-shadow: 0 8px 24px rgb(16 25 27 / 0.14)`): select menus, date pickers, the skip link.
 
 ### Named Rules
 
@@ -377,7 +377,7 @@ A Money-green panel (Owed Red ink when you owe) with a 15px bold label, the sign
 
 - **Don't** use a section hue outside its section, or colour a booking chip by type.
 - **Don't** use shadows on panels at rest; only Segment, Lifted and Popover exist.
-- **Don't** use gradients, glass, coloured side-stripes on cards, or emoji in UI.
+- **Don't** use gradients (the ground is the only one), glass, coloured side-stripes on cards, or emoji in UI.
 - **Don't** stack separate cards where a timetable panel with hairline rows belongs.
 - **Don't** set text below 12px (11px only for avatar initials) or use non-white, non-Sign-Mist text on the sign.
 - **Don't** place a destructive action next to the primary, or run it without a confirm.
