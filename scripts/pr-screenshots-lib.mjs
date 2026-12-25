@@ -178,8 +178,8 @@ export function appScreens(files, body) {
 
 /**
  * A route with the demo data's ids filled in (`:trip`, `:booking`, `:expense`, `:place`,
- * `:activity`, and
- * `:reset`, a reset link token), or null when the demo data has nothing for one of them.
+ * `:activity`, `:day`, tomorrow on the demo trip, and `:reset`, a reset link token), or null when the
+ * demo data has nothing for one of them.
  */
 export function fillRoute(route, ids) {
   const keys = {
@@ -188,10 +188,11 @@ export function fillRoute(route, ids) {
     ':expense': 'expense',
     ':place': 'place',
     ':activity': 'activity',
+    ':day': 'day',
     ':reset': 'reset',
   };
   let missing = false;
-  const path = route.replace(/:(trip|booking|expense|place|activity|reset)\b/g, (m) => {
+  const path = route.replace(/:(trip|booking|expense|place|activity|day|reset)\b/g, (m) => {
     const id = ids[keys[m]];
     if (!id) missing = true;
     return id ?? '';
@@ -208,7 +209,7 @@ export function screenName(route) {
   if (route === '/') return 'trips';
   return (
     route
-      .replace(/=:(trip|booking|expense|activity)\b/g, '')
+      .replace(/=:(trip|booking|expense|activity|day)\b/g, '')
       .replace(/^\/trips\/:trip\/?/, '')
       .replace(/\/:reset\b/g, '')
       .replace(/:booking/g, 'detail')

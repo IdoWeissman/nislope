@@ -85,7 +85,7 @@ export async function discover(page) {
     const found = trip
       ? (
           await q(
-            'query($id: ID!) { trip(id: $id) { bookings { id } expenses { id isSettlement } days { activities { id link description } } } }',
+            'query($id: ID!) { trip(id: $id) { bookings { id } expenses { id isSettlement } days { id activities { id link description } } } }',
             {
               id: trip,
             },
@@ -97,6 +97,8 @@ export async function discover(page) {
     // An activity with notes and a link, so its sheet shows both.
     const planned = found?.days.flatMap((d) => d.activities) ?? [];
     const activity = (planned.find((a) => a.link && a.description) ?? planned[0])?.id ?? null;
-    return { trip, booking, expense, activity };
+    // Tomorrow: the seed puts today third.
+    const day = found?.days[3]?.id ?? null;
+    return { trip, booking, expense, activity, day };
   });
 }

@@ -32,7 +32,9 @@ import { useMessages } from '../../lib/language';
 import { ActivityCard } from './ActivityCard';
 import { BookingCard, CarStrip, StayStrip } from './DayBookings';
 import { DayCheck } from './DayCheck';
+import { DayRouteLinks } from './DayRouteLinks';
 import type { Day, DayPlan, ItineraryActivity, PlanIssue } from './queries';
+import { routeOfDay } from './routeOfDay';
 import { AwayLine, DoneFold, HiddenLine, NothingElse } from './DayParts';
 import { dayRows, dayTimeline, entryKey, shownBookings, visibleItems, withEnds } from './timeline';
 import { TripRibbon } from './TripRibbon';
@@ -68,6 +70,7 @@ interface BoardProps {
   onAdd: (column: Column) => void;
   plans: Map<string, DayPlan>;
   plansLoading: boolean;
+  getAround?: string;
   issuesById: Map<string, PlanIssue[]>;
   onOpenPlan: (column: Column) => void;
   /** Opens an activity: details, Edit, Remove. */
@@ -120,6 +123,7 @@ export function Board({
   onAdd,
   plans,
   plansLoading,
+  getAround,
   issuesById,
   onOpenPlan,
   onOpen,
@@ -326,6 +330,10 @@ export function Board({
               out,
               hidden,
             );
+            // the other days' are in their day plan: a planned day is read here, not walked
+            const way = c.isToday
+              ? routeOfDay({ rows, day: c.day, isToday: true, byId, outIds: out, getAround })
+              : null;
             const folds = (r: (typeof rows)[number]) => !!c.isToday && r.state === 'done';
             const over = rows.filter(folds);
             const rest = rows.filter((r) => !folds(r));
@@ -386,16 +394,18 @@ export function Board({
                 canEdit={canEdit}
                 onAdd={() => onAdd(c)}
                 check={
-                  // it sums up the group's day, so it doesn't fit a day with plans left out
-                  c.day &&
-                  all.length === shown.length && (
-                    <DayCheck
-                      plan={plans.get(c.id)}
-                      loading={plansLoading}
-                      dayName={`${c.label}, ${c.sublabel}`}
-                      onOpen={() => onOpenPlan(c)}
-                    />
-                  )
+                  <>
+                    {/* it sums up the group's day, so it doesn't fit a day with plans left out */}
+                    {c.day && all.length === shown.length && (
+                      <DayCheck
+                        plan={plans.get(c.id)}
+                        loading={plansLoading}
+                        dayName={`${c.label}, ${c.sublabel}`}
+                        onOpen={() => onOpenPlan(c)}
+                      />
+                    )}
+                    {way && <DayRouteLinks {...way} today />}
+                  </>
                 }
               >
                 {rest.map(card)}

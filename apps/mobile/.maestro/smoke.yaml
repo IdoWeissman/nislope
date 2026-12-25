@@ -440,6 +440,26 @@ appId: ${APP_ID}
     direction: UP
     timeout: 30000
 - tapOn: My plans
+# The whole day in Google Maps. Tomorrow's: today's needs two stops still ahead, which late in the
+# evening it doesn't have.
+# At 1.6x the ribbon is wider than the screen and tomorrow starts past its edge.
+- runFlow:
+    when:
+      notVisible: Day 4.*
+    commands:
+      - swipe:
+          from:
+            text: .*, today\..*
+          direction: LEFT
+          duration: 800
+      - waitForAnimationToEnd
+- tapOn: Day 4.*
+- scrollUntilVisible:
+    element: Directions for the day.*
+    direction: DOWN
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: itinerary-directions-${FONT}
 
 # Bookings
 - tapOn:

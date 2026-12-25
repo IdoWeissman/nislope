@@ -41,6 +41,7 @@ export const ItineraryDocument = graphql(`
             address
             place {
               id
+              googlePlaceId
               lat
               lng
             }
@@ -69,6 +70,7 @@ export const ItineraryDocument = graphql(`
             endLocal
             place {
               id
+              googlePlaceId
               lat
               lng
             }
@@ -100,6 +102,8 @@ export const ItineraryDocument = graphql(`
       id
       type
       confirmationCode
+      location
+      address
       endLocal
       segments {
         id
@@ -108,12 +112,14 @@ export const ItineraryDocument = graphql(`
       }
       place {
         id
+        googlePlaceId
         lat
         lng
       }
     }
     place {
       id
+      googlePlaceId
       lat
       lng
     }
@@ -210,6 +216,9 @@ export const DayPlansDocument = graphql(`
         }
         place {
           id
+          googlePlaceId
+          lat
+          lng
         }
       }
       start
@@ -282,6 +291,7 @@ export const UpdateTripPlanningDocument = graphql(`
 `);
 
 export type DayPlan = NonNullable<DayPlansQuery['trip']>['days'][number]['plan'];
+export type TravelLeg = NonNullable<DayPlan['backToStay']>;
 export type PlanIssue = DayPlan['issues'][number];
 export type Day = NonNullable<ItineraryQuery['trip']>['days'][number];
 export type ItineraryActivity = Day['activities'][number];
