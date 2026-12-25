@@ -6,7 +6,7 @@ colors:
   sign-raised: "#00525f"
   sign-ink-soft: "#b3d3d6"
   signal: "#f7c583"
-  signal-tint: "#fdebd0"
+  signal-tint: "#fef3e3"
   signal-ink: "#77480c"
   accent: "#006d78"
   accent-strong: "#00525f"
@@ -352,7 +352,7 @@ Sign-board solid and plain-spoken: verbs in sentence case, 15px bold.
 
 ### Departure Board
 
-The signature. A sign-teal panel in three strips separated by white/15 hairlines. Header: "Up next · Type" in Sign Mist on the left, the countdown in signal sand on the right (13px bold). Row: board time in sand, the route in white with a Sign Mist meta line, the confirmation code on a white plate with a copy button, and Leave by (flights) as a 26–28px figure. Footer: white text links (Details, Directions, Manage) that turn sand on hover. When the next departure changes, the row turns over with the flap-in motion (320ms, `cubic-bezier(0.2, 0.8, 0.2, 1)`, a short vertical slide with a slight X-rotation, no bounce), behind `motion-safe`.
+The signature. A sign-teal panel in three strips separated by white/15 hairlines. Header: "Up next · Type" in Sign Mist on the left, the countdown in signal sand on the right (13px bold). Row: board time in sand, the route in white with a Sign Mist meta line, the confirmation code on a white plate with a copy button, and Leave by (flights) as a 26–28px figure. Footer: white text links (Details, Directions, Manage) underlined on hover. When the next departure changes, the row turns over with the flap-in motion (320ms, `cubic-bezier(0.2, 0.8, 0.2, 1)`, a short vertical slide with a slight X-rotation, no bounce), behind `motion-safe`.
 
 ### Timetable
 

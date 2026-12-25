@@ -23,7 +23,7 @@ export const colors = {
   railVote: '#b49cf5',
   railMoney: '#5fd3a3',
   signal: '#f7c583',
-  signalTint: '#fdebd0',
+  signalTint: '#fef3e3',
   signalInk: '#77480c',
   accent: '#006d78',
   accentHover: '#005a64',

@@ -178,7 +178,7 @@ export function TripLayout() {
       onClick={() => (assistantOpen ? closeAssistant() : setAssistantOpen(true))}
       className={`flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control bg-sign-raised text-sm font-bold text-white hover:bg-accent-strong/80 aria-expanded:bg-white aria-expanded:text-sign ${extra}`}
     >
-      <SparkleIcon size={16} className="text-signal" />
+      <SparkleIcon size={16} />
       {/* the narrowest phones keep the icon; the name stays for screen readers */}
       <span className="max-[359px]:sr-only">{sh.ask}</span>
     </button>
@@ -199,7 +199,7 @@ export function TripLayout() {
     >
       <a
         href="#main"
-        className="sr-only z-50 rounded-control bg-surface px-4 py-3 text-sm font-semibold shadow-popover focus:not-sr-only focus:fixed focus:top-3 focus:start-3"
+        className="sr-only z-50 rounded-control bg-surface text-sm font-semibold shadow-popover focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:px-4 focus:py-3 focus-visible:outline-surface"
       >
         {sh.skipToContent}
       </a>

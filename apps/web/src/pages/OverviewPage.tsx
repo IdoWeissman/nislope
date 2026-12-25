@@ -629,7 +629,7 @@ function Waiting({
 
 /** A white action on the sign: the board's own next step (sand stays for now and next). */
 const SIGN_ACTION =
-  'mt-2 flex min-h-11 items-center gap-2 rounded-control bg-white px-4 text-sm font-bold text-sign no-underline hover:bg-signal-tint hover:text-sign';
+  'mt-2 flex min-h-11 items-center gap-2 rounded-control bg-white px-4 text-sm font-bold text-sign no-underline hover:bg-accent-tint hover:text-sign';
 
 function DepartureBoard({
   board,
@@ -747,7 +747,7 @@ function SignDirections({ to, title }: { to: string; title: string }) {
       href={to}
       target="_blank"
       rel="noreferrer"
-      className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-bold text-white hover:text-signal"
+      className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-bold text-white hover:text-white hover:underline"
     >
       <PinIcon size={16} />
       {o.directions}
@@ -772,7 +772,7 @@ function DuringPlans({ during, label }: { during: During; label?: string }) {
               <Link
                 to={`../itinerary?activity=${p.activity?.id}`}
                 relative="path"
-                className="flex min-h-11 min-w-0 items-center text-base font-bold text-white hover:text-signal"
+                className="flex min-h-11 min-w-0 items-center text-base font-bold text-white hover:text-white hover:underline"
               >
                 <span dir="auto" className="min-w-0 wrap-anywhere rtl:text-right">
                   {p.title}
@@ -787,7 +787,7 @@ function DuringPlans({ during, label }: { during: During; label?: string }) {
         <Link
           to="../itinerary"
           relative="path"
-          className="flex min-h-11 items-center text-sm font-bold text-sign-ink-soft hover:text-signal"
+          className="flex min-h-11 items-center text-sm font-bold text-sign-ink-soft hover:text-white hover:underline"
         >
           {o.moreToday(during.more)}
         </Link>
@@ -845,7 +845,7 @@ function PlanBoard({
               <Link
                 to={`../itinerary?activity=${a.activity.id}`}
                 relative="path"
-                className="text-white hover:text-signal max-md:-my-2.5 max-md:block max-md:py-2.5"
+                className="text-white hover:text-white hover:underline max-md:-my-2.5 max-md:block max-md:py-2.5"
               >
                 {a.title}
               </Link>
@@ -871,7 +871,7 @@ function PlanBoard({
         <Link
           to={a.booking ? `../bookings/${a.booking.id}` : '../itinerary'}
           relative="path"
-          className="flex min-h-11 items-center text-sm font-bold text-white hover:text-signal"
+          className="flex min-h-11 items-center text-sm font-bold text-white hover:text-white hover:underline"
         >
           {a.booking ? o.details : o.openItinerary}
         </Link>
@@ -979,7 +979,7 @@ function BookingBoard({
               type="button"
               aria-label={o.copyCode(b.confirmationCode)}
               onClick={() => void copy()}
-              className="flex min-h-11 items-center gap-2 rounded-chip bg-white px-3 font-mono text-lg font-extrabold tracking-[0.1em] text-sign hover:bg-signal-tint"
+              className="flex min-h-11 items-center gap-2 rounded-chip bg-white px-3 font-mono text-lg font-extrabold tracking-[0.1em] text-sign hover:bg-accent-tint"
             >
               {b.confirmationCode}
               {copied ? (
@@ -1019,7 +1019,7 @@ function BookingBoard({
         <Link
           to={`../bookings/${b.id}`}
           relative="path"
-          className="flex min-h-11 items-center text-sm font-bold text-white hover:text-signal"
+          className="flex min-h-11 items-center text-sm font-bold text-white hover:text-white hover:underline"
         >
           {o.details}
         </Link>
@@ -1028,7 +1028,7 @@ function BookingBoard({
             href={route.url}
             target="_blank"
             rel="noreferrer"
-            className="flex min-h-11 items-center gap-1.5 text-sm font-bold text-white hover:text-signal"
+            className="flex min-h-11 items-center gap-1.5 text-sm font-bold text-white hover:text-white hover:underline"
           >
             <PinIcon size={16} />
             <span className="max-sm:hidden">{route.label}</span>
@@ -1041,7 +1041,7 @@ function BookingBoard({
             href={b.bookingUrl}
             target="_blank"
             rel="noreferrer"
-            className="flex min-h-11 items-center text-sm font-bold text-white hover:text-signal"
+            className="flex min-h-11 items-center text-sm font-bold text-white hover:text-white hover:underline"
           >
             {o.manage}
             <span className="max-sm:sr-only">{o.manageBooking.replace(' ', '\u00a0')}</span>
@@ -1113,7 +1113,10 @@ function Timetable({
       </Link>
     ) : null;
   return (
-    <section aria-labelledby="ov-today" className="rounded-card bg-surface py-1">
+    <section
+      aria-labelledby="ov-today"
+      className="rounded-card border border-border bg-surface py-1"
+    >
       <div className="flex items-center justify-between px-5 md:px-6">
         <h2 id="ov-today" className="text-lg font-extrabold">
           {heading}
@@ -1232,7 +1235,7 @@ function Timetable({
               </>
             );
             const cls = `grid min-h-16 grid-cols-[64px_56px_minmax(0,1fr)] items-center gap-3 border-t border-border px-5 py-3 text-ink no-underline hover:bg-bg hover:text-ink md:grid-cols-[88px_64px_minmax(0,1fr)] md:gap-4 md:px-6 ${
-              state === 'now' && !away ? 'bg-signal-tint/60' : ''
+              state === 'now' && !away ? 'bg-signal-tint' : ''
             }`;
             return (
               <li key={`${a.kind}-${a.booking?.id ?? a.activity?.id ?? i}`}>

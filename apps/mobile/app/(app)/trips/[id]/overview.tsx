@@ -1011,7 +1011,13 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.signRaised,
   },
-  panel: { backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: 4 },
+  panel: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 4,
+  },
   panelHead: { paddingHorizontal: space.m, paddingVertical: space.m - 4 },
   row: {
     flexDirection: 'row',

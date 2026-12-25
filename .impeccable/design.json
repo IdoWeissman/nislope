@@ -7,8 +7,8 @@
       "sign": { "role": "primary", "displayName": "Deep Sign Teal", "canonical": "#003b47", "tonalRamp": ["#00252d", "#003b47", "#00525f", "#0a7682", "#4a9ba4", "#83bcc2", "#b3d3d6", "#dcf0f1"] },
       "sign-raised": { "role": "primary", "displayName": "Raised Sign Teal", "canonical": "#00525f" },
       "sign-ink-soft": { "role": "primary", "displayName": "Sign Mist", "canonical": "#b3d3d6" },
-      "signal": { "role": "secondary", "displayName": "Signal Sand", "canonical": "#f7c583", "tonalRamp": ["#3b2406", "#77480c", "#a86d22", "#d69a4c", "#f7c583", "#f9d3a0", "#fbdfb9", "#fdebd0"] },
-      "signal-tint": { "role": "secondary", "displayName": "Signal Cream", "canonical": "#fdebd0" },
+      "signal": { "role": "secondary", "displayName": "Signal Sand", "canonical": "#f7c583", "tonalRamp": ["#3b2406", "#77480c", "#a86d22", "#d69a4c", "#f7c583", "#f9d3a0", "#fbdfb9", "#fef3e3"] },
+      "signal-tint": { "role": "secondary", "displayName": "Signal Cream", "canonical": "#fef3e3" },
       "signal-ink": { "role": "secondary", "displayName": "Signal Umber", "canonical": "#77480c" },
       "accent": { "role": "tertiary", "displayName": "Plan Teal", "canonical": "#006d78", "tonalRamp": ["#003b47", "#00525f", "#005a64", "#006d78", "#4fbccb", "#86cdd5", "#b2d9dc", "#dcf0f1"] },
       "accent-strong": { "role": "tertiary", "displayName": "Plan Ink", "canonical": "#00525f" },
@@ -69,7 +69,7 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Sign-blue primary action; one per region.",
+      "description": "Sign-teal primary action; one per region.",
       "html": "<button class=\"ds-btn-primary\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg>Add booking</button>",
       "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border: none; border-radius: var(--radius-control, 8px); background: var(--color-sign, #003b47); color: #fff; font-family: 'Archivo Variable', system-ui, sans-serif; font-size: 15px; font-weight: 700; cursor: pointer; transition: background-color 150ms; } .ds-btn-primary:hover { background: var(--color-sign-raised, #00525f); } .ds-btn-primary:focus-visible { outline: 2px solid var(--color-accent, #006d78); outline-offset: 2px; } .ds-btn-primary:disabled { background: var(--color-accent-tint-border, #b2d9dc); color: var(--color-accent-deep, #003b47); cursor: not-allowed; }"
     },
@@ -159,7 +159,7 @@
     ],
     "dos": [
       "Do set every time, amount, count and code in the figures treatment, and make the figure bigger than its label.",
-      "Do keep signal sand to now, next, you-are-here, the logo plate and text selection.",
+      "Do keep signal sand to now, next, you-are-here and text selection.",
       "Do show state with form as well as colour: solid booked, dashed unbooked, struck done, lifted next.",
       "Do keep one primary (sign teal, or Vote violet on Proposals) per region, 44px minimum touch targets, and Meta Ink as the lightest text.",
       "Do put the screen's main fact on the sign or its section hue rather than raising it with a shadow.",

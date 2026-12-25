@@ -32,7 +32,7 @@
   --color-rail-money: #5fd3a3;
   /* signal sand — rationed to now / next / you-are-here */
   --color-signal: #f7c583;
-  --color-signal-tint: #fdebd0;
+  --color-signal-tint: #fef3e3;
   --color-signal-ink: #77480c;
 
   /* interactive = Plan teal */
@@ -163,7 +163,10 @@
   }
   @media (width >= 64rem) {
     body:has([data-rail])::before {
-      inset-inline-start: 248px;
+      /* a border, not an offset: moving the box counts as a layout shift */
+      border-inline-start: 248px solid transparent;
+      background-origin: padding-box;
+      background-clip: padding-box;
     }
   }
   ::selection {
