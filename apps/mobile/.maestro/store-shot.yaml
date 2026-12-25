@@ -1,0 +1,9 @@
+appId: ${APP_ID}
+---
+- waitForAnimationToEnd:
+    timeout: 5000
+- extendedWaitUntil:
+    visible: __never_on_screen__
+    timeout: 4000
+    optional: true
+- takeScreenshot: ${NAME}

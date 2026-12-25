@@ -1,0 +1,135 @@
+# Temporary: takes the Google Play screenshots (demo data from store-data.mjs).
+appId: ${APP_ID}
+---
+- retry:
+    maxRetries: 2
+    commands:
+      - launchApp:
+          clearState: true
+      - extendedWaitUntil:
+          visible: Welcome back.*
+          timeout: 45000
+- scrollUntilVisible:
+    element: Explore with the demo account
+    direction: DOWN
+    timeout: 30000
+- tapOn: Explore with the demo account
+- extendedWaitUntil:
+    visible:
+      id: dismiss-update
+    timeout: 30000
+    optional: true
+- tapOn:
+    id: dismiss-update
+    optional: true
+- extendedWaitUntil:
+    visible: Your trips
+    timeout: 30000
+- runFlow:
+    when:
+      true: ${LANG_CODE == 'he'}
+    commands:
+      - openLink: ogdan://settings
+      - scrollUntilVisible:
+          element: 'Language: .*'
+          direction: DOWN
+          timeout: 30000
+      - tapOn: 'Language: .*'
+      - waitForAnimationToEnd
+      - tapOn: עברית
+      - scrollUntilVisible:
+          element: Save changes
+          direction: DOWN
+          timeout: 30000
+      - tapOn: Save changes
+      - waitForAnimationToEnd
+      - stopApp
+      - launchApp
+      - extendedWaitUntil:
+          visible: הטיולים שלך
+          timeout: 30000
+      - tapOn:
+          id: dismiss-update
+          optional: true
+- extendedWaitUntil:
+    visible: ${TRIP}.*
+    timeout: 30000
+- runFlow:
+    file: store-shot.yaml
+    env:
+      NAME: 8-trips
+- tapOn: ${TRIP}.*
+- extendedWaitUntil:
+    visible:
+      id: tab-overview
+    timeout: 30000
+- runFlow:
+    file: store-shot.yaml
+    env:
+      NAME: 1-overview
+- tapOn:
+    id: tab-itinerary
+- runFlow:
+    file: store-shot.yaml
+    env:
+      NAME: 2-itinerary
+- scrollUntilVisible:
+    element: (?!Directions|הוראות).*${LUNCH}.*
+    direction: DOWN
+    timeout: 30000
+- tapOn: (?!Directions|הוראות).*${LUNCH}.*
+- runFlow:
+    file: store-shot.yaml
+    env:
+      NAME: 3-plan
+- back
+- tapOn:
+    id: tab-proposals
+- runFlow:
+    file: store-shot.yaml
+    env:
+      NAME: 4-proposals
+- tapOn:
+    id: tab-bookings
+- runFlow:
+    file: store-shot.yaml
+    env:
+      NAME: 5-bookings
+- tapOn:
+    id: tab-expenses
+- runFlow:
+    file: store-shot.yaml
+    env:
+      NAME: 6-expenses-offer
+- tapOn:
+    text: Not now|לא עכשיו
+    optional: true
+- runFlow:
+    file: store-shot.yaml
+    env:
+      NAME: 6-expenses
+- scrollUntilVisible:
+    element:
+      id: spending-stats
+    direction: DOWN
+    timeout: 60000
+- tapOn:
+    id: spending-stats
+- scrollUntilVisible:
+    element:
+      id: spending-by-day
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+- runFlow:
+    file: store-shot.yaml
+    env:
+      NAME: 7-stats-day
+- swipe:
+    start: 50%, 70%
+    end: 50%, 40%
+    duration: 1000
+- runFlow:
+    file: store-shot.yaml
+    env:
+      NAME: 7-stats
