@@ -9,7 +9,6 @@ demo() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" > /
 demo enter
 demo clock -e hhmm "$(TZ=$STORE_TZ date +%H%M)"
 demo battery -e level 100 -e plugged false
-demo network -e wifi show -e level 4 -e fully true
 demo network -e mobile show -e datatype none -e level 4 -e fully true
 demo notifications -e visible false
 activity=$(adb shell cmd package resolve-activity --brief app.nislope | tail -1 | tr -d '\r')

@@ -13,6 +13,12 @@ swap("'Asia/Jerusalem'", `'${homeZone}'`);
 swap("budget: '2500.00'", "budget: '2800.00'");
 swap("[daniel, maya], [ido]]", '[daniel, maya, ido], []]');
 swap("paidById: maya.id,\n      description: 'Flights", "paidById: ido.id,\n      description: 'Flights");
+// Pena Palace after lunch, so the day has no clash, and votes on the first proposal.
+swap("startLocal: on(2, '09:30')", "startLocal: on(2, '15:00')");
+swap(
+  "      { activityId: byTitle('Surf lesson in Ericeira'), userId: daniel.id },",
+  "      { activityId: byTitle('Surf lesson in Ericeira'), userId: daniel.id },\n      { activityId: byTitle('Bike ride to Cascais'), userId: maya.id },\n      { activityId: byTitle('Bike ride to Cascais'), userId: noa.id },",
+);
 if (lang === 'en') swap("homeCurrency: 'ILS'", "homeCurrency: 'USD'");
 if (lang === 'he') {
   const he = {
