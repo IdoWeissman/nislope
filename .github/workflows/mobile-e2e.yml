@@ -1,21 +1,68 @@
 name: Mobile smoke test
 
-# TEMPORARY on this branch: takes the Google Play screenshots instead of the smoke test.
+# Builds the phone app in release mode (shrunk by R8, like the Play build), runs it on an Android
+# emulator against a local API with the seed data, and walks through it with Maestro
+# (apps/mobile/.maestro/smoke.yaml) at the default and the largest font size. It catches a
+# release build that doesn't open, a screen that fails to load, a tab bar or main button pushed off
+# screen, and an expense that can't be saved, and gives screenshots to review.
+#
+# The release APK is cached by the files it is built from, and its C++ builds by ccache, so a PR
+# that only changes the API (or the Maestro flows) skips the build.
+#
+# On pull requests the workflow always starts, so its "Mobile smoke test" result can be a required
+# check: the emulator only runs when the app or the API changed (and the 1.6x font run only when
+# the app did); otherwise the result passes in seconds.
 on:
+  pull_request:
+  # After a merge: keeps the Gradle cache on main warm for the next pull requests.
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mobile/**'
+      - 'apps/api/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/mobile-e2e.yml'
   workflow_dispatch:
 
+concurrency:
+  group: mobile-e2e-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  smoke:
+  changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      mobile: ${{ steps.filter.outputs.mobile }}
+      api: ${{ steps.filter.outputs.api }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            mobile:
+              - 'apps/mobile/**'
+              - 'pnpm-lock.yaml'
+              - '.github/workflows/mobile-e2e.yml'
+              - 'scripts/pr-screenshots*.mjs'
+            api:
+              - 'apps/api/**'
+
+  smoke:
+    needs: changes
+    # Pushes to main and manual runs always run; pull requests only when the app or the API changed.
+    if: >-
+      github.event_name != 'pull_request' ||
+      needs.changes.outputs.mobile == 'true' || needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    # Push the screenshots to the ci-screenshots branch and comment them on the PR.
     permissions:
       contents: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { lang: en, trip: Lisbon with the crew, lunch: Lunch in Sintra village }
-          - { lang: he, trip: ליסבון עם החבר׳ה, lunch: צהריים בכפר סינטרה }
+      pull-requests: write
     env:
       DATABASE_URL: postgresql://ogdan:ogdan@localhost:5432/ogdan
       JWT_SECRET: ci-only-secret-for-the-mobile-smoke-test-0123456789
@@ -24,9 +71,8 @@ jobs:
       # trip, so the map and place details show in the screenshots.
       PLACES_DRIVER: demo
       MAESTRO_VERSION: 2.13.0
-      LANG_CODE: ${{ matrix.lang }}
-      TRIP: ${{ matrix.trip }}
-      LUNCH: ${{ matrix.lunch }}
+      # The 1.6x font run only matters when the app itself changed (read by ci.sh and comment.sh).
+      LARGE_FONT: ${{ github.event_name != 'pull_request' || needs.changes.outputs.mobile == 'true' }}
     services:
       postgres:
         image: pgvector/pgvector:pg17
@@ -46,18 +92,6 @@ jobs:
           cache: pnpm
       - name: Install dependencies, then generate the Prisma client and GraphQL types
         run: pnpm install --frozen-lockfile && pnpm generate
-
-      - name: Demo data for the store
-        run: |
-          # The zone where it's about 10 in the morning now, so today's plans are ahead.
-          case "$(date -u +%H)" in
-            17|18) tz=America/Los_Angeles home=America/Chicago ;;
-            19) tz=America/Anchorage home=America/Denver ;;
-            20|21) tz=Pacific/Honolulu home=America/Los_Angeles ;;
-            *) tz=Europe/Lisbon home=Asia/Jerusalem ;;
-          esac
-          echo "STORE_TZ=$tz" >> "$GITHUB_ENV"
-          node apps/mobile/.maestro/store-data.mjs "$LANG_CODE" "$tz" "$home"
 
       - name: Migrate and seed the database
         run: |
@@ -160,34 +194,108 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Take the screenshots
+      # A booted emulator saved as a snapshot: later runs restore it instead of cold-booting.
+      # https://github.com/ReactiveCircus/android-emulator-runner#usage--examples
+      - name: Restore the emulator snapshot
+        id: avd-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-34-google_apis-x86_64-v1
+
+      - name: Create the emulator and save its snapshot
+        if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           target: google_apis
           arch: x86_64
-          profile: pixel_2
-          cores: 4
-          ram-size: 4096M
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Emulator snapshot saved for the cache."
+
+      # The PR's own app screens, for its Screenshots table (docs/design-rules.md §3). Not for forks:
+      # their token can't push the images.
+      - name: Write the flow for the PR's own app screens
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/pr-screenshots-app.mjs --pr "${{ github.event.pull_request.number }}" --flow "$GITHUB_WORKSPACE/pr-screens.yaml"
+
+      - name: Run the smoke test on an emulator
+        id: smoke
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash apps/mobile/.maestro/store.sh
+          script: bash apps/mobile/.maestro/ci.sh
+        env:
+          PR_FLOW: ${{ github.workspace }}/pr-screens.yaml
 
-      - name: Put them on this branch
+      - name: Keep the screenshots and logs (14 days)
+        id: artifact
         if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: mobile-smoke-${{ github.run_number }}
+          path: |
+            maestro-output/
+            api.log
+          retention-days: 14
+
+      - name: Put the PR's app screenshots into its description
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
-          mkdir -p /tmp/shots maestro-output
-          find maestro-output -name '*.png' -exec cp {} /tmp/shots/ \;
-          tail -c 20000 api.log > /tmp/shots/api.log || true
+          # Maestro saves takeScreenshot images in its report: report/<time>/<flow>/takeScreenshot/.
+          shots=$(find maestro-output/pr -path '*/takeScreenshot/*.png' 2>/dev/null || true)
+          if [ -z "$shots" ]; then
+            echo "No app screens for this change."; exit 0
+          fi
+          mkdir -p qa-output/pr
+          # Emulator screenshots are ~1080px wide; 540px is plenty and keeps the branch small.
+          for f in $shots; do
+            out="qa-output/pr/$(basename "$f" .png).app.png"
+            if command -v convert > /dev/null; then convert "$f" -resize 540x "$out"; else cp "$f" "$out"; fi
+          done
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -q -f .
-          for i in 1 2 3 4; do
-            git fetch -q origin "$GITHUB_REF_NAME" && git checkout -q -f -B out FETCH_HEAD
-            rm -rf "store-shots/$LANG_CODE"; mkdir -p "store-shots/$LANG_CODE"
-            cp /tmp/shots/* "store-shots/$LANG_CODE/"
-            git add -f "store-shots/$LANG_CODE" && git commit -qm "chore: store screenshots ($LANG_CODE)"
-            git push origin "out:$GITHUB_REF_NAME" && exit 0
-            sleep 5
-          done
-          exit 1
+          node scripts/pr-screenshots.mjs qa-output/pr --pr "$PR"
+
+      - name: Show the screenshots on the pull request
+        # Not for PRs from forks: their token can't push or comment. Not for a run that a newer push
+        # cancelled either: it would mark the comment failed until the new run finishes.
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          OUTCOME: ${{ steps.smoke.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
+        run: bash apps/mobile/.maestro/comment.sh
+
+  # The one check to mark as required in the branch rules: passes when the smoke test passed or
+  # wasn't needed, fails when it failed, was cancelled, or the change check itself broke.
+  result:
+    name: Mobile smoke test
+    needs: [changes, smoke]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          SMOKE: ${{ needs.smoke.result }}
+        run: |
+          echo "changes: $CHANGES, smoke: $SMOKE"
+          [ "$CHANGES" = success ] || { echo "Couldn't tell what changed."; exit 1; }
+          [ "$SMOKE" = success ] || [ "$SMOKE" = skipped ] || { echo "The smoke test did not pass."; exit 1; }
