@@ -1,0 +1,12 @@
+<en-US>
+• A new look: a travel folder icon, teal and sand colours, and a soft background.
+• Save stays in view above the keyboard while you type.
+• Moving a plan? The trip's days are listed in order, with Unplanned last.
+• New fixes start working the next time you open the app.
+</en-US>
+<iw-IL>
+• מראה חדש: סמל של תיק מסמכים לטיול, צבעי טורקיז וחול ורקע עדין.
+• כפתור השמירה נשאר מעל המקלדת גם בזמן ההקלדה.
+• מעבירים תוכנית ליום אחר? ימי הטיול מופיעים לפי הסדר, ו"בלי יום" בסוף.
+• תיקונים חדשים מתחילים לעבוד בפתיחה הבאה של האפליקציה.
+</iw-IL>
