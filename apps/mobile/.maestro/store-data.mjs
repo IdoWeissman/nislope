@@ -1,6 +1,6 @@
 // Temporary: demo data for the Google Play screenshots. node store-data.mjs <en|he> <time zone>
 import { readFileSync, writeFileSync } from 'node:fs';
-const [lang, zone] = process.argv.slice(2);
+const [lang, zone, homeZone] = process.argv.slice(2);
 const path = 'apps/api/prisma/seed.ts';
 let s = readFileSync(path, 'utf8');
 const swap = (a, b) => {
@@ -8,6 +8,8 @@ const swap = (a, b) => {
   s = s.replaceAll(a, () => b);
 };
 swap("'Europe/Lisbon'", `'${zone}'`);
+// Two hours ahead of the trip's zone, as Israel is of Lisbon, so flights still land after they leave.
+swap("'Asia/Jerusalem'", `'${homeZone}'`);
 swap("budget: '2500.00'", "budget: '2800.00'");
 swap("[daniel, maya], [ido]]", '[daniel, maya, ido], []]');
 swap("paidById: maya.id,\n      description: 'Flights", "paidById: ido.id,\n      description: 'Flights");

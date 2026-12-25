@@ -50,9 +50,14 @@ jobs:
       - name: Demo data for the store
         run: |
           # The zone where it's about 10 in the morning now, so today's plans are ahead.
-          tz=$(python3 -c "import datetime as d; from zoneinfo import ZoneInfo as Z; n=d.datetime.now(d.timezone.utc); print(min(['America/Los_Angeles','America/Denver','America/New_York','America/Sao_Paulo','Atlantic/Azores','Europe/Lisbon','Asia/Jerusalem','Asia/Kolkata','Asia/Tokyo','Pacific/Honolulu'], key=lambda z: abs((lambda t: t.hour+t.minute/60-10.2)(n.astimezone(Z(z))))))")
+          case "$(date -u +%H)" in
+            17|18) tz=America/Los_Angeles home=America/Chicago ;;
+            19) tz=America/Anchorage home=America/Denver ;;
+            20|21) tz=Pacific/Honolulu home=America/Los_Angeles ;;
+            *) tz=Europe/Lisbon home=Asia/Jerusalem ;;
+          esac
           echo "STORE_TZ=$tz" >> "$GITHUB_ENV"
-          node apps/mobile/.maestro/store-data.mjs "$LANG_CODE" "$tz"
+          node apps/mobile/.maestro/store-data.mjs "$LANG_CODE" "$tz" "$home"
 
       - name: Migrate and seed the database
         run: |
@@ -171,7 +176,7 @@ jobs:
       - name: Put them on this branch
         if: always()
         run: |
-          mkdir -p /tmp/shots
+          mkdir -p /tmp/shots maestro-output
           find maestro-output -name '*.png' -exec cp {} /tmp/shots/ \;
           tail -c 20000 api.log > /tmp/shots/api.log || true
           git config user.name "github-actions[bot]"
