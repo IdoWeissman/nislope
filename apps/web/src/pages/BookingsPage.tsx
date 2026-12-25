@@ -323,7 +323,7 @@ export function BookingsPage() {
                   </span>
                 </h2>
                 <ol
-                  className={`overflow-hidden rounded-card border-2 bg-surface ${isToday ? 'border-sign' : 'border-transparent'}`}
+                  className={`overflow-hidden rounded-card bg-surface ${isToday ? 'border-2 border-sign' : 'border border-border'}`}
                 >
                   {isToday &&
                     ongoing.map((r) => (
@@ -400,7 +400,7 @@ function BookingLine({
 
   return (
     // The title link stretches over the whole row; the code and external buttons sit above it.
-    <li className="relative grid has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-accent grid-cols-[64px_minmax(0,1fr)] items-start gap-x-4 gap-y-2 border-t border-border px-4 py-3.5 first:border-t-0 hover:bg-bg sm:grid-cols-[80px_minmax(0,1fr)_auto] sm:items-center sm:px-5">
+    <li className="relative grid has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-accent grid-cols-[64px_minmax(0,1fr)] items-start gap-x-4 gap-y-2 border-t border-border px-4 py-3.5 first:border-t-0 hover:bg-accent-tint/40 sm:grid-cols-[80px_minmax(0,1fr)_auto] sm:items-center sm:px-5">
       <span className="flex flex-col items-start gap-1.5">
         <span
           className={`figures text-[22px] leading-none font-extrabold ${

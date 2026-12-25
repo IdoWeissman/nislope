@@ -229,7 +229,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.tintOrange,
   },
   noticeText: { flexDirection: 'row', alignItems: 'flex-start', gap: space.s + 2 },
-  panel: { backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: 4 },
+  panel: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 4,
+  },
   panelHead: { paddingHorizontal: space.m, paddingVertical: space.m - 4, gap: 2 },
   row: {
     flexDirection: 'row',

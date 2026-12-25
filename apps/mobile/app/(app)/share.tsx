@@ -192,7 +192,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.surfaceMuted,
   },
-  list: { borderRadius: radius.card, backgroundColor: colors.surface, overflow: 'hidden' },
+  list: {
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    overflow: 'hidden',
+  },
   trip: {
     minHeight: 64,
     flexDirection: 'row',

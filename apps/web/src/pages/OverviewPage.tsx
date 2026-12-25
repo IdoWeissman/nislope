@@ -220,7 +220,7 @@ export function OverviewPage() {
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="flex flex-col gap-6">
             <div className="h-48 animate-pulse rounded-card bg-sign/80" />
-            <section className="rounded-card bg-surface py-1">
+            <section className="rounded-card border border-border bg-surface py-1">
               <div className="px-5 py-3 md:px-6">
                 <Skeleton className="h-6 w-40" />
               </div>
@@ -415,7 +415,7 @@ export function OverviewPage() {
             <Link
               to={`../bookings/${stripReminder.booking.id}`}
               relative="path"
-              className="flex items-start gap-3 rounded-card bg-surface px-4 py-3 text-ink no-underline hover:text-ink md:hidden"
+              className="flex items-start gap-3 rounded-card border border-border bg-surface px-4 py-3 text-ink no-underline hover:text-ink md:hidden"
             >
               <BellIcon size={18} className="mt-0.5 shrink-0 text-signal-ink" />
               <span className="text-sm" dir="auto">
@@ -476,7 +476,7 @@ export function OverviewPage() {
 
             <section
               aria-labelledby="ov-wait"
-              className="flex flex-col rounded-card bg-surface px-5 pt-3 pb-1"
+              className="flex flex-col rounded-card border border-border bg-surface px-5 pt-3 pb-1"
             >
               <h2 id="ov-wait" className="text-base font-extrabold">
                 {o.waitingOnGroup}
@@ -517,7 +517,7 @@ export function OverviewPage() {
 
             <section
               aria-labelledby="ov-rem"
-              className="hidden flex-col rounded-card bg-surface px-5 pt-3 pb-2 md:flex"
+              className="hidden flex-col rounded-card border border-border bg-surface px-5 pt-3 pb-2 md:flex"
             >
               <div className="flex items-center justify-between gap-3">
                 <h2 id="ov-rem" className="text-base font-extrabold">
@@ -1234,7 +1234,7 @@ function Timetable({
                 </span>
               </>
             );
-            const cls = `grid min-h-16 grid-cols-[64px_56px_minmax(0,1fr)] items-center gap-3 border-t border-border px-5 py-3 text-ink no-underline hover:bg-bg hover:text-ink md:grid-cols-[88px_64px_minmax(0,1fr)] md:gap-4 md:px-6 ${
+            const cls = `grid min-h-16 grid-cols-[64px_56px_minmax(0,1fr)] items-center gap-3 border-t border-border px-5 py-3 text-ink no-underline hover:bg-accent-tint/40 hover:text-ink md:grid-cols-[88px_64px_minmax(0,1fr)] md:gap-4 md:px-6 ${
               state === 'now' && !away ? 'bg-signal-tint' : ''
             }`;
             return (
@@ -1314,7 +1314,10 @@ function Recap({
     [r.yourShare, share],
   ];
   return (
-    <section aria-labelledby="ov-recap" className="rounded-card bg-surface py-1">
+    <section
+      aria-labelledby="ov-recap"
+      className="rounded-card border border-border bg-surface py-1"
+    >
       <div className="flex items-center justify-between px-5 md:px-6">
         <h2 id="ov-recap" className="text-lg font-extrabold">
           {r.title}

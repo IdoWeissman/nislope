@@ -193,7 +193,7 @@ export function TripMap({
 
       <section aria-label={t.places} className="flex flex-col gap-3 lg:col-start-1 lg:row-start-2">
         {sections.length > 0 && (
-          <div className="flex flex-col rounded-card bg-surface">
+          <div className="flex flex-col rounded-card border border-border bg-surface">
             {sections.map((sec) => (
               <div key={sec.id} className="border-b border-border last:border-b-0">
                 <h2 className="px-4 pt-3 pb-1 text-xs font-extrabold tracking-[0.06em] text-ink-muted uppercase">
@@ -406,7 +406,7 @@ function GoogleMap({
   }, [selected, stops, state]);
 
   return (
-    <div className="relative h-[50vh] min-h-80 overflow-hidden rounded-card bg-surface-column lg:h-[640px]">
+    <div className="relative h-[50vh] min-h-80 overflow-hidden rounded-card border border-border bg-surface-column lg:h-[640px]">
       <div ref={box} className="absolute inset-0" aria-hidden="true" />
       {state === 'loading' && <Skeleton className="absolute inset-0 rounded-card" />}
       {state === 'error' && (

@@ -307,7 +307,7 @@ Flat. Depth is conveyed by colour fields (teal sign on sand ground, white panels
 
 ## Shapes
 
-Three corners and a pill: 4px for chips and code plates, 8px for controls (buttons, inputs, nav items, the logo), 12px for panels, boards and dialogs, full round for avatars, pills, dots and badges. Small marks (section squares, you-are-here bars) are 3px-cornered. State is drawn with the stroke: solid chips for booked, 1.5px dashed outlines for plans nobody has booked and for missing details, muted ink plus "Done:" for screen readers for done. Panels are borderless on the sand ground; rows inside them are separated by 1px hairlines.
+Three corners and a pill: 4px for chips and code plates, 8px for controls (buttons, inputs, nav items, the logo), 12px for panels, boards and dialogs, full round for avatars, pills, dots and badges. Small marks (section squares, you-are-here bars) are 3px-cornered. State is drawn with the stroke: solid chips for booked, 1.5px dashed outlines for plans nobody has booked and for missing details, muted ink plus "Done:" for screen readers for done. White panels on the ground carry a 1px hairline edge (today's bookings a 2px sign-teal one); rows inside them are separated by 1px hairlines.
 
 ## Components
 
@@ -335,7 +335,7 @@ Sign-board solid and plain-spoken: verbs in sentence case, 15px bold.
 - **Corner Style:** 12px.
 - **Background:** white panels on Platform Sand; the sign and section hues for boards that carry the screen's main fact.
 - **Shadow Strategy:** none at rest (see Elevation & Depth).
-- **Border:** none on panels; 1px hairlines between rows. Stat tiles carry a 1px hairline edge.
+- **Border:** a 1px hairline edge on every white panel, and 1px hairlines between rows.
 - **Internal Padding:** 20px phone / 24px desktop horizontally, 12–20px vertically.
 
 ### Inputs / Fields
@@ -356,7 +356,7 @@ The signature. A sign-teal panel in three strips separated by white/15 hairlines
 
 ### Timetable
 
-One white panel, never a stack of cards. Each row is a three-column grid (time 64/88px, chip 56/64px, title) at 64px minimum height, separated by hairlines. The next timed row lifts (time in Plan ink, sand Next pill); departed rows are muted. Booked rows link to their booking and wash Platform Sand on hover.
+One white panel, never a stack of cards. Each row is a three-column grid (time 64/88px, chip 56/64px, title) at 64px minimum height, separated by hairlines. The next timed row lifts (time in Plan ink, sand Next pill); departed rows are muted. Booked rows link to their booking and wash a light Plan Tint on hover (never sand, which means now).
 
 ### Balance Panel
 

@@ -961,6 +961,8 @@ const styles = StyleSheet.create({
     gap: space.m - 4,
     backgroundColor: colors.surface,
     borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
     padding: space.m - 4,
   },
   board: { backgroundColor: colors.sign, borderRadius: radius.card, overflow: 'hidden' },
