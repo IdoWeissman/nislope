@@ -274,7 +274,11 @@ export default function ItineraryScreen() {
   const unplanned = useMemo(() => data?.trip?.unplannedActivities ?? [], [data]);
   const [picked, setPicked] = useState<string>();
   // Opens on today while the trip is on, otherwise the first day.
-  const dayId = picked ?? (days.find((d) => d.date.slice(0, 10) === today) ?? days[0])?.id;
+  const dayId = (
+    days.find((d) => d.id === picked) ??
+    days.find((d) => d.date.slice(0, 10) === today) ??
+    days[0]
+  )?.id;
   const day = days.find((d) => d.id === dayId);
 
   const agendaQuery = useQuery(ItineraryAgendaDocument, {
@@ -291,10 +295,21 @@ export default function ItineraryScreen() {
   });
   const [restore] = useMutation(RestorePlanDocument, { refetchQueries: 'active' });
   // A link can open a plan over the day (?activity=…).
-  const { activity: linkedPlan, mine } = useLocalSearchParams<{
+  const {
+    activity: linkedPlan,
+    mine,
+    day: linkedDay,
+  } = useLocalSearchParams<{
     activity?: string;
     mine?: string;
+    /** Opens on that day: its id. */
+    day?: string;
   }>();
+  const [lastDay, setLastDay] = useState<string>();
+  if (linkedDay !== lastDay) {
+    setLastDay(linkedDay);
+    if (linkedDay) setPicked(linkedDay);
+  }
   const [open, setOpen] = useState<Open>(linkedPlan ? { kind: 'plan', id: linkedPlan } : null);
   const [lastLink, setLastLink] = useState(linkedPlan);
   if (linkedPlan !== lastLink) {
