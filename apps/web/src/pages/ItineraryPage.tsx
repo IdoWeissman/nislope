@@ -29,6 +29,7 @@ import { BookingCard, CarStrip, StayStrip } from './itinerary/DayBookings';
 import { dayTitle } from './itinerary/days';
 import { DayCheck } from './itinerary/DayCheck';
 import { DayPlanDialog } from './itinerary/DayPlanDialog';
+import { DayRouteLinks } from './itinerary/DayRouteLinks';
 import { PlanningSettings } from './itinerary/PlanningSettings';
 import { OutsideDatesNotice, OutsideTripBookings, TripDatesButton } from '../components/TripDates';
 import {
@@ -42,6 +43,7 @@ import {
   type ItineraryActivity,
   type PlanIssue,
 } from './itinerary/queries';
+import { routeOfDay } from './itinerary/routeOfDay';
 import {
   dayTimeline,
   doneActivityIds,
@@ -184,6 +186,24 @@ export function ItineraryPage() {
     }
     return done;
   }, [columns, items, byId, nowTime]);
+
+  /** A day's rows with their states, as the board and the phone's day show them. */
+  const rowsOf = (col: Column) =>
+    dayRows(
+      withEnds(
+        dayTimeline(
+          items[col.id] ?? [],
+          (id) => byId.get(id),
+          col.day ? shownBookings(col.day) : [],
+        ),
+        col.day,
+        byId,
+      ),
+      col,
+      nowTime,
+      outIds,
+      hidden,
+    );
 
   const { planByDay, issuesById } = useMemo(() => {
     const planByDay = new Map<string, DayPlan>();
@@ -532,6 +552,7 @@ export function ItineraryPage() {
           onAdd={addOn}
           plans={planByDay}
           plansLoading={plans.loading}
+          getAround={planSettings?.getAround}
           issuesById={issuesById}
           onOpenPlan={setPlanFor}
           onOpen={(id) => show('activity', id)}
@@ -555,6 +576,7 @@ export function ItineraryPage() {
           onAdd={addOn}
           plans={planByDay}
           plansLoading={plans.loading}
+          getAround={planSettings?.getAround}
           issuesById={issuesById}
           onOpenPlan={setPlanFor}
           onOpen={(id) => show('activity', id)}
@@ -571,6 +593,14 @@ export function ItineraryPage() {
           dayName={`${planFor.label} · ${planFor.sublabel}`}
           plan={planByDay.get(planFor.id)!}
           bookings={planFor.day ? shownBookings(planFor.day) : []}
+          stayPlace={planFor.day?.stay?.booking.place ?? null}
+          route={routeOfDay({
+            ...planFor,
+            rows: rowsOf(planFor),
+            byId,
+            outIds,
+            getAround: planSettings.getAround,
+          })}
           pace={planSettings.pace}
           getAround={planSettings.getAround}
           canEdit={canEdit}
@@ -675,6 +705,7 @@ interface MobileProps {
   onAdd: (column: Column) => void;
   plans: Map<string, DayPlan>;
   plansLoading: boolean;
+  getAround?: string;
   issuesById: Map<string, PlanIssue[]>;
   onOpenPlan: (column: Column) => void;
   onOpen: (activityId: string) => void;
@@ -709,6 +740,7 @@ function MobileDayList({
   onAdd,
   plans,
   plansLoading,
+  getAround,
   issuesById,
   onOpenPlan,
   onOpen,
@@ -731,6 +763,7 @@ function MobileDayList({
     out,
     hidden,
   );
+  const way = routeOfDay({ ...column, rows, byId, outIds: out, getAround });
   // Mid-trip the day leads with what's next: what's already over folds into one row.
   const folds = (r: (typeof rows)[number]) => !!column.isToday && r.state === 'done';
   const done = rows.filter(folds);
@@ -771,6 +804,7 @@ function MobileDayList({
           onOpen={() => onOpenPlan(column)}
         />
       )}
+      {way && <DayRouteLinks {...way} today={!!column.isToday} />}
       <StayStrip day={column.day} />
       <CarStrip day={column.day} />
     </>

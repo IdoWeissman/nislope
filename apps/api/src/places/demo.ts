@@ -98,6 +98,20 @@ export const DEMO_PLACES: DemoPlace[] = [
     hours: [{ days: [0, 2, 3, 4, 5, 6], open: '09:30', close: '18:00' }],
     website: 'https://www.museusemonumentos.pt/',
   },
+  {
+    googlePlaceId: 'demo_torre_de_belem',
+    name: 'Belém Tower',
+    address: 'Av. Brasília, 1400-038 Lisboa, Portugal',
+    kind: 'Monument',
+    primaryType: 'monument',
+    lat: 38.6916,
+    lng: -9.216,
+    rating: 4.5,
+    ratingCount: 81230,
+    priceLevel: null,
+    hours: [],
+    website: null,
+  },
 ];
 
 const byId = new Map(DEMO_PLACES.map((p) => [p.googlePlaceId, p]));

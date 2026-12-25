@@ -22,6 +22,7 @@ import { PlanForm } from '../../../../../src/components/itinerary/PlanForm';
 import { dayTitle, UNPLANNED } from '../../../../../src/components/itinerary/planDays';
 import { IssueNotes } from '../../../../../src/components/itinerary/IssueNotes';
 import { PlanSheet } from '../../../../../src/components/itinerary/PlanSheet';
+import { DayRouteLinks } from '../../../../../src/components/itinerary/DayRouteLinks';
 import { DayStrips } from '../../../../../src/components/DayStrips';
 import { EmptyBlock, ErrorBlock, Skeleton } from '../../../../../src/components/States';
 import { Text } from '../../../../../src/components/Text';
@@ -46,15 +47,19 @@ import {
   PART_OF_DAY,
   endsAt,
   asksWho,
+  bookingStop,
+  dayRoute,
   directions,
   isOver,
   liveState,
   localTime,
+  MAX_STOPS,
   nameList,
   firstFreeSlot,
   nextFreeTime,
   type Fitting,
   type PlanTime,
+  type RoutePoint,
 } from '../../../../../src/lib/shared';
 import { useTrip } from '../../../../../src/lib/trip';
 import { useMessages } from '../../../../../src/lib/language';
@@ -65,6 +70,7 @@ export const ItineraryDaysDocument = graphql(`
   query ItineraryDays($id: ID!) {
     trip(id: $id) {
       id
+      getAround
       days {
         id
         date
@@ -546,6 +552,42 @@ export default function ItineraryScreen() {
       />
     </Pressable>
   );
+  // The way through the day for the viewer: without what's over and what they're out of.
+  const routeStops: RoutePoint[] = [];
+  let routeOut = 0;
+  agenda.forEach((a, i) => {
+    if (states[i] === 'done') return;
+    const plan = a.activity ? plansById.get(a.activity.id) : undefined;
+    if (plan) {
+      if (outIds.has(plan.id)) routeOut++;
+      else
+        routeStops.push({
+          title: plan.title,
+          place: plan.place ?? plan.booking?.place,
+          text: plan.location,
+        });
+      return;
+    }
+    // Where the group sleeps is the route's end; a car may go back somewhere else than its desk.
+    if (!a.booking || (a.kind !== 'BOOKING' && a.kind !== 'PICK_UP')) return;
+    const stop = bookingStop({ ...a.booking, title: a.title }, a.booking.segments.length > 0);
+    if (stop) routeStops.push(stop);
+  });
+  const route =
+    dayDate && dayDate >= today
+      ? dayRoute({
+          stops: routeStops,
+          stay: day?.stay && {
+            ...day.stay,
+            title: day.stay.booking.title,
+            place: day.stay.booking.place,
+          },
+          fromHere: isToday,
+          getAround: data?.trip?.getAround,
+          maxStops: MAX_STOPS,
+        })
+      : null;
+  const wayThrough = route && <DayRouteLinks route={route} out={routeOut} today={isToday} />;
   const openBooking = (bookingId: string) =>
     router.push({
       pathname: '/trips/[id]/bookings/[bookingId]',
@@ -712,6 +754,7 @@ export default function ItineraryScreen() {
                     {dayLabel}
                   </Text>
                   {!isToday && dayCheck}
+                  {!isToday && wayThrough}
                   {!isToday && <DayStrips tripId={trip.id} day={day} />}
                   {agendaQuery.loading && !agendaQuery.data ? (
                     <AgendaSkeleton />
@@ -771,6 +814,7 @@ export default function ItineraryScreen() {
                   {isToday && (
                     <View style={styles.stripsBelow}>
                       {dayCheck}
+                      {wayThrough}
                       <DayStrips tripId={trip.id} day={day} />
                     </View>
                   )}

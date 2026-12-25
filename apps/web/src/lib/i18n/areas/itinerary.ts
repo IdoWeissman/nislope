@@ -205,6 +205,20 @@ const en = {
     save: 'Save',
     readOnly: 'Only editors and owners can change these.',
   },
+  /** The day's stops as one route in Google Maps, on the web and in the phone app. */
+  route: {
+    day: 'Directions for the day',
+    rest: 'Directions for the rest of today',
+    /** A day with more stops than Google Maps takes at once. */
+    part: (title: string, n: number, of: number) => `${title}, part ${n} of ${of}`,
+    stops: (n: number) => `${n} stops in Google Maps`,
+    /** Where one part ends. */
+    to: (title: string) => `To ${title}`,
+    withoutPlace: (n: number) => `without ${n} that ${n === 1 ? 'has' : 'have'} no place`,
+    out: (n: number) => `without ${n} you're not joining`,
+    noTransit:
+      "Google Maps can't plan public transport for several stops. For a bus or train, use Directions on that travel row. ",
+  },
   dayPlan: {
     arranged: (day: string) => `${day} arranged.`,
     arrangeFailed: "Couldn't arrange the day. Nothing was changed.",
@@ -496,6 +510,17 @@ const he: Translation<typeof en> = {
     gettingAround: 'התניידות',
     save: 'שמירה',
     readOnly: 'רק עורכים ובעלים יכולים לשנות את אלה.',
+  },
+  route: {
+    day: 'הוראות הגעה לכל היום',
+    rest: 'הוראות הגעה להמשך היום',
+    part: (title: string, n: number, of: number) => `${title}, חלק ${n} מתוך ${of}`,
+    stops: (n: number) => `${n} עצירות ב-Google Maps`,
+    to: (title: string) => `עד ${title}`,
+    withoutPlace: (n: number) => (n === 1 ? 'בלי אחת שאין לה מקום' : `בלי ${n} שאין להן מקום`),
+    out: (n: number) => (n === 1 ? 'בלי אחת שלא אצטרף אליה' : `בלי ${n} שלא אצטרף אליהן`),
+    noTransit:
+      'ב-Google Maps אי אפשר לתכנן תחבורה ציבורית לכמה עצירות יחד. לאוטובוס או לרכבת, אפשר ללחוץ על הוראות הגעה בשורת הנסיעה עצמה. ',
   },
   dayPlan: {
     arranged: (day: string) => `${day} סודר.`,

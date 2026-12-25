@@ -549,6 +549,8 @@ async function main() {
     const activityPlaces: [string, string][] = [
       ['Tram 28 + Castelo de São Jorge', 'demo_castelo_sao_jorge'],
       ['Pastéis de Belém + Jerónimos', 'demo_jeronimos'],
+      // two places on one day, so its day plan has a way from one to the other
+      ['Riverside walk to the tower', 'demo_torre_de_belem'],
     ];
     for (const [title, id] of activityPlaces) {
       const place = await placeFor(id);

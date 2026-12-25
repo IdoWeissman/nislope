@@ -58,6 +58,7 @@ Ready-made journeys in `journeys/` (run from the repo root):
 | Import a booking from pasted email text, then delete it | `node .claude/skills/verify-ogdan/journeys/import-booking.mjs mobile` |
 | Add, edit, move and remove an itinerary activity, with Undo | `node .claude/skills/verify-ogdan/journeys/edit-activity.mjs mobile` |
 | Plan an activity for the morning or evening, then for an exact time | `node .claude/skills/verify-ogdan/journeys/part-of-day.mjs mobile` |
+| Directions for the day and for each travel row (links to Google Maps) | `node .claude/skills/verify-ogdan/journeys/day-directions.mjs mobile` |
 | Say in or out on an activity, and filter with My plans | `node .claude/skills/verify-ogdan/journeys/whos-joining.mjs mobile` |
 | Change Your currency in Settings, then put it back | `node .claude/skills/verify-ogdan/journeys/settings-currency.mjs mobile` |
 | Switch the language to Hebrew (right to left), then put it back | `node .claude/skills/verify-ogdan/journeys/settings-language.mjs mobile` |

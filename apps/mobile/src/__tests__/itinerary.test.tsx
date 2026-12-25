@@ -1,6 +1,7 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import * as ExpoRouter from 'expo-router';
+import { Linking } from 'react-native';
 import { AgendaRow, splitCode } from '../components/AgendaRow';
 import ItineraryScreen, {
   ItineraryAgendaDocument,
@@ -33,7 +34,13 @@ const days = {
   result: {
     data: {
       __typename: 'Query',
-      trip: { __typename: 'Trip', id: trip.id, days: [day], unplannedActivities: [] },
+      trip: {
+        __typename: 'Trip',
+        id: trip.id,
+        getAround: 'WALK_TRANSIT',
+        days: [day],
+        unplannedActivities: [],
+      },
     } satisfies ItineraryDaysQuery,
   },
 };
@@ -47,6 +54,7 @@ const midTrip = {
       trip: {
         __typename: 'Trip',
         id: trip.id,
+        getAround: 'WALK_TRANSIT' as const,
         days: [
           {
             ...day,
@@ -174,6 +182,7 @@ const planned = [
         trip: {
           __typename: 'Trip',
           id: trip.id,
+          getAround: 'WALK_TRANSIT' as const,
           days: [{ ...day, activities: [museum] }],
           unplannedActivities: [],
         },
@@ -284,6 +293,90 @@ describe('Itinerary', () => {
     });
   });
 
+  test('the day opens as one route in Google Maps, and says what it leaves out', async () => {
+    const plan = (id: string, location: string | null, viewerJoining: boolean | null = null) => ({
+      ...museum,
+      id,
+      title: `Plan ${id}`,
+      location,
+      viewerJoining,
+      notJoining:
+        viewerJoining === false
+          ? [{ __typename: 'User' as const, id: 'user-1', name: 'Maya Cohen' }]
+          : [],
+    });
+    const plans = [
+      plan('a', 'Alfama'),
+      plan('b', 'Belém'),
+      plan('c', null),
+      plan('d', 'Sintra', false),
+    ];
+    const mocks = [
+      {
+        ...days,
+        result: {
+          data: {
+            __typename: 'Query',
+            trip: {
+              __typename: 'Trip',
+              id: trip.id,
+              getAround: 'WALK_TRANSIT' as const,
+              days: [{ ...day, activities: plans }],
+              unplannedActivities: [],
+            },
+          } satisfies ItineraryDaysQuery,
+        },
+      },
+      {
+        ...emptyAgenda,
+        result: {
+          data: {
+            __typename: 'Query',
+            trip: {
+              __typename: 'Trip',
+              id: trip.id,
+              agenda: plans.map((p) => ({
+                __typename: 'AgendaItem' as const,
+                kind: 'ACTIVITY' as const,
+                time: '11:00',
+                title: p.title,
+                subtitle: p.location,
+                booking: null,
+                activity: {
+                  __typename: 'Activity' as const,
+                  id: p.id,
+                  durationMinutes: 90,
+                  partOfDay: null,
+                  place: null,
+                  booking: null,
+                },
+              })),
+            },
+          } satisfies ItineraryAgendaQuery,
+        },
+      },
+      tripDatesFit,
+    ];
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    // only a trip with others asks who's joining
+    const noa = {
+      __typename: 'TripMember' as const,
+      role: 'EDITOR' as const,
+      user: { __typename: 'User' as const, id: 'user-2', name: 'Noa', email: 'noa@example.com' },
+    };
+    const context = { ...tripContext, trip: { ...trip, members: [...trip.members, noa] } };
+    await renderScreen(<ItineraryScreen />, { inTrip: true, context, mocks });
+    await fireEvent.press(
+      await screen.findByLabelText(
+        "Directions for the day, 2 stops in Google Maps · without 1 that has no place · without 1 you're not joining",
+      ),
+    );
+    expect(openURL).toHaveBeenLastCalledWith(
+      'https://www.google.com/maps/dir/?api=1&origin=Alfama&destination=Bel%C3%A9m',
+    );
+    openURL.mockRestore();
+  });
+
   test('a plan that does not work says why under the day, on its row and when opened', async () => {
     const issue = (message: string, blocking: boolean) => ({
       __typename: 'PlanIssue' as const,
@@ -334,6 +427,7 @@ describe('Itinerary', () => {
             trip: {
               __typename: 'Trip',
               id: trip.id,
+              getAround: 'WALK_TRANSIT' as const,
               days: [{ ...day, activities: [walk] }],
               unplannedActivities: [],
             },
@@ -470,6 +564,7 @@ describe('Itinerary', () => {
           trip: {
             __typename: 'Trip',
             id: trip.id,
+            getAround: 'WALK_TRANSIT' as const,
             days: [{ ...day, activities: [{ ...museum, joining: [noa] }] }],
             unplannedActivities: [],
           },
